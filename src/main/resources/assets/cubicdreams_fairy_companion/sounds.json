@@ -1,7 +1,74 @@
 {
-  "fairy.chime":   { "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.chime",   "sounds": [ { "name": "minecraft:block.amethyst_block.chime", "type": "event" } ] },
-  "fairy.boop":    { "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.boop",    "sounds": [ { "name": "minecraft:block.note_block.chime", "type": "event" } ] },
-  "fairy.giggle":  { "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.giggle",  "sounds": [ { "name": "minecraft:entity.allay.ambient_without_item", "type": "event" } ] },
-  "fairy.happy":   { "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.happy",   "sounds": [ { "name": "minecraft:entity.allay.item_given", "type": "event" } ] },
-  "fairy.startle": { "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.startle", "sounds": [ { "name": "minecraft:entity.allay.hurt", "type": "event" } ] }
+  "fairy.chime": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.chime",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.boop": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.boop",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.giggle": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.giggle",
+    "sounds": [
+      {
+        "name": "minecraft:entity.allay.ambient_without_item",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.happy": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.happy",
+    "sounds": [
+      {
+        "name": "minecraft:entity.allay.item_given",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.startle": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.startle",
+    "sounds": [
+      {
+        "name": "minecraft:entity.allay.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.alert": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.alert",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.pling",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.discover": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.discover",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bell",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.eat": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.eat",
+    "sounds": [
+      {
+        "name": "minecraft:entity.experience_orb.pickup",
+        "type": "event"
+      }
+    ]
+  }
 }

@@ -5,6 +5,14 @@ import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.data.FairyData;
 import cubicdreams.fairycompanion.data.FairyLights;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.resources.ResourceLocation;
+import cubicdreams.fairycompanion.data.FairyLevels;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -63,7 +71,7 @@ import java.util.UUID;
  * and cannot be hurt. All behaviour runs in {@link #customServerAiStep()} as a small state machine.
  */
 public class FairyEntity extends PathfinderMob {
-    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE }
+    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT }
     public enum Mood { NORMAL, HAPPY, SLEEPY, JITTERY, DANCING }
 
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
@@ -100,6 +108,16 @@ public class FairyEntity extends PathfinderMob {
     private int boopsLeft;
     private int boopTimer;
     private boolean chestOpened;
+
+    // stage 2: abilities
+    @Nullable private GlobalPos guideTarget;
+    private Component guideLabel = Component.empty();
+    @Nullable private BlockPos pointBlock;
+    @Nullable private Vec3 pointSpot;
+    private final java.util.LinkedHashSet<Long> pointedAlready = new java.util.LinkedHashSet<>();
+    private int treasureCooldown = 200;
+    @Nullable private ExperienceOrb orbTarget;
+    private int alertsLeft;
 
     public FairyEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -210,6 +228,15 @@ public class FairyEntity extends PathfinderMob {
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!player.getUUID().equals(ownerId) && !level().isClientSide) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
+        if (stack.is(Items.EXPERIENCE_BOTTLE) && Config.BOTTLE_XP.get() > 0) {
+            if (!level().isClientSide) {
+                stack.consume(1, player);
+                playSound(FairyCompanion.SOUND_EAT.get(), 0.6F, 1.4F + random.nextFloat() * 0.3F);
+                burst(ParticleTypes.HAPPY_VILLAGER, 8);
+                FairyManager.addXp((ServerPlayer) player, Config.BOTTLE_XP.get());
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (stack.getItem() instanceof DyeItem dye) {
             if (!level().isClientSide) {
                 int c = dye.getDyeColor().getTextureDiffuseColor() & 0xFFFFFF;
@@ -305,6 +332,7 @@ public class FairyEntity extends PathfinderMob {
         if (owner == null) return; // FairyManager removes orphaned fairies
         stateTicks++;
         if (happyTicks > 0) happyTicks--;
+        if (treasureCooldown > 0) treasureCooldown--;
         if (jitteryTicks > 0) jitteryTicks--;
         if (startleCooldown > 0) startleCooldown--;
 
@@ -320,15 +348,20 @@ public class FairyEntity extends PathfinderMob {
                 teleportToOwner(owner);
             } else tickStay();
         } else if (dist > Config.TELEPORT_DISTANCE.get() || (state != State.PERCH_SHOULDER && isStuck(owner, dist))) {
-            if (state != State.FOLLOW) setState(State.FOLLOW);
+            if (state != State.FOLLOW && state != State.GUIDE) setState(State.FOLLOW);
             teleportToOwner(owner);
         } else {
+            if (state == State.FOLLOW || state == State.PERCH_SHOULDER || state == State.PERCH_BLOCK) tryAbilities(owner);
             switch (state) {
                 case FOLLOW -> tickFollow(owner, dist);
                 case CURIOUS -> tickCurious(owner, dist);
                 case PERCH_SHOULDER -> tickPerchShoulder(owner);
                 case PERCH_BLOCK -> tickPerchBlock(owner);
                 case CELEBRATE -> tickCelebrate(owner);
+                case GUIDE -> tickGuide(owner);
+                case POINT -> tickPoint(owner);
+                case COLLECT -> tickCollect(owner);
+                case ALERT -> tickAlert(owner);
                 default -> setState(State.FOLLOW);
             }
         }
@@ -574,6 +607,204 @@ public class FairyEntity extends PathfinderMob {
         int real = ChestBlockEntity.getOpenCount(level(), curiousBlock); // keep it open if a player opened it meanwhile
         level().blockEvent(curiousBlock, Blocks.CHEST, 1, real);
         if (real == 0) level().playSound(null, curiousBlock, SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.3F, 1.6F);
+    }
+
+    // ------------------------------------------------------------------ stage 2 abilities
+
+    public int fairyLevel() {
+        ServerPlayer owner = getOwner();
+        return owner == null ? 1 : owner.getData(FairyCompanion.FAIRY_DATA).level();
+    }
+
+    private void tryAbilities(ServerPlayer owner) {
+        if (tickCount % 10 == 0 && Config.COLLECT_ORBS.get()) {
+            ExperienceOrb orb = findStrayOrb(owner);
+            if (orb != null) { orbTarget = orb; setState(State.COLLECT); return; }
+        }
+        if (tickCount % 100 == 0 && treasureCooldown <= 0 && Config.TREASURE_SENSE.get()
+                && FairyLevels.has(fairyLevel(), FairyLevels.Ability.TREASURE_SENSE)) {
+            if (findTreasure(owner)) setState(State.POINT);
+        }
+    }
+
+    // ---- warnings (called by FairyManager)
+
+    /** Flies in front of the owner's face, flashes and chimes; the message goes to the action bar. */
+    public void alert(ServerPlayer owner, Component message) {
+        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
+        if (state == State.STAY || state == State.GUIDE) { playSound(FairyCompanion.SOUND_ALERT.get(), 0.8F, 1.5F); return; }
+        alertsLeft = 3;
+        setState(State.ALERT);
+    }
+
+    private void tickAlert(ServerPlayer owner) {
+        Vec3 front = owner.getEyePosition().add(owner.getLookAngle().scale(1.3)).add(0, 0.1, 0);
+        getMoveControl().setWantedPosition(front.x, front.y, front.z, 3.0);
+        if (stateTicks % 12 == 1 && alertsLeft-- > 0) {
+            playSound(FairyCompanion.SOUND_ALERT.get(), 0.8F, 1.5F + (3 - alertsLeft) * 0.15F);
+            burst(ParticleTypes.ELECTRIC_SPARK, 10);
+        }
+        if (stateTicks > 45) setState(State.FOLLOW);
+    }
+
+    // ---- XP orbs
+
+    @Nullable
+    private ExperienceOrb findStrayOrb(ServerPlayer owner) {
+        List<ExperienceOrb> orbs = level().getEntitiesOfClass(ExperienceOrb.class, owner.getBoundingBox().inflate(8),
+                o -> o.isAlive() && o.distanceToSqr(owner) > 2.5 * 2.5);
+        ExperienceOrb best = null;
+        for (ExperienceOrb o : orbs) if (best == null || o.distanceToSqr(this) < best.distanceToSqr(this)) best = o;
+        return best;
+    }
+
+    private void tickCollect(ServerPlayer owner) {
+        ExperienceOrb orb = orbTarget;
+        if (orb == null || !orb.isAlive() || stateTicks > 100 || orb.distanceToSqr(owner) < 1.5) { orbTarget = null; setState(State.FOLLOW); return; }
+        Vec3 t = orb.position().add(0, 0.2, 0);
+        flyTo(t, 2.2 * moodSpeed());
+        if (position().distanceToSqr(t) < 0.8) {
+            int xp = orb.getValue() * Math.max(1, orb.count);
+            orb.discard();
+            playSound(FairyCompanion.SOUND_EAT.get(), 0.4F, 1.6F + random.nextFloat() * 0.4F);
+            FairyManager.addXp(owner, xp);
+            orbTarget = null;
+            setState(State.FOLLOW);
+        }
+    }
+
+    // ---- treasure sense
+
+    private boolean findTreasure(ServerPlayer owner) {
+        int r = Config.TREASURE_RADIUS.get();
+        List<TagKey<net.minecraft.world.level.block.Block>> tags = new ArrayList<>();
+        for (String t : Config.TREASURE_ORES.get()) {
+            ResourceLocation rl = ResourceLocation.tryParse(t);
+            if (rl != null) tags.add(TagKey.create(Registries.BLOCK, rl));
+        }
+        BlockPos c = owner.blockPosition();
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -r, -r), c.offset(r, r, r))) {
+            if (pointedAlready.contains(p.asLong())) continue;
+            BlockState s = level().getBlockState(p);
+            if (s.isAir()) continue;
+            boolean found = false;
+            for (TagKey<net.minecraft.world.level.block.Block> tag : tags) if (s.is(tag)) { found = true; break; }
+            if (!found && s.hasBlockEntity()) found = isLootContainer(p, s);
+            if (!found) continue;
+            double d = p.distSqr(c);
+            if (d < bestD) { bestD = d; best = p.immutable(); }
+        }
+        if (best == null) { treasureCooldown = 100; return false; }
+        pointBlock = best;
+        pointedAlready.add(best.asLong());
+        if (pointedAlready.size() > 256) pointedAlready.remove(pointedAlready.iterator().next());
+        pointSpot = approachSpot(owner.getEyePosition(), Vec3.atCenterOf(best));
+        treasureCooldown = 200;
+        BlockState s = level().getBlockState(best);
+        Component what = s.hasBlockEntity() && isLootContainer(best, s)
+                ? Component.translatable("message.cubicdreams_fairy_companion.loot", s.getBlock().getName())
+                : s.getBlock().getName();
+        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.senses", getDisplayName(), what), true);
+        return true;
+    }
+
+    /**
+     * A container whose loot has not been rolled yet (vanilla loot chests, barrels, etc.), or any block from the Lootr mod
+     * (ATM10 turns generated loot chests into Lootr chests, which give every player their own loot).
+ */
+    private boolean isLootContainer(BlockPos p, BlockState s) {
+        ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        if ("lootr".equals(id.getNamespace()) && (id.getPath().contains("chest") || id.getPath().contains("barrel") || id.getPath().contains("shulker"))) return true;
+        return level().getBlockEntity(p) instanceof RandomizableContainerBlockEntity rc && rc.getLootTable() != null;
+    }
+
+    /** The free spot closest to the target along the line from the owner's eyes (the target itself may be buried in rock). */
+    private Vec3 approachSpot(Vec3 from, Vec3 target) {
+        Vec3 d = target.subtract(from);
+        double len = d.length();
+        Vec3 dir = d.normalize();
+        Vec3 last = from;
+        for (double t = 0.5; t < len - 0.9; t += 0.4) {
+            Vec3 p = from.add(dir.scale(t));
+            if (!isFreeAt(p)) break;
+            last = p;
+        }
+        return last;
+    }
+
+    public java.util.Optional<BlockPos> getPointBlock() { return java.util.Optional.ofNullable(state == State.POINT ? pointBlock : null); }
+
+    private void tickPoint(ServerPlayer owner) {
+        if (pointBlock == null || pointSpot == null || stateTicks > 100) { setState(State.FOLLOW); return; }
+        Vec3 bob = pointSpot.add(0, Math.sin(stateTicks * 0.3) * 0.15, 0);
+        flyTo(bob, 1.6);
+        if (stateTicks % 15 == 5) {
+            playSound(FairyCompanion.SOUND_DISCOVER.get(), 0.7F, 1.6F + (stateTicks / 15) * 0.1F);
+            if (level() instanceof ServerLevel sl) {
+                Vec3 to = Vec3.atCenterOf(pointBlock);
+                Vec3 step = to.subtract(position()).scale(1 / 6.0);
+                for (int i = 1; i <= 6; i++) {
+                    Vec3 p = position().add(step.scale(i));
+                    sl.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+                }
+            }
+        }
+    }
+
+    // ---- wayfinder
+
+    public void startGuide(GlobalPos target, Component label) {
+        guideTarget = target;
+        guideLabel = label;
+        setState(State.GUIDE);
+    }
+
+    public void stopGuide() {
+        guideTarget = null;
+        if (state == State.GUIDE) setState(State.FOLLOW);
+    }
+
+    @Nullable public GlobalPos getGuideTarget() { return state == State.GUIDE ? guideTarget : null; }
+
+    private void tickGuide(ServerPlayer owner) {
+        if (guideTarget == null) { setState(State.FOLLOW); return; }
+        if (!guideTarget.dimension().equals(level().dimension())) {
+            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.guide_other_dimension", getDisplayName(), guideLabel), true);
+            stopGuide();
+            return;
+        }
+        Vec3 target = Vec3.atBottomCenterOf(guideTarget.pos());
+        Vec3 eye = owner.getEyePosition();
+        Vec3 flat = new Vec3(target.x - eye.x, 0, target.z - eye.z);
+        double distH = flat.length();
+        double dy = target.y - owner.getY();
+        if (distH < 3.5 && Math.abs(dy) < 6) {
+            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.guide_arrived", getDisplayName(), guideLabel), true);
+            guideTarget = null;
+            setState(State.CELEBRATE);
+            playSound(FairyCompanion.SOUND_HAPPY.get(), 0.8F, 1.2F);
+            return;
+        }
+        Vec3 dir = distH > 0.01 ? flat.scale(1 / distH) : Vec3.ZERO;
+        double ahead = Math.min(7, distH);
+        Vec3 p = eye.add(dir.scale(ahead)).add(0, 0.8 + Mth.clamp(dy * 0.2, -2, 2), 0);
+        for (int i = 0; i < 8 && !isFreeAt(p); i++) p = p.add(0, 0.5, 0);
+        // if the owner lags behind, wait for them
+        double lag = distanceTo(owner);
+        flyTo(p, lag > 9 ? 0.6 : 1.6);
+        if (tickCount % 3 == 0 && level() instanceof ServerLevel sl) {
+            int c = getColor();
+            sl.sendParticles(new DustParticleOptions(new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 1.0F),
+                    getX(), getY() + 0.15, getZ(), 1, 0.05, 0.05, 0.05, 0.0);
+            if (tickCount % 15 == 0) sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.15, getZ(), 1, 0.02, 0.02, 0.02, 0.0);
+        }
+        if (stateTicks % 40 == 0) {
+            int blocks = (int) Math.round(Math.sqrt(distH * distH + dy * dy));
+            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.guide_distance", getDisplayName(), blocks, guideLabel), true);
+        }
+        if (stateTicks % 100 == 50) playSound(FairyCompanion.SOUND_CHIME.get(), 0.5F, 1.8F);
     }
 
     // ------------------------------------------------------------------ music

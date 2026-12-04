@@ -241,4 +241,182 @@ public final class FairyGameTests {
             done(h, p);
         });
     }
+
+    // ------------------------------------------------------------------ stage 2
+
+    private static void setFairyXp(ServerPlayer p, int xp) {
+        var d = p.getData(FairyCompanion.FAIRY_DATA);
+        p.setData(FairyCompanion.FAIRY_DATA, d.addXp(xp - d.xp()));
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void feedCommandTurnsLevelsIntoFairyXp(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        p.setExperienceLevels(30);
+        summon(p);
+        command(p, "fairy feed 10");
+        long expected = cubicdreams.fairycompanion.data.FairyLevels.playerPointsBetween(20, 30);
+        var d = p.getData(FairyCompanion.FAIRY_DATA);
+        h.assertTrue(p.experienceLevel == 20, "player should have 20 levels left, has " + p.experienceLevel);
+        h.assertTrue(d.xp() == expected, "fairy xp should be " + expected + ", is " + d.xp());
+        h.assertTrue(d.level() == cubicdreams.fairycompanion.data.FairyLevels.levelFor((int) expected) && d.level() >= 3, "fairy level " + d.level());
+        command(p, "fairy feed 50");
+        h.assertTrue(p.experienceLevel == 20, "feeding more levels than you have must fail");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void fairyBottleLetsOutAndCallsBack(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(FairyCompanion.FAIRY_BOTTLE.get()));
+        FairyCompanion.FAIRY_BOTTLE.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(FairyManager.get(p) != null, "bottle should let the fairy out");
+        p.getCooldowns().removeCooldown(FairyCompanion.FAIRY_BOTTLE.get());
+        FairyCompanion.FAIRY_BOTTLE.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(FairyManager.get(p) == null, "bottle should call the fairy back");
+        h.assertTrue(p.getMainHandItem().is(FairyCompanion.FAIRY_BOTTLE.get()), "bottle must not be used up");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 120)
+    public static void catchesStrayXpOrbs(GameTestHelper h) {
+        ServerPlayer p = player(h, 3, 1, 3);
+        summon(p);
+        Vec3 o = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 2, 3)));
+        net.minecraft.world.entity.ExperienceOrb orb = new net.minecraft.world.entity.ExperienceOrb(h.getLevel(), o.x, o.y, o.z, 7);
+        orb.setNoGravity(true);
+        orb.setDeltaMovement(Vec3.ZERO);
+        h.getLevel().addFreshEntity(orb);
+        h.succeedWhen(() -> {
+            h.assertTrue(!orb.isAlive(), "orb not caught yet");
+            h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).xp() >= 7, "fairy xp should include the orb, is " + p.getData(FairyCompanion.FAIRY_DATA).xp());
+            FairyManager.remove(p);
+            h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void treasureSensePointsAtBuriedDiamonds(GameTestHelper h) {
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(6, 1, 12), new BlockPos(10, 4, 14))) h.setBlock(q, Blocks.STONE);
+        BlockPos ore = new BlockPos(8, 2, 13);
+        h.setBlock(ore, Blocks.DIAMOND_ORE);
+        ServerPlayer p = player(h, 8, 1, 7);
+        setFairyXp(p, 350); // level 3
+        summon(p);
+        h.succeedWhen(() -> {
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f != null && f.getPointBlock().isPresent(), "not pointing yet");
+            h.assertTrue(f.getPointBlock().get().equals(h.absolutePos(ore)), "pointing at the wrong block " + f.getPointBlock().get());
+            FairyManager.remove(p);
+            h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void treasureSenseFindsUnopenedLootChest(GameTestHelper h) {
+        BlockPos chestRel = new BlockPos(12, 1, 12);
+        h.setBlock(chestRel, Blocks.CHEST);
+        ((ChestBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(chestRel)))
+                .setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON, 42L);
+        ServerPlayer p = player(h, 8, 1, 8);
+        setFairyXp(p, 350);
+        summon(p);
+        h.succeedWhen(() -> {
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f != null && f.getPointBlock().isPresent() && f.getPointBlock().get().equals(h.absolutePos(chestRel)), "not pointing at the loot chest");
+            h.assertTrue(((ChestBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(chestRel))).getLootTable() != null, "pointing must not open the loot");
+            FairyManager.remove(p);
+            h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 420)
+    public static void treasureSenseIsLockedAtLevelOne(GameTestHelper h) {
+        h.setBlock(new BlockPos(8, 1, 12), Blocks.DIAMOND_ORE);
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        h.onEachTick(() -> {
+            FairyEntity f = FairyManager.get(p);
+            if (f != null) h.assertTrue(f.getPointBlock().isEmpty(), "a level 1 fairy must not use treasure sense");
+        });
+        h.runAfterDelay(400, () -> done(h, p));
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 200, batch = "far")
+    public static void wayfinderGuidesToMarkAndStops(GameTestHelper h) {
+        ServerPlayer p = player(h, 2, 1, 2);
+        setFairyXp(p, 100); // level 2
+        summon(p);
+        command(p, "fairy mark Home");
+        h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).marks().containsKey("home"), "mark should be stored (lower case)");
+        command(p, "fairy mark stop");
+        h.assertTrue(!p.getData(FairyCompanion.FAIRY_DATA).marks().containsKey("stop"), "reserved names must be refused");
+        // stay inside the test area: only real players keep chunks ticking
+        Vec3 away = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(14, 1, 14)));
+        move(h, p, away);
+        h.runAfterDelay(30, () -> {
+            command(p, "fairy guide home");
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f.getState() == FairyEntity.State.GUIDE, "fairy should be guiding, is " + f.getState());
+            h.runAfterDelay(40, () -> {
+                h.assertTrue(f.getState() == FairyEntity.State.GUIDE, "still guiding while far away, is " + f.getState());
+                Vec3 fairyDir = f.position().subtract(p.position());
+                h.assertTrue(fairyDir.z < -2 && fairyDir.x < -2, "fairy should lead towards home, offset " + fairyDir);
+                move(h, p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2, 1, 3))));
+                h.runAfterDelay(20, () -> {
+                    h.assertTrue(f.getGuideTarget() == null, "guiding should end on arrival");
+                    command(p, "fairy unmark home");
+                    h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).marks().isEmpty(), "unmark should remove it");
+                    done(h, p);
+                });
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void wayfinderIsLockedAtLevelOne(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        command(p, "fairy mark here");
+        command(p, "fairy guide here");
+        h.assertTrue(FairyManager.get(p).getState() != FairyEntity.State.GUIDE, "a level 1 fairy must not guide");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void warnsAboutAlmostBrokenTool(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
+        pick.setDamageValue(pick.getMaxDamage() - 3);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pick);
+        h.runAfterDelay(5, () -> {
+            FairyManager.checkWarnings(p);
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f.getState() == FairyEntity.State.ALERT, "fairy should alert, is " + f.getState());
+            h.runAfterDelay(50, () -> {
+                FairyManager.checkWarnings(p);
+                h.assertTrue(f.getState() != FairyEntity.State.ALERT, "must warn only once per item");
+                done(h, p);
+            });
+        });
+    }
+
+    /** Only meaningful when the Lootr mod is in run/mods (as in ATM10); passes trivially otherwise. */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void treasureSenseFindsLootrChest(GameTestHelper h) {
+        var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("lootr", "lootr_chest");
+        if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(id)) { h.succeed(); return; }
+        BlockPos chestRel = new BlockPos(12, 1, 12);
+        h.setBlock(chestRel, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id));
+        ServerPlayer p = player(h, 8, 1, 8);
+        setFairyXp(p, 350);
+        summon(p);
+        h.succeedWhen(() -> {
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f != null && f.getPointBlock().isPresent() && f.getPointBlock().get().equals(h.absolutePos(chestRel)), "not pointing at the Lootr chest");
+            FairyManager.remove(p);
+            h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        });
+    }
 }

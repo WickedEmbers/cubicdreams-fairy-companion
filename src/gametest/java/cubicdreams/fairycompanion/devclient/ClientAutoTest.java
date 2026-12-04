@@ -35,39 +35,49 @@ public final class ClientAutoTest {
         if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
         t++;
         if (t >= 120 && t < 260 && t % 2 == 0) cmd(mc, "tp @s ~0.25 ~ ~-0.1"); // walk along so it has to follow
+        if (t >= 1300 && t < 1420 && t % 2 == 0) cmd(mc, "tp @s ~ ~ ~-0.2"); // walk home behind the guide
         switch (t) {
             case 20 -> {
                 mc.options.hideGui = false;
                 cmd(mc, "gamerule doDaylightCycle false");
                 cmd(mc, "gamerule doMobSpawning false");
+                cmd(mc, "gamerule sendCommandFeedback false");
                 cmd(mc, "weather clear");
                 cmd(mc, "time set midnight");
                 cmd(mc, "tp @s 0 -60 0 -70 20");
-                cmd(mc, "fill -12 -61 -12 12 -61 12 minecraft:grass_block");
-                cmd(mc, "fill -12 -60 -12 12 -50 12 minecraft:air");
                 cmd(mc, "setblock 2 -60 -3 minecraft:chest");
                 cmd(mc, "setblock -2 -60 -2 minecraft:poppy");
-                cmd(mc, "setblock -3 -60 1 minecraft:dandelion");
                 cmd(mc, "setblock 3 -60 2 minecraft:oak_fence");
                 cmd(mc, "setblock 4 -60 -1 minecraft:lantern");
+                cmd(mc, "give @s cubicdreams_fairy_companion:fairy_bottle");
                 cmd(mc, "fairy summon");
             }
             case 30 -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            case 90 -> shot(mc, "fc_01_night_follow_still");
-            case 200 -> shot(mc, "fc_03_night_walking");
-            case 260 -> shot(mc, "fc_04_night_walking_more");
+            case 200 -> shot(mc, "fc2_01_night_walking");
             case 280 -> { cmd(mc, "fairy color #FF66CC"); cmd(mc, "fairy name Pip"); }
-            case 330 -> shot(mc, "fc_05_pink_named");
             case 340 -> { cmd(mc, "tp @s ~ ~ ~ 90 10"); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }
-            case 520 -> shot(mc, "fc_06_idle_front");
-            case 700 -> shot(mc, "fc_07_idle_front_later");
-            case 710 -> cmd(mc, "time set noon");
-            case 760 -> shot(mc, "fc_08_day");
-            case 770 -> { cmd(mc, "time set midnight"); mc.options.setCameraType(CameraType.FIRST_PERSON); cmd(mc, "tp @s ~ ~ ~ 0 30"); }
-            case 830 -> shot(mc, "fc_09_first_person_light_on");
-            case 840 -> cmd(mc, "fairy light off");
-            case 900 -> shot(mc, "fc_10_first_person_light_off");
-            case 920 -> mc.stop();
+            case 520 -> shot(mc, "fc2_02_idle_front");
+            // stage 2: level it up, then treasure sense
+            case 540 -> { mc.options.setCameraType(CameraType.FIRST_PERSON); cmd(mc, "xp add @s 60 levels"); cmd(mc, "fairy feed 40"); }
+            case 560 -> {
+                cmd(mc, "tp @s 30 -60 0 90 25");
+                cmd(mc, "fill 24 -61 -3 26 -58 3 minecraft:stone");
+                cmd(mc, "setblock 25 -60 0 minecraft:diamond_ore");
+            }
+            case 700 -> shot(mc, "fc2_03_treasure_sense");
+            case 760 -> shot(mc, "fc2_04_treasure_sense_later");
+            // warning: an almost broken pickaxe
+            case 800 -> cmd(mc, "item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe[minecraft:damage=1558]");
+            case 830 -> shot(mc, "fc2_05_warning");
+            // wayfinder
+            case 900 -> { cmd(mc, "item replace entity @s weapon.mainhand with cubicdreams_fairy_companion:fairy_bottle"); cmd(mc, "tp @s 30 -60 -40 180 15"); cmd(mc, "fairy mark home"); }
+            case 920 -> cmd(mc, "tp @s 30 -60 0 180 15");
+            case 1000 -> { mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); cmd(mc, "fairy guide home"); }
+            case 1100 -> shot(mc, "fc2_06_guiding");
+            case 1360 -> shot(mc, "fc2_07_guiding_walk");
+            case 1500 -> { mc.options.setCameraType(CameraType.FIRST_PERSON); }
+            case 1520 -> shot(mc, "fc2_08_bottle_in_hand");
+            case 1540 -> mc.stop();
             default -> {}
         }
     }

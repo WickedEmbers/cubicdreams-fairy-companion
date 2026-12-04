@@ -5,6 +5,11 @@ import cubicdreams.fairycompanion.data.FairyData;
 import cubicdreams.fairycompanion.data.FairyLights;
 import cubicdreams.fairycompanion.entity.FairyEntity;
 import cubicdreams.fairycompanion.entity.FairyManager;
+import cubicdreams.fairycompanion.item.FairyBottleItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
@@ -31,6 +36,7 @@ public final class FairyCompanion {
 
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
 
     public static final DeferredHolder<EntityType<?>, EntityType<FairyEntity>> FAIRY = ENTITIES.register("fairy",
@@ -40,6 +46,9 @@ public final class FairyCompanion {
                     .noSummon().fireImmune()
                     .build(MODID + ":fairy"));
 
+    public static final DeferredItem<FairyBottleItem> FAIRY_BOTTLE = ITEMS.registerItem("fairy_bottle",
+            FairyBottleItem::new, new Item.Properties().stacksTo(1));
+
     public static final Supplier<AttachmentType<FairyData>> FAIRY_DATA = ATTACHMENTS.register("fairy_data",
             () -> AttachmentType.builder(() -> FairyData.DEFAULT).serialize(FairyData.CODEC).copyOnDeath().build());
 
@@ -48,6 +57,9 @@ public final class FairyCompanion {
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_GIGGLE = sound("fairy.giggle");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_HAPPY = sound("fairy.happy");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_STARTLE = sound("fairy.startle");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_ALERT = sound("fairy.alert");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_DISCOVER = sound("fairy.discover");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_EAT = sound("fairy.eat");
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(id(name)));
@@ -60,10 +72,14 @@ public final class FairyCompanion {
     public FairyCompanion(IEventBus modBus, ModContainer container) {
         ENTITIES.register(modBus);
         SOUNDS.register(modBus);
+        ITEMS.register(modBus);
+        modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
+            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) e.accept(FAIRY_BOTTLE.get());
+        });
         ATTACHMENTS.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
         modBus.addListener((EntityAttributeCreationEvent e) -> e.put(FAIRY.get(), FairyEntity.createAttributes().build()));
-        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> FairyCommand.register(e.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> FairyCommand.register(e.getDispatcher(), e.getBuildContext()));
         FairyManager.registerEvents(NeoForge.EVENT_BUS);
         FairyLights.registerEvents(NeoForge.EVENT_BUS);
     }

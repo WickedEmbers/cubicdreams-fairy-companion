@@ -4,20 +4,21 @@
 
 A NeoForge mod for Minecraft 1.21.1: a small glowing fairy that follows you, lights up the area like a torch, perches on your shoulder, wanders off to look at things, and reacts to what you do. You can name it and colour it.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.1.0 (stage 1 of the plan) · **Built:** 2026-12-04
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.1.0.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.2.0 (stages 1 and 2 of the plan) · **Built:** 2026-12-04
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.2.0.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
 
-A companion that feels like a small living creature rather than an orb glued to your head. It's built in stages; this version is **stage 1, the light companion**. Later stages (XP, alerts, wayfinder, spells, resurrection, wild fairies) are listed in the design notes.
+A companion that feels like a small living creature rather than an orb glued to your head. It's built in stages; this version covers **stage 1 (the light companion)** and **stage 2 (XP, levels, Fairy Bottle, warnings, wayfinder, treasure sense)**. Later stages (highlighting, monster alerts, spells, resurrection, wild fairies) are listed in the design notes.
 
 It's inspired by the fairies of a well-known adventure series, but it contains no names, sounds, textures or models from it. The glow texture was generated for this mod, and all sounds are **vanilla sound events played by name** (no sound files are copied).
 
 ## How it works
 
 **The fairy**
-- `/fairy summon` gives you a fairy. It's tied to you (one per player), comes back when you log in, after you die, and when you change dimension.
+- Craft a **Fairy Bottle** (shapeless: glass bottle + glow berries + amethyst shard + glowstone dust) and right-click it to let your fairy out; right-click again to call it back in to rest. The bottle is never used up. `/fairy summon` and `/fairy dismiss` do the same.
+- You get one fairy. It's tied to you (one per player), comes back when you log in, after you die, and when you change dimension.
 - It flies around you within about 4 blocks, in random swirls. The further away it is, the faster it flies. It bumps into blocks and steers around them like a bee or allay. If it falls more than 12 blocks behind, or gets stuck, it teleports to you, like a tamed wolf.
 - It can't be hurt, can't be pushed, ignores arrows, can't be leashed and can't ride boats or minecarts. `/kill` still works; it comes back a moment later.
 - **It is never saved to the world.** Its settings (summoned, name, colour, light on/off) are stored on your player, and the fairy is recreated from them. This means it can never be lost in an unloaded chunk or duplicated.
@@ -35,10 +36,22 @@ It's inspired by the fairies of a well-known adventure series, but it contains n
 - **Reactions:** hearts when you eat or pet it, a spiral dance around you when you gain a level or a chat-announced advancement, a startled hop when you're hurt.
 - **Sounds:** soft chimes and an occasional giggle now and then (amethyst chime, note-block chime and allay sounds at higher pitches). They play on the "Friendly creatures" volume slider.
 
+**Levels and abilities (stage 2)**
+- The fairy has its **own XP**, which never goes down. It gets XP when you **feed it** (`/fairy feed <levels>` turns your levels into fairy XP; right-clicking it with a **Bottle o' Enchanting** gives 10), and when it **catches stray XP orbs** (orbs more than 2.5 blocks from you; ones already flying to you are left alone).
+- Levels 1 to 10. By default level 2 needs 100 XP, then 350, 800, 1,500, 2,500, 4,000, 6,000, 9,000 and 13,000. For scale, your levels 0 to 30 are worth 1,395 XP. `/fairy info` shows its level and abilities.
+- A level-up gives a chat message, a little dance and the names of any newly learned abilities.
+
+| Ability | Level | What it does |
+|---|---|---|
+| Warnings | 1 | When a held tool or worn armour has 5% durability left (at least 5 uses), or your hunger drops to 3 drumsticks, it flies in front of your face, flashes, chimes 3 times and says why above the hotbar. Once per item, until you swap or repair it. |
+| Wayfinder | 2 | `/fairy guide <place>`: it flies about 7 blocks ahead toward the place, leaving a trail of sparkles in its colour, waits if you fall behind, and shows the distance every 2 seconds. When you arrive it celebrates. Places: your own marks (`/fairy mark home`), `bed`, `spawn`, `death` (your last death point), or coordinates. Same dimension only. It leads in a straight line and around nearby obstacles; it doesn't plan routes through caves or around mountains. |
+| Treasure sense | 3 | Every 5 seconds it checks 8 blocks around you for **unopened loot chests and barrels** (including **Lootr** chests, which is what ATM10 uses) and **rare ores** (diamond, emerald, ancient debris, allthemodium, vibranium, unobtainium, configurable). It flies as close as it can get, jingles and sends sparkles toward the block for 5 seconds, and names it above the hotbar. It points each block out only once per session. |
+
 **Interacting**
 - **Right-click** with an empty hand: pet it.
 - **Sneak + right-click** with an empty hand: toggle **lantern mode** (it stays and hovers there as a light). If you walk more than 48 blocks away it returns to you.
 - **Right-click with a dye:** recolour it (uses up the dye).
+- **Right-click with a Bottle o' Enchanting:** feed it 10 XP (uses up the bottle).
 - **Name tag:** names it, like any mob. The name is kept on your player.
 - Only the owner can pet, dye or toggle it.
 
@@ -54,6 +67,10 @@ All players can use these for their own fairy (no op needed).
 | `/fairy name <name>` | Names it (up to 32 characters). `/fairy name` on its own removes the name |
 | `/fairy color <dye or #RRGGBB>` | Recolours it, e.g. `/fairy color light_blue` or `/fairy color #FF66CC` |
 | `/fairy light on` / `off` | Your fairy's light on or off |
+| `/fairy info` | Level, XP and abilities |
+| `/fairy feed <levels>` | Turns some of your levels into fairy XP |
+| `/fairy mark <name>` / `/fairy unmark <name>` / `/fairy marks` | Save, remove or list places for the wayfinder (up to 32; one word; stored in lower case) |
+| `/fairy guide <name>` / `bed` / `spawn` / `death` / `<x y z>` / `stop` | Wayfinder (level 2) |
 
 ## Config
 
@@ -73,6 +90,14 @@ All players can use these for their own fairy (no op needed).
 | `personality.reactions` | true | |
 | `personality.music` | true | |
 | `personality.ambientSounds` | true | |
+| `general.allowSummonCommand` | true | false = only the Fairy Bottle can let a fairy out |
+| `levels.xpForLevel` | 100, 350, 800, 1500, 2500, 4000, 6000, 9000, 13000 | XP for levels 2 to 10 |
+| `levels.warnings` / `levels.wayfinder` / `levels.treasureSense` | 1 / 2 / 3 | Level that unlocks each ability |
+| `abilities.collectOrbs` | true | |
+| `abilities.bottleXp` | 10 | XP per Bottle o' Enchanting, 0 = off |
+| `abilities.warnings` / `abilities.wayfinder` / `abilities.treasureSense` | true | |
+| `abilities.treasureRadius` | 8 | 3–16 blocks |
+| `abilities.treasureOreTags` | c:ores/diamond, emerald, netherite_scrap, allthemodium, vibranium, unobtainium | Block tags; missing tags are ignored |
 
 ## Dependencies and environment
 
@@ -92,7 +117,7 @@ All players can use these for their own fairy (no op needed).
 ## Install
 
 1. Keep your main instance untouched. In your launcher, right-click the instance → **Copy**, and name it something like `Fairy Test`.
-2. Put `cubicdreams_fairy_companion-1.21.1-0.1.0.jar` into the copy's `minecraft/mods/` folder.
+2. Put `cubicdreams_fairy_companion-1.21.1-0.2.0.jar` (and remove any older `cubicdreams_fairy_companion` jar) into the copy's `minecraft/mods/` folder.
 3. Start the copy, open a **test world** (or a copy of your world), and run `/fairy summon`.
 4. When you're happy with it, put the same jar into your main instance's `mods/` folder.
 
@@ -111,20 +136,24 @@ If the game **crashed** while a fairy was out and you remove the mod before star
     # needs Java 21
     unzip Fairy-Companion-Source_0.1.0.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
     ./gradlew build                 # jar appears in build/libs/
-    ./gradlew runGameTestServer     # runs the 7 automated tests (prints "All 7 required tests passed")
+    ./gradlew runGameTestServer     # runs the 17 automated tests (prints "All 17 required tests passed")
     ./gradlew runClient             # dev client; runs a scripted visit and takes screenshots (see below)
 
 `runClient` is set up for automated testing: it opens a world called `fairytest` from `run/saves/` (copy any world there, e.g. the `run/world` the test server creates), runs a scripted visit, saves screenshots to `run/screenshots/` and quits. Remove `sourceSet = sourceSets.gametest` and the two lines after it in `build.gradle` for a normal dev client.
 
+To also test Lootr support, put `lootr-neoforge-1.21.1-1.11.38.127.jar` (from ATM10) into `run/mods/`; without it that one test passes trivially.
+
 Test code (`src/gametest/`) is a separate source set and is **never** included in the mod jar.
 
-## How it was tested (0.1.0)
+## How it was tested (0.2.0)
 
 | Test | Result |
 |---|---|
-| 7 automated game tests (light placed and recorded; dismiss and logout remove fairy and light; teleport when far, leaving no light behind; all commands incl. bad input; light never triggers an observer; crash cleanup removes leftovers and never replaces solid blocks; a 2-minute soak next to a chest of diamonds, flowers, a lantern, a fence and chickens: never more than one light, chest untouched, it got curious and perched) | Pass, 6 runs in a row on plain NeoForge 21.1.266 |
+| 7 automated game tests (light placed and recorded; dismiss and logout remove fairy and light; teleport when far, leaving no light behind; all commands incl. bad input; light never triggers an observer; crash cleanup removes leftovers and never replaces solid blocks; a 2-minute soak next to a chest of diamonds, flowers, a lantern, a fence and chickens: never more than one light, chest untouched, it got curious and perched) | Pass |
+| 10 more for stage 2 (feed command and refusing to over-feed; Fairy Bottle out, in and not used up; catches a stray XP orb; points at a diamond buried in stone; points at an unopened loot chest without opening it; points at a Lootr chest; treasure sense and wayfinder locked at level 1; wayfinder: mark, reserved names refused, leads ahead toward home, stops on arrival, unmark; warns once about an almost broken pickaxe) | **17 of 17 pass**, 3 runs in a row, with Lootr 1.11.38 loaded |
+| Headless client (software rendering, no shaders), stage 2 visit | Bottle icon in hand and hotbar; level-up messages; fairy hovering against stone over a buried diamond; warning text and flash for an almost broken pickaxe; guiding ahead with "Pip: 40 blocks to home". Screenshots in `previews/` |
 | Headless client (software rendering, no shaders), scripted night and day visit | Orb visible and coloured, perches on shoulder, light circle on the ground, light off removes it, name and colour commands work. Screenshots in `previews/` |
-| ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | Starts cleanly twice (first start 14.7 s, final jar 3.5 s), no errors from this mod, config file created, stops cleanly |
+| ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | 0.1.0 and the final 0.2.0 jar both start cleanly, with no errors from this mod; the config file is created and the server stops cleanly. The recipe loads |
 | The 7 game tests inside the full ATM10 mod set | **Not possible here:** the test player has no network connection, and several ATM10 mods (JourneyMap, AppleSkin, Accessories) crash on that. A test-harness limit, not a problem with this mod |
 | A larger set of extra mods, shaders, real gameplay feel | **Not tested yet:** needs testing in game |
 
@@ -132,11 +161,26 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 
 - The light moves in whole-block steps (that's how block light works).
 - Light is real block light, so it stops mob spawning around you, like carrying torches would. Turn it off with `/fairy light off` if you want mobs, e.g. at a mob farm.
-- The fairy only follows and lights up; leveling and abilities come in later stages.
+- The wayfinder can't guide across dimensions, and has no Waystones or JourneyMap hook yet.
+- Treasure sense remembers what it has shown you only until you log out, so it may point out the same Lootr chest again in a later session (Lootr chests are per player, and the fairy can't tell whether you've opened yours).
+- Warnings and treasure sense run on the server every 1 to 5 seconds over a small area, so they're cheap, but they're still work: turn them off in the config if a server is struggling.
 - The optional Enhanced Celestials blood-moon reaction from the plan isn't in this version yet (it needs that mod's API checked first).
 - Inside claimed chunks of *other* players (FTB Chunks), the fairy's light still appears. Multiplayer claim checks are planned for a later stage.
 
 ## Changelog
+
+### 0.2.0 (2026-12-04): stage 2, XP and the first abilities
+- **New:**
+  - The fairy now has its own XP and levels, from feeding (command or Bottle o' Enchanting) and stray XP orbs. Feeding levels it up for good, and abilities cost nothing yet.
+  - The Fairy Bottle item, with a recipe and its own icon.
+  - Abilities: warnings (level 1), wayfinder with marks, bed, spawn, last death and coordinates (level 2), and treasure sense for loot chests, Lootr chests and rare ores (level 3).
+  - The `/fairy info`, `feed`, `mark`, `unmark`, `marks` and `guide` commands, three new sounds (still vanilla events), and new config options.
+- **Changed from the plan:**
+  - Abilities unlock at levels 1, 2 and 3, so you get something early. They're configurable.
+  - Treasure sense also counts Lootr chests, because ATM10 turns world loot chests into Lootr chests and the feature would otherwise find almost nothing there.
+- **Bugs found by testing and fixed:**
+  - The wayfinder test failed at first. The cause was the test, not the mod: the test player was moved outside the loaded test area, and without a real player there the chunks don't tick. The test now stays inside the area.
+  - The guide trail of white sparkles was too busy in the screenshots, so it now uses the fairy's own colour with an occasional white sparkle.
 
 ### 0.1.0 (2026-12-04): stage 1, the light companion
 - First version: following, teleporting, curiosity, perching, moods, reactions, music, lantern mode, torch-level light with crash-safe cleanup, name and colour, commands, server config, English language file.
@@ -155,7 +199,7 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 
 For anyone who continues this mod:
 - **Target:** NeoForge 21.1.266, Minecraft 1.21.1, Java 21, ModDevGradle 2.0.149, Gradle 9.2.1, Parchment 2024.11.17. Built from the official `NeoForgeMDKs/MDK-1.21.1-ModDevGradle` template.
-- **Code map:** `FairyCompanion` (registration: entity, attachment `fairy_data`, five sound events, server config, command, events) · `entity/FairyEntity` (a `PathfinderMob` with `FlyingMoveControl` and `FlyingPathNavigation`; all behaviour is a state machine in `customServerAiStep`; states FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE; moods are synced as a byte) · `entity/FairyManager` (one fairy per player; `ensure()` every 10 ticks; removal on logout and server stop; reaction events) · `data/FairyData` (record stored on the player, codec, `copyOnDeath`) · `data/FairyLights` (SavedData of placed light positions; `place`, `remove` and `cleanup`; flags `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) · `client/FairyRenderer` (camera-facing quads, `RenderType.eyes`, full-bright).
+- **Code map:** `FairyCompanion` (registration: entity, item `fairy_bottle`, attachment `fairy_data`, eight sound events, server config, command, events) · `entity/FairyEntity` (a `PathfinderMob` with `FlyingMoveControl` and `FlyingPathNavigation`; all behaviour is a state machine in `customServerAiStep`; states FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT; moods are synced as a byte) · `entity/FairyManager` (one fairy per player; `ensure()` every 10 ticks; removal on logout and server stop; reaction events) · `data/FairyData` (record stored on the player: summoned, name, colour, light, xp, marks; codec; `copyOnDeath`) · `data/FairyLevels` (level curve and ability unlock levels) · `item/FairyBottleItem` · `META-INF/accesstransformer.cfg` (makes `ExperienceOrb.count` public, so merged orbs give their full XP) · `data/FairyLights` (SavedData of placed light positions; `place`, `remove` and `cleanup`; flags `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) · `client/FairyRenderer` (camera-facing quads, `RenderType.eyes`, full-bright).
 - **Tests:** `src/gametest/` with the `arena.nbt` structure (17×10×17, stone floor). Use NeoForge `FakePlayer` + `level.addNewPlayer`, not `makeMockServerPlayerInLevel`. Never add tick tasks (`onEachTick`) from inside a running task: the harness's hash map then re-runs tasks.
 - **Design rules for this project:** no Nintendo names or assets; every other mod is an optional hook; the mod must work on plain NeoForge and dedicated servers; no telemetry; each ability gets a config switch. The stages and the XP design are in the design notes.
 

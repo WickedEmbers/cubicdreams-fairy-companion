@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:glass_bottle" },
+    { "item": "minecraft:glow_berries" },
+    { "item": "minecraft:amethyst_shard" },
+    { "item": "minecraft:glowstone_dust" }
+  ],
+  "result": { "id": "cubicdreams_fairy_companion:fairy_bottle", "count": 1 }
+}

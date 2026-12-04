@@ -2,6 +2,11 @@ package cubicdreams.fairycompanion.entity;
 
 import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.data.FairyData;
+import cubicdreams.fairycompanion.data.FairyLevels;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -62,6 +67,47 @@ public final class FairyManager {
         if (f != null) f.vanish();
     }
 
+    /** Gives the player's fairy XP (stored on the player) and announces level-ups and newly learned abilities. */
+    public static void addXp(ServerPlayer player, int amount) {
+        if (amount <= 0) return;
+        FairyData before = player.getData(FairyCompanion.FAIRY_DATA);
+        FairyData after = before.addXp(amount);
+        player.setData(FairyCompanion.FAIRY_DATA, after);
+        int oldLevel = before.level(), newLevel = after.level();
+        if (newLevel <= oldLevel) return;
+        FairyEntity f = get(player);
+        Component name = f != null ? f.getDisplayName() : Component.translatable("entity.cubicdreams_fairy_companion.fairy");
+        player.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.level_up", name, newLevel));
+        for (FairyLevels.Ability a : FairyLevels.Ability.values())
+            if (a.level() > oldLevel && a.level() <= newLevel)
+                player.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.learned", name, a.displayName()));
+        if (f != null) f.react(FairyEntity.Reaction.LEVEL_UP);
+    }
+
+    // ---- warnings: tool or armour about to break, very hungry
+
+    private static final Map<UUID, java.util.Set<String>> WARNED = new HashMap<>();
+
+    public static void checkWarnings(ServerPlayer p) {
+        FairyEntity f = get(p);
+        if (f == null || !cubicdreams.fairycompanion.Config.WARNINGS.get()
+                || !FairyLevels.has(p.getData(FairyCompanion.FAIRY_DATA).level(), FairyLevels.Ability.WARNINGS)) return;
+        java.util.Set<String> warned = WARNED.computeIfAbsent(p.getUUID(), k -> new java.util.HashSet<>());
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot.getType() == EquipmentSlot.Type.ANIMAL_ARMOR) continue;
+            ItemStack s = p.getItemBySlot(slot);
+            String key = slot.getName();
+            if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= Math.max(5, s.getMaxDamage() / 20)) {
+                String id = key + "|" + BuiltInRegistries.ITEM.getKey(s.getItem());
+                if (warned.add(id)) { warned.removeIf(w -> w.startsWith(key + "|") && !w.equals(id)); f.alert(p, Component.translatable("message.cubicdreams_fairy_companion.warn_durability", s.getHoverName())); return; }
+            } else warned.removeIf(w -> w.startsWith(key + "|"));
+        }
+        int food = p.getFoodData().getFoodLevel();
+        if (food <= 6 && !p.isCreative()) {
+            if (warned.add("food")) f.alert(p, Component.translatable("message.cubicdreams_fairy_companion.warn_hunger"));
+        } else if (food > 10) warned.remove("food");
+    }
+
     private static void react(Object entity, FairyEntity.Reaction r) {
         if (entity instanceof ServerPlayer sp) {
             FairyEntity f = get(sp);
@@ -71,16 +117,19 @@ public final class FairyManager {
 
     public static void registerEvents(IEventBus bus) {
         bus.addListener((PlayerTickEvent.Post e) -> {
-            if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 0) ensure(sp);
+            if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 0) {
+                ensure(sp);
+                if (sp.tickCount % 20 == 0) checkWarnings(sp);
+            }
         });
-        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) remove(sp); });
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); } });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((ServerStoppingEvent e) -> {
             FAIRIES.values().forEach(FairyEntity::vanish);
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> FAIRIES.clear());
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);
