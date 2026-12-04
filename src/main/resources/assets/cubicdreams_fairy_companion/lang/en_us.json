@@ -78,5 +78,19 @@
   "ability.cubicdreams_fairy_companion.monster_outlines": "Outlining every monster after you",
   "message.cubicdreams_fairy_companion.warn_monster_behind": "%s behind you!",
   "message.cubicdreams_fairy_companion.warn_monster_hidden": "%s sneaking up, out of sight!",
-  "message.cubicdreams_fairy_companion.warn_creeper": "%s! Run!"
+  "message.cubicdreams_fairy_companion.warn_creeper": "%s! Run!",
+  "subtitles.cubicdreams_fairy_companion.fairy.heal": "Fairy heals",
+  "subtitles.cubicdreams_fairy_companion.fairy.zap": "Fairy zaps",
+  "subtitles.cubicdreams_fairy_companion.fairy.shield": "Fairy shields",
+  "ability.cubicdreams_fairy_companion.heal": "Healing (costs XP)",
+  "ability.cubicdreams_fairy_companion.pet_care": "Pet care (costs XP)",
+  "ability.cubicdreams_fairy_companion.harvest": "Harvesting ripe crops",
+  "ability.cubicdreams_fairy_companion.shield": "Shielding you in a fight (costs XP)",
+  "ability.cubicdreams_fairy_companion.zap": "Zapping monsters that attack you (costs XP)",
+  "message.cubicdreams_fairy_companion.healed": "%s healed you (%s XP)",
+  "message.cubicdreams_fairy_companion.healed_pet": "%s healed %s (%s XP)",
+  "message.cubicdreams_fairy_companion.shielded": "%s shields you (%s XP)",
+  "message.cubicdreams_fairy_companion.need_xp": "%s wants to help but needs %s XP",
+  "commands.cubicdreams_fairy_companion.spells_on": "Your fairy may spend your XP on spells",
+  "commands.cubicdreams_fairy_companion.spells_off": "Your fairy won't spend your XP (no healing, shielding, zapping or pet care)"
 }

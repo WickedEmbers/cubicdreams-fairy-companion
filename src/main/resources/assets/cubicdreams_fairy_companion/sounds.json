@@ -70,5 +70,32 @@
         "type": "event"
       }
     ]
+  },
+  "fairy.heal": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.heal",
+    "sounds": [
+      {
+        "name": "minecraft:entity.allay.item_thrown",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.zap": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.zap",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.twinkle",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.shield": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.shield",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "type": "event"
+      }
+    ]
   }
 }

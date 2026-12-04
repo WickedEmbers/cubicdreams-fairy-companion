@@ -16,13 +16,14 @@ import java.util.TreeMap;
  * @param marks named places for the wayfinder (/fairy mark)
  * @param fetch  whether the fairy fetches dropped items (/fairy fetch on|off)
  * @param ignore item ids the fairy never fetches (/fairy fetch ignore)
+ * @param spells whether the fairy may spend the player's XP on spells (/fairy spells on|off)
  */
 public record FairyData(boolean summoned, String name, int color, boolean light, int xp, Map<String, GlobalPos> marks,
-                        boolean fetch, List<String> ignore) {
+                        boolean fetch, List<String> ignore, boolean spells) {
     public static final int DEFAULT_COLOR = 0x9FE8FF;
     public static final int MAX_MARKS = 32;
     public static final int MAX_IGNORE = 64;
-    public static final FairyData DEFAULT = new FairyData(false, "", DEFAULT_COLOR, true, 0, Map.of(), true, List.of());
+    public static final FairyData DEFAULT = new FairyData(false, "", DEFAULT_COLOR, true, 0, Map.of(), true, List.of(), true);
 
     public static final Codec<FairyData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.BOOL.optionalFieldOf("summoned", false).forGetter(FairyData::summoned),
@@ -32,7 +33,8 @@ public record FairyData(boolean summoned, String name, int color, boolean light,
             Codec.INT.optionalFieldOf("xp", 0).forGetter(FairyData::xp),
             Codec.unboundedMap(Codec.STRING, GlobalPos.CODEC).optionalFieldOf("marks", Map.of()).forGetter(FairyData::marks),
             Codec.BOOL.optionalFieldOf("fetch", true).forGetter(FairyData::fetch),
-            Codec.STRING.listOf().optionalFieldOf("ignore", List.of()).forGetter(FairyData::ignore)
+            Codec.STRING.listOf().optionalFieldOf("ignore", List.of()).forGetter(FairyData::ignore),
+            Codec.BOOL.optionalFieldOf("spells", true).forGetter(FairyData::spells)
     ).apply(i, FairyData::new));
 
     public FairyData {
@@ -41,31 +43,33 @@ public record FairyData(boolean summoned, String name, int color, boolean light,
         xp = Math.max(0, xp);
     }
 
-    public FairyData withSummoned(boolean v) { return new FairyData(v, name, color, light, xp, marks, fetch, ignore); }
-    public FairyData withName(String v) { return new FairyData(summoned, v, color, light, xp, marks, fetch, ignore); }
-    public FairyData withColor(int v) { return new FairyData(summoned, name, v & 0xFFFFFF, light, xp, marks, fetch, ignore); }
-    public FairyData withLight(boolean v) { return new FairyData(summoned, name, color, v, xp, marks, fetch, ignore); }
-    public FairyData addXp(int v) { return new FairyData(summoned, name, color, light, (int) Math.min(Integer.MAX_VALUE, (long) xp + Math.max(0, v)), marks, fetch, ignore); }
+    public FairyData withSummoned(boolean v) { return new FairyData(v, name, color, light, xp, marks, fetch, ignore, spells); }
+    public FairyData withName(String v) { return new FairyData(summoned, v, color, light, xp, marks, fetch, ignore, spells); }
+    public FairyData withColor(int v) { return new FairyData(summoned, name, v & 0xFFFFFF, light, xp, marks, fetch, ignore, spells); }
+    public FairyData withLight(boolean v) { return new FairyData(summoned, name, color, v, xp, marks, fetch, ignore, spells); }
+    public FairyData addXp(int v) { return new FairyData(summoned, name, color, light, (int) Math.min(Integer.MAX_VALUE, (long) xp + Math.max(0, v)), marks, fetch, ignore, spells); }
 
     public FairyData withMark(String key, GlobalPos pos) {
         Map<String, GlobalPos> m = new TreeMap<>(marks);
         m.put(key, pos);
-        return new FairyData(summoned, name, color, light, xp, m, fetch, ignore);
+        return new FairyData(summoned, name, color, light, xp, m, fetch, ignore, spells);
     }
 
     public FairyData withoutMark(String key) {
         Map<String, GlobalPos> m = new TreeMap<>(marks);
         m.remove(key);
-        return new FairyData(summoned, name, color, light, xp, m, fetch, ignore);
+        return new FairyData(summoned, name, color, light, xp, m, fetch, ignore, spells);
     }
 
-    public FairyData withFetch(boolean v) { return new FairyData(summoned, name, color, light, xp, marks, v, ignore); }
+    public FairyData withFetch(boolean v) { return new FairyData(summoned, name, color, light, xp, marks, v, ignore, spells); }
 
     public FairyData withIgnored(String id, boolean add) {
         java.util.TreeSet<String> set = new java.util.TreeSet<>(ignore);
         if (add) set.add(id); else set.remove(id);
-        return new FairyData(summoned, name, color, light, xp, marks, fetch, List.copyOf(set));
+        return new FairyData(summoned, name, color, light, xp, marks, fetch, List.copyOf(set), spells);
     }
+
+    public FairyData withSpells(boolean v) { return new FairyData(summoned, name, color, light, xp, marks, fetch, ignore, v); }
 
     public int level() { return FairyLevels.levelFor(xp); }
 }

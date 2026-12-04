@@ -78,7 +78,7 @@ public final class FairyManager {
         FairyEntity f = get(player);
         Component name = f != null ? f.getDisplayName() : Component.translatable("entity.cubicdreams_fairy_companion.fairy");
         player.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.level_up", name, newLevel));
-        for (FairyLevels.Ability a : FairyLevels.Ability.values())
+        for (FairyLevels.Ability a : FairyLevels.Ability.byLevel())
             if (a.level() > oldLevel && a.level() <= newLevel)
                 player.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.learned", name, a.displayName()));
         if (f != null) f.react(FairyEntity.Reaction.LEVEL_UP);
@@ -253,15 +253,16 @@ public final class FairyManager {
             }
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 5 == 0) checkHazards(sp);
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 3) checkMonsters(sp);
+            if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 6) FairySpells.check(sp);
         });
-        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); } });
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); FairySpells.forget(sp.getUUID()); } });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((ServerStoppingEvent e) -> {
             FAIRIES.values().forEach(FairyEntity::vanish);
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); });
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); FairySpells.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

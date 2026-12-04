@@ -28,7 +28,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.UnaryOperator;
 
-/** /fairy summon | dismiss | stay | follow | name | color | light | info | feed | mark | unmark | marks | guide | fetch. Any player, own fairy only. */
+/** /fairy summon | dismiss | stay | follow | name | color | light | info | feed | mark | unmark | marks | guide | fetch | spells. Any player, own fairy only. */
 public final class FairyCommand {
     private static final SimpleCommandExceptionType NOT_SUMMONED =
             new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.not_summoned"));
@@ -78,6 +78,9 @@ public final class FairyCommand {
                         .then(Commands.argument("place", StringArgumentType.word()).suggests(FairyCommand::suggestMarks)
                                 .executes(c -> unmark(c, StringArgumentType.getString(c, "place")))))
                 .then(Commands.literal("marks").executes(FairyCommand::marks))
+                .then(Commands.literal("spells")
+                        .then(Commands.literal("on").executes(c -> { update(c.getSource().getPlayerOrException(), x -> x.withSpells(true)); return ok(c, "spells_on"); }))
+                        .then(Commands.literal("off").executes(c -> { update(c.getSource().getPlayerOrException(), x -> x.withSpells(false)); return ok(c, "spells_off"); })))
                 .then(Commands.literal("fetch")
                         .then(Commands.literal("on").executes(c -> fetch(c, true)))
                         .then(Commands.literal("off").executes(c -> fetch(c, false)))
@@ -152,7 +155,7 @@ public final class FairyCommand {
         c.getSource().sendSuccess(() -> next < 0
                 ? Component.translatable("commands.cubicdreams_fairy_companion.info_max", name, level, d.xp())
                 : Component.translatable("commands.cubicdreams_fairy_companion.info", name, level, d.xp(), next), false);
-        for (FairyLevels.Ability a : FairyLevels.Ability.values()) {
+        for (FairyLevels.Ability a : FairyLevels.Ability.byLevel()) {
             boolean has = level >= a.level();
             c.getSource().sendSuccess(() -> Component.translatable(has ? "commands.cubicdreams_fairy_companion.info_has" : "commands.cubicdreams_fairy_companion.info_locked",
                     a.displayName(), a.level()).withStyle(has ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GRAY), false);

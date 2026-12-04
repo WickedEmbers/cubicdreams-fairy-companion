@@ -11,7 +11,7 @@ public final class FairyLevels {
 
     /** Abilities in unlock order. Stage 1 behaviour (following, light, personality) is always on. */
     public enum Ability {
-        WARNINGS(1), HAZARDS(1), WAYFINDER(2), DARK_SPOTS(2), TREASURE_SENSE(3), MONSTERS(3), FETCH(4), HIGHLIGHT(5), MONSTER_OUTLINES(6);
+        WARNINGS(1), HAZARDS(1), WAYFINDER(2), DARK_SPOTS(2), TREASURE_SENSE(3), MONSTERS(3), FETCH(4), HIGHLIGHT(5), MONSTER_OUTLINES(6), HEAL(4), PET_CARE(5), HARVEST(6), SHIELD(7), ZAP(8);
 
         public final int defaultLevel;
         Ability(int defaultLevel) { this.defaultLevel = defaultLevel; }
@@ -27,7 +27,17 @@ public final class FairyLevels {
                 case HIGHLIGHT -> Config.LEVEL_HIGHLIGHT.get();
                 case MONSTERS -> Config.LEVEL_MONSTERS.get();
                 case MONSTER_OUTLINES -> Config.LEVEL_MONSTER_OUTLINES.get();
+                case HEAL -> Config.LEVEL_HEAL.get();
+                case PET_CARE -> Config.LEVEL_PET_CARE.get();
+                case HARVEST -> Config.LEVEL_HARVEST.get();
+                case SHIELD -> Config.LEVEL_SHIELD.get();
+                case ZAP -> Config.LEVEL_ZAP.get();
             };
+        }
+
+        /** All abilities, lowest unlock level first. */
+        public static List<Ability> byLevel() {
+            return java.util.Arrays.stream(values()).sorted(java.util.Comparator.comparingInt(Ability::level)).toList();
         }
 
         public Component displayName() {

@@ -71,7 +71,7 @@ import java.util.UUID;
  * and cannot be hurt. All behaviour runs in {@link #customServerAiStep()} as a small state machine.
  */
 public class FairyEntity extends PathfinderMob {
-    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH, MONSTER }
+    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH, MONSTER, HARVEST }
     public enum Mood { NORMAL, HAPPY, SLEEPY, JITTERY, DANCING }
 
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
@@ -131,6 +131,9 @@ public class FairyEntity extends PathfinderMob {
 
     // stage 4: monster warnings
     @Nullable private LivingEntity monster;
+
+    // stage 5: harvesting
+    @Nullable private BlockPos harvestPos;
 
     public FairyEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -381,6 +384,7 @@ public class FairyEntity extends PathfinderMob {
                 case DARK -> tickDark(owner);
                 case FETCH -> tickFetch(owner);
                 case MONSTER -> tickMonster(owner);
+                case HARVEST -> tickHarvest(owner);
                 default -> setState(State.FOLLOW);
             }
         }
@@ -636,6 +640,11 @@ public class FairyEntity extends PathfinderMob {
     }
 
     private void tryAbilities(ServerPlayer owner) {
+        if (tickCount % 40 == 0 && Config.HARVEST.get() && FairyLevels.has(fairyLevel(), FairyLevels.Ability.HARVEST)
+                && level() instanceof ServerLevel sl && net.neoforged.neoforge.event.EventHooks.canEntityGrief(sl, this)) {
+            BlockPos crop = findRipeCrop(owner);
+            if (crop != null) { harvestPos = crop; setState(State.HARVEST); return; }
+        }
         if (tickCount % 10 == 0 && Config.DARK_SPOTS.get() && holdsLight(owner) && FairyLevels.has(fairyLevel(), FairyLevels.Ability.DARK_SPOTS)) {
             startDark(owner);
             return;
@@ -867,6 +876,81 @@ public class FairyEntity extends PathfinderMob {
                     m.getBbWidth() * 0.5, m.getBbHeight() * 0.35, m.getBbWidth() * 0.5, 0);
             if (stateTicks % 16 == 0) playSound(FairyCompanion.SOUND_ALERT.get(), 0.6F, 1.5F);
         }
+    }
+
+    // ---- stage 5: spells (cast by FairySpells) and harvesting
+
+    public enum Spell { HEAL, SHIELD, ZAP }
+
+    /** The visible part of a spell: a stream of sparkles from the fairy to the target, a burst there and a sound. */
+    public void castOn(LivingEntity target, Spell spell) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        int c = getColor();
+        Vector3f rgb = spell == Spell.ZAP ? new Vector3f(1F, 0.95F, 0.6F) : new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
+        Vec3 from = position().add(0, 0.15, 0), to = target.position().add(0, target.getBbHeight() * 0.6, 0);
+        Vec3 step = to.subtract(from).scale(1 / 10.0);
+        for (int i = 1; i <= 10; i++) {
+            Vec3 p = from.add(step.scale(i));
+            sl.sendParticles(new DustParticleOptions(rgb, 0.8F), p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0);
+        }
+        switch (spell) {
+            case HEAL -> {
+                sl.sendParticles(ParticleTypes.HEART, to.x, to.y + 0.3, to.z, 4, 0.3, 0.3, 0.3, 0);
+                playSound(FairyCompanion.SOUND_HEAL.get(), 0.9F, 1.3F);
+                happyTicks = Math.max(happyTicks, 60);
+            }
+            case SHIELD -> {
+                sl.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 16, 0.5, 0.6, 0.5, 0.02);
+                playSound(FairyCompanion.SOUND_SHIELD.get(), 0.5F, 1.8F);
+            }
+            case ZAP -> {
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, to.x, to.y, to.z, 12, 0.25, 0.3, 0.25, 0.1);
+                playSound(FairyCompanion.SOUND_ZAP.get(), 0.8F, 1.6F + random.nextFloat() * 0.3F);
+                jitteryTicks = Math.max(jitteryTicks, 60);
+            }
+        }
+    }
+
+    /** The nearest fully grown crop near the owner (vanilla crops and any modded crop built on CropBlock). */
+    @Nullable
+    private BlockPos findRipeCrop(ServerPlayer owner) {
+        int r = Config.HARVEST_RADIUS.get();
+        BlockPos c = owner.blockPosition(), best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -2, -r), c.offset(r, 2, r))) {
+            BlockState s = level().getBlockState(p);
+            if (s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop && crop.isMaxAge(s)) {
+                double d = p.distSqr(c);
+                if (d < bestD) { bestD = d; best = p.immutable(); }
+            }
+        }
+        return best;
+    }
+
+    private void tickHarvest(ServerPlayer owner) {
+        if (harvestPos == null || stateTicks > 100) { setState(State.FOLLOW); return; }
+        Vec3 over = Vec3.atBottomCenterOf(harvestPos).add(0, 0.9, 0);
+        flyTo(over, 1.6 * moodSpeed());
+        if (position().distanceToSqr(over) < 0.6) {
+            harvest(harvestPos);
+            harvestPos = null;
+            setState(State.FOLLOW);
+        }
+    }
+
+    /** Breaks a ripe crop with its normal drops and replants it from one of its own seeds (no seed in the drops: no replant). */
+    public void harvest(BlockPos pos) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        BlockState s = sl.getBlockState(pos);
+        if (!(s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop) || !crop.isMaxAge(s)) return;
+        List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(s, sl, pos, null, this, ItemStack.EMPTY);
+        ItemStack seed = crop.getCloneItemStack(sl, pos, s);
+        boolean replant = false;
+        for (ItemStack d : drops) if (!replant && !seed.isEmpty() && ItemStack.isSameItem(d, seed)) { d.shrink(1); replant = true; }
+        sl.levelEvent(2001, pos, net.minecraft.world.level.block.Block.getId(s)); // break particles and sound
+        sl.setBlock(pos, replant ? crop.getStateForAge(0) : Blocks.AIR.defaultBlockState(), 3);
+        for (ItemStack d : drops) if (!d.isEmpty()) net.minecraft.world.level.block.Block.popResource(sl, pos, d);
+        playSound(FairyCompanion.SOUND_BOOP.get(), 0.5F, 1.9F);
     }
 
     // ---- stage 3: dark-spot finder

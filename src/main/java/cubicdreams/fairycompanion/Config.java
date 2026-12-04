@@ -88,6 +88,12 @@ public final class Config {
             .comment("Fairy level at which monster warnings also outline every monster that is after you, through walls.")
             .defineInRange("levels.monsterOutlines", 6, 1, 10);
 
+    public static final ModConfigSpec.IntValue LEVEL_HEAL = B.comment("Fairy level that unlocks healing you.").defineInRange("levels.heal", 4, 1, 10);
+    public static final ModConfigSpec.IntValue LEVEL_PET_CARE = B.comment("Fairy level that unlocks healing your tamed pets.").defineInRange("levels.petCare", 5, 1, 10);
+    public static final ModConfigSpec.IntValue LEVEL_HARVEST = B.comment("Fairy level that unlocks harvesting (also needs spells.harvest = true).").defineInRange("levels.harvest", 6, 1, 10);
+    public static final ModConfigSpec.IntValue LEVEL_SHIELD = B.comment("Fairy level that unlocks shielding you in a fight.").defineInRange("levels.shield", 7, 1, 10);
+    public static final ModConfigSpec.IntValue LEVEL_ZAP = B.comment("Fairy level that unlocks zapping monsters that attack you.").defineInRange("levels.zap", 8, 1, 10);
+
     // ---- abilities
     public static final ModConfigSpec.BooleanValue COLLECT_ORBS = B
             .comment("Whether the fairy catches stray XP orbs (ones not already close to you) as its own XP.")
@@ -145,6 +151,24 @@ public final class Config {
     public static final ModConfigSpec.IntValue MONSTER_RADIUS = B
             .comment("How far (blocks) monster warnings reach.")
             .defineInRange("abilities.monsterRadius", 16, 6, 32);
+
+    // ---- spells: they spend the player's own XP points (not levels; 7 points is about level 0 to 1, 1395 points is level 0 to 30)
+    public static final ModConfigSpec.BooleanValue HEAL = B.comment("Whether the fairy heals you when your health is low.").define("spells.heal", true);
+    public static final ModConfigSpec.DoubleValue HEAL_BELOW = B.comment("Heal when your health is at or below this share of your maximum (0.4 = 40%).").defineInRange("spells.healBelow", 0.4, 0.1, 0.9);
+    public static final ModConfigSpec.IntValue HEAL_AMOUNT = B.comment("Health restored (2 = one heart).").defineInRange("spells.healAmount", 8, 1, 40);
+    public static final ModConfigSpec.IntValue HEAL_COST = B.comment("XP points one heal costs.").defineInRange("spells.healCost", 30, 0, 10000);
+    public static final ModConfigSpec.IntValue HEAL_COOLDOWN = B.comment("Seconds between heals.").defineInRange("spells.healCooldown", 45, 1, 3600);
+    public static final ModConfigSpec.BooleanValue PET_CARE = B.comment("Whether the fairy heals your hurt tamed pets nearby.").define("spells.petCare", true);
+    public static final ModConfigSpec.IntValue PET_HEAL_COST = B.comment("XP points one pet heal costs.").defineInRange("spells.petHealCost", 10, 0, 10000);
+    public static final ModConfigSpec.BooleanValue SHIELD = B.comment("Whether the fairy shields you (Resistance I for 8 s) when monsters hurt you and your health is below 70%.").define("spells.shield", true);
+    public static final ModConfigSpec.IntValue SHIELD_COST = B.comment("XP points one shield costs.").defineInRange("spells.shieldCost", 20, 0, 10000);
+    public static final ModConfigSpec.IntValue SHIELD_COOLDOWN = B.comment("Seconds between shields.").defineInRange("spells.shieldCooldown", 40, 1, 3600);
+    public static final ModConfigSpec.BooleanValue ZAP = B.comment("Whether the fairy zaps monsters that attack you. Never players, pets or peaceful animals.").define("spells.zap", true);
+    public static final ModConfigSpec.DoubleValue ZAP_DAMAGE = B.comment("Damage per zap (magic damage; 2 = one heart).").defineInRange("spells.zapDamage", 3.0, 0.5, 40.0);
+    public static final ModConfigSpec.IntValue ZAP_COST = B.comment("XP points per zap.").defineInRange("spells.zapCost", 2, 0, 1000);
+    public static final ModConfigSpec.IntValue ZAP_INTERVAL = B.comment("Ticks between zaps (20 = one second).").defineInRange("spells.zapInterval", 30, 5, 400);
+    public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Whether the fairy harvests ripe crops near you and replants them. Off by default: it changes blocks.").define("spells.harvest", false);
+    public static final ModConfigSpec.IntValue HARVEST_RADIUS = B.comment("How far (blocks) from you the fairy harvests.").defineInRange("spells.harvestRadius", 6, 2, 12);
 
     public static final ModConfigSpec SPEC = B.build();
 

@@ -43,31 +43,23 @@ public final class ClientAutoTest {
                 cmd(mc, "gamerule sendCommandFeedback false");
                 cmd(mc, "weather clear");
                 cmd(mc, "time set midnight");
-                cmd(mc, "effect give @s minecraft:resistance infinite 4 true");
-                cmd(mc, "effect give @s minecraft:regeneration infinite 2 true");
-                cmd(mc, "tp @s 0 -60 100 0 10");
+                                                cmd(mc, "tp @s 0 -60 100 0 10");
                 cmd(mc, "fairy summon");
                 cmd(mc, "fairy color #FF66CC");
                 cmd(mc, "fairy name Pip");
                 cmd(mc, "xp add @s 100 levels");
                 cmd(mc, "fairy feed 60");
             }
-            // one zombie sneaking up from behind
-            case 80 -> { mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); cmd(mc, "summon zombie 0 -60 90"); }
-            case 110 -> shot(mc, "fc4_01_zombie_behind");
-            case 125 -> shot(mc, "fc4_02_zombie_behind_later");
-            case 140 -> shot(mc, "fc4_03_zombie_behind_close");
-            case 160 -> cmd(mc, "kill @e[type=zombie]");
-            // three at once, one of them a creeper
-            case 200 -> {
-                cmd(mc, "tp @s 30 -60 100 0 10");
-                cmd(mc, "summon zombie 26 -60 90");
-                cmd(mc, "summon zombie 34 -60 89");
-                cmd(mc, "summon skeleton 30 -60 86");
-            }
-            case 240 -> shot(mc, "fc4_04_several");
-            case 260 -> shot(mc, "fc4_05_several_later");
-            case 290 -> mc.stop();
+            // low health: the fairy heals for XP
+            case 60 -> { mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); cmd(mc, "damage @s 14 minecraft:generic"); }
+            case 70 -> shot(mc, "fc5_01_heal");
+            case 76 -> shot(mc, "fc5_02_heal_later");
+            // a zombie attacks: shield and zaps
+            case 120 -> { cmd(mc, "effect give @s minecraft:regeneration infinite 3 true"); cmd(mc, "summon zombie 0 -60 102"); }
+            case 170 -> shot(mc, "fc5_03_zap");
+            case 185 -> shot(mc, "fc5_04_zap_later");
+            case 200 -> shot(mc, "fc5_05_zap_more");
+            case 230 -> mc.stop();
             default -> {}
         }
     }

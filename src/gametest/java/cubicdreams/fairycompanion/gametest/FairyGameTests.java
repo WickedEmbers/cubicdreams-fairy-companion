@@ -725,4 +725,100 @@ public final class FairyGameTests {
             done(h, p);
         });
     }
+
+    // ------------------------------------------------------------------ stage 5
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void healsAtLowHealthForXpThenWaits(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 800); // level 4
+        summon(p);
+        p.setHealth(6);
+        p.giveExperiencePoints(100);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(p.getHealth() == 14, "should heal 8, health is " + p.getHealth());
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.points(p) == 70, "should cost 30 XP points, has " + cubicdreams.fairycompanion.entity.FairySpells.points(p));
+        p.setHealth(6);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(p.getHealth() == 6, "must wait for the cooldown");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void noHealWithoutXpOrWithSpellsOff(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 800);
+        summon(p);
+        p.setHealth(6);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(p.getHealth() == 6, "no XP, no healing");
+        p.giveExperiencePoints(100);
+        command(p, "fairy spells off");
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(p.getHealth() == 6 && cubicdreams.fairycompanion.entity.FairySpells.points(p) == 100, "spells off: no healing and no XP spent");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void zapsTheMonsterAttackingYouButNotACow(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 6000); // level 8
+        summon(p);
+        p.giveExperiencePoints(100);
+        var cow = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(10, 0, 8));
+        p.setLastHurtByMob(cow);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(cow.getHealth() == cow.getMaxHealth(), "a cow must never be zapped");
+        var z = hunter(h, new BlockPos(6, 0, 8), p);
+        p.setLastHurtByMob(z);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(z.getHealth() < z.getMaxHealth(), "the attacking zombie should be zapped");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.points(p) == 98, "a zap costs 2 points, has " + cubicdreams.fairycompanion.entity.FairySpells.points(p));
+        z.discard();
+        cow.discard();
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void healsYourHurtPet(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 1500); // level 5
+        summon(p);
+        p.giveExperiencePoints(100);
+        var wolf = h.spawnWithNoFreeWill(EntityType.WOLF, new BlockPos(11, 0, 8));
+        wolf.tame(p);
+        wolf.setHealth(4);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(wolf.getHealth() == 10, "the wolf should be healed by 6, has " + wolf.getHealth());
+        wolf.discard();
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void harvestsAndReplantsOnlyWhenSwitchedOn(GameTestHelper h) {
+        clearArena(h);
+        BlockPos crop = new BlockPos(11, 0, 8);
+        h.setBlock(crop.below(), Blocks.FARMLAND);
+        h.setBlock(crop, Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7));
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 2500); // level 6
+        summon(p);
+        boolean[] on = {false};
+        h.runAfterDelay(100, () -> {
+            h.assertTrue(h.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 7, "harvesting is off by default");
+            Config.HARVEST.set(true);
+            on[0] = true;
+        });
+        h.onEachTick(() -> {
+            if (!on[0]) return;
+            var st = h.getBlockState(crop);
+            if (st.is(Blocks.WHEAT) && st.getValue(net.minecraft.world.level.block.CropBlock.AGE) == 0) {
+                Config.HARVEST.set(false);
+                h.assertTrue(!itemsNear(h, Vec3.atCenterOf(h.absolutePos(crop)), 3, Items.WHEAT).isEmpty(), "the wheat should drop");
+                finish(h, p);
+                h.succeed();
+            }
+        });
+    }
 }
