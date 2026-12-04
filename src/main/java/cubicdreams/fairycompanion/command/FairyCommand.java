@@ -28,7 +28,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.UnaryOperator;
 
-/** /fairy summon | dismiss | stay | follow | name | color | light | info | feed | mark | unmark | marks | guide. Any player, own fairy only. */
+/** /fairy summon | dismiss | stay | follow | name | color | light | info | feed | mark | unmark | marks | guide | fetch. Any player, own fairy only. */
 public final class FairyCommand {
     private static final SimpleCommandExceptionType NOT_SUMMONED =
             new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.not_summoned"));
@@ -78,6 +78,18 @@ public final class FairyCommand {
                         .then(Commands.argument("place", StringArgumentType.word()).suggests(FairyCommand::suggestMarks)
                                 .executes(c -> unmark(c, StringArgumentType.getString(c, "place")))))
                 .then(Commands.literal("marks").executes(FairyCommand::marks))
+                .then(Commands.literal("fetch")
+                        .then(Commands.literal("on").executes(c -> fetch(c, true)))
+                        .then(Commands.literal("off").executes(c -> fetch(c, false)))
+                        .then(Commands.literal("ignored").executes(FairyCommand::ignored))
+                        .then(Commands.literal("ignore")
+                                .executes(c -> ignore(c, c.getSource().getPlayerOrException().getMainHandItem().getItem(), true))
+                                .then(Commands.argument("item", net.minecraft.commands.arguments.item.ItemArgument.item(ctx))
+                                        .executes(c -> ignore(c, net.minecraft.commands.arguments.item.ItemArgument.getItem(c, "item").getItem(), true))))
+                        .then(Commands.literal("unignore")
+                                .executes(c -> ignore(c, c.getSource().getPlayerOrException().getMainHandItem().getItem(), false))
+                                .then(Commands.argument("item", net.minecraft.commands.arguments.item.ItemArgument.item(ctx))
+                                        .executes(c -> ignore(c, net.minecraft.commands.arguments.item.ItemArgument.getItem(c, "item").getItem(), false)))))
                 .then(Commands.literal("guide")
                         .then(Commands.literal("stop").executes(FairyCommand::guideStop))
                         .then(Commands.literal("bed").executes(c -> guideBed(c)))
@@ -220,6 +232,33 @@ public final class FairyCommand {
         FairyData d = change.apply(p.getData(FairyCompanion.FAIRY_DATA));
         p.setData(FairyCompanion.FAIRY_DATA, d);
         return d;
+    }
+
+    private static final SimpleCommandExceptionType NOTHING_HELD =
+            new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.nothing_held"));
+    private static final SimpleCommandExceptionType TOO_MANY_IGNORED =
+            new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.too_many_ignored", FairyData.MAX_IGNORE));
+
+    private static int fetch(CommandContext<CommandSourceStack> c, boolean on) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        update(p, x -> x.withFetch(on));
+        if (!on) { FairyEntity f = FairyManager.get(p); if (f != null) f.stopFetching(); }
+        return ok(c, on ? "fetch_on" : "fetch_off");
+    }
+
+    private static int ignore(CommandContext<CommandSourceStack> c, net.minecraft.world.item.Item item, boolean add) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        if (item == net.minecraft.world.item.Items.AIR) throw NOTHING_HELD.create();
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString();
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (add && !d.ignore().contains(id) && d.ignore().size() >= FairyData.MAX_IGNORE) throw TOO_MANY_IGNORED.create();
+        update(p, x -> x.withIgnored(id, add));
+        return ok(c, add ? "ignore" : "unignore", item.getDescription());
+    }
+
+    private static int ignored(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        java.util.List<String> list = c.getSource().getPlayerOrException().getData(FairyCompanion.FAIRY_DATA).ignore();
+        return ok(c, list.isEmpty() ? "ignored_none" : "ignored", String.join(", ", list));
     }
 
     private static int ok(CommandContext<CommandSourceStack> c, String key, Object... args) {

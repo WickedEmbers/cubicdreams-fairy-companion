@@ -71,12 +71,13 @@ import java.util.UUID;
  * and cannot be hurt. All behaviour runs in {@link #customServerAiStep()} as a small state machine.
  */
 public class FairyEntity extends PathfinderMob {
-    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT }
+    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH }
     public enum Mood { NORMAL, HAPPY, SLEEPY, JITTERY, DANCING }
 
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Byte> MOOD = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Boolean> PERCHED = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<ItemStack> CARRIED = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.ITEM_STACK);
 
     @Nullable private UUID ownerId;
     private State state = State.FOLLOW;
@@ -119,6 +120,15 @@ public class FairyEntity extends PathfinderMob {
     @Nullable private ExperienceOrb orbTarget;
     private int alertsLeft;
 
+    // stage 3: hazards, dark spots, fetching
+    @Nullable private BlockPos hazardBlock;
+    @Nullable private Vec3 hazardSpot;
+    private List<BlockPos> darkSpots = List.of();
+    private int darkScanIn;
+    private boolean darkFoundAny;
+    @Nullable private net.minecraft.world.entity.item.ItemEntity fetchTarget;
+    private int fetchCooldown = 40;
+
     public FairyEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         this.moveControl = new FlyingMoveControl(this, 20, true);
@@ -149,6 +159,7 @@ public class FairyEntity extends PathfinderMob {
         builder.define(COLOR, FairyData.DEFAULT_COLOR);
         builder.define(MOOD, (byte) 0);
         builder.define(PERCHED, false);
+        builder.define(CARRIED, ItemStack.EMPTY);
     }
 
     // ------------------------------------------------------------------ ownership and data
@@ -333,6 +344,7 @@ public class FairyEntity extends PathfinderMob {
         stateTicks++;
         if (happyTicks > 0) happyTicks--;
         if (treasureCooldown > 0) treasureCooldown--;
+        if (fetchCooldown > 0) fetchCooldown--;
         if (jitteryTicks > 0) jitteryTicks--;
         if (startleCooldown > 0) startleCooldown--;
 
@@ -348,7 +360,7 @@ public class FairyEntity extends PathfinderMob {
                 teleportToOwner(owner);
             } else tickStay();
         } else if (dist > Config.TELEPORT_DISTANCE.get() || (state != State.PERCH_SHOULDER && isStuck(owner, dist))) {
-            if (state != State.FOLLOW && state != State.GUIDE) setState(State.FOLLOW);
+            if (state != State.FOLLOW && state != State.GUIDE && state != State.FETCH && state != State.DARK) setState(State.FOLLOW);
             teleportToOwner(owner);
         } else {
             if (state == State.FOLLOW || state == State.PERCH_SHOULDER || state == State.PERCH_BLOCK) tryAbilities(owner);
@@ -362,6 +374,9 @@ public class FairyEntity extends PathfinderMob {
                 case POINT -> tickPoint(owner);
                 case COLLECT -> tickCollect(owner);
                 case ALERT -> tickAlert(owner);
+                case HAZARD -> tickHazard(owner);
+                case DARK -> tickDark(owner);
+                case FETCH -> tickFetch(owner);
                 default -> setState(State.FOLLOW);
             }
         }
@@ -617,6 +632,16 @@ public class FairyEntity extends PathfinderMob {
     }
 
     private void tryAbilities(ServerPlayer owner) {
+        if (tickCount % 10 == 0 && Config.DARK_SPOTS.get() && holdsLight(owner) && FairyLevels.has(fairyLevel(), FairyLevels.Ability.DARK_SPOTS)) {
+            startDark(owner);
+            return;
+        }
+        if (tickCount % 20 == 0 && fetchCooldown <= 0 && Config.FETCH.get() && FairyLevels.has(fairyLevel(), FairyLevels.Ability.FETCH)
+                && owner.getData(FairyCompanion.FAIRY_DATA).fetch()) {
+            var item = findFetchable(owner);
+            if (item != null) { fetchTarget = item; setState(State.FETCH); return; }
+            fetchCooldown = 20;
+        }
         if (tickCount % 10 == 0 && Config.COLLECT_ORBS.get()) {
             ExperienceOrb orb = findStrayOrb(owner);
             if (orb != null) { orbTarget = orb; setState(State.COLLECT); return; }
@@ -707,6 +732,9 @@ public class FairyEntity extends PathfinderMob {
                 ? Component.translatable("message.cubicdreams_fairy_companion.loot", s.getBlock().getName())
                 : s.getBlock().getName();
         owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.senses", getDisplayName(), what), true);
+        if (Config.HIGHLIGHT.get() && FairyLevels.has(fairyLevel(), FairyLevels.Ability.HIGHLIGHT))
+            cubicdreams.fairycompanion.net.HighlightPayload.send(owner, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, getColor(),
+                    Config.HIGHLIGHT_SECONDS.get() * 20, connected(best, s, 64));
         return true;
     }
 
@@ -751,6 +779,217 @@ public class FairyEntity extends PathfinderMob {
                 }
             }
         }
+    }
+
+    // ---- stage 3: highlighting helper
+
+    /** The block and the same blocks touching it (an ore vein), up to {@code max}. */
+    private List<BlockPos> connected(BlockPos start, BlockState s, int max) {
+        List<BlockPos> out = new ArrayList<>();
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>(List.of(start));
+        java.util.HashSet<BlockPos> seen = new java.util.HashSet<>(List.of(start));
+        while (!queue.isEmpty() && out.size() < max) {
+            BlockPos p = queue.poll();
+            out.add(p);
+            if (s.hasBlockEntity()) break; // a chest is just itself (double chests are fine as one box)
+            for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) {
+                if (seen.size() > max * 4) break;
+                BlockPos im = n.immutable();
+                if (seen.add(im) && level().getBlockState(im).is(s.getBlock())) {
+                    queue.add(im);
+                    pointedAlready.add(im.asLong()); // don't announce the rest of the vein one by one
+                }
+            }
+        }
+        return out;
+    }
+
+    // ---- stage 3: hazard warnings (called by FairyManager)
+
+    public boolean isBusyForHazard() { return state == State.HAZARD || state == State.STAY; }
+
+    /** Flies to the hazard and hovers over it, flashing warm sparks, so you can see where the danger is. */
+    public void warnHazard(ServerPlayer owner, BlockPos block, Component message) {
+        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
+        playSound(FairyCompanion.SOUND_ALERT.get(), 0.9F, 1.2F);
+        if (state == State.STAY || state == State.GUIDE) return;
+        dropCarried();
+        hazardBlock = block.immutable();
+        Vec3 above = Vec3.atCenterOf(block).add(0, 1.2, 0);
+        hazardSpot = isFreeAt(above) ? above : approachSpot(owner.getEyePosition(), Vec3.atCenterOf(block));
+        setState(State.HAZARD);
+    }
+
+    @Nullable public BlockPos getHazardBlock() { return state == State.HAZARD ? hazardBlock : null; }
+
+    private void tickHazard(ServerPlayer owner) {
+        if (hazardSpot == null || stateTicks > 60) { setState(State.FOLLOW); return; }
+        flyTo(hazardSpot.add(0, Math.sin(stateTicks * 0.5) * 0.1, 0), 3.0);
+        if (stateTicks % 6 == 0 && level() instanceof ServerLevel sl) {
+            sl.sendParticles(new DustParticleOptions(new Vector3f(1F, 0.35F, 0.1F), 1.0F), getX(), getY() + 0.1, getZ(), 6, 0.2, 0.2, 0.2, 0);
+            if (stateTicks % 18 == 0) playSound(FairyCompanion.SOUND_ALERT.get(), 0.6F, 1.3F);
+        }
+    }
+
+    // ---- stage 3: dark-spot finder
+
+    /** A block item that gives off at least torch-like light, in either hand. */
+    public static boolean holdsLight(Player p) {
+        for (InteractionHand h : InteractionHand.values()) {
+            if (p.getItemInHand(h).getItem() instanceof net.minecraft.world.item.BlockItem bi
+                    && bi.getBlock().defaultBlockState().getLightEmission() >= 10) return true;
+        }
+        return false;
+    }
+
+    public List<BlockPos> getDarkSpots() { return darkSpots; }
+
+    private void startDark(ServerPlayer owner) {
+        darkSpots = List.of();
+        darkFoundAny = false;
+        darkScanIn = 12; // give the light engine time to forget the fairy's own glow
+        setState(State.DARK);
+        updateLight(); // dims now
+    }
+
+    private void tickDark(ServerPlayer owner) {
+        if (!holdsLight(owner) || !Config.DARK_SPOTS.get()) {
+            cubicdreams.fairycompanion.net.HighlightPayload.send(owner, cubicdreams.fairycompanion.net.HighlightPayload.FLOOR, getColor(), 1, List.of());
+            darkSpots = List.of();
+            setState(State.FOLLOW);
+            return;
+        }
+        if (--darkScanIn <= 0) {
+            darkScanIn = 30;
+            darkSpots = findDarkSpots(owner, Config.DARK_SPOT_RADIUS.get(), 64);
+            cubicdreams.fairycompanion.net.HighlightPayload.send(owner, cubicdreams.fairycompanion.net.HighlightPayload.FLOOR, getColor(), 50, darkSpots);
+            if (!darkSpots.isEmpty() && !darkFoundAny) {
+                darkFoundAny = true;
+                owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.dark_spots", getDisplayName(), darkSpots.size()), true);
+            } else if (darkSpots.isEmpty() && darkFoundAny) {
+                darkFoundAny = false;
+                owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.all_lit", getDisplayName()), true);
+                playSound(FairyCompanion.SOUND_HAPPY.get(), 0.6F, 1.4F);
+            }
+        }
+        Vec3 target = darkSpots.isEmpty() ? null : Vec3.atBottomCenterOf(darkSpots.get(0)).add(0, 0.6 + Math.sin(stateTicks * 0.2) * 0.1, 0);
+        if (target == null || target.distanceToSqr(owner.position()) > 10 * 10) {
+            // nothing to show (or too far): hover beside the owner's head, dimmed, without wandering off into other states
+            double a = stateTicks * 0.05;
+            target = owner.getEyePosition().add(Math.cos(a) * 1.2, 0.3, Math.sin(a) * 1.2);
+        }
+        flyTo(target, 1.4);
+    }
+
+    /**
+     * Air spaces where a zombie-sized monster could spawn right now: a spawnable floor, room for two blocks, and dark enough by
+     * the same rules monsters use (block light at or below the dimension's limit, and overall light at or below the most the
+     * dimension ever allows). Nearest first.
+ */
+    public List<BlockPos> findDarkSpots(ServerPlayer owner, int r, int max) {
+        Level lv = level();
+        var dt = lv.dimensionType();
+        int blockLimit = dt.monsterSpawnBlockLightLimit();
+        int rawMax = dt.monsterSpawnLightTest().getMaxValue();
+        BlockPos c = owner.blockPosition();
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -6, -r), c.offset(r, 6, r))) {
+            BlockState here = lv.getBlockState(p);
+            if (!net.minecraft.world.level.NaturalSpawner.isValidEmptySpawnBlock(lv, p, here, here.getFluidState(), EntityType.ZOMBIE)) continue;
+            BlockPos below = p.below();
+            if (!lv.getBlockState(below).isValidSpawn(lv, below, EntityType.ZOMBIE)) continue;
+            BlockPos up = p.above();
+            BlockState upState = lv.getBlockState(up);
+            if (!net.minecraft.world.level.NaturalSpawner.isValidEmptySpawnBlock(lv, up, upState, upState.getFluidState(), EntityType.ZOMBIE)) continue;
+            if (blockLimit < 15 && lv.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p) > blockLimit) continue;
+            if (lv.getMaxLocalRawBrightness(p) > rawMax) continue;
+            out.add(p.immutable());
+        }
+        out.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(c)));
+        return out.size() > max ? List.copyOf(out.subList(0, max)) : out;
+    }
+
+    // ---- stage 3: item fetching
+
+    public ItemStack getCarried() { return entityData.get(CARRIED); }
+
+    /**
+     * An item lying still on the ground near the owner, out of their reach: not thrown by a player, not meant for someone else,
+     * not floating in water or riding a stream (so item farms and sorting lines are left alone) and not on the ignore list.
+ */
+    @Nullable
+    private net.minecraft.world.entity.item.ItemEntity findFetchable(ServerPlayer owner) {
+        int r = Config.FETCH_RADIUS.get();
+        List<String> ignore = owner.getData(FairyCompanion.FAIRY_DATA).ignore();
+        List<net.minecraft.world.entity.item.ItemEntity> items = level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                owner.getBoundingBox().inflate(r), it -> it.isAlive() && !it.hasPickUpDelay() && it.onGround() && !it.isInWater()
+                        && it.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4 && it.getAge() > 20
+                        && it.getOwner() == null && (it.getTarget() == null || it.getTarget().equals(owner.getUUID()))
+                        && it.distanceToSqr(owner) > 3 * 3
+                        && !ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())
+                        && level().getBlockState(it.blockPosition()).getBlock() != Blocks.HOPPER
+                        && level().getBlockState(it.blockPosition().below()).getBlock() != Blocks.HOPPER);
+        net.minecraft.world.entity.item.ItemEntity best = null;
+        for (var it : items) if (best == null || it.distanceToSqr(owner) < best.distanceToSqr(owner)) best = it;
+        return best;
+    }
+
+    private void tickFetch(ServerPlayer owner) {
+        ItemStack carried = getCarried();
+        if (carried.isEmpty()) {
+            var it = fetchTarget;
+            if (it == null || !it.isAlive() || it.hasPickUpDelay() || stateTicks > 120) { fetchTarget = null; fetchCooldown = 40; setState(State.FOLLOW); return; }
+            Vec3 t = it.position().add(0, 0.3, 0);
+            flyTo(t, 2.0 * moodSpeed());
+            if (position().distanceToSqr(t) < 0.9) {
+                entityData.set(CARRIED, it.getItem().copy());
+                it.discard();
+                fetchTarget = null;
+                playSound(FairyCompanion.SOUND_BOOP.get(), 0.5F, 1.8F);
+                stateTicks = 0;
+            }
+            return;
+        }
+        Vec3 t = owner.position().add(0, owner.getBbHeight() * 0.6, 0);
+        flyTo(t, 2.0 * moodSpeed());
+        if (position().distanceToSqr(t) < 1.6 || stateTicks > 160) {
+            deliver(owner);
+            fetchCooldown = 10;
+            setState(State.FOLLOW);
+        }
+    }
+
+    /** Puts the item down at the owner's feet, ready to pick up, so pickup rules of other mods (backpacks, filters) still apply. */
+    private void deliver(ServerPlayer owner) {
+        ItemStack stack = getCarried();
+        if (stack.isEmpty()) return;
+        entityData.set(CARRIED, ItemStack.EMPTY);
+        var drop = new net.minecraft.world.entity.item.ItemEntity(level(), owner.getX(), owner.getY() + 0.2, owner.getZ(), stack, 0, 0, 0);
+        drop.setNoPickUpDelay();
+        drop.setTarget(owner.getUUID());
+        level().addFreshEntity(drop);
+        playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.5F, 1.5F);
+    }
+
+    /** /fairy fetch off: hand over what it carries and stop. */
+    public void stopFetching() {
+        ServerPlayer owner = getOwner();
+        if (owner != null && !getCarried().isEmpty()) deliver(owner);
+        fetchTarget = null;
+        if (state == State.FETCH) setState(State.FOLLOW);
+    }
+
+    /** Drops whatever the fairy carries where it is (it is never lost). */
+    private void dropCarried() {
+        ItemStack stack = getCarried();
+        if (stack.isEmpty() || level().isClientSide) return;
+        entityData.set(CARRIED, ItemStack.EMPTY);
+        ServerPlayer owner = getOwner();
+        Vec3 at = owner != null && owner.level() == level() && owner.distanceToSqr(this) < 48 * 48 ? owner.position() : position();
+        var drop = new net.minecraft.world.entity.item.ItemEntity(level(), at.x, at.y + 0.2, at.z, stack, 0, 0, 0);
+        drop.setNoPickUpDelay();
+        if (owner != null) drop.setTarget(owner.getUUID());
+        level().addFreshEntity(drop);
     }
 
     // ---- wayfinder
@@ -838,7 +1077,7 @@ public class FairyEntity extends PathfinderMob {
     public void updateLight() {
         if (!(level() instanceof ServerLevel sl)) return;
         BlockPos want = null;
-        if (lightOn && Config.LIGHT_ENABLED.get() && !isRemoved()) {
+        if (lightOn && Config.LIGHT_ENABLED.get() && !isRemoved() && state != State.DARK) {
             BlockPos p = blockPosition();
             if (p.equals(lightPos) && sl.getBlockState(p).is(Blocks.LIGHT)) return; // unchanged
             if (sl.getBlockState(p).isAir()) want = p;
@@ -871,6 +1110,7 @@ public class FairyEntity extends PathfinderMob {
     @Override
     public void remove(RemovalReason reason) {
         if (level() instanceof ServerLevel sl && lightPos != null) { FairyLights.remove(sl, lightPos); lightPos = null; }
+        dropCarried(); // never lose an item, whatever the reason (dismissed, owner logged out, server stopping)
         super.remove(reason);
     }
 }

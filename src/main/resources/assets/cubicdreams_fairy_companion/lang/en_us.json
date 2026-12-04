@@ -57,5 +57,21 @@
   "commands.cubicdreams_fairy_companion.no_marks": "You have no marked places. Use /fairy mark <name>",
   "commands.cubicdreams_fairy_companion.mark_line": "%s: %s (%s)",
   "commands.cubicdreams_fairy_companion.guide": "%s leads the way to %s",
-  "commands.cubicdreams_fairy_companion.guide_stop": "Guiding stopped"
+  "commands.cubicdreams_fairy_companion.guide_stop": "Guiding stopped",
+  "ability.cubicdreams_fairy_companion.hazards": "Hazard warnings (lava, deep drops)",
+  "ability.cubicdreams_fairy_companion.dark_spots": "Dark-spot finder (hold a torch)",
+  "ability.cubicdreams_fairy_companion.fetch": "Fetching dropped items",
+  "ability.cubicdreams_fairy_companion.highlight": "Highlighting ore veins and chests",
+  "message.cubicdreams_fairy_companion.warn_lava": "Careful, lava!",
+  "message.cubicdreams_fairy_companion.warn_drop": "Watch out, that's a long drop!",
+  "message.cubicdreams_fairy_companion.dark_spots": "%s dims its glow: %s dark spots where monsters could spawn",
+  "message.cubicdreams_fairy_companion.all_lit": "%s: all lit up!",
+  "commands.cubicdreams_fairy_companion.fetch_on": "Your fairy will fetch dropped items",
+  "commands.cubicdreams_fairy_companion.fetch_off": "Your fairy will leave dropped items alone",
+  "commands.cubicdreams_fairy_companion.ignore": "Your fairy will no longer fetch %s",
+  "commands.cubicdreams_fairy_companion.unignore": "Your fairy may fetch %s again",
+  "commands.cubicdreams_fairy_companion.ignored": "Never fetched: %s",
+  "commands.cubicdreams_fairy_companion.ignored_none": "Your fairy fetches everything (the ignore list is empty)%s",
+  "commands.cubicdreams_fairy_companion.nothing_held": "Hold the item, or name it: /fairy fetch ignore <item>",
+  "commands.cubicdreams_fairy_companion.too_many_ignored": "The ignore list is full (%s items)"
 }

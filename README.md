@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: a small glowing fairy that follows you, lights up the area like a torch, perches on your shoulder, wanders off to look at things, and reacts to what you do. You can name it and colour it.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.2.0 (stages 1 and 2 of the plan) · **Built:** 2026-12-04
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.2.0.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.3.0 (stages 1 to 3 of the plan) · **Built:** 2026-12-04
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.3.0.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -46,6 +46,10 @@ It's inspired by the fairies of a well-known adventure series, but it contains n
 | Warnings | 1 | When a held tool or worn armour has 5% durability left (at least 5 uses), or your hunger drops to 3 drumsticks, it flies in front of your face, flashes, chimes 3 times and says why above the hotbar. Once per item, until you swap or repair it. |
 | Wayfinder | 2 | `/fairy guide <place>`: it flies about 7 blocks ahead toward the place, leaving a trail of sparkles in its colour, waits if you fall behind, and shows the distance every 2 seconds. When you arrive it celebrates. Places: your own marks (`/fairy mark home`), `bed`, `spawn`, `death` (your last death point), or coordinates. Same dimension only. It leads in a straight line and around nearby obstacles; it doesn't plan routes through caves or around mountains. |
 | Treasure sense | 3 | Every 5 seconds it checks 8 blocks around you for **unopened loot chests and barrels** (including **Lootr** chests, which is what ATM10 uses) and **rare ores** (diamond, emerald, ancient debris, allthemodium, vibranium, unobtainium, configurable). It flies as close as it can get, jingles and sends sparkles toward the block for 5 seconds, and names it above the hotbar. It points each block out only once per session. |
+| Hazard warnings | 1 | When you stand right next to lava, or walk toward lava within 2 blocks, it says "Careful, lava!", flies over the lava and gives off warm orange sparks. When you walk (not sneak) toward an edge with a drop of more than 8 blocks that doesn't end in water, it says "Watch out, that's a long drop!" and hovers over the edge. Each spot is announced once (again after a minute, or once you're 6+ blocks away), at most once every 5 seconds. Off in creative, while flying, gliding or riding, and with fire resistance (lava) or slow falling (drops). |
+| Dark-spot finder | 2 | Hold a torch, lantern or any other block that gives off at least light 10, in either hand. The fairy **dims its own light** (otherwise it would hide the very spots it's looking for), marks every spot within 12 blocks where a monster could spawn with a soft square in its colour on the floor, and hovers over the nearest one. The squares update every 1.5 seconds as you place torches; when none are left it says "all lit up!". Put the light source away and it glows again. It uses the same rules as monster spawning: a floor monsters can stand on, room for two blocks, block light at or below the dimension's limit (0 in the Overworld) and overall light no more than the dimension allows. |
+| Fetching | 4 | Picks up items lying still on the ground within 10 blocks, carries them (you can see the item hanging under the glow) and puts them down at your feet, ready to pick up. It leaves alone: items a player threw, items meant for someone else, items in water or moving (so item farms and sorting lines are safe), items on or in a hopper, and anything on your ignore list. `/fairy fetch off` switches it off for you. It never loses an item: if it's dismissed, logs out with you or the server stops, it drops what it's carrying. |
+| Highlighting | 5 | Treasure sense now also outlines what it found **through walls** for 10 seconds, in the fairy's colour: the whole ore vein (up to 64 connected blocks of the same ore), or the chest. Only you see it. The rest of the vein isn't announced again one block at a time. |
 
 **Interacting**
 - **Right-click** with an empty hand: pet it.
@@ -71,6 +75,8 @@ All players can use these for their own fairy (no op needed).
 | `/fairy feed <levels>` | Turns some of your levels into fairy XP |
 | `/fairy mark <name>` / `/fairy unmark <name>` / `/fairy marks` | Save, remove or list places for the wayfinder (up to 32; one word; stored in lower case) |
 | `/fairy guide <name>` / `bed` / `spawn` / `death` / `<x y z>` / `stop` | Wayfinder (level 2) |
+| `/fairy fetch on` / `off` | Fetching on or off for you (on by default once learned) |
+| `/fairy fetch ignore [item]` / `unignore [item]` / `ignored` | Never fetch this item (the held item if you don't name one), allow it again, or list the ignore list (up to 64 items) |
 
 ## Config
 
@@ -93,10 +99,16 @@ All players can use these for their own fairy (no op needed).
 | `general.allowSummonCommand` | true | false = only the Fairy Bottle can let a fairy out |
 | `levels.xpForLevel` | 100, 350, 800, 1500, 2500, 4000, 6000, 9000, 13000 | XP for levels 2 to 10 |
 | `levels.warnings` / `levels.wayfinder` / `levels.treasureSense` | 1 / 2 / 3 | Level that unlocks each ability |
+| `levels.hazards` / `levels.darkSpots` / `levels.fetch` / `levels.highlight` | 1 / 2 / 4 / 5 | Level that unlocks each stage 3 ability |
 | `abilities.collectOrbs` | true | |
 | `abilities.bottleXp` | 10 | XP per Bottle o' Enchanting, 0 = off |
 | `abilities.warnings` / `abilities.wayfinder` / `abilities.treasureSense` | true | |
 | `abilities.treasureRadius` | 8 | 3–16 blocks |
+| `abilities.hazards` / `abilities.darkSpots` / `abilities.fetch` / `abilities.highlight` | true | |
+| `abilities.hazardDropHeight` | 8 | 4–64 blocks |
+| `abilities.darkSpotRadius` | 12 | 4–24 blocks |
+| `abilities.fetchRadius` | 10 | 3–16 blocks |
+| `abilities.highlightSeconds` | 10 | 2–60 seconds |
 | `abilities.treasureOreTags` | c:ores/diamond, emerald, netherite_scrap, allthemodium, vibranium, unobtainium | Block tags; missing tags are ignored |
 
 ## Dependencies and environment
@@ -117,7 +129,7 @@ All players can use these for their own fairy (no op needed).
 ## Install
 
 1. Keep your main instance untouched. In your launcher, right-click the instance → **Copy**, and name it something like `Fairy Test`.
-2. Put `cubicdreams_fairy_companion-1.21.1-0.2.0.jar` (and remove any older `cubicdreams_fairy_companion` jar) into the copy's `minecraft/mods/` folder.
+2. Put `cubicdreams_fairy_companion-1.21.1-0.3.0.jar` (and remove any older `cubicdreams_fairy_companion` jar) into the copy's `minecraft/mods/` folder.
 3. Start the copy, open a **test world** (or a copy of your world), and run `/fairy summon`.
 4. When you're happy with it, put the same jar into your main instance's `mods/` folder.
 
@@ -145,19 +157,21 @@ To also test Lootr support, put `lootr-neoforge-1.21.1-1.11.38.127.jar` (from AT
 
 Test code (`src/gametest/`) is a separate source set and is **never** included in the mod jar.
 
-## How it was tested (0.2.0)
+## How it was tested (0.3.0)
 
 | Test | Result |
 |---|---|
 | 7 automated game tests (light placed and recorded; dismiss and logout remove fairy and light; teleport when far, leaving no light behind; all commands incl. bad input; light never triggers an observer; crash cleanup removes leftovers and never replaces solid blocks; a 2-minute soak next to a chest of diamonds, flowers, a lantern, a fence and chickens: never more than one light, chest untouched, it got curious and perched) | Pass |
 | 10 more for stage 2 (feed command and refusing to over-feed; Fairy Bottle out, in and not used up; catches a stray XP orb; points at a diamond buried in stone; points at an unopened loot chest without opening it; points at a Lootr chest; treasure sense and wayfinder locked at level 1; wayfinder: mark, reserved names refused, leads ahead toward home, stops on arrival, unmark; warns once about an almost broken pickaxe) | **17 of 17 pass**, 3 runs in a row, with Lootr 1.11.38 loaded |
+| 8 more for stage 3 (lava beside you; a deep drop ahead, and none while sneaking; no warning on flat ground or at a step up; dark spots only on the floor of a closed room, the fairy's own light off meanwhile, spots gone after lighting the room, light back after putting the torch away; dark-spot finder locked at level 1; fetches a dropped diamond to the owner but leaves an ignored item and a thrown item alone; with fetching off the item stays, and dismissing the fairy while it carries something drops the item; a two-block diamond vein is announced only once) | **25 of 25 pass**, 3 runs in a row, with Lootr loaded |
+| Headless client (software rendering, no shaders), stage 3 visit | Dark-spot squares on the floor of a dark room (and gone after two torches); a three-block diamond vein outlined in pink through stone; "Pip: Careful, lava!" with orange sparks; "Pip: Watch out, that's a long drop!" with the fairy over the edge; a diamond fetched into the hotbar. Screenshots in `previews/`. **Not captured on screen:** the item hanging under the fairy while carried (the timing never lined up), so that drawing is untested by eye |
 | Headless client (software rendering, no shaders), stage 2 visit | Bottle icon in hand and hotbar; level-up messages; fairy hovering against stone over a buried diamond; warning text and flash for an almost broken pickaxe; guiding ahead with "Pip: 40 blocks to home". Screenshots in `previews/` |
 | Headless client (software rendering, no shaders), scripted night and day visit | Orb visible and coloured, perches on shoulder, light circle on the ground, light off removes it, name and colour commands work. Screenshots in `previews/` |
-| ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | 0.1.0 and the final 0.2.0 jar both start cleanly, with no errors from this mod; the config file is created and the server stops cleanly. The recipe loads |
+| ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | 0.1.0, 0.2.0 and the final 0.3.0 jar all start cleanly (0.3.0 also proves the new client-only highlight code is never loaded on a server). Upgrading from 0.2.0, NeoForge adds the new settings to the existing config and keeps the old file as `cubicdreams_fairy_companion-server-1.toml.bak`, with no errors from this mod; the config file is created and the server stops cleanly. The recipe loads |
 | The 7 game tests inside the full ATM10 mod set | **Not possible here:** the test player has no network connection, and several ATM10 mods (JourneyMap, AppleSkin, Accessories) crash on that. A test-harness limit, not a problem with this mod |
 | A larger set of extra mods, shaders, real gameplay feel | **Not tested yet:** needs testing in game |
 
-## Known limits (0.1.0)
+## Known limits (0.3.0)
 
 - The light moves in whole-block steps (that's how block light works).
 - Light is real block light, so it stops mob spawning around you, like carrying torches would. Turn it off with `/fairy light off` if you want mobs, e.g. at a mob farm.
@@ -165,9 +179,31 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 - Treasure sense remembers what it has shown you only until you log out, so it may point out the same Lootr chest again in a later session (Lootr chests are per player, and the fairy can't tell whether you've opened yours).
 - Warnings and treasure sense run on the server every 1 to 5 seconds over a small area, so they're cheap, but they're still work: turn them off in the config if a server is struggling.
 - The optional Enhanced Celestials blood-moon reaction from the plan isn't in this version yet (it needs that mod's API checked first).
+- **Highlights and shaders:** the outlines and floor squares are drawn after the world, with depth testing off, using vanilla's plain position-colour shader. That works without shaders; with Iris shader packs it's untested and may look different or not show. Please check with your shaders.
+- Highlights show through walls, and so do dark-spot squares (a dark spot in the next cave shows too). That's on purpose: it's how you find them.
+- Hazard warnings look at where you're walking every quarter second. They can't see a drop you sprint-jump off, and they only check lava within 2 blocks and drops up to 2 blocks ahead.
+- Fetching puts items down at your feet instead of straight into your inventory, so other mods' pickup rules (backpack upgrades, filters) still apply. With a full inventory the item just stays there.
+- Fetching can't tell an item you dropped by dying apart from any other. Inside claimed chunks of other players it still fetches (the FTB Chunks check is planned).
 - Inside claimed chunks of *other* players (FTB Chunks), the fairy's light still appears. Multiplayer claim checks are planned for a later stage.
 
 ## Changelog
+
+### 0.3.0 (2026-12-04): stage 3, safety and helping hands
+- **New:**
+  - Hazard warnings for lava and deep drops (level 1).
+  - The dark-spot finder: hold a light source (level 2).
+  - Fetching dropped items, with `/fairy fetch on|off|ignore|unignore|ignored` (level 4).
+  - Highlighting of whole ore veins and chests through walls (level 5), sent only to the owner. Nothing is placed in the world, so nothing can be left behind.
+  - The fairy data now also stores `fetch` and `ignore`. Old saves load with fetching on and an empty list.
+- **Changed from the plan:**
+  - The dark-spot finder starts when you hold a light source, instead of by command or click. That fits your "clicking is a bit silly" note, and it's exactly when you need it.
+  - The fairy dims its own light while finding dark spots. Without that, its light hides the spots.
+  - Highlights are drawn by the client from a small network message, instead of using glowing marker entities. Marker entities would be visible to every player and could be left in the world after a crash.
+- **Bugs found by testing and fixed:**
+  - The first highlight version drew boxes that walls hid. It was drawn mid-frame, and depth testing stayed in effect. It is now drawn after the whole level, with depth testing set to always pass, and the in-game screenshot shows the vein through stone.
+  - In the client screenshots, lava and drop warnings never fired at first. The dev world was in creative mode, where they're off by design, and the scripted walk was slower than sneaking. The script now uses survival and a normal walking pace.
+  - Three new tests failed because of test geometry, not the mod. The arena's floor is at y = −1 (one block lower than the tests assumed), so items fell a block and rooms had a gap under their walls. The tests now build their own floors and measure sideways distance.
+- **Tried and rejected:** vanilla Display entities with the glowing outline, for highlights (visible to everyone, and they persist if not cleaned up).
 
 ### 0.2.0 (2026-12-04): stage 2, XP and the first abilities
 - **New:**
@@ -199,8 +235,8 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 
 For anyone who continues this mod:
 - **Target:** NeoForge 21.1.266, Minecraft 1.21.1, Java 21, ModDevGradle 2.0.149, Gradle 9.2.1, Parchment 2024.11.17. Built from the official `NeoForgeMDKs/MDK-1.21.1-ModDevGradle` template.
-- **Code map:** `FairyCompanion` (registration: entity, item `fairy_bottle`, attachment `fairy_data`, eight sound events, server config, command, events) · `entity/FairyEntity` (a `PathfinderMob` with `FlyingMoveControl` and `FlyingPathNavigation`; all behaviour is a state machine in `customServerAiStep`; states FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT; moods are synced as a byte) · `entity/FairyManager` (one fairy per player; `ensure()` every 10 ticks; removal on logout and server stop; reaction events) · `data/FairyData` (record stored on the player: summoned, name, colour, light, xp, marks; codec; `copyOnDeath`) · `data/FairyLevels` (level curve and ability unlock levels) · `item/FairyBottleItem` · `META-INF/accesstransformer.cfg` (makes `ExperienceOrb.count` public, so merged orbs give their full XP) · `data/FairyLights` (SavedData of placed light positions; `place`, `remove` and `cleanup`; flags `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) · `client/FairyRenderer` (camera-facing quads, `RenderType.eyes`, full-bright).
-- **Tests:** `src/gametest/` with the `arena.nbt` structure (17×10×17, stone floor). Use NeoForge `FakePlayer` + `level.addNewPlayer`, not `makeMockServerPlayerInLevel`. Never add tick tasks (`onEachTick`) from inside a running task: the harness's hash map then re-runs tasks.
+- **Code map:** `FairyCompanion` (registration: entity, item `fairy_bottle`, attachment `fairy_data`, eight sound events, server config, command, events) · `entity/FairyEntity` (a `PathfinderMob` with `FlyingMoveControl` and `FlyingPathNavigation`; all behaviour is a state machine in `customServerAiStep`; states FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH; the carried item is synced as an ItemStack; moods are synced as a byte) · `entity/FairyManager` (one fairy per player; `ensure()` every 10 ticks; removal on logout and server stop; reaction events) · `data/FairyData` (record stored on the player: summoned, name, colour, light, xp, marks, fetch, ignore; codec with optional fields so old saves load; `copyOnDeath`) · `net/HighlightPayload` (server to owner: style OUTLINE or FLOOR, colour, ticks, up to 128 positions; registered with `playToClient`; the handler lambda only touches the client class when it runs) · `client/ClientHighlights` (draws them in `RenderLevelStageEvent` stage AFTER_LEVEL, position-colour shader, depth function ALWAYS) · hazards live in `FairyManager.checkHazards` (every 5 ticks per player) · `data/FairyLevels` (level curve and ability unlock levels) · `item/FairyBottleItem` · `META-INF/accesstransformer.cfg` (makes `ExperienceOrb.count` public, so merged orbs give their full XP) · `data/FairyLights` (SavedData of placed light positions; `place`, `remove` and `cleanup`; flags `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) · `client/FairyRenderer` (camera-facing quads, `RenderType.eyes`, full-bright).
+- **Tests:** `src/gametest/` with the `arena.nbt` structure (17×10×17; its stone floor is at relative y = −1, so build your own floor when a test depends on it). Hazard checks are called directly from tests because FakePlayer doesn't tick. Use NeoForge `FakePlayer` + `level.addNewPlayer`, not `makeMockServerPlayerInLevel`. Never add tick tasks (`onEachTick`) from inside a running task: the harness's hash map then re-runs tasks.
 - **Design rules for this project:** no Nintendo names or assets; every other mod is an optional hook; the mod must work on plain NeoForge and dedicated servers; no telemetry; each ability gets a config switch. The stages and the XP design are in the design notes.
 
 ---

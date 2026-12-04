@@ -68,6 +68,19 @@ public final class Config {
             .comment("Fairy level that unlocks treasure sense (points out unopened loot chests and rare ores).")
             .defineInRange("levels.treasureSense", 3, 1, 10);
 
+    public static final ModConfigSpec.IntValue LEVEL_HAZARDS = B
+            .comment("Fairy level that unlocks hazard warnings (lava next to you, a deep drop ahead).")
+            .defineInRange("levels.hazards", 1, 1, 10);
+    public static final ModConfigSpec.IntValue LEVEL_DARK_SPOTS = B
+            .comment("Fairy level that unlocks the dark-spot finder (hold a torch or other light block).")
+            .defineInRange("levels.darkSpots", 2, 1, 10);
+    public static final ModConfigSpec.IntValue LEVEL_FETCH = B
+            .comment("Fairy level that unlocks item fetching (brings dropped items lying nearby to you).")
+            .defineInRange("levels.fetch", 4, 1, 10);
+    public static final ModConfigSpec.IntValue LEVEL_HIGHLIGHT = B
+            .comment("Fairy level that unlocks highlighting: treasure sense outlines the whole ore vein or chest through walls.")
+            .defineInRange("levels.highlight", 5, 1, 10);
+
     // ---- abilities
     public static final ModConfigSpec.BooleanValue COLLECT_ORBS = B
             .comment("Whether the fairy catches stray XP orbs (ones not already close to you) as its own XP.")
@@ -91,6 +104,33 @@ public final class Config {
             .comment("Block tags counted as rare ores for treasure sense. Tags that do not exist are ignored.")
             .defineList("abilities.treasureOreTags", List.of("c:ores/diamond", "c:ores/emerald", "c:ores/netherite_scrap",
                     "c:ores/allthemodium", "c:ores/vibranium", "c:ores/unobtainium"), () -> "c:ores/diamond", o -> o instanceof String);
+
+    public static final ModConfigSpec.BooleanValue HAZARDS = B
+            .comment("Whether the fairy warns you about lava right next to you and deep drops you are walking toward.")
+            .define("abilities.hazards", true);
+    public static final ModConfigSpec.IntValue HAZARD_DROP_HEIGHT = B
+            .comment("A drop counts as dangerous from this many blocks (fall damage starts after 3).")
+            .defineInRange("abilities.hazardDropHeight", 8, 4, 64);
+    public static final ModConfigSpec.BooleanValue DARK_SPOTS = B
+            .comment("Whether the fairy shows where monsters could spawn while you hold a torch or another light-giving block.",
+                     "It dims its own light while doing so, so that it does not hide the dark spots.")
+            .define("abilities.darkSpots", true);
+    public static final ModConfigSpec.IntValue DARK_SPOT_RADIUS = B
+            .comment("How far (blocks) the dark-spot finder looks around you.")
+            .defineInRange("abilities.darkSpotRadius", 12, 4, 24);
+    public static final ModConfigSpec.BooleanValue FETCH = B
+            .comment("Whether fairies may fetch items (players can still switch it off for themselves with /fairy fetch off).",
+                     "Only items lying still on the ground are fetched; items a player threw, items in water streams and items on the ignore list are left alone.")
+            .define("abilities.fetch", true);
+    public static final ModConfigSpec.IntValue FETCH_RADIUS = B
+            .comment("How far (blocks) from you the fairy fetches items.")
+            .defineInRange("abilities.fetchRadius", 10, 3, 16);
+    public static final ModConfigSpec.BooleanValue HIGHLIGHT = B
+            .comment("Whether treasure sense outlines what it found through walls (only the fairy's owner sees it).")
+            .define("abilities.highlight", true);
+    public static final ModConfigSpec.IntValue HIGHLIGHT_SECONDS = B
+            .comment("How long highlights stay visible (seconds).")
+            .defineInRange("abilities.highlightSeconds", 10, 2, 60);
 
     public static final ModConfigSpec SPEC = B.build();
 

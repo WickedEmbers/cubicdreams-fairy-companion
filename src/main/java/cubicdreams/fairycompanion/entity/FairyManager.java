@@ -108,6 +108,83 @@ public final class FairyManager {
         } else if (food > 10) warned.remove("food");
     }
 
+    // ---- hazards: lava right next to you, a deep drop ahead
+
+    private static final class HazardMemory {
+        Vec3 lastPos = Vec3.ZERO;
+        long quietUntil;
+        @Nullable net.minecraft.core.BlockPos lastSpot;
+        long lastSpotTime;
+    }
+
+    private static final Map<UUID, HazardMemory> HAZARDS = new HashMap<>();
+
+    /** Called every 5 ticks. Each spot is announced once (again only after a minute or 6+ blocks away), at most once per 5 s. */
+    public static void checkHazards(ServerPlayer p) {
+        FairyEntity f = get(p);
+        HazardMemory h = HAZARDS.computeIfAbsent(p.getUUID(), k -> new HazardMemory());
+        Vec3 pos = p.position();
+        Vec3 move = new Vec3(pos.x - h.lastPos.x, 0, pos.z - h.lastPos.z);
+        h.lastPos = pos;
+        if (move.lengthSqr() > 4) return; // teleported
+        if (f == null || f.isBusyForHazard() || !cubicdreams.fairycompanion.Config.HAZARDS.get()
+                || !FairyLevels.has(p.getData(FairyCompanion.FAIRY_DATA).level(), FairyLevels.Ability.HAZARDS)) return;
+        if (p.isCreative() || p.isSpectator() || p.getAbilities().flying || p.isFallFlying() || p.isPassenger()) return;
+        long now = p.serverLevel().getGameTime();
+        if (now < h.quietUntil) return;
+
+        net.minecraft.core.BlockPos lava = p.fireImmune() || p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? null : nearbyLava(p, move);
+        net.minecraft.core.BlockPos spot = lava != null ? lava : dropAhead(p, move);
+        if (spot == null) return;
+        if (h.lastSpot != null && h.lastSpot.distSqr(spot) < 36 && now - h.lastSpotTime < 1200) return;
+        h.lastSpot = spot;
+        h.lastSpotTime = now;
+        h.quietUntil = now + 100;
+        f.warnHazard(p, spot, Component.translatable(lava != null ? "message.cubicdreams_fairy_companion.warn_lava" : "message.cubicdreams_fairy_companion.warn_drop"));
+    }
+
+    /** Lava within 2 blocks (from one below the feet to head height) that is right beside you or that you are walking toward. */
+    @Nullable
+    private static net.minecraft.core.BlockPos nearbyLava(ServerPlayer p, Vec3 move) {
+        net.minecraft.core.BlockPos feet = p.blockPosition(), best = null;
+        double bestD = Double.MAX_VALUE;
+        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(feet.offset(-2, -1, -2), feet.offset(2, 1, 2))) {
+            if (!p.level().getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) continue;
+            Vec3 to = new Vec3(q.getX() + 0.5 - p.getX(), 0, q.getZ() + 0.5 - p.getZ());
+            double d = to.length();
+            boolean beside = d <= 1.3;
+            boolean toward = move.lengthSqr() > 0.04 && move.normalize().dot(to.normalize()) > 0.5;
+            if ((beside || toward) && d < bestD) { bestD = d; best = q.immutable(); }
+        }
+        return best;
+    }
+
+    /** Walking (not sneaking) toward an edge with a drop of at least hazardDropHeight blocks that does not end in water. */
+    @Nullable
+    private static net.minecraft.core.BlockPos dropAhead(ServerPlayer p, Vec3 move) {
+        if (!p.onGround() || p.isShiftKeyDown() || p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING) || move.lengthSqr() < 0.3 * 0.3) return null;
+        var level = p.level();
+        int need = cubicdreams.fairycompanion.Config.HAZARD_DROP_HEIGHT.get();
+        Vec3 dir = move.normalize();
+        for (double d = 0.8; d <= 2.0; d += 0.6) {
+            net.minecraft.core.BlockPos q = net.minecraft.core.BlockPos.containing(p.getX() + dir.x * d, p.getY() + 0.1, p.getZ() + dir.z * d);
+            if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) return null; // a wall ahead, not an edge
+            int fall = 0;
+            net.minecraft.core.BlockPos c = q;
+            while (fall <= need && level.isInWorldBounds(c)) {
+                var st = level.getBlockState(c);
+                if (!st.getFluidState().isEmpty()) { if (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) fall = -1; break; }
+                if (!st.getCollisionShape(level, c).isEmpty()) break;
+                fall++;
+                c = c.below();
+            }
+            if (fall == 1) continue; // a step down: look a little further
+            if (fall > need || (fall > 1 && !level.isInWorldBounds(c))) return q.immutable(); // fall counts the air at feet level too
+            if (fall >= 2 || fall < 0) return null;
+        }
+        return null;
+    }
+
     private static void react(Object entity, FairyEntity.Reaction r) {
         if (entity instanceof ServerPlayer sp) {
             FairyEntity f = get(sp);
@@ -121,15 +198,16 @@ public final class FairyManager {
                 ensure(sp);
                 if (sp.tickCount % 20 == 0) checkWarnings(sp);
             }
+            if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 5 == 0) checkHazards(sp);
         });
-        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); } });
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); } });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((ServerStoppingEvent e) -> {
             FAIRIES.values().forEach(FairyEntity::vanish);
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); });
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

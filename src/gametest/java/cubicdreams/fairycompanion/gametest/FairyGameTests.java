@@ -419,4 +419,220 @@ public final class FairyGameTests {
             h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         });
     }
+
+    // ------------------------------------------------------------------ stage 3
+
+    private static void finish(GameTestHelper h, ServerPlayer p) {
+        FairyManager.remove(p);
+        h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void warnsAboutLavaRightBeside(GameTestHelper h) {
+        h.setBlock(new BlockPos(9, -1, 8), Blocks.STONE);
+        h.setBlock(new BlockPos(9, 0, 8), Blocks.LAVA); // a lava pit in the floor, next to the player
+        ServerPlayer p = player(h, 8, 1, 8);
+        p.setOnGround(true);
+        summon(p);
+        h.runAfterDelay(5, () -> {
+            FairyManager.checkHazards(p); // first call only learns where the player is
+            FairyManager.checkHazards(p);
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f.getState() == FairyEntity.State.HAZARD, "fairy should warn about lava, is " + f.getState());
+            h.assertTrue(h.absolutePos(new BlockPos(9, 0, 8)).equals(f.getHazardBlock()), "should hover over the lava, not " + f.getHazardBlock());
+            h.runAfterDelay(30, () -> {
+                h.assertTrue(f.distanceToSqr(Vec3.atCenterOf(h.absolutePos(new BlockPos(9, 1, 8)))) < 2.5 * 2.5, "fairy should be over the lava");
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 200));
+                done(h, p);
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void warnsAboutDeepDropUnlessSneaking(GameTestHelper h) {
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(3, 0, 7), new BlockPos(8, 9, 9))) h.setBlock(q, Blocks.STONE);
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(9, 0, 7), new BlockPos(11, 11, 9))) h.setBlock(q, Blocks.AIR);
+        ServerPlayer p = player(h, 7, 10, 8); // on a ledge 11 blocks above the arena floor (y = -1); the edge is at x = 9
+        p.setOnGround(true);
+        summon(p);
+        h.runAfterDelay(5, () -> {
+            FairyEntity f = FairyManager.get(p);
+            // test structures may be rotated: always move in the structure's own +x
+            FairyManager.checkHazards(p);
+            p.setShiftKeyDown(true);
+            move(h, p, h.absoluteVec(new Vec3(8.1, 10, 8.5)));
+            p.setOnGround(true);
+            FairyManager.checkHazards(p);
+            h.assertTrue(f.getState() != FairyEntity.State.HAZARD, "sneaking keeps you on the edge, no warning expected");
+            p.setShiftKeyDown(false);
+            move(h, p, h.absoluteVec(new Vec3(8.6, 10, 8.5)));
+            p.setOnGround(true);
+            FairyManager.checkHazards(p);
+            h.assertTrue(f.getState() == FairyEntity.State.HAZARD, "fairy should warn about the drop, is " + f.getState() + " onGround=" + p.onGround() + " pos=" + p.position()
+                    + " ahead=" + h.getLevel().getBlockState(h.absolutePos(new BlockPos(9, 9, 8))) + " under=" + h.getLevel().getBlockState(p.blockPosition().below())
+                    + " floor0=" + h.getLevel().getBlockState(h.absolutePos(new BlockPos(9, 0, 8))) + " floorM1=" + h.getLevel().getBlockState(h.absolutePos(new BlockPos(9, -1, 8))));
+            h.assertTrue(f.getHazardBlock() != null && f.getHazardBlock().getX() == h.absolutePos(new BlockPos(9, 10, 8)).getX(), "should mark the edge, not " + f.getHazardBlock());
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void noDropWarningOnFlatGroundOrSmallStep(GameTestHelper h) {
+        h.setBlock(new BlockPos(9, 1, 8), Blocks.STONE); // a step up ahead
+        ServerPlayer p = player(h, 5, 1, 8);
+        p.setOnGround(true);
+        summon(p);
+        h.runAfterDelay(5, () -> {
+            FairyEntity f = FairyManager.get(p);
+            FairyManager.checkHazards(p);
+            for (int i = 1; i <= 6; i++) {
+                move(h, p, h.absoluteVec(new Vec3(5.5 + 0.5 * i, 1, 8.5)));
+                p.setOnGround(true);
+                FairyManager.checkHazards(p);
+                h.assertTrue(f.getState() != FairyEntity.State.HAZARD, "no hazard here, but the fairy warned at step " + i);
+            }
+            done(h, p);
+        });
+    }
+
+    /** A sealed stone room: inside, the only light is what we add. */
+    private static void darkRoom(GameTestHelper h) {
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(3, 0, 3), new BlockPos(13, 5, 13))) {
+            boolean shell = q.getX() == 3 || q.getX() == 13 || q.getZ() == 3 || q.getZ() == 13 || q.getY() == 5; // the arena floor is at y = -1
+            h.setBlock(q, shell ? Blocks.STONE : Blocks.AIR);
+        }
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void darkSpotFinderShowsSpawnableSpotsAndDimsItsLight(GameTestHelper h) {
+        darkRoom(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        setFairyXp(p, 100); // level 2
+        summon(p);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH));
+        BlockPos lo = h.absolutePos(new BlockPos(4, 0, 4)), hi = h.absolutePos(new BlockPos(12, 0, 12));
+        int[] phase = {0};
+        h.onEachTick(() -> {
+            FairyEntity f = FairyManager.get(p);
+            if (f == null) return;
+            if (phase[0] == 0 && f.getState() == FairyEntity.State.DARK && !f.getDarkSpots().isEmpty()) {
+                for (BlockPos s : f.getDarkSpots())
+                    h.assertTrue(s.getX() >= lo.getX() && s.getX() <= hi.getX() && s.getZ() >= lo.getZ() && s.getZ() <= hi.getZ() && s.getY() == lo.getY(),
+                            "dark spot outside the room floor: " + s + " lo=" + lo + " hi=" + hi + " floor0=" + h.getLevel().getBlockState(h.absolutePos(new BlockPos(8, 0, 8))));
+                h.assertTrue(f.getLightPos() == null, "the fairy must dim its own light while showing dark spots");
+                // light the room: a glowstone ceiling
+                for (BlockPos q : BlockPos.betweenClosed(new BlockPos(4, 5, 4), new BlockPos(12, 5, 12))) h.setBlock(q, Blocks.GLOWSTONE);
+                phase[0] = 1;
+            } else if (phase[0] == 1 && f.getState() == FairyEntity.State.DARK && f.getDarkSpots().isEmpty()) {
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                phase[0] = 2;
+            } else if (phase[0] == 2 && f.getState() != FairyEntity.State.DARK) {
+                phase[0] = 3;
+                h.runAfterDelay(5, () -> {
+                    h.assertTrue(f.getLightPos() != null, "the light should come back after putting the torch away");
+                    done(h, p);
+                });
+            }
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 120)
+    public static void darkSpotFinderIsLockedAtLevelOne(GameTestHelper h) {
+        darkRoom(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH));
+        h.onEachTick(() -> {
+            FairyEntity f = FairyManager.get(p);
+            if (f != null) h.assertTrue(f.getState() != FairyEntity.State.DARK, "a level 1 fairy must not look for dark spots");
+        });
+        h.runAfterDelay(100, () -> done(h, p));
+    }
+
+    /** Horizontal distance squared (dropped items may settle a little lower). */
+    private static double flat(Vec3 v, BlockPos b) {
+        double dx = v.x - (b.getX() + 0.5), dz = v.z - (b.getZ() + 0.5);
+        return dx * dx + dz * dz;
+    }
+
+    private static net.minecraft.world.entity.item.ItemEntity dropItem(GameTestHelper h, BlockPos rel, net.minecraft.world.item.Item item) {
+        Vec3 v = Vec3.atBottomCenterOf(h.absolutePos(rel));
+        var e = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), v.x, v.y, v.z, new ItemStack(item), 0, 0, 0);
+        e.setNoPickUpDelay();
+        h.getLevel().addFreshEntity(e);
+        return e;
+    }
+
+    private static java.util.List<net.minecraft.world.entity.item.ItemEntity> itemsNear(GameTestHelper h, Vec3 at, double r, net.minecraft.world.item.Item item) {
+        return h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(r),
+                e -> e.isAlive() && e.getItem().is(item));
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void fetchesDroppedItemsButNotThrownOrIgnoredOnes(GameTestHelper h) {
+        ServerPlayer p = player(h, 4, 1, 8);
+        setFairyXp(p, 800); // level 4
+        summon(p);
+        command(p, "fairy fetch ignore minecraft:dirt");
+        h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).ignore().contains("minecraft:dirt"), "dirt should be on the ignore list");
+        dropItem(h, new BlockPos(12, 1, 8), Items.DIAMOND);
+        var dirt = dropItem(h, new BlockPos(12, 1, 11), Items.DIRT);
+        var thrown = dropItem(h, new BlockPos(12, 1, 5), Items.COBBLESTONE);
+        thrown.setThrower(p);
+        h.succeedWhen(() -> {
+            var got = itemsNear(h, p.position(), 1.5, Items.DIAMOND);
+            FairyEntity ff = FairyManager.get(p);
+            h.assertTrue(!got.isEmpty(), "the diamond has not been brought yet: state=" + (ff == null ? "-" : ff.getState() + " carried=" + ff.getCarried() + " at " + ff.position())
+                    + " player " + p.position() + " diamonds " + itemsNear(h, p.position(), 20, Items.DIAMOND).stream().map(e -> e.position() + " ground=" + e.onGround() + " v=" + e.getDeltaMovement() + " age=" + e.getAge() + " target=" + e.getTarget()).toList());
+            h.assertTrue(p.getUUID().equals(got.get(0).getTarget()), "a fetched item should be meant for its owner");
+            h.assertTrue(dirt.isAlive() && dirt.distanceToSqr(p) > 4 * 4, "ignored dirt must stay: " + dirt.isAlive() + " at " + dirt.position() + " carried=" + (FairyManager.get(p) == null ? "-" : FairyManager.get(p).getCarried()));
+            h.assertTrue(thrown.isAlive() && thrown.distanceToSqr(p) > 4 * 4, "a thrown item must stay");
+            finish(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void fetchOffAndDismissNeverLoseItems(GameTestHelper h) {
+        ServerPlayer p = player(h, 4, 1, 8);
+        setFairyXp(p, 800);
+        summon(p);
+        command(p, "fairy fetch off");
+        var gem = dropItem(h, new BlockPos(12, 1, 8), Items.EMERALD);
+        boolean[] armed = {false}, dismissed = {false};
+        h.runAfterDelay(100, () -> {
+            h.assertTrue(gem.isAlive(), "with fetching off, the item must stay");
+            command(p, "fairy fetch on");
+            armed[0] = true;
+        });
+        h.onEachTick(() -> {
+            FairyEntity f = FairyManager.get(p);
+            if (armed[0] && !dismissed[0] && f != null && !f.getCarried().isEmpty()) {
+                dismissed[0] = true;
+                command(p, "fairy dismiss");
+                h.assertTrue(!itemsNear(h, p.position(), 16, Items.EMERALD).isEmpty(), "the carried emerald must be dropped when dismissed");
+                finish(h, p);
+                h.succeed();
+            }
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void highlightCoversTheWholeVein(GameTestHelper h) {
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(6, 1, 12), new BlockPos(10, 4, 14))) h.setBlock(q, Blocks.STONE);
+        BlockPos a = new BlockPos(8, 2, 13), b = new BlockPos(9, 2, 13);
+        h.setBlock(a, Blocks.DIAMOND_ORE);
+        h.setBlock(b, Blocks.DIAMOND_ORE);
+        ServerPlayer p = player(h, 8, 1, 7);
+        setFairyXp(p, 1500); // level 5: highlighting
+        summon(p);
+        Set<BlockPos> pointed = new java.util.HashSet<>();
+        h.onEachTick(() -> {
+            FairyEntity f = FairyManager.get(p);
+            if (f != null) f.getPointBlock().ifPresent(pointed::add);
+        });
+        h.runAfterDelay(560, () -> {
+            h.assertTrue(pointed.size() == 1, "one vein should be announced once, got " + pointed);
+            done(h, p);
+        });
+    }
 }

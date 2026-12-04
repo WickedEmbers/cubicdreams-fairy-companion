@@ -17,8 +17,11 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
     private static final ResourceLocation TEXTURE = FairyCompanion.id("textures/entity/fairy_glow.png");
     private static final int FULL_BRIGHT = 0xF000F0;
 
+    private final net.minecraft.client.renderer.entity.ItemRenderer items;
+
     public FairyRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
+        this.items = ctx.getItemRenderer();
         this.shadowRadius = 0F;
     }
 
@@ -44,6 +47,17 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         quad(vc, pose, core, Mth.lerp(0.7F, r, 1F) * glow, Mth.lerp(0.7F, g, 1F) * glow, Mth.lerp(0.7F, b, 1F) * glow);
         quad(vc, pose, core * 0.6F, glow, glow, glow); // white-hot centre
         pose.popPose();
+
+        net.minecraft.world.item.ItemStack carried = fairy.getCarried();
+        if (!carried.isEmpty()) { // dangles just below the glow, slowly turning
+            pose.pushPose();
+            pose.translate(0, -0.12F + 0.03F * pulse, 0);
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(t * 4F));
+            pose.scale(0.45F, 0.45F, 0.45F);
+            items.renderStatic(carried, net.minecraft.world.item.ItemDisplayContext.GROUND, FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                    pose, buffers, fairy.level(), fairy.getId());
+            pose.popPose();
+        }
 
         super.render(fairy, yaw, partialTick, pose, buffers, packedLight); // name tag
     }

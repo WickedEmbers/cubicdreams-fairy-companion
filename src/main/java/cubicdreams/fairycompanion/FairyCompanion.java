@@ -77,6 +77,7 @@ public final class FairyCompanion {
             if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) e.accept(FAIRY_BOTTLE.get());
         });
         ATTACHMENTS.register(modBus);
+        cubicdreams.fairycompanion.net.HighlightPayload.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
         modBus.addListener((EntityAttributeCreationEvent e) -> e.put(FAIRY.get(), FairyEntity.createAttributes().build()));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> FairyCommand.register(e.getDispatcher(), e.getBuildContext()));
