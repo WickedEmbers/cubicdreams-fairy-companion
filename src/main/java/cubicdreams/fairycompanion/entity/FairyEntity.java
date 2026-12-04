@@ -1,0 +1,645 @@
+package cubicdreams.fairycompanion.entity;
+
+import cubicdreams.fairycompanion.Config;
+import cubicdreams.fairycompanion.FairyCompanion;
+import cubicdreams.fairycompanion.data.FairyData;
+import cubicdreams.fairycompanion.data.FairyLights;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.control.FlyingMoveControl;
+import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.entity.animal.AbstractGolem;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.common.Tags;
+import org.joml.Vector3f;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * The fairy. It belongs to one player, is never saved to the world (it is recreated from the player's FairyData)
+ * and cannot be hurt. All behaviour runs in {@link #customServerAiStep()} as a small state machine.
+ */
+public class FairyEntity extends PathfinderMob {
+    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE }
+    public enum Mood { NORMAL, HAPPY, SLEEPY, JITTERY, DANCING }
+
+    private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Byte> MOOD = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Boolean> PERCHED = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.BOOLEAN);
+
+    @Nullable private UUID ownerId;
+    private State state = State.FOLLOW;
+    private int stateTicks;
+    private boolean lightOn = true;
+    @Nullable private BlockPos lightPos;
+
+    // movement
+    private Vec3 wanderTarget = Vec3.ZERO;
+    private int wanderTimer;
+    private Vec3 lastProgressPos = Vec3.ZERO;
+    private int noProgressTicks;
+    @Nullable private Vec3 stayPos;
+    @Nullable private Vec3 perchPos;
+
+    // personality
+    private Vec3 lastOwnerPos = Vec3.ZERO;
+    private int ownerStillTicks;
+    private int curiosityCooldown = 400;
+    private int ambientCooldown = 300;
+    private int happyTicks;
+    private int jitteryTicks;
+    private int startleCooldown;
+    private boolean musicNearby;
+
+    // curiosity target
+    @Nullable private Entity curiousEntity;
+    @Nullable private BlockPos curiousBlock;
+    private int boopsLeft;
+    private int boopTimer;
+    private boolean chestOpened;
+
+    public FairyEntity(EntityType<? extends PathfinderMob> type, Level level) {
+        super(type, level);
+        this.moveControl = new FlyingMoveControl(this, 20, true);
+        this.setNoGravity(true);
+        this.setInvulnerable(true);
+        this.setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 10.0)
+                .add(Attributes.FLYING_SPEED, 0.35)
+                .add(Attributes.MOVEMENT_SPEED, 0.2);
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        FlyingPathNavigation nav = new FlyingPathNavigation(this, level);
+        nav.setCanOpenDoors(false);
+        nav.setCanFloat(true);
+        nav.setCanPassDoors(true);
+        return nav;
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(COLOR, FairyData.DEFAULT_COLOR);
+        builder.define(MOOD, (byte) 0);
+        builder.define(PERCHED, false);
+    }
+
+    // ------------------------------------------------------------------ ownership and data
+
+    public void setup(ServerPlayer owner, FairyData data) {
+        this.ownerId = owner.getUUID();
+        this.lastOwnerPos = owner.position();
+        applyData(data);
+    }
+
+    public void applyData(FairyData data) {
+        entityData.set(COLOR, data.color());
+        this.lightOn = data.light();
+        super.setCustomName(data.name().isEmpty() ? null : Component.literal(data.name()));
+    }
+
+    @Nullable public UUID getOwnerId() { return ownerId; }
+    public int getColor() { return entityData.get(COLOR); }
+    public Mood getMood() { return Mood.values()[entityData.get(MOOD) % Mood.values().length]; }
+    public boolean isPerched() { return entityData.get(PERCHED); }
+    public State getState() { return state; }
+    @Nullable public BlockPos getLightPos() { return lightPos; }
+
+    @Nullable
+    public ServerPlayer getOwner() {
+        if (ownerId == null || !(level() instanceof ServerLevel sl)) return null;
+        Player p = sl.getPlayerByUUID(ownerId);
+        return p instanceof ServerPlayer sp ? sp : null;
+    }
+
+    private void updateOwnerData(java.util.function.UnaryOperator<FairyData> change) {
+        ServerPlayer owner = getOwner();
+        if (owner != null) owner.setData(FairyCompanion.FAIRY_DATA, change.apply(owner.getData(FairyCompanion.FAIRY_DATA)));
+    }
+
+    /** Name tags and /fairy name both end up here; the name is stored on the owner so it survives. */
+    @Override
+    public void setCustomName(@Nullable Component name) {
+        super.setCustomName(name);
+        if (!level().isClientSide) {
+            String s = name == null ? "" : name.getString();
+            updateOwnerData(d -> d.withName(s));
+        }
+    }
+
+    // ------------------------------------------------------------------ an ethereal creature
+
+    @Override public boolean shouldBeSaved() { return false; }
+    @Override public boolean isInvulnerableTo(DamageSource source) { return !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY); }
+    @Override public boolean isPushable() { return false; }
+    @Override protected void doPush(Entity entity) {}
+    @Override public boolean canBeHitByProjectile() { return false; }
+    @Override public boolean canBeLeashed() { return false; }
+    @Override public boolean startRiding(Entity vehicle, boolean force) { return false; }
+    @Override public boolean removeWhenFarAway(double distance) { return false; }
+    @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
+    @Override protected void checkFallDamage(double y, boolean onGround, BlockState state, BlockPos pos) {}
+    @Override protected boolean shouldDespawnInPeaceful() { return false; }
+    @Override public boolean skipAttackInteraction(Entity attacker) { return true; }
+    @Nullable @Override protected SoundEvent getAmbientSound() { return null; }
+    @Nullable @Override protected SoundEvent getHurtSound(DamageSource source) { return null; }
+    @Nullable @Override protected SoundEvent getDeathSound() { return null; }
+
+    @Override
+    public void travel(Vec3 input) {
+        if (state == State.PERCH_SHOULDER || state == State.PERCH_BLOCK) return; // pinned in place
+        if (isControlledByLocalInstance()) {
+            moveRelative(getSpeed(), input);
+            move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
+            setDeltaMovement(getDeltaMovement().scale(0.85));
+        }
+    }
+
+    // ------------------------------------------------------------------ interaction
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (!player.getUUID().equals(ownerId) && !level().isClientSide) return InteractionResult.PASS;
+        ItemStack stack = player.getItemInHand(hand);
+        if (stack.getItem() instanceof DyeItem dye) {
+            if (!level().isClientSide) {
+                int c = dye.getDyeColor().getTextureDiffuseColor() & 0xFFFFFF;
+                entityData.set(COLOR, c);
+                updateOwnerData(d -> d.withColor(c));
+                stack.consume(1, player);
+                burst(ParticleTypes.HAPPY_VILLAGER, 6);
+                playSound(FairyCompanion.SOUND_HAPPY.get(), 0.6F, 1.6F);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND) {
+            if (!level().isClientSide) {
+                if (player.isShiftKeyDown()) toggleStay((ServerPlayer) player);
+                else react(Reaction.PET);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        return InteractionResult.PASS;
+    }
+
+    public void toggleStay(ServerPlayer owner) {
+        if (state == State.STAY) {
+            setState(State.FOLLOW);
+            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.follow", getDisplayName()), true);
+        } else {
+            stayPos = position();
+            setState(State.STAY);
+            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.stay", getDisplayName()), true);
+        }
+        playSound(FairyCompanion.SOUND_CHIME.get(), 0.6F, state == State.STAY ? 1.2F : 1.6F);
+    }
+
+    public void setStaying(boolean staying, ServerPlayer owner) {
+        if ((state == State.STAY) != staying) toggleStay(owner);
+    }
+
+    // ------------------------------------------------------------------ reactions
+
+    public enum Reaction { EAT, PET, LEVEL_UP, HURT }
+
+    public void react(Reaction r) {
+        if (!Config.REACTIONS.get() && r != Reaction.PET) return;
+        switch (r) {
+            case EAT, PET -> {
+                happyTicks = 200;
+                burst(ParticleTypes.HEART, r == Reaction.PET ? 3 : 2);
+                playSound(r == Reaction.PET ? FairyCompanion.SOUND_GIGGLE.get() : FairyCompanion.SOUND_HAPPY.get(), 0.5F, 1.3F + random.nextFloat() * 0.4F);
+            }
+            case LEVEL_UP -> {
+                happyTicks = 300;
+                if (state != State.STAY) setState(State.CELEBRATE);
+                playSound(FairyCompanion.SOUND_HAPPY.get(), 0.8F, 1.0F);
+            }
+            case HURT -> {
+                if (startleCooldown > 0) return;
+                startleCooldown = 40;
+                jitteryTicks = 100;
+                if (state == State.PERCH_SHOULDER || state == State.PERCH_BLOCK || state == State.CURIOUS) setState(State.FOLLOW);
+                setDeltaMovement(getDeltaMovement().add((random.nextDouble() - 0.5) * 0.4, 0.45, (random.nextDouble() - 0.5) * 0.4));
+                playSound(FairyCompanion.SOUND_STARTLE.get(), 0.5F, 1.5F + random.nextFloat() * 0.3F);
+                burst(ParticleTypes.CRIT, 6);
+            }
+        }
+    }
+
+    private void burst(ParticleOptions p, int count) {
+        if (level() instanceof ServerLevel sl) sl.sendParticles(p, getX(), getY() + 0.3, getZ(), count, 0.2, 0.2, 0.2, 0.02);
+    }
+
+    // ------------------------------------------------------------------ ticking
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide) clientSparkles();
+    }
+
+    private void clientSparkles() {
+        Mood mood = getMood();
+        int every = mood == Mood.SLEEPY ? 8 : mood == Mood.HAPPY || mood == Mood.DANCING ? 2 : 3;
+        if (tickCount % every != 0 || isPerched() && random.nextInt(3) != 0) return;
+        int c = getColor();
+        Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
+        level().addParticle(new DustParticleOptions(rgb, 0.5F + random.nextFloat() * 0.3F),
+                getX() + (random.nextDouble() - 0.5) * 0.3, getY() + 0.1 + random.nextDouble() * 0.2, getZ() + (random.nextDouble() - 0.5) * 0.3, 0, 0, 0);
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        ServerPlayer owner = getOwner();
+        if (owner == null) return; // FairyManager removes orphaned fairies
+        stateTicks++;
+        if (happyTicks > 0) happyTicks--;
+        if (jitteryTicks > 0) jitteryTicks--;
+        if (startleCooldown > 0) startleCooldown--;
+
+        trackOwnerStillness(owner);
+        if (tickCount % 20 == 0) updateMood(owner);
+        if (tickCount % 40 == 0 && Config.MUSIC.get()) musicNearby = findPlayingJukebox();
+
+        double dist = distanceTo(owner);
+        if (state == State.STAY) {
+            if (dist > Config.STAY_MAX_DISTANCE.get()) {
+                setState(State.FOLLOW);
+                owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.returned", getDisplayName()), true);
+                teleportToOwner(owner);
+            } else tickStay();
+        } else if (dist > Config.TELEPORT_DISTANCE.get() || (state != State.PERCH_SHOULDER && isStuck(owner, dist))) {
+            if (state != State.FOLLOW) setState(State.FOLLOW);
+            teleportToOwner(owner);
+        } else {
+            switch (state) {
+                case FOLLOW -> tickFollow(owner, dist);
+                case CURIOUS -> tickCurious(owner, dist);
+                case PERCH_SHOULDER -> tickPerchShoulder(owner);
+                case PERCH_BLOCK -> tickPerchBlock(owner);
+                case CELEBRATE -> tickCelebrate(owner);
+                default -> setState(State.FOLLOW);
+            }
+        }
+        tickAmbientSound();
+        updateLight();
+    }
+
+    private void setState(State s) {
+        if (state == State.CURIOUS) closeChestIfOpened();
+        state = s;
+        stateTicks = 0;
+        boolean perched = s == State.PERCH_SHOULDER || s == State.PERCH_BLOCK;
+        entityData.set(PERCHED, perched);
+        noPhysics = perched;
+        if (perched) { getNavigation().stop(); setDeltaMovement(Vec3.ZERO); restlessAfter = 300 + random.nextInt(500); }
+        wanderTimer = 0;
+        noProgressTicks = 0;
+        lastProgressPos = position();
+    }
+
+    private void trackOwnerStillness(ServerPlayer owner) {
+        Vec3 p = owner.position();
+        boolean still = p.distanceToSqr(lastOwnerPos) < 0.0025 && !owner.isFallFlying() && !owner.isSwimming() && owner.getVehicle() == null;
+        ownerStillTicks = still ? ownerStillTicks + 1 : 0;
+        lastOwnerPos = p;
+    }
+
+    private void updateMood(ServerPlayer owner) {
+        Mood m = Mood.NORMAL;
+        if (Config.MOODS.get()) {
+            if (happyTicks > 0) m = Mood.HAPPY;
+            else if (musicNearby) m = Mood.DANCING;
+            else if (jitteryTicks > 0 || level().dimension() == Level.NETHER) m = Mood.JITTERY;
+            else if (owner.isSleeping() || (level().dimension() == Level.OVERWORLD && level().isNight())) m = Mood.SLEEPY;
+        } else if (musicNearby) m = Mood.DANCING;
+        entityData.set(MOOD, (byte) m.ordinal());
+    }
+
+    private double moodSpeed() {
+        return switch (getMood()) {
+            case SLEEPY -> 0.65;
+            case JITTERY -> 1.4;
+            case HAPPY, DANCING -> 1.15;
+            default -> 1.0;
+        };
+    }
+
+    // ------------------------------------------------------------------ following
+
+    private void tickFollow(ServerPlayer owner, double dist) {
+        double radius = Config.FOLLOW_RADIUS.get();
+        Mood mood = getMood();
+        int retarget = mood == Mood.JITTERY ? 12 : mood == Mood.SLEEPY ? 60 : 30;
+        if (--wanderTimer <= 0 || position().distanceToSqr(wanderTarget) < 0.3 || wanderTarget.distanceToSqr(owner.getEyePosition()) > radius * radius * 2.5) {
+            wanderTarget = pickWanderPoint(owner.getEyePosition(), radius, mood == Mood.SLEEPY ? 0.6 : 1.0);
+            wanderTimer = retarget + random.nextInt(retarget);
+        }
+        Vec3 t = wanderTarget;
+        if (mood == Mood.DANCING) t = t.add(0, Math.sin(tickCount * 0.5) * 0.35, 0);
+        double speed = Mth.clamp(dist / 2.5, 1.0, 3.5) * moodSpeed();
+        flyTo(t, speed);
+
+        if (mood == Mood.DANCING && tickCount % 10 == 0 && level() instanceof ServerLevel sl)
+            sl.sendParticles(ParticleTypes.NOTE, getX(), getY() + 0.5, getZ(), 1, 0.2, 0.1, 0.2, random.nextDouble());
+
+        if (Config.PERCHING.get() && ownerStillTicks > 80 && random.nextInt(mood == Mood.SLEEPY ? 20 : 60) == 0) {
+            if (random.nextFloat() < 0.65F) { setState(State.PERCH_SHOULDER); return; }
+            Vec3 spot = findPerchBlock(owner);
+            if (spot != null) { perchPos = spot; flyTo(spot, 1.0); setState(State.PERCH_BLOCK); perchArrived = false; return; }
+        }
+        double curiosity = Config.CURIOSITY.get();
+        if (curiosity > 0) {
+            curiosityCooldown -= (int) Math.max(1, Math.round(curiosity));
+            if (curiosityCooldown <= 0) {
+                curiosityCooldown = (int) ((300 + random.nextInt(900)) / Math.max(curiosity, 0.25));
+                if (pickCuriosityTarget(owner)) setState(State.CURIOUS);
+            }
+        }
+    }
+
+    private Vec3 pickWanderPoint(Vec3 center, double radius, double heightScale) {
+        for (int i = 0; i < 10; i++) {
+            double a = random.nextDouble() * Math.PI * 2, r = 1.2 + random.nextDouble() * (radius - 1.2);
+            Vec3 p = center.add(Math.cos(a) * r, (random.nextDouble() * 1.8 - 0.6) * heightScale, Math.sin(a) * r);
+            if (isFreeAt(p)) return p;
+        }
+        return center.add(0, 0.6, 0);
+    }
+
+    private boolean isFreeAt(Vec3 p) {
+        return level().noCollision(this, getDimensions(getPose()).makeBoundingBox(p));
+    }
+
+    private void flyTo(Vec3 p, double speed) {
+        if (position().distanceToSqr(p) > 9 && getNavigation().moveTo(p.x, p.y, p.z, speed)) return;
+        getNavigation().stop();
+        getMoveControl().setWantedPosition(p.x, p.y, p.z, speed);
+    }
+
+    private boolean isStuck(ServerPlayer owner, double dist) {
+        if (dist < Config.FOLLOW_RADIUS.get() + 3) { noProgressTicks = 0; lastProgressPos = position(); return false; }
+        if (position().distanceToSqr(lastProgressPos) > 0.25) { noProgressTicks = 0; lastProgressPos = position(); return false; }
+        return ++noProgressTicks > 50;
+    }
+
+    public void teleportToOwner(ServerPlayer owner) {
+        Vec3 eye = owner.getEyePosition();
+        Vec3 dest = null;
+        for (int i = 0; i < 12 && dest == null; i++) {
+            double a = random.nextDouble() * Math.PI * 2, r = 0.8 + random.nextDouble() * 1.5;
+            Vec3 p = eye.add(Math.cos(a) * r, random.nextDouble() * 0.8 - 0.2, Math.sin(a) * r);
+            if (isFreeAt(p)) dest = p;
+        }
+        if (dest == null) dest = eye.add(0, 0.4, 0);
+        getNavigation().stop();
+        moveTo(dest.x, dest.y, dest.z, getYRot(), getXRot());
+        setDeltaMovement(Vec3.ZERO);
+        noProgressTicks = 0;
+        lastProgressPos = position();
+        wanderTimer = 0;
+        burst(ParticleTypes.END_ROD, 4);
+        updateLight();
+    }
+
+    // ------------------------------------------------------------------ lantern mode
+
+    private void tickStay() {
+        if (stayPos == null) stayPos = position();
+        Vec3 bob = stayPos.add(Math.sin(tickCount * 0.05) * 0.4, Math.sin(tickCount * 0.11) * 0.15, Math.cos(tickCount * 0.05) * 0.4);
+        getMoveControl().setWantedPosition(bob.x, bob.y, bob.z, 0.5);
+    }
+
+    // ------------------------------------------------------------------ perching
+
+    private boolean perchArrived;
+    private int restlessAfter = 600;
+
+    private void tickPerchShoulder(ServerPlayer owner) {
+        if (ownerStillTicks == 0 || owner.isShiftKeyDown() && stateTicks > 20) { setState(State.FOLLOW); return; }
+        float yaw = owner.yBodyRot * Mth.DEG_TO_RAD;
+        double side = 0.5, back = 0.12; // just in front of the shoulder, so it is visible from behind and from the front
+        double x = owner.getX() - Math.cos(yaw) * side - Math.sin(yaw) * back;
+        double z = owner.getZ() - Math.sin(yaw) * side + Math.cos(yaw) * back;
+        setPos(x, owner.getY() + owner.getBbHeight() * 0.80, z);
+        setDeltaMovement(Vec3.ZERO);
+        if (stateTicks > restlessAfter) setState(State.FOLLOW); // gets restless eventually
+    }
+
+    private void tickPerchBlock(ServerPlayer owner) {
+        if (perchPos == null || ownerStillTicks == 0 || stateTicks > restlessAfter) { setState(State.FOLLOW); return; }
+        if (!perchArrived) {
+            // fly there with physics off for the last stretch; travel() is pinned while perched, so move manually
+            Vec3 d = perchPos.subtract(position());
+            if (d.lengthSqr() < 0.01 || stateTicks > 100) { perchArrived = true; setPos(perchPos.x, perchPos.y, perchPos.z); }
+            else setPos(position().add(d.normalize().scale(Math.min(0.25, d.length()))));
+        } else setPos(perchPos.x, perchPos.y, perchPos.z);
+    }
+
+    @Nullable
+    private Vec3 findPerchBlock(ServerPlayer owner) {
+        BlockPos c = owner.blockPosition();
+        List<Vec3> spots = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, 2, 4))) {
+            BlockState s = level().getBlockState(p);
+            if (s.isAir() || !level().getBlockState(p.above()).isAir()) continue;
+            boolean perchable = s.is(BlockTags.FLOWERS) || s.is(BlockTags.FENCES) || s.is(BlockTags.WALLS) || s.getBlock() instanceof LanternBlock;
+            if (!perchable) continue;
+            VoxelShape shape = s.getCollisionShape(level(), p);
+            double top = shape.isEmpty() ? 0.55 : Math.min(shape.max(net.minecraft.core.Direction.Axis.Y), 1.0);
+            spots.add(new Vec3(p.getX() + 0.5, p.getY() + top + 0.02, p.getZ() + 0.5));
+        }
+        return spots.isEmpty() ? null : spots.get(random.nextInt(spots.size()));
+    }
+
+    // ------------------------------------------------------------------ celebrating
+
+    private void tickCelebrate(ServerPlayer owner) {
+        if (stateTicks > 40) { setState(State.FOLLOW); return; }
+        double a = stateTicks * 0.45, r = 1.0;
+        Vec3 p = owner.getEyePosition().add(Math.cos(a) * r, -0.6 + stateTicks * 0.04, Math.sin(a) * r);
+        getMoveControl().setWantedPosition(p.x, p.y, p.z, 3.0);
+        if (stateTicks % 3 == 0 && level() instanceof ServerLevel sl)
+            sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.2, getZ(), 1, 0.05, 0.05, 0.05, 0.01);
+    }
+
+    // ------------------------------------------------------------------ curiosity
+
+    private boolean pickCuriosityTarget(ServerPlayer owner) {
+        curiousEntity = null; curiousBlock = null; chestOpened = false;
+        boopsLeft = 2 + random.nextInt(3);
+        boopTimer = 0;
+        List<Mob> mobs = level().getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(8),
+                m -> m != this && m.isAlive() && !(m instanceof Enemy) && !(m instanceof FairyEntity)
+                        && (m instanceof Animal || m instanceof AbstractVillager || m instanceof AbstractGolem));
+        List<BlockPos> blocks = new ArrayList<>();
+        BlockPos c = owner.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-6, -3, -6), c.offset(6, 3, 6))) {
+            BlockState s = level().getBlockState(p);
+            if (s.isAir()) continue;
+            boolean interesting = s.is(BlockTags.FLOWERS) || s.is(BlockTags.CROPS) || s.getBlock() instanceof LanternBlock
+                    || (s.is(Blocks.CHEST) && Config.CHEST_PEEKING.get())
+                    || (s.is(Tags.Blocks.ORES) && level().getBlockState(p.above()).isAir());
+            if (interesting && level().getBlockState(p.above()).isAir()) blocks.add(p.immutable());
+        }
+        boolean preferMob = !mobs.isEmpty() && (blocks.isEmpty() || random.nextBoolean());
+        if (preferMob) curiousEntity = mobs.get(random.nextInt(mobs.size()));
+        else if (!blocks.isEmpty()) curiousBlock = blocks.get(random.nextInt(blocks.size()));
+        return curiousEntity != null || curiousBlock != null;
+    }
+
+    private void tickCurious(ServerPlayer owner, double dist) {
+        if (stateTicks > 240 || dist > Config.TELEPORT_DISTANCE.get() - 2) { setState(State.FOLLOW); return; }
+        Vec3 target;
+        if (curiousEntity != null) {
+            if (!curiousEntity.isAlive()) { setState(State.FOLLOW); return; }
+            target = curiousEntity.getEyePosition().add(0, 0.45, 0);
+            if (curiousEntity instanceof Mob m) m.getLookControl().setLookAt(this, 30F, 30F);
+        } else if (curiousBlock != null) {
+            if (level().getBlockState(curiousBlock).isAir()) { setState(State.FOLLOW); return; }
+            target = Vec3.atBottomCenterOf(curiousBlock).add(0, 1.05, 0);
+        } else { setState(State.FOLLOW); return; }
+
+        if (position().distanceToSqr(target) > 0.8) { flyTo(target, 1.3 * moodSpeed()); return; }
+        if (--boopTimer > 0) { getMoveControl().setWantedPosition(target.x, target.y + 0.15, target.z, 0.6); return; }
+        if (boopsLeft-- <= 0) { setState(State.FOLLOW); return; }
+        boopTimer = 8 + random.nextInt(6);
+        // a little dip down to "touch" it
+        getMoveControl().setWantedPosition(target.x, target.y - 0.45, target.z, 1.2);
+        playSound(FairyCompanion.SOUND_BOOP.get(), 0.45F, 1.4F + random.nextFloat() * 0.6F);
+        if (level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.WAX_OFF, target.x, target.y - 0.3, target.z, 2, 0.15, 0.1, 0.15, 0.0);
+        if (curiousBlock != null && level().getBlockState(curiousBlock).is(Blocks.CHEST) && !chestOpened
+                && ChestBlockEntity.getOpenCount(level(), curiousBlock) == 0) {
+            level().blockEvent(curiousBlock, Blocks.CHEST, 1, 1); // lid animation only; inventory untouched
+            level().playSound(null, curiousBlock, SoundEvents.CHEST_OPEN, SoundSource.BLOCKS, 0.3F, 1.6F);
+            chestOpened = true;
+        }
+    }
+
+    private void closeChestIfOpened() {
+        if (!chestOpened || curiousBlock == null) return;
+        chestOpened = false;
+        if (!level().getBlockState(curiousBlock).is(Blocks.CHEST)) return;
+        int real = ChestBlockEntity.getOpenCount(level(), curiousBlock); // keep it open if a player opened it meanwhile
+        level().blockEvent(curiousBlock, Blocks.CHEST, 1, real);
+        if (real == 0) level().playSound(null, curiousBlock, SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.3F, 1.6F);
+    }
+
+    // ------------------------------------------------------------------ music
+
+    private boolean findPlayingJukebox() {
+        BlockPos c = blockPosition();
+        int cx = c.getX() >> 4, cz = c.getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            if (!level().hasChunk(cx + dx, cz + dz)) continue;
+            LevelChunk chunk = level().getChunk(cx + dx, cz + dz);
+            for (BlockEntity be : chunk.getBlockEntities().values())
+                if (be instanceof JukeboxBlockEntity jb && jb.getSongPlayer().isPlaying() && be.getBlockPos().distSqr(c) < 100) return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ sounds
+
+    private void tickAmbientSound() {
+        if (!Config.AMBIENT_SOUNDS.get() || --ambientCooldown > 0) return;
+        boolean sleepy = getMood() == Mood.SLEEPY;
+        ambientCooldown = (400 + random.nextInt(800)) * (sleepy ? 2 : 1);
+        boolean giggle = !sleepy && random.nextInt(5) == 0;
+        playSound(giggle ? FairyCompanion.SOUND_GIGGLE.get() : FairyCompanion.SOUND_CHIME.get(),
+                sleepy ? 0.2F : 0.4F, giggle ? 1.4F + random.nextFloat() * 0.3F : 1.2F + random.nextFloat() * 0.8F);
+    }
+
+    // ------------------------------------------------------------------ light
+
+    /** Keeps one invisible light block at (or just above) the fairy. */
+    public void updateLight() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        BlockPos want = null;
+        if (lightOn && Config.LIGHT_ENABLED.get() && !isRemoved()) {
+            BlockPos p = blockPosition();
+            if (p.equals(lightPos) && sl.getBlockState(p).is(Blocks.LIGHT)) return; // unchanged
+            if (sl.getBlockState(p).isAir()) want = p;
+            else if (sl.getBlockState(p.above()).isAir()) want = p.above();
+            else if (lightPos != null && lightPos.distSqr(p) <= 2 && sl.getBlockState(lightPos).is(Blocks.LIGHT)) return; // keep the old one nearby
+        }
+        if (want != null && want.equals(lightPos)) return;
+        BlockPos old = lightPos;
+        lightPos = null;
+        if (want != null) {
+            int level = Config.LIGHT_LEVEL.get();
+            if (FairyLights.place(sl, want, level)) lightPos = want.immutable();
+        }
+        if (old != null) FairyLights.remove(sl, old);
+    }
+
+    public void setLightOn(boolean on) {
+        lightOn = on;
+        updateLight();
+    }
+
+    /** Removes the fairy and its light. */
+    public void vanish() {
+        if (level() instanceof ServerLevel sl && lightPos != null) FairyLights.remove(sl, lightPos);
+        lightPos = null;
+        if (state == State.CURIOUS) closeChestIfOpened();
+        discard();
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (level() instanceof ServerLevel sl && lightPos != null) { FairyLights.remove(sl, lightPos); lightPos = null; }
+        super.remove(reason);
+    }
+}

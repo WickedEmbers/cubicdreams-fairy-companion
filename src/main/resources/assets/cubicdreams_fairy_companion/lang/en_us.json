@@ -1,0 +1,21 @@
+{
+  "entity.cubicdreams_fairy_companion.fairy": "Fairy",
+  "subtitles.cubicdreams_fairy_companion.fairy.chime": "Fairy chimes",
+  "subtitles.cubicdreams_fairy_companion.fairy.boop": "Fairy boops",
+  "subtitles.cubicdreams_fairy_companion.fairy.giggle": "Fairy giggles",
+  "subtitles.cubicdreams_fairy_companion.fairy.happy": "Fairy cheers",
+  "subtitles.cubicdreams_fairy_companion.fairy.startle": "Fairy squeaks",
+  "message.cubicdreams_fairy_companion.stay": "%s stays here",
+  "message.cubicdreams_fairy_companion.follow": "%s follows you again",
+  "message.cubicdreams_fairy_companion.returned": "%s flew back to you",
+  "commands.cubicdreams_fairy_companion.summon": "Your fairy is with you",
+  "commands.cubicdreams_fairy_companion.dismiss": "Your fairy flew off to rest",
+  "commands.cubicdreams_fairy_companion.not_summoned": "You have no fairy with you. Use /fairy summon",
+  "commands.cubicdreams_fairy_companion.bad_color": "Use a dye name (like light_blue) or a colour like #66CCFF",
+  "commands.cubicdreams_fairy_companion.name": "Your fairy is now called %s",
+  "commands.cubicdreams_fairy_companion.name_cleared": "Your fairy's name was removed",
+  "commands.cubicdreams_fairy_companion.color": "Your fairy's colour is now %s",
+  "commands.cubicdreams_fairy_companion.light_on": "Your fairy's light is on",
+  "commands.cubicdreams_fairy_companion.light_off": "Your fairy's light is off",
+  "cubicdreams_fairy_companion.configuration.title": "CubicDreams - Fairy Companion"
+}
