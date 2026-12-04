@@ -155,6 +155,12 @@ public final class FairyCommand {
         c.getSource().sendSuccess(() -> next < 0
                 ? Component.translatable("commands.cubicdreams_fairy_companion.info_max", name, level, d.xp())
                 : Component.translatable("commands.cubicdreams_fairy_companion.info", name, level, d.xp(), next), false);
+        if (FairyLevels.has(level, FairyLevels.Ability.REVIVE) && Config.REVIVE.get()) {
+            long wait = d.reviveReadyAt() - p.server.overworld().getGameTime();
+            c.getSource().sendSuccess(() -> wait > 0
+                    ? Component.translatable("commands.cubicdreams_fairy_companion.info_revive_wait", (wait + 1199) / 1200)
+                    : Component.translatable("commands.cubicdreams_fairy_companion.info_revive_ready", Config.REVIVE_COST_LEVELS.get(), p.experienceLevel), false);
+        }
         for (FairyLevels.Ability a : FairyLevels.Ability.byLevel()) {
             boolean has = level >= a.level();
             c.getSource().sendSuccess(() -> Component.translatable(has ? "commands.cubicdreams_fairy_companion.info_has" : "commands.cubicdreams_fairy_companion.info_locked",

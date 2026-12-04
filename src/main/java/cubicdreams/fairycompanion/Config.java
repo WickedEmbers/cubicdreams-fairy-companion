@@ -94,6 +94,8 @@ public final class Config {
     public static final ModConfigSpec.IntValue LEVEL_SHIELD = B.comment("Fairy level that unlocks shielding you in a fight.").defineInRange("levels.shield", 7, 1, 10);
     public static final ModConfigSpec.IntValue LEVEL_ZAP = B.comment("Fairy level that unlocks zapping monsters that attack you.").defineInRange("levels.zap", 8, 1, 10);
 
+    public static final ModConfigSpec.IntValue LEVEL_REVIVE = B.comment("Fairy level that unlocks bringing you back from death.").defineInRange("levels.revive", 10, 1, 10);
+
     // ---- abilities
     public static final ModConfigSpec.BooleanValue COLLECT_ORBS = B
             .comment("Whether the fairy catches stray XP orbs (ones not already close to you) as its own XP.")
@@ -169,6 +171,13 @@ public final class Config {
     public static final ModConfigSpec.IntValue ZAP_INTERVAL = B.comment("Ticks between zaps (20 = one second).").defineInRange("spells.zapInterval", 30, 5, 400);
     public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Whether the fairy harvests ripe crops near you and replants them. Off by default: it changes blocks.").define("spells.harvest", false);
     public static final ModConfigSpec.IntValue HARVEST_RADIUS = B.comment("How far (blocks) from you the fairy harvests.").defineInRange("spells.harvestRadius", 6, 2, 12);
+
+    public static final ModConfigSpec.BooleanValue REVIVE = B
+            .comment("Whether the fairy can bring you back when you would die. A Totem of Undying and other mods' death protection",
+                     "(for example Charm of Undying) always go first; the fairy only steps in when nothing else did.")
+            .define("spells.revive", true);
+    public static final ModConfigSpec.IntValue REVIVE_COST_LEVELS = B.comment("XP levels (not points) it costs.").defineInRange("spells.reviveCostLevels", 50, 0, 10000);
+    public static final ModConfigSpec.IntValue REVIVE_COOLDOWN = B.comment("Minutes before it can do it again.").defineInRange("spells.reviveCooldownMinutes", 20, 0, 1440);
 
     public static final ModConfigSpec SPEC = B.build();
 

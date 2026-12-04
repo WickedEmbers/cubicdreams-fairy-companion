@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: a small glowing fairy that follows you, lights up the area like a torch, perches on your shoulder, wanders off to look at things, and reacts to what you do. You can name it and colour it.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.5.0 (stages 1 to 5 of the plan) · **Built:** 2026-12-04
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.5.0.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.6.0 (stages 1 to 6 of the plan) · **Built:** 2026-12-04
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.6.0.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -55,6 +55,7 @@ It's inspired by the fairies of a well-known adventure series, but it contains n
 | Harvesting | 6 | **Off by default** (server setting `spells.harvest`), because it changes blocks. When on, it flies to fully grown crops within 6 blocks of you, harvests them with their normal drops and replants each from one of its own seeds. Free. Respects the `mobGriefing` game rule and anything that hooks into it. With fetching on, it then brings you the harvest. |
 | Shield | 7 | When a monster has hurt you in the last 5 seconds and you're below 70% health, it gives you Resistance I for 8 seconds. **20 XP points**, at most once every 40 seconds. |
 | Zap | 8 | Zaps the monster that's attacking you (or the one you're fighting, if it's after you) for 1.5 hearts of magic damage every 1.5 seconds. **2 XP points per zap.** Kills count as yours, so the monster drops its XP for you. Never zaps players, anyone's pets, or animals that aren't hostile. |
+| Bringing you back | 10 | When you would die, the fairy brings you back at half health with Regeneration II (10 s), Resistance II (5 s) and Fire Resistance (30 s), in a burst of light and totem sparks. **Costs 50 levels** (levels, not points), then it rests for 20 minutes; `/fairy info` shows when it's ready and it tells you when it is. Order: a Totem of Undying always goes first (vanilla checks it before any death event), then other mods' death protection such as Charm of Undying (the fairy listens last and only if nobody saved you yet), then the fairy. It can't save you from `/kill` or the void, and does nothing with fewer than 50 levels. Respects `/fairy spells off`. |
 | Monster outlines | 6 | Each monster warning also outlines **every** monster that's after you in red, through walls, for 5 seconds, following them as they move. Only you see it. |
 | Highlighting | 5 | Treasure sense now also outlines what it found **through walls** for 10 seconds, in the fairy's colour: the whole ore vein (up to 64 connected blocks of the same ore), or the chest. Only you see it. The rest of the vein isn't announced again one block at a time. |
 
@@ -117,6 +118,9 @@ All players can use these for their own fairy (no op needed).
 | `spells.shieldCost` / `shieldCooldown` | 20 / 40 | XP points / seconds |
 | `spells.zapDamage` / `zapCost` / `zapInterval` | 3.0 / 2 / 30 | health / XP points / ticks |
 | `spells.harvestRadius` | 6 | 2–12 blocks |
+| `levels.revive` | 10 | Level that unlocks bringing you back |
+| `spells.revive` | true | |
+| `spells.reviveCostLevels` / `spells.reviveCooldownMinutes` | 50 / 20 | levels / minutes |
 | `abilities.collectOrbs` | true | |
 | `abilities.bottleXp` | 10 | XP per Bottle o' Enchanting, 0 = off |
 | `abilities.warnings` / `abilities.wayfinder` / `abilities.treasureSense` | true | |
@@ -148,7 +152,7 @@ All players can use these for their own fairy (no op needed).
 ## Install
 
 1. Keep your main instance untouched. In your launcher, right-click the instance → **Copy**, and name it something like `Fairy Test`.
-2. Put `cubicdreams_fairy_companion-1.21.1-0.5.0.jar` (and remove any older `cubicdreams_fairy_companion` jar) into the copy's `minecraft/mods/` folder.
+2. Put `cubicdreams_fairy_companion-1.21.1-0.6.0.jar` (and remove any older `cubicdreams_fairy_companion` jar) into the copy's `minecraft/mods/` folder.
 3. Start the copy, open a **test world** (or a copy of your world), and run `/fairy summon`.
 4. When you're happy with it, put the same jar into your main instance's `mods/` folder.
 
@@ -176,7 +180,7 @@ To also test Lootr support, put `lootr-neoforge-1.21.1-1.11.38.127.jar` (from AT
 
 Test code (`src/gametest/`) is a separate source set and is **never** included in the mod jar.
 
-## How it was tested (0.5.0)
+## How it was tested (0.6.0)
 
 | Test | Result |
 |---|---|
@@ -185,16 +189,18 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 | 8 more for stage 3 (lava beside you; a deep drop ahead, and none while sneaking; no warning on flat ground or at a step up; dark spots only on the floor of a closed room, the fairy's own light off meanwhile, spots gone after lighting the room, light back after putting the torch away; dark-spot finder locked at level 1; fetches a dropped diamond to the owner but leaves an ignored item and a thrown item alone; with fetching off the item stays, and dismissing the fairy while it carries something drops the item; a two-block diamond vein is announced only once) | **25 of 25 pass**, 3 runs in a row, with Lootr loaded |
 | 4 more for stage 4 (a zombie behind you is announced and the fairy flies to it, but not again right away; none for a monster in plain sight; a monster behind a wall is announced; locked at level 2) | **29 of 29 pass**, 3 runs in a row |
 | 5 more for stage 5 (heals at low health for exactly 30 points, then waits for the cooldown; no heal without XP or with spells off, and no XP spent; zaps the attacking zombie for 2 points but never a cow; heals a hurt tamed wolf; harvesting is off by default, and when switched on harvests ripe wheat, replants it and drops the wheat) | **34 of 34 pass**, 3 runs in a row |
+| 2 more for stage 6 (a death is cancelled: back at half health with regeneration, 60 levels become 10, and it refuses again during the rest; no help against `/kill`, with 49 levels, or below fairy level 10, and nothing is spent when it fails) | **36 of 36 pass**, 3 runs in a row. A stage 1 test failed once in this round because it counted lights in a box that reached into the neighbouring test's area; the box now covers only its own path |
+| Headless client (software rendering, no shaders), stage 6 visit (a real `/damage` of 50 hearts in survival) | "Pip brought you back! (50 levels)", level 60 to 10, effects shown. A second fatal hit with a Totem of Undying in the off hand: the totem was used (the vanilla totem animation and advancement), and no levels were spent on resurrection |
 | Headless client (software rendering, no shaders), stage 5 visit | "Pip healed you (30 XP)" with hearts after taking 7 hearts of damage, and the level counter dropping. A real zombie attack: the zap sparkles are small and hard to see in the screenshots, so the zap is confirmed by the automated test, not by eye. The script now holds this visit; earlier visits are in earlier source zips |
 | Headless client (software rendering, no shaders), stage 4 visit (survival, normal difficulty, real zombies with their own AI) | "Pip: Zombie behind you!", the fairy flying to it, and red outlines on two zombies and a skeleton at once. Screenshots in `previews/`. The script in `src/gametest/.../ClientAutoTest.java` now holds this visit; the stage 3 visit is in the 0.3.0 source zip |
 | Headless client (software rendering, no shaders), stage 3 visit | Dark-spot squares on the floor of a dark room (and gone after two torches); a three-block diamond vein outlined in pink through stone; "Pip: Careful, lava!" with orange sparks; "Pip: Watch out, that's a long drop!" with the fairy over the edge; a diamond fetched into the hotbar. Screenshots in `previews/`. **Not captured on screen:** the item hanging under the fairy while carried (the timing never lined up), so that drawing is untested by eye |
 | Headless client (software rendering, no shaders), stage 2 visit | Bottle icon in hand and hotbar; level-up messages; fairy hovering against stone over a buried diamond; warning text and flash for an almost broken pickaxe; guiding ahead with "Pip: 40 blocks to home". Screenshots in `previews/` |
 | Headless client (software rendering, no shaders), scripted night and day visit | Orb visible and coloured, perches on shoulder, light circle on the ground, light off removes it, name and colour commands work. Screenshots in `previews/` |
-| ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | 0.1.0 to 0.4.0 and the final 0.5.0 jar all start cleanly (0.3.0 also proves the new client-only highlight code is never loaded on a server). Upgrading from 0.2.0, NeoForge adds the new settings to the existing config and keeps the old file as `cubicdreams_fairy_companion-server-1.toml.bak`, with no errors from this mod; the config file is created and the server stops cleanly. The recipe loads |
+| ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | 0.1.0 to 0.5.0 and the final 0.6.0 jar all start cleanly (0.3.0 also proves the new client-only highlight code is never loaded on a server). Upgrading from 0.2.0, NeoForge adds the new settings to the existing config and keeps the old file as `cubicdreams_fairy_companion-server-1.toml.bak`, with no errors from this mod; the config file is created and the server stops cleanly. The recipe loads |
 | The 7 game tests inside the full ATM10 mod set | **Not possible here:** the test player has no network connection, and several ATM10 mods (JourneyMap, AppleSkin, Accessories) crash on that. A test-harness limit, not a problem with this mod |
 | A larger set of extra mods, shaders, real gameplay feel | **Not tested yet:** needs testing in game |
 
-## Known limits (0.5.0)
+## Known limits (0.6.0)
 
 - The light moves in whole-block steps (that's how block light works).
 - Light is real block light, so it stops mob spawning around you, like carrying torches would. Turn it off with `/fairy light off` if you want mobs, e.g. at a mob farm.
@@ -203,6 +209,8 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 - Warnings and treasure sense run on the server every 1 to 5 seconds over a small area, so they're cheap, but they're still work: turn them off in the config if a server is struggling.
 - The optional Enhanced Celestials blood-moon reaction from the plan isn't in this version yet (it needs that mod's API checked first).
 - **Highlights and shaders:** the outlines and floor squares are drawn after the world, with depth testing off, using vanilla's plain position-colour shader. That works without shaders; with Iris shader packs it's untested and may look different or not show. Please check with your shaders.
+- Resurrection was checked with a vanilla totem. Charm of Undying and similar mods should go first because they cancel the death event before the fairy's lowest-priority listener runs, but that hasn't been tested with those mods.
+- The 20-minute rest is stored on your player and counts Overworld time, so it keeps counting while you're in other dimensions but not while the server is off.
 - **Spell balance is a first guess.** The costs, amounts and cooldowns are all in the config. Play-testing will tell what feels right.
 - Spells don't run in creative mode. Healing can't save you from a single hit that takes all your health; that's what resurrection (stage 6) is for.
 - Harvesting knows crops built on vanilla's crop block (wheat, carrots, potatoes, beetroot and most modded crops). It doesn't harvest sugar cane, melons, pumpkins, cocoa, nether wart or crops from mods with their own crop logic.
@@ -216,6 +224,15 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 - Inside claimed chunks of *other* players (FTB Chunks), the fairy's light still appears. Multiplayer claim checks are planned for a later stage.
 
 ## Changelog
+
+### 0.6.0 (2026-12-04): stage 6, resurrection
+- **New:**
+  - Bringing you back from death (level 10, 50 levels, 20-minute rest), with an order that lets totems and other mods go first.
+  - A new sound (a vanilla event).
+  - A readiness line in `/fairy info`.
+  - The fairy data now stores `reviveReadyAt`.
+- **Changed from the plan:** none. It uses levels instead of points.
+- **Bugs found by testing and fixed:** NeoForge's FakePlayer ignores `die()`, so the test fires the same death hook that a real player's death fires. The client visit confirms the real path.
 
 ### 0.5.0 (2026-12-04): stage 5, spells that cost XP
 - **New:**
@@ -286,7 +303,7 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 
 For anyone who continues this mod:
 - **Target:** NeoForge 21.1.266, Minecraft 1.21.1, Java 21, ModDevGradle 2.0.149, Gradle 9.2.1, Parchment 2024.11.17. Built from the official `NeoForgeMDKs/MDK-1.21.1-ModDevGradle` template.
-- **Code map:** `FairyCompanion` (registration: entity, item `fairy_bottle`, attachment `fairy_data`, eight sound events, server config, command, events) · `entity/FairyEntity` (a `PathfinderMob` with `FlyingMoveControl` and `FlyingPathNavigation`; all behaviour is a state machine in `customServerAiStep`; states FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH, MONSTER, HARVEST; the carried item is synced as an ItemStack; moods are synced as a byte) · `entity/FairyManager` (one fairy per player; `ensure()` every 10 ticks; removal on logout and server stop; reaction events) · `data/FairyData` (record stored on the player: summoned, name, colour, light, xp, marks, fetch, ignore; codec with optional fields so old saves load; `copyOnDeath`) · `net/HighlightPayload` (server to owner: style OUTLINE or FLOOR, colour, ticks, up to 128 positions; registered with `playToClient`; the handler lambda only touches the client class when it runs) · `client/ClientHighlights` (draws them in `RenderLevelStageEvent` stage AFTER_LEVEL, position-colour shader, depth function ALWAYS) · hazards live in `FairyManager.checkHazards` (every 5 ticks per player) spells in `entity/FairySpells` (every 10 ticks; `points()` converts level + bar to XP points; paying uses `giveExperiencePoints(-cost)`; zaps use `indirectMagic(fairy, owner)` so kills credit the player), and monsters in `FairyManager.checkMonsters` (every 10 ticks; `HighlightPayload` style ENTITIES carries entity ids for the outlines) · `data/FairyLevels` (level curve and ability unlock levels) · `item/FairyBottleItem` · `META-INF/accesstransformer.cfg` (makes `ExperienceOrb.count` public, so merged orbs give their full XP) · `data/FairyLights` (SavedData of placed light positions; `place`, `remove` and `cleanup`; flags `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) · `client/FairyRenderer` (camera-facing quads, `RenderType.eyes`, full-bright).
+- **Code map:** `FairyCompanion` (registration: entity, item `fairy_bottle`, attachment `fairy_data`, eight sound events, server config, command, events) · `entity/FairyEntity` (a `PathfinderMob` with `FlyingMoveControl` and `FlyingPathNavigation`; all behaviour is a state machine in `customServerAiStep`; states FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH, MONSTER, HARVEST; the carried item is synced as an ItemStack; moods are synced as a byte) · `entity/FairyManager` (one fairy per player; `ensure()` every 10 ticks; removal on logout and server stop; reaction events) · `data/FairyData` (record stored on the player: summoned, name, colour, light, xp, marks, fetch, ignore; codec with optional fields so old saves load; `copyOnDeath`) · `net/HighlightPayload` (server to owner: style OUTLINE or FLOOR, colour, ticks, up to 128 positions; registered with `playToClient`; the handler lambda only touches the client class when it runs) · `client/ClientHighlights` (draws them in `RenderLevelStageEvent` stage AFTER_LEVEL, position-colour shader, depth function ALWAYS) · hazards live in `FairyManager.checkHazards` (every 5 ticks per player) spells in `entity/FairySpells` (also `tryRevive`, called from a `LivingDeathEvent` listener at `EventPriority.LOWEST` that skips cancelled events) (every 10 ticks; `points()` converts level + bar to XP points; paying uses `giveExperiencePoints(-cost)`; zaps use `indirectMagic(fairy, owner)` so kills credit the player), and monsters in `FairyManager.checkMonsters` (every 10 ticks; `HighlightPayload` style ENTITIES carries entity ids for the outlines) · `data/FairyLevels` (level curve and ability unlock levels) · `item/FairyBottleItem` · `META-INF/accesstransformer.cfg` (makes `ExperienceOrb.count` public, so merged orbs give their full XP) · `data/FairyLights` (SavedData of placed light positions; `place`, `remove` and `cleanup`; flags `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) · `client/FairyRenderer` (camera-facing quads, `RenderType.eyes`, full-bright).
 - **Tests:** `src/gametest/` with the `arena.nbt` structure (17×10×17; its stone floor is at relative y = −1, so build your own floor when a test depends on it). Hazard and monster checks are called directly from tests because FakePlayer doesn't tick. The arena keeps only its floor between tests, so clear the area (`clearArena`) when a test depends on empty air. Use NeoForge `FakePlayer` + `level.addNewPlayer`, not `makeMockServerPlayerInLevel`. Never add tick tasks (`onEachTick`) from inside a running task: the harness's hash map then re-runs tasks.
 - **Design rules for this project:** no Nintendo names or assets; every other mod is an optional hook; the mod must work on plain NeoForge and dedicated servers; no telemetry; each ability gets a config switch. The stages and the XP design are in the design notes.
 

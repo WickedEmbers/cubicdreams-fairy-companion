@@ -97,5 +97,14 @@
         "type": "event"
       }
     ]
+  },
+  "fairy.revive": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.revive",
+    "sounds": [
+      {
+        "name": "minecraft:item.totem.use",
+        "type": "event"
+      }
+    ]
   }
 }

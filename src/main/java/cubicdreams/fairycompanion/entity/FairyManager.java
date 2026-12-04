@@ -272,6 +272,9 @@ public final class FairyManager {
             var display = e.getAdvancement().value().display();
             if (display.isPresent() && display.get().shouldAnnounceChat()) react(e.getEntity(), FairyEntity.Reaction.LEVEL_UP);
         });
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer sp && FairySpells.tryRevive(sp, e.getSource())) e.setCanceled(true);
+        });
         bus.addListener((LivingDamageEvent.Post e) -> { if (e.getNewDamage() > 0) react(e.getEntity(), FairyEntity.Reaction.HURT); });
     }
 }

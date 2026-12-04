@@ -911,6 +911,18 @@ public class FairyEntity extends PathfinderMob {
         }
     }
 
+    /** The big moment: a burst of light in its colour and totem sparks around the player, then a little celebration. */
+    public void revived(ServerPlayer owner) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        teleportToOwner(owner);
+        int c = getColor();
+        Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
+        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, owner.getX(), owner.getY() + 1, owner.getZ(), 60, 0.6, 0.8, 0.6, 0.4);
+        sl.sendParticles(new DustParticleOptions(rgb, 1.5F), owner.getX(), owner.getY() + 1, owner.getZ(), 40, 0.8, 1.0, 0.8, 0);
+        sl.playSound(null, owner.blockPosition(), FairyCompanion.SOUND_REVIVE.get(), SoundSource.PLAYERS, 1.0F, 1.3F);
+        react(Reaction.LEVEL_UP);
+    }
+
     /** The nearest fully grown crop near the owner (vanilla crops and any modded crop built on CropBlock). */
     @Nullable
     private BlockPos findRipeCrop(ServerPlayer owner) {

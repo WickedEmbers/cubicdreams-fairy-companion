@@ -105,7 +105,9 @@ public final class FairyGameTests {
                 FairyEntity f = FairyManager.get(p);
                 h.assertTrue(f != null && f.distanceTo(p) < 6, "fairy should have caught up, distance " + (f == null ? -1 : f.distanceTo(p)));
                 h.assertTrue(oldLight == null || !h.getLevel().getBlockState(oldLight).is(Blocks.LIGHT), "old light should be gone");
-                h.assertTrue(countLights(h.getLevel(), h.absolutePos(new BlockPos(2, 2, 10)), 12) <= 1, "only one light may exist");
+                // count only around this test's own path: a wider box reaches into the neighbouring test area of the same batch
+                h.assertTrue(countLights(h.getLevel(), h.absolutePos(new BlockPos(2, 2, 2)), 4) == 0, "no light may stay behind at the start");
+                h.assertTrue(countLights(h.getLevel(), p.blockPosition(), 6) <= 1, "only one light may exist near the owner");
                 done(h, p);
             });
         });
@@ -820,5 +822,45 @@ public final class FairyGameTests {
                 h.succeed();
             }
         });
+    }
+
+    // ------------------------------------------------------------------ stage 6
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void bringsYouBackForFiftyLevelsThenRests(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 13000); // level 10
+        summon(p);
+        p.setExperienceLevels(60);
+        var src = h.getLevel().damageSources().generic();
+        p.setHealth(0);
+        // FakePlayer.die() does nothing, so fire the same hook ServerPlayer.die() fires first
+        h.assertTrue(net.neoforged.neoforge.common.CommonHooks.onLivingDeath(p, src), "the death should be cancelled");
+        h.assertTrue(!p.isDeadOrDying() && p.getHealth() == p.getMaxHealth() / 2, "should be back at half health, has " + p.getHealth());
+        h.assertTrue(p.experienceLevel == 10, "should cost 50 levels, has " + p.experienceLevel);
+        h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION), "should get regeneration");
+        p.setExperienceLevels(60);
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, src), "must rest before doing it again");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void noRevivalForKillTooFewLevelsOrLowLevel(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 13000);
+        summon(p);
+        p.setExperienceLevels(60);
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().genericKill()), "/kill must not be prevented");
+        p.setExperienceLevels(49);
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "49 levels are not enough");
+        h.assertTrue(p.experienceLevel == 49, "nothing spent when it fails");
+        ServerPlayer q = player(h, 4, 0, 4);
+        setFairyXp(q, 9000); // level 9
+        summon(q);
+        q.setExperienceLevels(60);
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(q, h.getLevel().damageSources().generic()), "locked below level 10");
+        FairyManager.remove(q);
+        h.getLevel().removePlayerImmediately(q, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        done(h, p);
     }
 }

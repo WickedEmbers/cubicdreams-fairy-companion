@@ -59,6 +59,11 @@ public final class FairySpells {
         int level = data.level();
         long now = p.serverLevel().getGameTime();
         Memory m = MEMORY.computeIfAbsent(p.getUUID(), k -> new Memory());
+        long ready = data.reviveReadyAt();
+        if (ready > 0 && p.server.overworld().getGameTime() >= ready) {
+            p.setData(FairyCompanion.FAIRY_DATA, data.withReviveReadyAt(0));
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.revive_ready", f.getDisplayName()), true);
+        }
 
         // heal: low health
         if (Config.HEAL.get() && FairyLevels.has(level, FairyLevels.Ability.HEAL) && now >= m.nextHeal
@@ -111,6 +116,33 @@ public final class FairySpells {
                 break; // one per check
             }
         }
+    }
+
+    /**
+     * Death protection of last resort. Runs at the lowest priority and only if no one cancelled the death already, so a
+     * Totem of Undying (vanilla checks it before any death event) and other mods' charms always go first.
+     * @return true if the fairy saved the player
+ */
+    public static boolean tryRevive(ServerPlayer p, net.minecraft.world.damagesource.DamageSource source) {
+        FairyEntity f = FairyManager.get(p);
+        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+        if (f == null || !Config.REVIVE.get() || !data.spells() || !FairyLevels.has(data.level(), FairyLevels.Ability.REVIVE)) return false;
+        if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false; // /kill and the void
+        if (p.getY() < p.level().getMinBuildHeight()) return false;
+        long now = p.server.overworld().getGameTime();
+        int cost = Config.REVIVE_COST_LEVELS.get();
+        if (now < data.reviveReadyAt() || p.experienceLevel < cost) return false;
+        p.setExperienceLevels(p.experienceLevel - cost);
+        p.setData(FairyCompanion.FAIRY_DATA, data.withReviveReadyAt(now + Config.REVIVE_COOLDOWN.get() * 1200L));
+        p.setHealth(p.getMaxHealth() * 0.5F);
+        p.clearFire();
+        p.removeAllEffects();
+        p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1), f);
+        p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 600, 0), f);
+        p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1), f);
+        f.revived(p);
+        p.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.revived", f.getDisplayName(), cost));
+        return true;
     }
 
     private static boolean isFoe(LivingEntity e, ServerPlayer p) {

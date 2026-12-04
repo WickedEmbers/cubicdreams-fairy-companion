@@ -92,5 +92,11 @@
   "message.cubicdreams_fairy_companion.shielded": "%s shields you (%s XP)",
   "message.cubicdreams_fairy_companion.need_xp": "%s wants to help but needs %s XP",
   "commands.cubicdreams_fairy_companion.spells_on": "Your fairy may spend your XP on spells",
-  "commands.cubicdreams_fairy_companion.spells_off": "Your fairy won't spend your XP (no healing, shielding, zapping or pet care)"
+  "commands.cubicdreams_fairy_companion.spells_off": "Your fairy won't spend your XP (no healing, shielding, zapping or pet care)",
+  "subtitles.cubicdreams_fairy_companion.fairy.revive": "Fairy brings you back",
+  "ability.cubicdreams_fairy_companion.revive": "Bringing you back from death (costs levels)",
+  "message.cubicdreams_fairy_companion.revived": "%s brought you back! (%s levels)",
+  "message.cubicdreams_fairy_companion.revive_ready": "%s has rested and can bring you back again",
+  "commands.cubicdreams_fairy_companion.info_revive_wait": "Bringing you back: resting, ready in %s minutes",
+  "commands.cubicdreams_fairy_companion.info_revive_ready": "Bringing you back: ready (costs %s levels; you have %s)"
 }

@@ -63,6 +63,7 @@ public final class FairyCompanion {
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_HEAL = sound("fairy.heal");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_ZAP = sound("fairy.zap");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_SHIELD = sound("fairy.shield");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_REVIVE = sound("fairy.revive");
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(id(name)));

@@ -47,19 +47,18 @@ public final class ClientAutoTest {
                 cmd(mc, "fairy summon");
                 cmd(mc, "fairy color #FF66CC");
                 cmd(mc, "fairy name Pip");
-                cmd(mc, "xp add @s 100 levels");
+                cmd(mc, "xp add @s 120 levels");
                 cmd(mc, "fairy feed 60");
             }
-            // low health: the fairy heals for XP
-            case 60 -> { mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); cmd(mc, "damage @s 14 minecraft:generic"); }
-            case 70 -> shot(mc, "fc5_01_heal");
-            case 76 -> shot(mc, "fc5_02_heal_later");
-            // a zombie attacks: shield and zaps
-            case 120 -> { cmd(mc, "effect give @s minecraft:regeneration infinite 3 true"); cmd(mc, "summon zombie 0 -60 102"); }
-            case 170 -> shot(mc, "fc5_03_zap");
-            case 185 -> shot(mc, "fc5_04_zap_later");
-            case 200 -> shot(mc, "fc5_05_zap_more");
-            case 230 -> mc.stop();
+            // a fatal hit: the fairy brings you back for 50 levels
+            case 60 -> { mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); cmd(mc, "damage @s 100 minecraft:generic"); }
+            case 64 -> shot(mc, "fc6_01_revived");
+            case 75 -> shot(mc, "fc6_02_revived_later");
+            // with a totem the totem goes first and no levels are spent
+            case 110 -> cmd(mc, "item replace entity @s weapon.offhand with minecraft:totem_of_undying");
+            case 120 -> cmd(mc, "damage @s 100 minecraft:generic");
+            case 130 -> shot(mc, "fc6_03_totem_first");
+            case 160 -> mc.stop();
             default -> {}
         }
     }
