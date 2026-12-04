@@ -16,10 +16,11 @@ import java.util.List;
 /**
  * Server to owner only: "show these blocks for a while". Nothing is placed in the world, so nothing can be left behind.
  *
- * @param style OUTLINE adds glowing boxes (treasure); FLOOR replaces the current set of dark-spot squares (an empty list clears them)
+ * @param style OUTLINE adds glowing boxes (treasure); FLOOR replaces the current set of dark-spot squares (an empty list clears them);
+ *              ENTITIES outlines the listed entities (monster warnings)
  */
-public record HighlightPayload(byte style, int color, int ticks, List<BlockPos> blocks) implements CustomPacketPayload {
-    public static final byte OUTLINE = 0, FLOOR = 1;
+public record HighlightPayload(byte style, int color, int ticks, List<BlockPos> blocks, List<Integer> entities) implements CustomPacketPayload {
+    public static final byte OUTLINE = 0, FLOOR = 1, ENTITIES = 2;
     public static final int MAX_BLOCKS = 128;
     public static final Type<HighlightPayload> TYPE = new Type<>(FairyCompanion.id("highlight"));
     public static final StreamCodec<ByteBuf, HighlightPayload> CODEC = StreamCodec.composite(
@@ -27,16 +28,23 @@ public record HighlightPayload(byte style, int color, int ticks, List<BlockPos> 
             ByteBufCodecs.INT, HighlightPayload::color,
             ByteBufCodecs.VAR_INT, HighlightPayload::ticks,
             BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS)), HighlightPayload::blocks,
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MAX_BLOCKS)), HighlightPayload::entities,
             HighlightPayload::new);
 
     public HighlightPayload {
         blocks = List.copyOf(blocks.size() > MAX_BLOCKS ? blocks.subList(0, MAX_BLOCKS) : blocks);
+        entities = List.copyOf(entities.size() > MAX_BLOCKS ? entities.subList(0, MAX_BLOCKS) : entities);
     }
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void send(ServerPlayer to, byte style, int color, int ticks, List<BlockPos> blocks) {
-        PacketDistributor.sendToPlayer(to, new HighlightPayload(style, color, ticks, blocks));
+        PacketDistributor.sendToPlayer(to, new HighlightPayload(style, color, ticks, blocks, List.of()));
+    }
+
+    /** Outlines these entities (followed as they move) for a while. */
+    public static void sendEntities(ServerPlayer to, int color, int ticks, List<Integer> ids) {
+        PacketDistributor.sendToPlayer(to, new HighlightPayload(ENTITIES, color, ticks, List.of(), ids));
     }
 
     public static void register(IEventBus modBus) {

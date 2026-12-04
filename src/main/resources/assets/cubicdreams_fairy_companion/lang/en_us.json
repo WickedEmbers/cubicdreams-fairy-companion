@@ -73,5 +73,10 @@
   "commands.cubicdreams_fairy_companion.ignored": "Never fetched: %s",
   "commands.cubicdreams_fairy_companion.ignored_none": "Your fairy fetches everything (the ignore list is empty)%s",
   "commands.cubicdreams_fairy_companion.nothing_held": "Hold the item, or name it: /fairy fetch ignore <item>",
-  "commands.cubicdreams_fairy_companion.too_many_ignored": "The ignore list is full (%s items)"
+  "commands.cubicdreams_fairy_companion.too_many_ignored": "The ignore list is full (%s items)",
+  "ability.cubicdreams_fairy_companion.monsters": "Monster warnings",
+  "ability.cubicdreams_fairy_companion.monster_outlines": "Outlining every monster after you",
+  "message.cubicdreams_fairy_companion.warn_monster_behind": "%s behind you!",
+  "message.cubicdreams_fairy_companion.warn_monster_hidden": "%s sneaking up, out of sight!",
+  "message.cubicdreams_fairy_companion.warn_creeper": "%s! Run!"
 }

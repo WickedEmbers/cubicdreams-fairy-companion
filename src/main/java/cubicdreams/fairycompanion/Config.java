@@ -81,6 +81,13 @@ public final class Config {
             .comment("Fairy level that unlocks highlighting: treasure sense outlines the whole ore vein or chest through walls.")
             .defineInRange("levels.highlight", 5, 1, 10);
 
+    public static final ModConfigSpec.IntValue LEVEL_MONSTERS = B
+            .comment("Fairy level that unlocks monster warnings (a monster behind you or out of sight that is after you).")
+            .defineInRange("levels.monsterWarnings", 3, 1, 10);
+    public static final ModConfigSpec.IntValue LEVEL_MONSTER_OUTLINES = B
+            .comment("Fairy level at which monster warnings also outline every monster that is after you, through walls.")
+            .defineInRange("levels.monsterOutlines", 6, 1, 10);
+
     // ---- abilities
     public static final ModConfigSpec.BooleanValue COLLECT_ORBS = B
             .comment("Whether the fairy catches stray XP orbs (ones not already close to you) as its own XP.")
@@ -131,6 +138,13 @@ public final class Config {
     public static final ModConfigSpec.IntValue HIGHLIGHT_SECONDS = B
             .comment("How long highlights stay visible (seconds).")
             .defineInRange("abilities.highlightSeconds", 10, 2, 60);
+
+    public static final ModConfigSpec.BooleanValue MONSTER_WARNINGS = B
+            .comment("Whether the fairy warns you about monsters that are after you from behind or out of sight, and about creepers about to explode.")
+            .define("abilities.monsterWarnings", true);
+    public static final ModConfigSpec.IntValue MONSTER_RADIUS = B
+            .comment("How far (blocks) monster warnings reach.")
+            .defineInRange("abilities.monsterRadius", 16, 6, 32);
 
     public static final ModConfigSpec SPEC = B.build();
 

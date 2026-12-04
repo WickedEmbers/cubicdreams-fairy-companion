@@ -11,7 +11,7 @@ public final class FairyLevels {
 
     /** Abilities in unlock order. Stage 1 behaviour (following, light, personality) is always on. */
     public enum Ability {
-        WARNINGS(1), HAZARDS(1), WAYFINDER(2), DARK_SPOTS(2), TREASURE_SENSE(3), FETCH(4), HIGHLIGHT(5);
+        WARNINGS(1), HAZARDS(1), WAYFINDER(2), DARK_SPOTS(2), TREASURE_SENSE(3), MONSTERS(3), FETCH(4), HIGHLIGHT(5), MONSTER_OUTLINES(6);
 
         public final int defaultLevel;
         Ability(int defaultLevel) { this.defaultLevel = defaultLevel; }
@@ -25,6 +25,8 @@ public final class FairyLevels {
                 case DARK_SPOTS -> Config.LEVEL_DARK_SPOTS.get();
                 case FETCH -> Config.LEVEL_FETCH.get();
                 case HIGHLIGHT -> Config.LEVEL_HIGHLIGHT.get();
+                case MONSTERS -> Config.LEVEL_MONSTERS.get();
+                case MONSTER_OUTLINES -> Config.LEVEL_MONSTER_OUTLINES.get();
             };
         }
 

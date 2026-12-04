@@ -635,4 +635,94 @@ public final class FairyGameTests {
             done(h, p);
         });
     }
+
+    // ------------------------------------------------------------------ stage 4
+
+    private static String hitInfo(GameTestHelper h, ServerPlayer p, net.minecraft.world.entity.Entity z) {
+        var r = h.getLevel().clip(new net.minecraft.world.level.ClipContext(p.getEyePosition(), z.getEyePosition(), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+        return r.getType() + " " + r.getBlockPos() + " " + h.getLevel().getBlockState(r.getBlockPos()) + " rel " + h.relativePos(r.getBlockPos());
+    }
+
+    /** Earlier tests in the same spot can leave blocks behind (the arena only stores its floor), so start from empty air. */
+    private static void clearArena(GameTestHelper h) {
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(16, 8, 16))) h.setBlock(q, Blocks.AIR);
+    }
+
+    private static net.minecraft.world.entity.monster.Zombie hunter(GameTestHelper h, BlockPos rel, ServerPlayer target) {
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        var z = h.spawnWithNoFreeWill(EntityType.ZOMBIE, rel);
+        z.setTarget(target);
+        return z;
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void warnsAboutMonsterBehindOnce(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 350); // level 3
+        summon(p);
+        // the player looks along the structure's +z; put the zombie on the other side
+        p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 15.5)));
+        var z = hunter(h, new BlockPos(8, 0, 3), p);
+        h.runAfterDelay(5, () -> {
+            FairyManager.checkMonsters(p);
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f.getState() == FairyEntity.State.MONSTER && f.getMonster() == z, "fairy should warn about the zombie behind, is " + f.getState());
+            h.runAfterDelay(60, () -> {
+                FairyManager.checkMonsters(p);
+                h.assertTrue(f.getState() != FairyEntity.State.MONSTER, "the same zombie must not be announced again right away");
+                z.discard();
+                done(h, p);
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void noMonsterWarningForOneYouCanSee(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 3);
+        setFairyXp(p, 350);
+        summon(p);
+        p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 12.5)));
+        var z = hunter(h, new BlockPos(8, 0, 12), p);
+        h.runAfterDelay(5, () -> {
+            FairyManager.checkMonsters(p);
+            h.assertTrue(FairyManager.get(p).getState() != FairyEntity.State.MONSTER, "a monster in plain sight needs no warning: los=" + p.hasLineOfSight(z) + " look=" + p.getLookAngle() + " to=" + z.position().subtract(p.position()) + " mob=" + FairyManager.get(p).getMonster() + " hit=" + hitInfo(h, p, z));
+            z.discard();
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void warnsAboutMonsterBehindAWall(GameTestHelper h) {
+        clearArena(h);
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(4, 0, 8), new BlockPos(12, 4, 8))) h.setBlock(q, Blocks.STONE);
+        ServerPlayer p = player(h, 8, 0, 4);
+        setFairyXp(p, 350);
+        summon(p);
+        p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 12.5)));
+        var z = hunter(h, new BlockPos(8, 0, 12), p);
+        h.runAfterDelay(5, () -> {
+            FairyManager.checkMonsters(p);
+            h.assertTrue(FairyManager.get(p).getMonster() == z, "a monster behind a wall should be announced");
+            z.discard();
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void monsterWarningsLockedAtLevelTwo(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        setFairyXp(p, 100); // level 2
+        summon(p);
+        p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 15.5)));
+        var z = hunter(h, new BlockPos(8, 0, 3), p);
+        h.runAfterDelay(5, () -> {
+            FairyManager.checkMonsters(p);
+            h.assertTrue(FairyManager.get(p).getState() != FairyEntity.State.MONSTER, "a level 2 fairy must not warn about monsters");
+            z.discard();
+            done(h, p);
+        });
+    }
 }

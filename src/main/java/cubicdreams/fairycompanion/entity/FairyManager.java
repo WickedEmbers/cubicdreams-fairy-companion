@@ -185,6 +185,59 @@ public final class FairyManager {
         return null;
     }
 
+    // ---- monsters: something that is after you from behind or out of sight, or a creeper about to blow
+
+    private static final Map<UUID, Map<Integer, Long>> MONSTERS_WARNED = new HashMap<>();
+
+    /** Called every 10 ticks. Each monster is announced once per 30 s (a hissing creeper again after 3 s). */
+    public static void checkMonsters(ServerPlayer p) {
+        FairyEntity f = get(p);
+        int level = p.getData(FairyCompanion.FAIRY_DATA).level();
+        if (f == null || !cubicdreams.fairycompanion.Config.MONSTER_WARNINGS.get() || !FairyLevels.has(level, FairyLevels.Ability.MONSTERS)) return;
+        if (p.isCreative() || p.isSpectator() || p.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) return;
+        long now = p.serverLevel().getGameTime();
+        Map<Integer, Long> warned = MONSTERS_WARNED.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+        warned.values().removeIf(t -> now - t > 600);
+        int r = cubicdreams.fairycompanion.Config.MONSTER_RADIUS.get();
+        java.util.List<net.minecraft.world.entity.LivingEntity> after = new java.util.ArrayList<>();
+        net.minecraft.world.entity.LivingEntity pick = null;
+        boolean pickUrgent = false;
+        double pickD = Double.MAX_VALUE;
+        for (var m : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(r), m -> m.isAlive() && isHostileTo(m, p))) {
+            after.add(m);
+            boolean urgent = m instanceof net.minecraft.world.entity.monster.Creeper c && c.getSwellDir() > 0 && c.distanceToSqr(p) < 6 * 6;
+            if (!urgent && (warned.containsKey(m.getId()) || p.getLastHurtMob() == m || p.getLastHurtByMob() == m && p.tickCount - p.getLastHurtByMobTimestamp() < 100)) continue;
+            if (urgent && warned.containsKey(m.getId()) && now - warned.get(m.getId()) < 60) continue;
+            if (!urgent && !sneaky(p, m)) continue;
+            double d = m.distanceToSqr(p) * (urgent ? 0.01 : 1);
+            if (d < pickD) { pickD = d; pick = m; pickUrgent = urgent; }
+        }
+        if (pick == null) return;
+        warned.put(pick.getId(), now);
+        Component msg = pickUrgent ? Component.translatable("message.cubicdreams_fairy_companion.warn_creeper", pick.getName())
+                : Component.translatable(behind(p, pick) ? "message.cubicdreams_fairy_companion.warn_monster_behind" : "message.cubicdreams_fairy_companion.warn_monster_hidden", pick.getName());
+        f.warnMonster(p, pick, msg, pickUrgent);
+        if (FairyLevels.has(level, FairyLevels.Ability.MONSTER_OUTLINES))
+            cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(p, 0xFF5544, 100, after.stream().map(net.minecraft.world.entity.Entity::getId).toList());
+    }
+
+    /** A monster that is targeting you, or an angry neutral mob (enderman, piglin, wolf ...) that is angry at you. */
+    private static boolean isHostileTo(net.minecraft.world.entity.Mob m, ServerPlayer p) {
+        if (m.getTarget() == p) return true;
+        return m instanceof net.minecraft.world.entity.NeutralMob n && n.isAngryAt(p);
+    }
+
+    private static boolean behind(ServerPlayer p, net.minecraft.world.entity.Entity m) {
+        Vec3 to = m.position().subtract(p.position()).multiply(1, 0, 1);
+        Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+        return to.lengthSqr() > 1.0E-4 && look.lengthSqr() > 1.0E-4 && look.normalize().dot(to.normalize()) < 0.2;
+    }
+
+    /** Behind you, or somewhere you can't see it (round a corner, through a wall). */
+    private static boolean sneaky(ServerPlayer p, net.minecraft.world.entity.Mob m) {
+        return behind(p, m) || !p.hasLineOfSight(m);
+    }
+
     private static void react(Object entity, FairyEntity.Reaction r) {
         if (entity instanceof ServerPlayer sp) {
             FairyEntity f = get(sp);
@@ -199,15 +252,16 @@ public final class FairyManager {
                 if (sp.tickCount % 20 == 0) checkWarnings(sp);
             }
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 5 == 0) checkHazards(sp);
+            if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 3) checkMonsters(sp);
         });
-        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); } });
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); } });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((ServerStoppingEvent e) -> {
             FAIRIES.values().forEach(FairyEntity::vanish);
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); });
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

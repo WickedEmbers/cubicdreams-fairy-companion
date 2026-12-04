@@ -71,7 +71,7 @@ import java.util.UUID;
  * and cannot be hurt. All behaviour runs in {@link #customServerAiStep()} as a small state machine.
  */
 public class FairyEntity extends PathfinderMob {
-    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH }
+    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH, MONSTER }
     public enum Mood { NORMAL, HAPPY, SLEEPY, JITTERY, DANCING }
 
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
@@ -128,6 +128,9 @@ public class FairyEntity extends PathfinderMob {
     private boolean darkFoundAny;
     @Nullable private net.minecraft.world.entity.item.ItemEntity fetchTarget;
     private int fetchCooldown = 40;
+
+    // stage 4: monster warnings
+    @Nullable private LivingEntity monster;
 
     public FairyEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -377,6 +380,7 @@ public class FairyEntity extends PathfinderMob {
                 case HAZARD -> tickHazard(owner);
                 case DARK -> tickDark(owner);
                 case FETCH -> tickFetch(owner);
+                case MONSTER -> tickMonster(owner);
                 default -> setState(State.FOLLOW);
             }
         }
@@ -828,6 +832,40 @@ public class FairyEntity extends PathfinderMob {
         if (stateTicks % 6 == 0 && level() instanceof ServerLevel sl) {
             sl.sendParticles(new DustParticleOptions(new Vector3f(1F, 0.35F, 0.1F), 1.0F), getX(), getY() + 0.1, getZ(), 6, 0.2, 0.2, 0.2, 0);
             if (stateTicks % 18 == 0) playSound(FairyCompanion.SOUND_ALERT.get(), 0.6F, 1.3F);
+        }
+    }
+
+    // ---- stage 4: monster warnings (called by FairyManager)
+
+    /** Busy with something it shouldn't drop for a monster warning (it still chimes and speaks). */
+    public boolean canFlyToMonster() {
+        return state != State.STAY && state != State.GUIDE && state != State.HAZARD && state != State.MONSTER;
+    }
+
+    /** Chimes, names the monster above the hotbar and hovers over it for a couple of seconds, scattering dust in its colour. */
+    public void warnMonster(ServerPlayer owner, LivingEntity mob, Component message, boolean urgent) {
+        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
+        playSound(FairyCompanion.SOUND_ALERT.get(), urgent ? 1.0F : 0.8F, urgent ? 1.9F : 1.4F);
+        if (!canFlyToMonster()) return;
+        dropCarried();
+        monster = mob;
+        setState(State.MONSTER);
+        jitteryTicks = Math.max(jitteryTicks, 100);
+    }
+
+    @Nullable public LivingEntity getMonster() { return state == State.MONSTER ? monster : null; }
+
+    private void tickMonster(ServerPlayer owner) {
+        LivingEntity m = monster;
+        if (m == null || !m.isAlive() || stateTicks > 50 || m.distanceToSqr(owner) > 40 * 40) { monster = null; setState(State.FOLLOW); return; }
+        Vec3 over = m.position().add(0, m.getBbHeight() + 0.7 + Math.sin(stateTicks * 0.4) * 0.15, 0);
+        flyTo(isFreeAt(over) ? over : approachSpot(owner.getEyePosition(), m.getEyePosition()), 3.2);
+        if (stateTicks % 4 == 0 && level() instanceof ServerLevel sl) {
+            int c = getColor();
+            Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
+            sl.sendParticles(new DustParticleOptions(rgb, 1.2F), m.getX(), m.getY() + m.getBbHeight() * 0.6, m.getZ(), 4,
+                    m.getBbWidth() * 0.5, m.getBbHeight() * 0.35, m.getBbWidth() * 0.5, 0);
+            if (stateTicks % 16 == 0) playSound(FairyCompanion.SOUND_ALERT.get(), 0.6F, 1.5F);
         }
     }
 

@@ -30,11 +30,20 @@ public final class ClientHighlights {
 
     private static final List<Mark> OUTLINES = new ArrayList<>();
     private static final List<Mark> FLOORS = new ArrayList<>();
+    private record EntityMark(int id, int color, long until, int ticks) {}
+    private static final List<EntityMark> ENTITIES = new ArrayList<>();
 
     private ClientHighlights() {}
 
     public static void accept(HighlightPayload p) {
         long now = now();
+        if (p.style() == HighlightPayload.ENTITIES) {
+            for (int id : p.entities()) {
+                ENTITIES.removeIf(m -> m.id == id);
+                ENTITIES.add(new EntityMark(id, p.color(), now + p.ticks(), p.ticks()));
+            }
+            return;
+        }
         if (p.style() == HighlightPayload.FLOOR) FLOORS.clear();
         List<Mark> into = p.style() == HighlightPayload.FLOOR ? FLOORS : OUTLINES;
         for (BlockPos b : p.blocks()) {
@@ -44,7 +53,7 @@ public final class ClientHighlights {
     }
 
     /** For tests and debugging. */
-    public static int count() { return OUTLINES.size() + FLOORS.size(); }
+    public static int count() { return OUTLINES.size() + FLOORS.size() + ENTITIES.size(); }
 
     private static long now() {
         var level = Minecraft.getInstance().level;
@@ -52,7 +61,7 @@ public final class ClientHighlights {
     }
 
     @SubscribeEvent
-    static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) { OUTLINES.clear(); FLOORS.clear(); }
+    static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) { OUTLINES.clear(); FLOORS.clear(); ENTITIES.clear(); }
 
     @SubscribeEvent
     static void onRender(RenderLevelStageEvent e) {
@@ -60,7 +69,9 @@ public final class ClientHighlights {
         long now = now();
         OUTLINES.removeIf(m -> m.until <= now);
         FLOORS.removeIf(m -> m.until <= now);
-        if (OUTLINES.isEmpty() && FLOORS.isEmpty()) return;
+        var level = Minecraft.getInstance().level;
+        ENTITIES.removeIf(m -> m.until <= now || level == null || !(level.getEntity(m.id) instanceof net.minecraft.world.entity.LivingEntity le) || !le.isAlive());
+        if (OUTLINES.isEmpty() && FLOORS.isEmpty() && ENTITIES.isEmpty()) return;
 
         float pt = e.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = e.getCamera().getPosition();
@@ -84,6 +95,13 @@ public final class ClientHighlights {
         RenderSystem.lineWidth(2.0F);
         BufferBuilder lines = Tesselator.getInstance().begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
         for (Mark m : OUTLINES) box(lines, m, cam, now, pt, 0.9F, false);
+        for (EntityMark m : ENTITIES) {
+            var ent = level.getEntity(m.id);
+            if (ent == null) continue;
+            var bb = ent.getBoundingBox().move(ent.getPosition(pt).subtract(ent.position())).inflate(0.05);
+            int a = alpha(new Mark(BlockPos.ZERO, m.color, m.until, m.ticks), now, pt, 0.95F);
+            boxLines(lines, bb.minX - cam.x, bb.minY - cam.y, bb.minZ - cam.z, bb.maxX - cam.x, bb.maxY - cam.y, bb.maxZ - cam.z, m.color, a);
+        }
         for (Mark m : FLOORS) floorEdges(lines, m, cam, now, pt, 0.8F);
         draw(lines.build());
         RenderSystem.lineWidth(1.0F);
@@ -134,6 +152,16 @@ public final class ClientHighlights {
                 v(b, p[ed[0]][0], p[ed[0]][1], p[ed[0]][2], c, a);
                 v(b, p[ed[1]][0], p[ed[1]][1], p[ed[1]][2], c, a);
             }
+        }
+    }
+
+    private static void boxLines(BufferBuilder b, double x0, double y0, double z0, double x1, double y1, double z1, int c, int a) {
+        if (a <= 0) return;
+        double[][] p = {{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}, {x0, y1, z0}, {x1, y1, z0}, {x1, y1, z1}, {x0, y1, z1}};
+        int[][] edges = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+        for (int[] ed : edges) {
+            v(b, p[ed[0]][0], p[ed[0]][1], p[ed[0]][2], c, a);
+            v(b, p[ed[1]][0], p[ed[1]][1], p[ed[1]][2], c, a);
         }
     }
 
