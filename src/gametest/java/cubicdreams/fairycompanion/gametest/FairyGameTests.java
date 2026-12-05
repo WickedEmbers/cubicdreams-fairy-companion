@@ -346,6 +346,7 @@ public final class FairyGameTests {
 
     @GameTest(template = ARENA, timeoutTicks = 200, batch = "far")
     public static void wayfinderGuidesToMarkAndStops(GameTestHelper h) {
+        clearArena(h); // leftovers from earlier tests (walls, ledges) can block the way
         ServerPlayer p = player(h, 2, 1, 2);
         setFairyXp(p, 100); // level 2
         summon(p);
@@ -861,6 +862,76 @@ public final class FairyGameTests {
         h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(q, h.getLevel().damageSources().generic()), "locked below level 10");
         FairyManager.remove(q);
         h.getLevel().removePlayerImmediately(q, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        done(h, p);
+    }
+
+    // ------------------------------------------------------------------ stage 7
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void catchWildFairyThenHealOrRelease(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(10, 2, 8));
+        wild.setColor(0xC9FFB3);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.GLASS_BOTTLE));
+        wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(wild.isRemoved(), "the fairy should be caught");
+        ItemStack jar = p.getInventory().items.stream().filter(st -> st.is(FairyCompanion.FAIRY_JAR.get())).findFirst().orElse(ItemStack.EMPTY);
+        h.assertTrue(!jar.isEmpty() && cubicdreams.fairycompanion.item.FairyJarItem.getColor(jar) == 0xC9FFB3, "a jar with the fairy's colour should be in the inventory");
+        p.getInventory().clearContent();
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, jar.copy());
+        p.setHealth(6);
+        var r = FairyCompanion.FAIRY_JAR.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(p.getHealth() == 14 && r.getObject().is(Items.GLASS_BOTTLE), "using the jar heals 4 hearts and gives the bottle back");
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, jar.copy());
+        p.setShiftKeyDown(true);
+        FairyCompanion.FAIRY_JAR.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        var freed = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4));
+        h.assertTrue(freed.size() == 1 && freed.get(0).getColor() == 0xC9FFB3 && freed.get(0).isPersistenceRequired(), "sneak-use should set the same fairy free");
+        freed.get(0).discard();
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 120)
+    public static void wildFairyHealsOnceOnTouchAndLeaves(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        p.setHealth(10);
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(8, 1, 9));
+        wild.setNoAi(false);
+        h.succeedWhen(() -> {
+            h.assertTrue(p.getHealth() == 18, "should be healed by 4 hearts, has " + p.getHealth());
+            h.assertTrue(wild.isRemoved(), "should fly off and vanish afterwards");
+            h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void companionCantBeHurtUnlessMortalThenFaintsAndRecovers(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        var z = hunter(h, new BlockPos(4, 0, 4), p);
+        FairyEntity f = FairyManager.get(p);
+        f.hurt(h.getLevel().damageSources().mobAttack(z), 100);
+        h.assertTrue(f.isAlive() && FairyManager.get(p) == f, "by default the companion can't be hurt");
+        Config.MORTAL.set(true);
+        try {
+            f.hurt(h.getLevel().damageSources().playerAttack(p), 100);
+            h.assertTrue(f.isAlive(), "the owner can never hurt it");
+            f.hurt(h.getLevel().damageSources().mobAttack(z), 100);
+            h.assertTrue(FairyManager.get(p) == null && !p.getData(FairyCompanion.FAIRY_DATA).summoned(), "it should faint back into its bottle");
+            h.assertTrue(FairyManager.restingMinutes(p) == 3, "it rests 3 minutes, says " + FairyManager.restingMinutes(p));
+            command(p, "fairy summon");
+            h.assertTrue(FairyManager.get(p) == null, "a resting fairy can't be summoned");
+            p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withFaintUntil(1));
+            FairyManager.recoverIfRested(p);
+            FairyManager.ensure(p);
+            h.assertTrue(FairyManager.get(p) != null, "after resting it comes back by itself");
+        } finally {
+            Config.MORTAL.set(false);
+        }
+        z.discard();
         done(h, p);
     }
 }

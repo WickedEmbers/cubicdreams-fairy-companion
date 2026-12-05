@@ -14,7 +14,7 @@ import net.minecraft.util.Mth;
 
 /** Draws the fairy as two camera-facing glowing sprites (a tinted halo and a bright core), always at full brightness. */
 public class FairyRenderer extends EntityRenderer<FairyEntity> {
-    private static final ResourceLocation TEXTURE = FairyCompanion.id("textures/entity/fairy_glow.png");
+    static final ResourceLocation TEXTURE = FairyCompanion.id("textures/entity/fairy_glow.png");
     private static final int FULL_BRIGHT = 0xF000F0;
 
     private final net.minecraft.client.renderer.entity.ItemRenderer items;
@@ -40,12 +40,8 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         pose.pushPose();
         pose.translate(0, fairy.getBbHeight() / 2F, 0);
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
-        VertexConsumer vc = buffers.getBuffer(RenderType.eyes(TEXTURE));
         float halo = (1.1F + 0.12F * pulse + flicker) * (mood == FairyEntity.Mood.SLEEPY ? 0.85F : 1F);
-        quad(vc, pose, halo, r * glow, g * glow, b * glow);
-        float core = 0.36F + 0.05F * pulse;
-        quad(vc, pose, core, Mth.lerp(0.7F, r, 1F) * glow, Mth.lerp(0.7F, g, 1F) * glow, Mth.lerp(0.7F, b, 1F) * glow);
-        quad(vc, pose, core * 0.6F, glow, glow, glow); // white-hot centre
+        drawGlow(pose, buffers, r, g, b, halo, glow);
         pose.popPose();
 
         net.minecraft.world.item.ItemStack carried = fairy.getCarried();
@@ -60,6 +56,15 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         }
 
         super.render(fairy, yaw, partialTick, pose, buffers, packedLight); // name tag
+    }
+
+    /** A tinted halo, a lighter core and a white-hot centre, already facing the camera. Shared with wild fairies. */
+    static void drawGlow(PoseStack pose, MultiBufferSource buffers, float r, float g, float b, float halo, float glow) {
+        VertexConsumer vc = buffers.getBuffer(RenderType.eyes(TEXTURE));
+        quad(vc, pose, halo, r * glow, g * glow, b * glow);
+        float core = halo * 0.33F;
+        quad(vc, pose, core, Mth.lerp(0.7F, r, 1F) * glow, Mth.lerp(0.7F, g, 1F) * glow, Mth.lerp(0.7F, b, 1F) * glow);
+        quad(vc, pose, core * 0.6F, glow, glow, glow); // white-hot centre
     }
 
     private static void quad(VertexConsumer vc, PoseStack pose, float size, float r, float g, float b) {

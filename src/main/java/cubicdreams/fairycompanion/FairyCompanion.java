@@ -46,6 +46,17 @@ public final class FairyCompanion {
                     .noSummon().fireImmune()
                     .build(MODID + ":fairy"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<cubicdreams.fairycompanion.entity.WildFairyEntity>> WILD_FAIRY = ENTITIES.register("wild_fairy",
+            () -> EntityType.Builder.of(cubicdreams.fairycompanion.entity.WildFairyEntity::new, MobCategory.AMBIENT)
+                    .sized(0.3F, 0.3F).eyeHeight(0.15F)
+                    .clientTrackingRange(8).updateInterval(2).fireImmune()
+                    .build(MODID + ":wild_fairy"));
+
+    public static final DeferredItem<cubicdreams.fairycompanion.item.FairyJarItem> FAIRY_JAR = ITEMS.registerItem("fairy_jar",
+            cubicdreams.fairycompanion.item.FairyJarItem::new, new Item.Properties().stacksTo(16));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> WILD_FAIRY_SPAWN_EGG = ITEMS.registerItem("wild_fairy_spawn_egg",
+            props -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(WILD_FAIRY, 0xFFE6F7, 0xB3F0FF, props), new Item.Properties());
+
     public static final DeferredItem<FairyBottleItem> FAIRY_BOTTLE = ITEMS.registerItem("fairy_bottle",
             FairyBottleItem::new, new Item.Properties().stacksTo(1));
 
@@ -78,12 +89,19 @@ public final class FairyCompanion {
         SOUNDS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
-            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) e.accept(FAIRY_BOTTLE.get());
+            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(FAIRY_BOTTLE.get()); e.accept(FAIRY_JAR.get()); }
+            if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(WILD_FAIRY_SPAWN_EGG.get());
         });
         ATTACHMENTS.register(modBus);
         cubicdreams.fairycompanion.net.HighlightPayload.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
-        modBus.addListener((EntityAttributeCreationEvent e) -> e.put(FAIRY.get(), FairyEntity.createAttributes().build()));
+        modBus.addListener((EntityAttributeCreationEvent e) -> {
+            e.put(FAIRY.get(), FairyEntity.createAttributes().build());
+            e.put(WILD_FAIRY.get(), cubicdreams.fairycompanion.entity.WildFairyEntity.createAttributes().build());
+        });
+        modBus.addListener((net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent e) -> e.register(WILD_FAIRY.get(),
+                net.minecraft.world.entity.SpawnPlacementTypes.NO_RESTRICTIONS, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                cubicdreams.fairycompanion.entity.WildFairyEntity::canSpawn, net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> FairyCommand.register(e.getDispatcher(), e.getBuildContext()));
         FairyManager.registerEvents(NeoForge.EVENT_BUS);
         FairyLights.registerEvents(NeoForge.EVENT_BUS);

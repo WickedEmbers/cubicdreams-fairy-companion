@@ -50,15 +50,20 @@ public final class ClientAutoTest {
                 cmd(mc, "xp add @s 120 levels");
                 cmd(mc, "fairy feed 60");
             }
-            // a fatal hit: the fairy brings you back for 50 levels
-            case 60 -> { mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); cmd(mc, "damage @s 100 minecraft:generic"); }
-            case 64 -> shot(mc, "fc6_01_revived");
-            case 75 -> shot(mc, "fc6_02_revived_later");
-            // with a totem the totem goes first and no levels are spent
-            case 110 -> cmd(mc, "item replace entity @s weapon.offhand with minecraft:totem_of_undying");
-            case 120 -> cmd(mc, "damage @s 100 minecraft:generic");
-            case 130 -> shot(mc, "fc6_03_totem_first");
-            case 160 -> mc.stop();
+            // wild fairies drifting about, and a Fairy Jar in hand
+            case 60 -> {
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                cmd(mc, "tp @s 0 -60 100 0 5");
+                cmd(mc, "fill -6 -60 103 6 -60 112 minecraft:poppy");
+                cmd(mc, "summon cubicdreams_fairy_companion:wild_fairy 0 -58 106 {Color:16758758}");
+                cmd(mc, "summon cubicdreams_fairy_companion:wild_fairy -3 -59 108 {Color:11792639}");
+                cmd(mc, "summon cubicdreams_fairy_companion:wild_fairy 3 -58.5 109 {Color:16773811}");
+                cmd(mc, "summon cubicdreams_fairy_companion:wild_fairy 1 -59.2 104 {Color:13238271}");
+                cmd(mc, "give @s cubicdreams_fairy_companion:fairy_jar[minecraft:custom_data={Color:13238271}]");
+            }
+            case 140 -> shot(mc, "fc7_01_wild_fairies");
+            case 200 -> shot(mc, "fc7_02_wild_fairies_later");
+            case 230 -> mc.stop();
             default -> {}
         }
     }

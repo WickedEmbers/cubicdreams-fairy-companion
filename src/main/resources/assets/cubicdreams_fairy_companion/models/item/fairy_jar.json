@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "cubicdreams_fairy_companion:item/fairy_jar",
+    "layer1": "cubicdreams_fairy_companion:item/fairy_jar_glow"
+  }
+}

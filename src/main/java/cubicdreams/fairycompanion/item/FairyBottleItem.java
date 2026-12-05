@@ -27,6 +27,10 @@ public class FairyBottleItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             boolean out = !sp.getData(FairyCompanion.FAIRY_DATA).summoned();
+            if (out && FairyManager.restingMinutes(sp) > 0) {
+                sp.displayClientMessage(Component.translatable("commands.cubicdreams_fairy_companion.resting", FairyManager.restingMinutes(sp)), true);
+                return InteractionResultHolder.fail(stack);
+            }
             sp.setData(FairyCompanion.FAIRY_DATA, sp.getData(FairyCompanion.FAIRY_DATA).withSummoned(out));
             FairyManager.ensure(sp);
             level.playSound(null, sp.blockPosition(), out ? SoundEvents.BOTTLE_EMPTY : SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 0.8F, 1.3F);

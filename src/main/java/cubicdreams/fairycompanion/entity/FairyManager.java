@@ -62,6 +62,21 @@ public final class FairyManager {
         FAIRIES.put(player.getUUID(), fairy);
     }
 
+    /** A fainted fairy comes back by itself once it has rested. */
+    public static void recoverIfRested(ServerPlayer p) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (d.faintUntil() <= 0 || p.server.overworld().getGameTime() < d.faintUntil()) return;
+        p.setData(FairyCompanion.FAIRY_DATA, d.withFaintUntil(0).withSummoned(true));
+        Component name = d.name().isEmpty() ? Component.translatable("entity.cubicdreams_fairy_companion.fairy") : Component.literal(d.name());
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.recovered", name), true);
+    }
+
+    /** Minutes a fainted fairy still rests, or 0. */
+    public static long restingMinutes(ServerPlayer p) {
+        long left = p.getData(FairyCompanion.FAIRY_DATA).faintUntil() - p.server.overworld().getGameTime();
+        return left > 0 ? (left + 1199) / 1200 : 0;
+    }
+
     public static void remove(ServerPlayer player) {
         FairyEntity f = FAIRIES.remove(player.getUUID());
         if (f != null) f.vanish();
@@ -248,6 +263,7 @@ public final class FairyManager {
     public static void registerEvents(IEventBus bus) {
         bus.addListener((PlayerTickEvent.Post e) -> {
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 0) {
+                recoverIfRested(sp);
                 ensure(sp);
                 if (sp.tickCount % 20 == 0) checkWarnings(sp);
             }

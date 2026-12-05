@@ -214,7 +214,27 @@ public class FairyEntity extends PathfinderMob {
     // ------------------------------------------------------------------ an ethereal creature
 
     @Override public boolean shouldBeSaved() { return false; }
-    @Override public boolean isInvulnerableTo(DamageSource source) { return !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY); }
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
+        if (!Config.MORTAL.get()) return true;
+        if (source.is(net.minecraft.tags.DamageTypeTags.IS_FALL) || source.is(net.minecraft.tags.DamageTypeTags.IS_DROWNING)
+                || source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)) return true;
+        return ownerId != null && source.getEntity() != null && ownerId.equals(source.getEntity().getUUID());
+    }
+
+    /** With companion.mortal on, a fairy at 0 health faints back into its bottle instead of dying. */
+    @Override
+    public void die(DamageSource source) {
+        ServerPlayer owner = getOwner();
+        if (level().isClientSide || owner == null || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) { super.die(source); return; }
+        long until = owner.server.overworld().getGameTime() + Config.FAINT_MINUTES.get() * 1200L;
+        owner.setData(FairyCompanion.FAIRY_DATA, owner.getData(FairyCompanion.FAIRY_DATA).withSummoned(false).withFaintUntil(until));
+        owner.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.fainted", getDisplayName(), Config.FAINT_MINUTES.get()));
+        burst(ParticleTypes.POOF, 12);
+        playSound(FairyCompanion.SOUND_STARTLE.get(), 1.0F, 0.7F);
+        FairyManager.ensure(owner);
+    }
     @Override public boolean isPushable() { return false; }
     @Override protected void doPush(Entity entity) {}
     @Override public boolean canBeHitByProjectile() { return false; }
@@ -351,6 +371,7 @@ public class FairyEntity extends PathfinderMob {
         if (happyTicks > 0) happyTicks--;
         if (treasureCooldown > 0) treasureCooldown--;
         if (fetchCooldown > 0) fetchCooldown--;
+        if (Config.MORTAL.get() && tickCount % 100 == 0 && getHealth() < getMaxHealth()) heal(1);
         if (jitteryTicks > 0) jitteryTicks--;
         if (startleCooldown > 0) startleCooldown--;
 

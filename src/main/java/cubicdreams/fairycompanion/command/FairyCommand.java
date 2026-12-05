@@ -43,6 +43,7 @@ public final class FairyCommand {
                 .then(Commands.literal("summon").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     if (!Config.ALLOW_SUMMON_COMMAND.get() && !p.getData(FairyCompanion.FAIRY_DATA).summoned()) throw NEED_BOTTLE.create();
+                    if (FairyManager.restingMinutes(p) > 0) throw RESTING.create(FairyManager.restingMinutes(p));
                     update(p, x -> x.withSummoned(true));
                     FairyManager.ensure(p);
                     return ok(c, "summon");
@@ -243,6 +244,8 @@ public final class FairyCommand {
         return d;
     }
 
+    private static final DynamicCommandExceptionType RESTING =
+            new DynamicCommandExceptionType(m -> Component.translatable("commands.cubicdreams_fairy_companion.resting", m));
     private static final SimpleCommandExceptionType NOTHING_HELD =
             new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.nothing_held"));
     private static final SimpleCommandExceptionType TOO_MANY_IGNORED =

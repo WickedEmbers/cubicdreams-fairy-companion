@@ -179,6 +179,21 @@ public final class Config {
     public static final ModConfigSpec.IntValue REVIVE_COST_LEVELS = B.comment("XP levels (not points) it costs.").defineInRange("spells.reviveCostLevels", 50, 0, 10000);
     public static final ModConfigSpec.IntValue REVIVE_COOLDOWN = B.comment("Minutes before it can do it again.").defineInRange("spells.reviveCooldownMinutes", 20, 0, 1440);
 
+    // ---- companion health
+    public static final ModConfigSpec.BooleanValue MORTAL = B
+            .comment("Optional health for companions. Off: the fairy can't be hurt. On: it has 5 hearts and can be hurt by monsters,",
+                     "arrows, explosions and other players (never by its owner, falling, drowning or fire). At 0 it doesn't die:",
+                     "it faints back into its bottle and rests for 'faintMinutes', then comes back by itself. It regains 1 health every 5 s.")
+            .define("companion.mortal", false);
+    public static final ModConfigSpec.IntValue FAINT_MINUTES = B.comment("Minutes a fainted fairy rests.").defineInRange("companion.faintMinutes", 3, 1, 120);
+
+    // ---- wild fairies
+    public static final ModConfigSpec.BooleanValue WILD_FAIRIES = B
+            .comment("Whether wild fairies appear (at night in flower forests, meadows, cherry groves and sunflower plains, and in lush caves).")
+            .define("wild.spawn", true);
+    public static final ModConfigSpec.BooleanValue WILD_HEAL = B.comment("Whether a wild fairy heals a hurt player who comes close (once, then it flies away).").define("wild.healOnTouch", true);
+    public static final ModConfigSpec.BooleanValue WILD_CATCHING = B.comment("Whether wild fairies can be caught with a glass bottle.").define("wild.catching", true);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

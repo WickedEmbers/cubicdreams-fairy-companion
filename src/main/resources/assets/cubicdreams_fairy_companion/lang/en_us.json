@@ -98,5 +98,13 @@
   "message.cubicdreams_fairy_companion.revived": "%s brought you back! (%s levels)",
   "message.cubicdreams_fairy_companion.revive_ready": "%s has rested and can bring you back again",
   "commands.cubicdreams_fairy_companion.info_revive_wait": "Bringing you back: resting, ready in %s minutes",
-  "commands.cubicdreams_fairy_companion.info_revive_ready": "Bringing you back: ready (costs %s levels; you have %s)"
+  "commands.cubicdreams_fairy_companion.info_revive_ready": "Bringing you back: ready (costs %s levels; you have %s)",
+  "entity.cubicdreams_fairy_companion.wild_fairy": "Wild Fairy",
+  "item.cubicdreams_fairy_companion.fairy_jar": "Fairy Jar",
+  "item.cubicdreams_fairy_companion.fairy_jar.tooltip": "Use: the fairy heals you (4 hearts). Sneak + use: set it free",
+  "item.cubicdreams_fairy_companion.fairy_jar.not_hurt": "You're not hurt; sneak and use it to set the fairy free",
+  "item.cubicdreams_fairy_companion.wild_fairy_spawn_egg": "Wild Fairy Spawn Egg",
+  "message.cubicdreams_fairy_companion.fainted": "%s fainted and went back into its bottle to rest for %s minutes",
+  "message.cubicdreams_fairy_companion.recovered": "%s has rested and is back!",
+  "commands.cubicdreams_fairy_companion.resting": "Your fairy is resting after fainting; it'll be back in %s minutes"
 }
