@@ -28,6 +28,28 @@ public final class ClientAutoTest {
         Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), m -> FairyCompanionLog.info("screenshot " + name));
     }
 
+    /** Runs something on the server with this player's fairy. */
+    private static void server(Minecraft mc, java.util.function.Consumer<cubicdreams.fairycompanion.entity.FairyEntity> job) {
+        var server = mc.getSingleplayerServer();
+        ServerPlayer sp = server.getPlayerList().getPlayer(mc.player.getUUID());
+        server.execute(() -> { var f = cubicdreams.fairycompanion.entity.FairyManager.get(sp); if (f != null) job.accept(f); });
+    }
+
+    private static void lookAtFairy(Minecraft mc) {
+        for (var e : mc.level.entitiesForRendering())
+            if (e instanceof cubicdreams.fairycompanion.entity.FairyEntity f && f.distanceTo(mc.player) < 16) {
+                mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, f.getBoundingBox().getCenter());
+                return;
+            }
+    }
+
+    private static void clickTab(Minecraft mc, int i) {
+        var s = mc.screen;
+        if (s == null) return;
+        int left = (s.width - 300) / 2, top = (s.height - 210) / 2;
+        s.mouseClicked(left + 6 + i * 74 + 30, top + 12, 0);
+    }
+
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post e) {
         if (!ENABLED) return;
@@ -43,27 +65,39 @@ public final class ClientAutoTest {
                 cmd(mc, "gamerule sendCommandFeedback false");
                 cmd(mc, "weather clear");
                 cmd(mc, "time set midnight");
-                                                cmd(mc, "tp @s 0 -60 100 0 10");
+                cmd(mc, "kill @e[type=cubicdreams_fairy_companion:wild_fairy]");
+                cmd(mc, "tp @s 0 -60 100 0 10");
                 cmd(mc, "fairy summon");
                 cmd(mc, "fairy color #FF66CC");
                 cmd(mc, "fairy name Pip");
-                cmd(mc, "xp add @s 120 levels");
-                cmd(mc, "fairy feed 60");
+                cmd(mc, "fairy forget");
+                cmd(mc, "fairy points add 7");
+                for (String b : new String[]{"healing", "healing", "healing", "combat", "explorer", "explorer", "training"}) cmd(mc, "fairy learn " + b);
             }
-            // wild fairies drifting about, and a Fairy Jar in hand
-            case 60 -> {
-                mc.options.setCameraType(CameraType.FIRST_PERSON);
-                cmd(mc, "tp @s 0 -60 100 0 5");
-                cmd(mc, "fill -6 -60 103 6 -60 112 minecraft:poppy");
-                cmd(mc, "summon cubicdreams_fairy_companion:wild_fairy 0 -58 106 {Color:16758758}");
-                cmd(mc, "summon cubicdreams_fairy_companion:wild_fairy -3 -59 108 {Color:11792639}");
-                cmd(mc, "summon cubicdreams_fairy_companion:wild_fairy 3 -58.5 109 {Color:16773811}");
-                cmd(mc, "summon cubicdreams_fairy_companion:wild_fairy 1 -59.2 104 {Color:13238271}");
-                cmd(mc, "give @s cubicdreams_fairy_companion:fairy_jar[minecraft:custom_data={Color:13238271}]");
-            }
-            case 140 -> shot(mc, "fc7_01_wild_fairies");
-            case 200 -> shot(mc, "fc7_02_wild_fairies_later");
-            case 230 -> mc.stop();
+            // close up: it stops and looks back when you look at it
+            case 80 -> lookAtFairy(mc);
+            case 100 -> lookAtFairy(mc);
+            case 110 -> lookAtFairy(mc);
+            case 120 -> shot(mc, "fc8_01_fairy_night");
+            case 130 -> { cmd(mc, "time set noon"); lookAtFairy(mc); }
+            case 160 -> { lookAtFairy(mc); shot(mc, "fc8_02_fairy_day"); }
+            // a red alert flash, then it fades back
+            case 170 -> { server(mc, f -> f.flashColor(cubicdreams.fairycompanion.entity.FairyEntity.ALERT_MONSTER)); lookAtFairy(mc); }
+            case 180 -> shot(mc, "fc8_03_alert_red");
+            case 190 -> server(mc, f -> f.flashColor(cubicdreams.fairycompanion.entity.FairyEntity.ALERT_FIND));
+            case 200 -> { lookAtFairy(mc); shot(mc, "fc8_04_alert_find"); }
+            // sad: droopy and dim
+            case 270 -> { cmd(mc, "time set midnight"); server(mc, f -> cubicdreams.fairycompanion.entity.FairyManager.updateLeader(f.getOwner(), q -> q.withHappiness(5))); }
+            case 320 -> lookAtFairy(mc);
+            case 330 -> shot(mc, "fc8_05_sad");
+            // the menu, all three tabs
+            case 340 -> cmd(mc, "fairy menu");
+            case 360 -> shot(mc, "fc8_06_menu_fairy");
+            case 370 -> clickTab(mc, 1);
+            case 380 -> shot(mc, "fc8_07_menu_behaviour");
+            case 390 -> clickTab(mc, 2);
+            case 405 -> shot(mc, "fc8_08_menu_tree");
+            case 420 -> mc.stop();
             default -> {}
         }
     }

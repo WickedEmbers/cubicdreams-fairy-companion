@@ -2,7 +2,8 @@ package cubicdreams.fairycompanion.entity;
 
 import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.data.FairyData;
-import cubicdreams.fairycompanion.data.FairyLevels;
+import cubicdreams.fairycompanion.data.FairyProfile;
+import cubicdreams.fairycompanion.data.FairyTree;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -44,13 +45,17 @@ public final class FairyManager {
     public static void ensure(ServerPlayer player) {
         FairyData data = player.getData(FairyCompanion.FAIRY_DATA);
         FairyEntity f = FAIRIES.get(player.getUUID());
-        boolean wanted = data.summoned() && player.isAlive() && !player.isSpectator() && !player.isRemoved();
+        boolean wanted = data.summoned() && !data.resting() && data.leaderProfile() != null
+                && player.isAlive() && !player.isSpectator() && !player.isRemoved();
         boolean valid = f != null && !f.isRemoved() && f.level() == player.level();
         if (!wanted) {
             if (f != null) { f.vanish(); FAIRIES.remove(player.getUUID()); }
             return;
         }
-        if (valid) return;
+        if (valid) {
+            if (!f.getProfileId().equals(data.leaderProfile().id())) { f.vanish(); FAIRIES.remove(player.getUUID()); }
+            else return;
+        }
         if (f != null) f.vanish();
         FairyEntity fairy = FairyCompanion.FAIRY.get().create(player.serverLevel());
         if (fairy == null) return;
@@ -62,41 +67,135 @@ public final class FairyManager {
         FAIRIES.put(player.getUUID(), fairy);
     }
 
-    /** A fainted fairy comes back by itself once it has rested. */
-    public static void recoverIfRested(ServerPlayer p) {
-        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        if (d.faintUntil() <= 0 || p.server.overworld().getGameTime() < d.faintUntil()) return;
-        p.setData(FairyCompanion.FAIRY_DATA, d.withFaintUntil(0).withSummoned(true));
-        Component name = d.name().isEmpty() ? Component.translatable("entity.cubicdreams_fairy_companion.fairy") : Component.literal(d.name());
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.recovered", name), true);
-    }
-
-    /** Minutes a fainted fairy still rests, or 0. */
-    public static long restingMinutes(ServerPlayer p) {
-        long left = p.getData(FairyCompanion.FAIRY_DATA).faintUntil() - p.server.overworld().getGameTime();
-        return left > 0 ? (left + 1199) / 1200 : 0;
-    }
-
     public static void remove(ServerPlayer player) {
         FairyEntity f = FAIRIES.remove(player.getUUID());
         if (f != null) f.vanish();
     }
 
-    /** Gives the player's fairy XP (stored on the player) and announces level-ups and newly learned abilities. */
+    // ---- rest after a sacrifice: counts down only while the player is online
+
+    /** Called every second. */
+    private static void tickRest(ServerPlayer p) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (!d.resting()) return;
+        long left = d.restTicks() - 20;
+        p.setData(FairyCompanion.FAIRY_DATA, left > 0 ? d.withRestTicks(left) : d.withRestTicks(0).withSummoned(true));
+        if (left <= 0) {
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.recovered", displayName(d)), false);
+            ensure(p);
+        }
+    }
+
+    /** Minutes the fairy still rests after a sacrifice, or 0. */
+    public static long restingMinutes(ServerPlayer p) {
+        long left = p.getData(FairyCompanion.FAIRY_DATA).restTicks();
+        return left > 0 ? (left + 1199) / 1200 : 0;
+    }
+
+    public static Component displayName(FairyData d) {
+        return d.name().isEmpty() ? Component.translatable("entity.cubicdreams_fairy_companion.fairy") : Component.literal(d.name());
+    }
+
+    // ---- fairy XP: time together and jobs; it earns tree points
+
+    private static final class Progress {
+        Vec3 lastPos = Vec3.ZERO;
+        float lastYaw;
+        int activeTicksAgo = 99999;
+        long windowStart;
+        int jobXp;
+    }
+
+    private static final Map<UUID, Progress> PROGRESS = new HashMap<>();
+
+    /** Gives the leading fairy XP and announces new tree points. */
     public static void addXp(ServerPlayer player, int amount) {
         if (amount <= 0) return;
         FairyData before = player.getData(FairyCompanion.FAIRY_DATA);
-        FairyData after = before.addXp(amount);
+        FairyProfile p = before.leaderProfile();
+        if (p == null) return;
+        int earnedBefore = p.earnedPoints();
+        FairyData after = before.withLeader(x -> x.addXp(amount));
         player.setData(FairyCompanion.FAIRY_DATA, after);
-        int oldLevel = before.level(), newLevel = after.level();
-        if (newLevel <= oldLevel) return;
+        if (after.leaderProfile().earnedPoints() > earnedBefore) announcePoint(player);
+    }
+
+    public static void announcePoint(ServerPlayer player) {
         FairyEntity f = get(player);
-        Component name = f != null ? f.getDisplayName() : Component.translatable("entity.cubicdreams_fairy_companion.fairy");
-        player.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.level_up", name, newLevel));
-        for (FairyLevels.Ability a : FairyLevels.Ability.byLevel())
-            if (a.level() > oldLevel && a.level() <= newLevel)
-                player.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.learned", name, a.displayName()));
+        FairyData d = player.getData(FairyCompanion.FAIRY_DATA);
+        player.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.new_point", displayName(d)));
         if (f != null) f.react(FairyEntity.Reaction.LEVEL_UP);
+    }
+
+    /** XP for doing a job (fetching, a warning, a find, a spell), capped per 10 minutes so it can't be farmed. */
+    public static void jobXp(ServerPlayer player, int amount) {
+        Progress pr = PROGRESS.computeIfAbsent(player.getUUID(), k -> new Progress());
+        long now = player.server.overworld().getGameTime();
+        if (now - pr.windowStart >= 12000) { pr.windowStart = now; pr.jobXp = 0; }
+        int allowed = Math.min(amount, cubicdreams.fairycompanion.Config.JOB_XP_CAP.get() - pr.jobXp);
+        if (allowed <= 0) return;
+        pr.jobXp += allowed;
+        addXp(player, allowed);
+    }
+
+    /** Called every second: tracks activity, gives a minute's XP, refills sparkle, nudges happiness. */
+    /** Once a second per player: rest, activity, sparkle refill and (once a minute) happiness and fairy XP. Public for the tests. */
+    public static void tickSecond(ServerPlayer p) {
+        tickRest(p);
+        Progress pr = PROGRESS.computeIfAbsent(p.getUUID(), k -> new Progress());
+        boolean moved = p.position().distanceToSqr(pr.lastPos) > 0.01 || Math.abs(p.getYRot() - pr.lastYaw) > 1;
+        pr.lastPos = p.position();
+        pr.lastYaw = p.getYRot();
+        pr.activeTicksAgo = moved ? 0 : pr.activeTicksAgo + 20;
+        FairyEntity f = get(p);
+        if (f == null) return;
+        boolean active = pr.activeTicksAgo < 5 * 60 * 20;
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        FairyProfile prof = d.leaderProfile();
+        if (prof == null) return;
+        float refill = (float) (cubicdreams.fairycompanion.Config.SPARKLE_REFILL.get() * (f.isPerched() ? 2 : 1));
+        FairyProfile next = prof.withSparkle(prof.currentSparkle() + refill);
+        if (p.tickCount % 1200 < 20) {
+            // once a minute: happiness drifts up with company, down when ignored, in the rain or in the dark
+            int h = next.happiness();
+            if (f.secondsSincePetted() > 30 * 60) h -= 2;
+            else if (active) h += 1;
+            if (f.isRainedOn()) h -= 2;
+            if (f.isInDarkness()) h -= 1;
+            next = next.withHappiness(h);
+        }
+        FairyProfile finalNext = next;
+        p.setData(FairyCompanion.FAIRY_DATA, d.withLeader(x -> finalNext));
+        f.syncProfile(finalNext);
+        if (p.tickCount % 1200 < 20 && active) addXp(p, cubicdreams.fairycompanion.Config.XP_PER_MINUTE.get());
+    }
+
+    // ---- sparkle
+
+    /** Spends sparkle if there is enough. Free costs always succeed. */
+    public static boolean spend(ServerPlayer p, float cost) {
+        if (cost <= 0) return true;
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        FairyProfile prof = d.leaderProfile();
+        if (prof == null || prof.currentSparkle() < cost) return false;
+        FairyProfile next = prof.withSparkle(prof.currentSparkle() - cost);
+        p.setData(FairyCompanion.FAIRY_DATA, d.withLeader(x -> next));
+        FairyEntity f = get(p);
+        if (f != null) f.syncProfile(next);
+        return true;
+    }
+
+    public static float sparkle(ServerPlayer p) {
+        FairyProfile prof = p.getData(FairyCompanion.FAIRY_DATA).leaderProfile();
+        return prof == null ? 0 : prof.currentSparkle();
+    }
+
+    /** Applies a change to the leading fairy and updates the entity. */
+    public static void updateLeader(ServerPlayer p, java.util.function.UnaryOperator<FairyProfile> change) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA).withLeader(change);
+        p.setData(FairyCompanion.FAIRY_DATA, d);
+        FairyEntity f = get(p);
+        if (f != null && d.leaderProfile() != null) { f.applyData(d); f.syncProfile(d.leaderProfile()); }
     }
 
     // ---- warnings: tool or armour about to break, very hungry
@@ -105,8 +204,7 @@ public final class FairyManager {
 
     public static void checkWarnings(ServerPlayer p) {
         FairyEntity f = get(p);
-        if (f == null || !cubicdreams.fairycompanion.Config.WARNINGS.get()
-                || !FairyLevels.has(p.getData(FairyCompanion.FAIRY_DATA).level(), FairyLevels.Ability.WARNINGS)) return;
+        if (f == null || !cubicdreams.fairycompanion.Config.WARNINGS.get()) return;
         java.util.Set<String> warned = WARNED.computeIfAbsent(p.getUUID(), k -> new java.util.HashSet<>());
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             if (slot.getType() == EquipmentSlot.Type.ANIMAL_ARMOR) continue;
@@ -143,7 +241,7 @@ public final class FairyManager {
         h.lastPos = pos;
         if (move.lengthSqr() > 4) return; // teleported
         if (f == null || f.isBusyForHazard() || !cubicdreams.fairycompanion.Config.HAZARDS.get()
-                || !FairyLevels.has(p.getData(FairyCompanion.FAIRY_DATA).level(), FairyLevels.Ability.HAZARDS)) return;
+                || !p.getData(FairyCompanion.FAIRY_DATA).has(FairyTree.Ability.HAZARDS)) return;
         if (p.isCreative() || p.isSpectator() || p.getAbilities().flying || p.isFallFlying() || p.isPassenger()) return;
         long now = p.serverLevel().getGameTime();
         if (now < h.quietUntil) return;
@@ -156,6 +254,7 @@ public final class FairyManager {
         h.lastSpotTime = now;
         h.quietUntil = now + 100;
         f.warnHazard(p, spot, Component.translatable(lava != null ? "message.cubicdreams_fairy_companion.warn_lava" : "message.cubicdreams_fairy_companion.warn_drop"));
+        jobXp(p, 1);
     }
 
     /** Lava within 2 blocks (from one below the feet to head height) that is right beside you or that you are walking toward. */
@@ -207,8 +306,8 @@ public final class FairyManager {
     /** Called every 10 ticks. Each monster is announced once per 30 s (a hissing creeper again after 3 s). */
     public static void checkMonsters(ServerPlayer p) {
         FairyEntity f = get(p);
-        int level = p.getData(FairyCompanion.FAIRY_DATA).level();
-        if (f == null || !cubicdreams.fairycompanion.Config.MONSTER_WARNINGS.get() || !FairyLevels.has(level, FairyLevels.Ability.MONSTERS)) return;
+        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+        if (f == null || !cubicdreams.fairycompanion.Config.MONSTER_WARNINGS.get() || !data.has(FairyTree.Ability.MONSTERS)) return;
         if (p.isCreative() || p.isSpectator() || p.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) return;
         long now = p.serverLevel().getGameTime();
         Map<Integer, Long> warned = MONSTERS_WARNED.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
@@ -232,7 +331,8 @@ public final class FairyManager {
         Component msg = pickUrgent ? Component.translatable("message.cubicdreams_fairy_companion.warn_creeper", pick.getName())
                 : Component.translatable(behind(p, pick) ? "message.cubicdreams_fairy_companion.warn_monster_behind" : "message.cubicdreams_fairy_companion.warn_monster_hidden", pick.getName());
         f.warnMonster(p, pick, msg, pickUrgent);
-        if (FairyLevels.has(level, FairyLevels.Ability.MONSTER_OUTLINES))
+        jobXp(p, 1);
+        if (data.has(FairyTree.Ability.MONSTER_OUTLINES))
             cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(p, 0xFF5544, 100, after.stream().map(net.minecraft.world.entity.Entity::getId).toList());
     }
 
@@ -263,7 +363,7 @@ public final class FairyManager {
     public static void registerEvents(IEventBus bus) {
         bus.addListener((PlayerTickEvent.Post e) -> {
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 0) {
-                recoverIfRested(sp);
+                if (sp.tickCount % 20 == 0) tickSecond(sp);
                 ensure(sp);
                 if (sp.tickCount % 20 == 0) checkWarnings(sp);
             }
@@ -271,14 +371,14 @@ public final class FairyManager {
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 3) checkMonsters(sp);
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 6) FairySpells.check(sp);
         });
-        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); FairySpells.forget(sp.getUUID()); } });
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID()); FairySpells.forget(sp.getUUID()); } });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((ServerStoppingEvent e) -> {
             FAIRIES.values().forEach(FairyEntity::vanish);
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); FairySpells.forgetAll(); });
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); FairySpells.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

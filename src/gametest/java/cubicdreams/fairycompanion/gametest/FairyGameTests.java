@@ -2,7 +2,10 @@ package cubicdreams.fairycompanion.gametest;
 
 import cubicdreams.fairycompanion.Config;
 import cubicdreams.fairycompanion.FairyCompanion;
+import cubicdreams.fairycompanion.data.FairyData;
 import cubicdreams.fairycompanion.data.FairyLights;
+import cubicdreams.fairycompanion.data.FairyProfile;
+import cubicdreams.fairycompanion.data.FairyTree;
 import cubicdreams.fairycompanion.entity.FairyEntity;
 import cubicdreams.fairycompanion.entity.FairyManager;
 import net.minecraft.core.BlockPos;
@@ -42,15 +45,35 @@ public final class FairyGameTests {
         FakePlayer p = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "fairy-test"));
         move(h, p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(x, y, z))));
         h.getLevel().addNewPlayer(p);
+        Config.RELIABILITY.set(java.util.List.of(1.0, 1.0, 1.0, 1.0, 1.0)); // spells always work, except in the "fizzle" batch
+        Config.REVIVE_CHANCE.set(1.0);
         return p;
     }
+
+    /** Gives the player a fairy (if needed) that has learned this branch up to this tier. */
+    private static void teach(ServerPlayer p, FairyTree.Branch b, int tier) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (d.leaderProfile() == null) d = d.withFairy(p.getRandom());
+        p.setData(FairyCompanion.FAIRY_DATA, d.withLeader(q -> {
+            while (q.tier(b) < tier) q = q.addBonusPoints(1).learn(b);
+            return q;
+        }));
+        FairyEntity f = FairyManager.get(p);
+        if (f != null) f.syncProfile(p.getData(FairyCompanion.FAIRY_DATA).leaderProfile());
+    }
+
+    private static FairyProfile fairy(ServerPlayer p) { return p.getData(FairyCompanion.FAIRY_DATA).leaderProfile(); }
+
+    private static void setSparkle(ServerPlayer p, float v) { FairyManager.updateLeader(p, q -> q.withSparkle(v)); }
 
     private static void move(GameTestHelper h, ServerPlayer p, Vec3 v) {
         p.moveTo(v.x, v.y, v.z, 0, 0);
     }
 
     private static void summon(ServerPlayer p) {
-        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withSummoned(true));
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (d.leaderProfile() == null) d = d.withFairy(p.getRandom());
+        p.setData(FairyCompanion.FAIRY_DATA, d.withSummoned(true));
         FairyManager.ensure(p);
     }
 
@@ -246,24 +269,100 @@ public final class FairyGameTests {
 
     // ------------------------------------------------------------------ stage 2
 
-    private static void setFairyXp(ServerPlayer p, int xp) {
-        var d = p.getData(FairyCompanion.FAIRY_DATA);
-        p.setData(FairyCompanion.FAIRY_DATA, d.addXp(xp - d.xp()));
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void learningSpendsPointsAndTimeEarnsMore(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        h.assertTrue(fairy(p).availablePoints() == Config.STARTING_POINTS.get(), "a new fairy starts with the starting points");
+        command(p, "fairy learn explorer");
+        h.assertTrue(fairy(p).tier(FairyTree.Branch.EXPLORER) == 1 && fairy(p).availablePoints() == 0, "learning spends a point");
+        command(p, "fairy learn explorer");
+        h.assertTrue(fairy(p).tier(FairyTree.Branch.EXPLORER) == 1, "no points, nothing learned");
+        FairyManager.addXp(p, FairyTree.costOfPoint(1));
+        h.assertTrue(fairy(p).availablePoints() == 1, "fairy XP earns points, has " + fairy(p).availablePoints());
+        float before = fairy(p).maxSparkle();
+        command(p, "fairy learn healing");
+        h.assertTrue(fairy(p).maxSparkle() > before, "the sparkle pool grows with every node");
+        command(p, "fairy forget");
+        h.assertTrue(fairy(p).spentPoints() == 0 && fairy(p).availablePoints() == 2, "forgetting gives the points back");
+        done(h, p);
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void feedCommandTurnsLevelsIntoFairyXp(GameTestHelper h) {
+    public static void abilitiesCanBeSwitchedOff(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 1, 8);
-        p.setExperienceLevels(30);
+        teach(p, FairyTree.Branch.TRAINING, 1);
         summon(p);
-        command(p, "fairy feed 10");
-        long expected = cubicdreams.fairycompanion.data.FairyLevels.playerPointsBetween(20, 30);
-        var d = p.getData(FairyCompanion.FAIRY_DATA);
-        h.assertTrue(p.experienceLevel == 20, "player should have 20 levels left, has " + p.experienceLevel);
-        h.assertTrue(d.xp() == expected, "fairy xp should be " + expected + ", is " + d.xp());
-        h.assertTrue(d.level() == cubicdreams.fairycompanion.data.FairyLevels.levelFor((int) expected) && d.level() >= 3, "fairy level " + d.level());
-        command(p, "fairy feed 50");
-        h.assertTrue(p.experienceLevel == 20, "feeding more levels than you have must fail");
+        h.assertTrue(fairy(p).has(FairyTree.Ability.FETCH), "learned and on");
+        command(p, "fairy toggle fetch");
+        h.assertTrue(!fairy(p).has(FairyTree.Ability.FETCH) && fairy(p).knows(FairyTree.Ability.FETCH), "switched off but still learned");
+        command(p, "fairy toggle fetch");
+        h.assertTrue(fairy(p).has(FairyTree.Ability.FETCH), "back on");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void oldFairyBecomesFirstOfTheRoster(GameTestHelper h) {
+        net.minecraft.nbt.CompoundTag old = new net.minecraft.nbt.CompoundTag();
+        old.putBoolean("summoned", true);
+        old.putString("name", "moo");
+        old.putInt("color", 0x123456);
+        old.putInt("xp", 2500); // level 6 in 0.7.0
+        old.putBoolean("fetch", false);
+        FairyData d = FairyData.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, old).getOrThrow();
+        FairyProfile f = d.leaderProfile();
+        h.assertTrue(d.roster().size() == 1 && f != null, "one fairy in the roster, leading");
+        h.assertTrue(f.name().equals("moo") && f.color() == 0x123456, "same name and colour");
+        h.assertTrue(f.availablePoints() == 6, "level 6 becomes 6 points to spend, has " + f.availablePoints());
+        h.assertTrue(f.disabled().contains("fetch"), "fetch off stays off");
+        var again = FairyData.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,
+                FairyData.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, d).getOrThrow()).getOrThrow();
+        h.assertTrue(again.leaderProfile().id().equals(f.id()) && again.roster().size() == 1, "saves and loads in the new form");
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void treatsRefillSparkleAndPettingCheersUp(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        FairyEntity f = FairyManager.get(p);
+        setSparkle(p, 10);
+        int happy = fairy(p).happiness();
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.POPPY, 2));
+        p.interactOn(f, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(Math.round(fairy(p).currentSparkle()) == 10 + Config.SPARKLE_TREAT.get(), "a flower gives sparkle, has " + fairy(p).currentSparkle());
+        h.assertTrue(p.getMainHandItem().getCount() == 1, "one flower eaten");
+        h.assertTrue(fairy(p).happiness() > happy, "treats make it happier");
+        FairyManager.updateLeader(p, q -> q.withHappiness(10));
+        f.syncProfile(fairy(p));
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        p.interactOn(f, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(fairy(p).happiness() > 10, "petting cheers it up");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void sparkleRefillsEverySecond(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        setSparkle(p, 10);
+        FairyManager.tickSecond(p);
+        float now = fairy(p).currentSparkle();
+        h.assertTrue(Math.abs(now - 10 - Config.SPARKLE_REFILL.get()) < 0.01, "refills about 1 a second, has " + now);
+        h.assertTrue(FairyManager.get(p).getSparkle() < 0.2F, "the client sees it low");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void stopKeyStopsSpells(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.HEALING, 1);
+        summon(p);
+        FairyEntity f = FairyManager.get(p);
+        f.stop(p);
+        p.setHealth(5);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(f.isStopped() && p.getHealth() == 5, "a stopped fairy does nothing");
         done(h, p);
     }
 
@@ -280,30 +379,13 @@ public final class FairyGameTests {
         done(h, p);
     }
 
-    @GameTest(template = ARENA, timeoutTicks = 120)
-    public static void catchesStrayXpOrbs(GameTestHelper h) {
-        ServerPlayer p = player(h, 3, 1, 3);
-        summon(p);
-        Vec3 o = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 2, 3)));
-        net.minecraft.world.entity.ExperienceOrb orb = new net.minecraft.world.entity.ExperienceOrb(h.getLevel(), o.x, o.y, o.z, 7);
-        orb.setNoGravity(true);
-        orb.setDeltaMovement(Vec3.ZERO);
-        h.getLevel().addFreshEntity(orb);
-        h.succeedWhen(() -> {
-            h.assertTrue(!orb.isAlive(), "orb not caught yet");
-            h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).xp() >= 7, "fairy xp should include the orb, is " + p.getData(FairyCompanion.FAIRY_DATA).xp());
-            FairyManager.remove(p);
-            h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
-        });
-    }
-
     @GameTest(template = ARENA, timeoutTicks = 500)
     public static void treasureSensePointsAtBuriedDiamonds(GameTestHelper h) {
         for (BlockPos q : BlockPos.betweenClosed(new BlockPos(6, 1, 12), new BlockPos(10, 4, 14))) h.setBlock(q, Blocks.STONE);
         BlockPos ore = new BlockPos(8, 2, 13);
         h.setBlock(ore, Blocks.DIAMOND_ORE);
         ServerPlayer p = player(h, 8, 1, 7);
-        setFairyXp(p, 350); // level 3
+        teach(p, FairyTree.Branch.EXPLORER, 3);
         summon(p);
         h.succeedWhen(() -> {
             FairyEntity f = FairyManager.get(p);
@@ -321,7 +403,7 @@ public final class FairyGameTests {
         ((ChestBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(chestRel)))
                 .setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON, 42L);
         ServerPlayer p = player(h, 8, 1, 8);
-        setFairyXp(p, 350);
+        teach(p, FairyTree.Branch.EXPLORER, 3);
         summon(p);
         h.succeedWhen(() -> {
             FairyEntity f = FairyManager.get(p);
@@ -333,13 +415,14 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 420)
-    public static void treasureSenseIsLockedAtLevelOne(GameTestHelper h) {
+    public static void treasureSenseIsLockedBelowExplorerThree(GameTestHelper h) {
         h.setBlock(new BlockPos(8, 1, 12), Blocks.DIAMOND_ORE);
         ServerPlayer p = player(h, 8, 1, 8);
+        teach(p, FairyTree.Branch.EXPLORER, 2);
         summon(p);
         h.onEachTick(() -> {
             FairyEntity f = FairyManager.get(p);
-            if (f != null) h.assertTrue(f.getPointBlock().isEmpty(), "a level 1 fairy must not use treasure sense");
+            if (f != null) h.assertTrue(f.getPointBlock().isEmpty(), "Explorer 2 must not use treasure sense");
         });
         h.runAfterDelay(400, () -> done(h, p));
     }
@@ -348,7 +431,7 @@ public final class FairyGameTests {
     public static void wayfinderGuidesToMarkAndStops(GameTestHelper h) {
         clearArena(h); // leftovers from earlier tests (walls, ledges) can block the way
         ServerPlayer p = player(h, 2, 1, 2);
-        setFairyXp(p, 100); // level 2
+        teach(p, FairyTree.Branch.EXPLORER, 1);
         summon(p);
         command(p, "fairy mark Home");
         h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).marks().containsKey("home"), "mark should be stored (lower case)");
@@ -377,12 +460,12 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void wayfinderIsLockedAtLevelOne(GameTestHelper h) {
+    public static void wayfinderIsLockedWithoutExplorer(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 1, 8);
         summon(p);
         command(p, "fairy mark here");
         command(p, "fairy guide here");
-        h.assertTrue(FairyManager.get(p).getState() != FairyEntity.State.GUIDE, "a level 1 fairy must not guide");
+        h.assertTrue(FairyManager.get(p).getState() != FairyEntity.State.GUIDE, "an untrained fairy must not guide");
         done(h, p);
     }
 
@@ -413,7 +496,7 @@ public final class FairyGameTests {
         BlockPos chestRel = new BlockPos(12, 1, 12);
         h.setBlock(chestRel, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id));
         ServerPlayer p = player(h, 8, 1, 8);
-        setFairyXp(p, 350);
+        teach(p, FairyTree.Branch.EXPLORER, 3);
         summon(p);
         h.succeedWhen(() -> {
             FairyEntity f = FairyManager.get(p);
@@ -436,6 +519,7 @@ public final class FairyGameTests {
         h.setBlock(new BlockPos(9, 0, 8), Blocks.LAVA); // a lava pit in the floor, next to the player
         ServerPlayer p = player(h, 8, 1, 8);
         p.setOnGround(true);
+        teach(p, FairyTree.Branch.HAZARDS, 1);
         summon(p);
         h.runAfterDelay(5, () -> {
             FairyManager.checkHazards(p); // first call only learns where the player is
@@ -457,6 +541,7 @@ public final class FairyGameTests {
         for (BlockPos q : BlockPos.betweenClosed(new BlockPos(9, 0, 7), new BlockPos(11, 11, 9))) h.setBlock(q, Blocks.AIR);
         ServerPlayer p = player(h, 7, 10, 8); // on a ledge 11 blocks above the arena floor (y = -1); the edge is at x = 9
         p.setOnGround(true);
+        teach(p, FairyTree.Branch.HAZARDS, 1);
         summon(p);
         h.runAfterDelay(5, () -> {
             FairyEntity f = FairyManager.get(p);
@@ -484,6 +569,7 @@ public final class FairyGameTests {
         h.setBlock(new BlockPos(9, 1, 8), Blocks.STONE); // a step up ahead
         ServerPlayer p = player(h, 5, 1, 8);
         p.setOnGround(true);
+        teach(p, FairyTree.Branch.HAZARDS, 1);
         summon(p);
         h.runAfterDelay(5, () -> {
             FairyEntity f = FairyManager.get(p);
@@ -510,7 +596,7 @@ public final class FairyGameTests {
     public static void darkSpotFinderShowsSpawnableSpotsAndDimsItsLight(GameTestHelper h) {
         darkRoom(h);
         ServerPlayer p = player(h, 8, 1, 8);
-        setFairyXp(p, 100); // level 2
+        teach(p, FairyTree.Branch.EXPLORER, 1);
         summon(p);
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH));
         BlockPos lo = h.absolutePos(new BlockPos(4, 0, 4)), hi = h.absolutePos(new BlockPos(12, 0, 12));
@@ -540,14 +626,14 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 120)
-    public static void darkSpotFinderIsLockedAtLevelOne(GameTestHelper h) {
+    public static void darkSpotFinderIsLockedWithoutExplorer(GameTestHelper h) {
         darkRoom(h);
         ServerPlayer p = player(h, 8, 1, 8);
         summon(p);
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH));
         h.onEachTick(() -> {
             FairyEntity f = FairyManager.get(p);
-            if (f != null) h.assertTrue(f.getState() != FairyEntity.State.DARK, "a level 1 fairy must not look for dark spots");
+            if (f != null) h.assertTrue(f.getState() != FairyEntity.State.DARK, "an untrained fairy must not look for dark spots");
         });
         h.runAfterDelay(100, () -> done(h, p));
     }
@@ -574,7 +660,7 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void fetchesDroppedItemsButNotThrownOrIgnoredOnes(GameTestHelper h) {
         ServerPlayer p = player(h, 4, 1, 8);
-        setFairyXp(p, 800); // level 4
+        teach(p, FairyTree.Branch.TRAINING, 1);
         summon(p);
         command(p, "fairy fetch ignore minecraft:dirt");
         h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).ignore().contains("minecraft:dirt"), "dirt should be on the ignore list");
@@ -597,7 +683,7 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void fetchOffAndDismissNeverLoseItems(GameTestHelper h) {
         ServerPlayer p = player(h, 4, 1, 8);
-        setFairyXp(p, 800);
+        teach(p, FairyTree.Branch.TRAINING, 1);
         summon(p);
         command(p, "fairy fetch off");
         var gem = dropItem(h, new BlockPos(12, 1, 8), Items.EMERALD);
@@ -626,7 +712,7 @@ public final class FairyGameTests {
         h.setBlock(a, Blocks.DIAMOND_ORE);
         h.setBlock(b, Blocks.DIAMOND_ORE);
         ServerPlayer p = player(h, 8, 1, 7);
-        setFairyXp(p, 1500); // level 5: highlighting
+        teach(p, FairyTree.Branch.EXPLORER, 3);
         summon(p);
         Set<BlockPos> pointed = new java.util.HashSet<>();
         h.onEachTick(() -> {
@@ -662,7 +748,7 @@ public final class FairyGameTests {
     public static void warnsAboutMonsterBehindOnce(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 350); // level 3
+        teach(p, FairyTree.Branch.COMBAT, 1);
         summon(p);
         // the player looks along the structure's +z; put the zombie on the other side
         p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 15.5)));
@@ -684,7 +770,7 @@ public final class FairyGameTests {
     public static void noMonsterWarningForOneYouCanSee(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 3);
-        setFairyXp(p, 350);
+        teach(p, FairyTree.Branch.COMBAT, 1);
         summon(p);
         p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 12.5)));
         var z = hunter(h, new BlockPos(8, 0, 12), p);
@@ -701,7 +787,7 @@ public final class FairyGameTests {
         clearArena(h);
         for (BlockPos q : BlockPos.betweenClosed(new BlockPos(4, 0, 8), new BlockPos(12, 4, 8))) h.setBlock(q, Blocks.STONE);
         ServerPlayer p = player(h, 8, 0, 4);
-        setFairyXp(p, 350);
+        teach(p, FairyTree.Branch.COMBAT, 1);
         summon(p);
         p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 12.5)));
         var z = hunter(h, new BlockPos(8, 0, 12), p);
@@ -714,16 +800,16 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void monsterWarningsLockedAtLevelTwo(GameTestHelper h) {
+    public static void monsterWarningsLockedWithoutCombat(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 100); // level 2
+        teach(p, FairyTree.Branch.EXPLORER, 3);
         summon(p);
         p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 15.5)));
         var z = hunter(h, new BlockPos(8, 0, 3), p);
         h.runAfterDelay(5, () -> {
             FairyManager.checkMonsters(p);
-            h.assertTrue(FairyManager.get(p).getState() != FairyEntity.State.MONSTER, "a level 2 fairy must not warn about monsters");
+            h.assertTrue(FairyManager.get(p).getState() != FairyEntity.State.MONSTER, "without Combat it must not pester monsters");
             z.discard();
             done(h, p);
         });
@@ -732,33 +818,66 @@ public final class FairyGameTests {
     // ------------------------------------------------------------------ stage 5
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void healsAtLowHealthForXpThenWaits(GameTestHelper h) {
+    public static void dewdropIsFreeAndPetalBalmCostsSparkle(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 800); // level 4
+        teach(p, FairyTree.Branch.HEALING, 1);
         summon(p);
-        p.setHealth(6);
-        p.giveExperiencePoints(100);
+        setSparkle(p, 0);
+        p.setHealth(5);
         cubicdreams.fairycompanion.entity.FairySpells.check(p);
-        h.assertTrue(p.getHealth() == 14, "should heal 8, health is " + p.getHealth());
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.points(p) == 70, "should cost 30 XP points, has " + cubicdreams.fairycompanion.entity.FairySpells.points(p));
+        h.assertTrue(p.getHealth() == 5 + Config.HEAL_SMALL.get().floatValue(), "Dewdrop heals a little for free, health " + p.getHealth());
+        cubicdreams.fairycompanion.entity.FairySpells.forget(p.getUUID());
+        teach(p, FairyTree.Branch.HEALING, 2);
+        setSparkle(p, 100);
+        p.setHealth(6);
+        float spark = fairy(p).currentSparkle();
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        float expected = 6 + p.getMaxHealth() * Config.HEAL_SHARE.get().floatValue();
+        h.assertTrue(Math.abs(p.getHealth() - expected) < 0.01, "Petal Balm heals a quarter, health " + p.getHealth());
+        h.assertTrue(Math.abs(fairy(p).currentSparkle() - (spark - Config.HEAL_COST.get())) < 0.01, "and costs sparkle, has " + fairy(p).currentSparkle());
         p.setHealth(6);
         cubicdreams.fairycompanion.entity.FairySpells.check(p);
-        h.assertTrue(p.getHealth() == 6, "must wait for the cooldown");
+        h.assertTrue(p.getHealth() == 6, "then waits for its cooldown");
         done(h, p);
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void noHealWithoutXpOrWithSpellsOff(GameTestHelper h) {
+    public static void noBalmWithoutSparkleAndNoHealWhenSwitchedOff(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 800);
+        teach(p, FairyTree.Branch.HEALING, 2);
         summon(p);
-        p.setHealth(6);
+        setSparkle(p, 0);
+        p.setHealth(7); // below the balm line, above Dewdrop's
         cubicdreams.fairycompanion.entity.FairySpells.check(p);
-        h.assertTrue(p.getHealth() == 6, "no XP, no healing");
-        p.giveExperiencePoints(100);
-        command(p, "fairy spells off");
+        h.assertTrue(p.getHealth() == 7, "no sparkle, no balm");
+        setSparkle(p, 100);
+        command(p, "fairy toggle heal");
         cubicdreams.fairycompanion.entity.FairySpells.check(p);
-        h.assertTrue(p.getHealth() == 6 && cubicdreams.fairycompanion.entity.FairySpells.points(p) == 100, "spells off: no healing and no XP spent");
+        h.assertTrue(p.getHealth() == 7 && fairy(p).currentSparkle() == 100, "switched off: no healing and nothing spent");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40, batch = "fizzle")
+    public static void unreliableSpellsFizzleAndCostLess(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.RELIABILITY.set(java.util.List.of(0.0, 0.0, 0.0, 0.0, 0.0));
+        Config.REVIVE_CHANCE.set(0.0);
+        try {
+            teach(p, FairyTree.Branch.HEALING, 5);
+            summon(p);
+            p.setHealth(6);
+            cubicdreams.fairycompanion.entity.FairySpells.check(p);
+            h.assertTrue(p.getHealth() == 6, "a failed spell does nothing");
+            float left = fairy(p).currentSparkle();
+            h.assertTrue(left < fairy(p).maxSparkle() && left > fairy(p).maxSparkle() - Config.HEAL_COST.get(), "a fizzle costs a little, has " + left);
+            setSparkle(p, 100);
+            int happy = fairy(p).happiness();
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "Rekindle can fail");
+            h.assertTrue(fairy(p).currentSparkle() == 0 && fairy(p).happiness() == Math.max(0, happy - 25), "it gave all and is sad");
+        } finally {
+            Config.RELIABILITY.set(java.util.List.of(1.0, 1.0, 1.0, 1.0, 1.0));
+            Config.REVIVE_CHANCE.set(1.0);
+        }
         done(h, p);
     }
 
@@ -766,9 +885,8 @@ public final class FairyGameTests {
     public static void zapsTheMonsterAttackingYouButNotACow(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 6000); // level 8
+        teach(p, FairyTree.Branch.COMBAT, 4);
         summon(p);
-        p.giveExperiencePoints(100);
         var cow = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(10, 0, 8));
         p.setLastHurtByMob(cow);
         cubicdreams.fairycompanion.entity.FairySpells.check(p);
@@ -777,7 +895,7 @@ public final class FairyGameTests {
         p.setLastHurtByMob(z);
         cubicdreams.fairycompanion.entity.FairySpells.check(p);
         h.assertTrue(z.getHealth() < z.getMaxHealth(), "the attacking zombie should be zapped");
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.points(p) == 98, "a zap costs 2 points, has " + cubicdreams.fairycompanion.entity.FairySpells.points(p));
+        h.assertTrue(Math.abs(fairy(p).currentSparkle() - (fairy(p).maxSparkle() - Config.ZAP_COST.get())) < 0.01, "a zap costs sparkle, has " + fairy(p).currentSparkle());
         z.discard();
         cow.discard();
         done(h, p);
@@ -786,9 +904,8 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void healsYourHurtPet(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 1500); // level 5
+        teach(p, FairyTree.Branch.HEALING, 3);
         summon(p);
-        p.giveExperiencePoints(100);
         var wolf = h.spawnWithNoFreeWill(EntityType.WOLF, new BlockPos(11, 0, 8));
         wolf.tame(p);
         wolf.setHealth(4);
@@ -799,25 +916,26 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 300)
-    public static void harvestsAndReplantsOnlyWhenSwitchedOn(GameTestHelper h) {
+    public static void harvestsAndReplantsWhenLearnedAndSwitchedOn(GameTestHelper h) {
         clearArena(h);
         BlockPos crop = new BlockPos(11, 0, 8);
         h.setBlock(crop.below(), Blocks.FARMLAND);
         h.setBlock(crop, Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7));
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 2500); // level 6
+        Config.HARVEST.set(true); // the server-wide switch
+        teach(p, FairyTree.Branch.TRAINING, 3);
+        command(p, "fairy toggle harvest");
         summon(p);
         boolean[] on = {false};
         h.runAfterDelay(100, () -> {
-            h.assertTrue(h.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 7, "harvesting is off by default");
-            Config.HARVEST.set(true);
+            h.assertTrue(h.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 7, "switched off: no harvesting");
+            command(p, "fairy toggle harvest");
             on[0] = true;
         });
         h.onEachTick(() -> {
             if (!on[0]) return;
             var st = h.getBlockState(crop);
             if (st.is(Blocks.WHEAT) && st.getValue(net.minecraft.world.level.block.CropBlock.AGE) == 0) {
-                Config.HARVEST.set(false);
                 h.assertTrue(!itemsNear(h, Vec3.atCenterOf(h.absolutePos(crop)), 3, Items.WHEAT).isEmpty(), "the wheat should drop");
                 finish(h, p);
                 h.succeed();
@@ -828,38 +946,49 @@ public final class FairyGameTests {
     // ------------------------------------------------------------------ stage 6
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void bringsYouBackForFiftyLevelsThenRests(GameTestHelper h) {
+    public static void rekindleCastsWithSparkleThenRests(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 13000); // level 10
+        teach(p, FairyTree.Branch.HEALING, 5);
         summon(p);
-        p.setExperienceLevels(60);
         var src = h.getLevel().damageSources().generic();
         p.setHealth(0);
         // FakePlayer.die() does nothing, so fire the same hook ServerPlayer.die() fires first
         h.assertTrue(net.neoforged.neoforge.common.CommonHooks.onLivingDeath(p, src), "the death should be cancelled");
         h.assertTrue(!p.isDeadOrDying() && p.getHealth() == p.getMaxHealth() / 2, "should be back at half health, has " + p.getHealth());
-        h.assertTrue(p.experienceLevel == 10, "should cost 50 levels, has " + p.experienceLevel);
+        h.assertTrue(fairy(p).currentSparkle() == 0, "it drains all sparkle");
         h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION), "should get regeneration");
-        p.setExperienceLevels(60);
+        h.assertTrue(FairyManager.get(p) != null, "with enough sparkle it stays out");
+        setSparkle(p, 100);
         h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, src), "must rest before doing it again");
         done(h, p);
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void noRevivalForKillTooFewLevelsOrLowLevel(GameTestHelper h) {
+    public static void rekindleSacrificeWithLowSparkle(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 0, 8);
-        setFairyXp(p, 13000);
+        teach(p, FairyTree.Branch.HEALING, 5);
         summon(p);
-        p.setExperienceLevels(60);
+        setSparkle(p, 10);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "the sacrifice always works");
+        h.assertTrue(FairyManager.get(p) == null && FairyManager.restingMinutes(p) == Config.SACRIFICE_MINUTES.get(), "it rests in its jar, " + FairyManager.restingMinutes(p));
+        command(p, "fairy summon");
+        h.assertTrue(FairyManager.get(p) == null, "a resting fairy can't be summoned");
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withRestTicks(20));
+        FairyManager.tickSecond(p);
+        h.assertTrue(FairyManager.get(p) != null, "after resting it comes back by itself");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void noRekindleForKillOrBelowTierFive(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.HEALING, 5);
+        summon(p);
         h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().genericKill()), "/kill must not be prevented");
-        p.setExperienceLevels(49);
-        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "49 levels are not enough");
-        h.assertTrue(p.experienceLevel == 49, "nothing spent when it fails");
         ServerPlayer q = player(h, 4, 0, 4);
-        setFairyXp(q, 9000); // level 9
+        teach(q, FairyTree.Branch.HEALING, 4);
         summon(q);
-        q.setExperienceLevels(60);
-        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(q, h.getLevel().damageSources().generic()), "locked below level 10");
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(q, h.getLevel().damageSources().generic()), "locked below tier 5");
         FairyManager.remove(q);
         h.getLevel().removePlayerImmediately(q, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         done(h, p);
@@ -907,30 +1036,15 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void companionCantBeHurtUnlessMortalThenFaintsAndRecovers(GameTestHelper h) {
+    public static void companionCantBeHurt(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
         var z = hunter(h, new BlockPos(4, 0, 4), p);
         FairyEntity f = FairyManager.get(p);
         f.hurt(h.getLevel().damageSources().mobAttack(z), 100);
-        h.assertTrue(f.isAlive() && FairyManager.get(p) == f, "by default the companion can't be hurt");
-        Config.MORTAL.set(true);
-        try {
-            f.hurt(h.getLevel().damageSources().playerAttack(p), 100);
-            h.assertTrue(f.isAlive(), "the owner can never hurt it");
-            f.hurt(h.getLevel().damageSources().mobAttack(z), 100);
-            h.assertTrue(FairyManager.get(p) == null && !p.getData(FairyCompanion.FAIRY_DATA).summoned(), "it should faint back into its bottle");
-            h.assertTrue(FairyManager.restingMinutes(p) == 3, "it rests 3 minutes, says " + FairyManager.restingMinutes(p));
-            command(p, "fairy summon");
-            h.assertTrue(FairyManager.get(p) == null, "a resting fairy can't be summoned");
-            p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withFaintUntil(1));
-            FairyManager.recoverIfRested(p);
-            FairyManager.ensure(p);
-            h.assertTrue(FairyManager.get(p) != null, "after resting it comes back by itself");
-        } finally {
-            Config.MORTAL.set(false);
-        }
+        f.hurt(h.getLevel().damageSources().playerAttack(p), 100);
+        h.assertTrue(f.isAlive() && FairyManager.get(p) == f && f.getHealth() == f.getMaxHealth(), "the companion can never be hurt");
         z.discard();
         done(h, p);
     }

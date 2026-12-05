@@ -23,7 +23,7 @@ public class WildFairyRenderer extends EntityRenderer<WildFairyEntity> {
         pose.pushPose();
         pose.translate(0, fairy.getBbHeight() / 2F, 0);
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
-        FairyRenderer.drawGlow(pose, buffers, ((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F, 0.8F + 0.1F * pulse, 1F);
+        FairyRenderer.drawFairy(pose, buffers, ((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F, 0.8F + 0.04F * pulse, 1F, t * 1.7F);
         pose.popPose();
         super.render(fairy, yaw, partialTick, pose, buffers, packedLight);
     }

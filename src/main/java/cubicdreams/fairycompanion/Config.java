@@ -4,7 +4,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
 
-/** Server config: config/cubicdreams_fairy_companion-server.toml (a copy in a world's serverconfig/ folder overrides it for that world). */
+/** Server config: config/cubicdreams_fairy_companion-server.toml in the instance folder (it applies to every world). */
 public final class Config {
     private static final ModConfigSpec.Builder B = new ModConfigSpec.Builder();
 
@@ -36,7 +36,7 @@ public final class Config {
             .comment("Whether the fairy lands on your shoulder or a nearby block when you stand still.")
             .define("personality.perching", true);
     public static final ModConfigSpec.BooleanValue MOODS = B
-            .comment("Whether the fairy's glow and speed change with its mood (sleepy at night, jittery in the Nether, bouncy when happy).")
+            .comment("Whether the fairy's glow and speed change with its mood (sleepy, jittery in the Nether, bouncy when happy, droopy when sad).")
             .define("personality.moods", true);
     public static final ModConfigSpec.BooleanValue REACTIONS = B
             .comment("Whether the fairy reacts when you eat, level up, earn an advancement or get hurt.")
@@ -49,60 +49,51 @@ public final class Config {
             .define("personality.ambientSounds", true);
 
     public static final ModConfigSpec.BooleanValue ALLOW_SUMMON_COMMAND = B
-            .comment("Whether /fairy summon works without a Fairy Bottle. Turn off for survival servers where the bottle must be crafted.")
+            .comment("Whether /fairy summon works for a player who has never had a fairy. Turn off for survival servers where the bottle must be crafted.")
             .define("general.allowSummonCommand", true);
 
-    // ---- levels
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> LEVEL_XP = B
-            .comment("Total fairy XP needed for levels 2, 3, 4 ... 10 (fairy XP never goes down).",
-                     "For scale: one Bottle o' Enchanting feeds 'bottleXp' points, and player levels 0 to 30 are worth 1395 points.")
-            .defineList("levels.xpForLevel", List.of(100, 350, 800, 1500, 2500, 4000, 6000, 9000, 13000),
-                    () -> 100, o -> o instanceof Integer i && i > 0);
-    public static final ModConfigSpec.IntValue LEVEL_WARNINGS = B
-            .comment("Fairy level that unlocks warnings (tool about to break, very hungry).")
-            .defineInRange("levels.warnings", 1, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_WAYFINDER = B
-            .comment("Fairy level that unlocks the wayfinder (/fairy guide).")
-            .defineInRange("levels.wayfinder", 2, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_TREASURE_SENSE = B
-            .comment("Fairy level that unlocks treasure sense (points out unopened loot chests and rare ores).")
-            .defineInRange("levels.treasureSense", 3, 1, 10);
+    public static final ModConfigSpec.DoubleValue SPEED = B
+            .comment("Overall flight speed of the fairy. 1.0 was the speed of 0.7.0 and older, which players found too fast.")
+            .defineInRange("movement.speed", 0.6, 0.2, 2.0);
 
-    public static final ModConfigSpec.IntValue LEVEL_HAZARDS = B
-            .comment("Fairy level that unlocks hazard warnings (lava next to you, a deep drop ahead).")
-            .defineInRange("levels.hazards", 1, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_DARK_SPOTS = B
-            .comment("Fairy level that unlocks the dark-spot finder (hold a torch or other light block).")
-            .defineInRange("levels.darkSpots", 2, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_FETCH = B
-            .comment("Fairy level that unlocks item fetching (brings dropped items lying nearby to you).")
-            .defineInRange("levels.fetch", 4, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_HIGHLIGHT = B
-            .comment("Fairy level that unlocks highlighting: treasure sense outlines the whole ore vein or chest through walls.")
-            .defineInRange("levels.highlight", 5, 1, 10);
+    // ---- the skill tree
+    public static final ModConfigSpec.IntValue STARTING_POINTS = B
+            .comment("Tree points a new fairy starts with (so it can learn its first tier right away).")
+            .defineInRange("tree.startingPoints", 1, 0, 25);
+    public static final ModConfigSpec.IntValue POINT_BASE = B
+            .comment("Fairy XP for the first earned point. Each further point costs 'pointStep' more.",
+                     "The fairy earns XP from time together (1 per minute) and from doing its jobs.",
+                     "With the defaults, all 25 points take roughly 5,800 fairy XP: a long playthrough.")
+            .defineInRange("tree.pointBase", 40, 1, 100000);
+    public static final ModConfigSpec.IntValue POINT_STEP = B
+            .comment("Extra fairy XP for each further point.")
+            .defineInRange("tree.pointStep", 16, 0, 100000);
+    public static final ModConfigSpec.IntValue XP_PER_MINUTE = B
+            .comment("Fairy XP for every minute it spends out with you (only while you are active, not AFK).")
+            .defineInRange("tree.xpPerMinute", 1, 0, 1000);
+    public static final ModConfigSpec.IntValue JOB_XP_CAP = B
+            .comment("Most fairy XP its jobs (fetching, warnings, finds, spells) can earn in 10 minutes, so nothing can be farmed.")
+            .defineInRange("tree.jobXpPer10Minutes", 20, 0, 100000);
+    public static final ModConfigSpec.ConfigValue<List<? extends Double>> RELIABILITY = B
+            .comment("Chance that a spell (heal, shield, zap, pet care) works, by the tier its branch has reached (1 to 5).",
+                     "A failed try shows as a fizzle, costs a little sparkle and can be retried soon.")
+            .defineList("tree.reliability", List.of(0.40, 0.55, 0.70, 0.85, 0.95), () -> 0.7, o -> o instanceof Double d && d >= 0 && d <= 1);
 
-    public static final ModConfigSpec.IntValue LEVEL_MONSTERS = B
-            .comment("Fairy level that unlocks monster warnings (a monster behind you or out of sight that is after you).")
-            .defineInRange("levels.monsterWarnings", 3, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_MONSTER_OUTLINES = B
-            .comment("Fairy level at which monster warnings also outline every monster that is after you, through walls.")
-            .defineInRange("levels.monsterOutlines", 6, 1, 10);
-
-    public static final ModConfigSpec.IntValue LEVEL_HEAL = B.comment("Fairy level that unlocks healing you.").defineInRange("levels.heal", 4, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_PET_CARE = B.comment("Fairy level that unlocks healing your tamed pets.").defineInRange("levels.petCare", 5, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_HARVEST = B.comment("Fairy level that unlocks harvesting (also needs spells.harvest = true).").defineInRange("levels.harvest", 6, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_SHIELD = B.comment("Fairy level that unlocks shielding you in a fight.").defineInRange("levels.shield", 7, 1, 10);
-    public static final ModConfigSpec.IntValue LEVEL_ZAP = B.comment("Fairy level that unlocks zapping monsters that attack you.").defineInRange("levels.zap", 8, 1, 10);
-
-    public static final ModConfigSpec.IntValue LEVEL_REVIVE = B.comment("Fairy level that unlocks bringing you back from death.").defineInRange("levels.revive", 10, 1, 10);
+    // ---- sparkle (the fairy's energy)
+    public static final ModConfigSpec.DoubleValue SPARKLE_BASE = B
+            .comment("Sparkle pool of a fairy that has learned nothing yet.")
+            .defineInRange("sparkle.base", 100.0, 1.0, 100000.0);
+    public static final ModConfigSpec.DoubleValue SPARKLE_PER_NODE = B
+            .comment("Extra sparkle pool for every tier the fairy has learned.")
+            .defineInRange("sparkle.perNode", 4.0, 0.0, 10000.0);
+    public static final ModConfigSpec.DoubleValue SPARKLE_REFILL = B
+            .comment("Sparkle refilled per second (twice as fast while it perches).")
+            .defineInRange("sparkle.refillPerSecond", 1.0, 0.0, 1000.0);
+    public static final ModConfigSpec.DoubleValue SPARKLE_TREAT = B
+            .comment("Sparkle a treat gives (a flower, sweet berries, sugar or a honey bottle; right-click the fairy with it).")
+            .defineInRange("sparkle.treat", 25.0, 0.0, 10000.0);
 
     // ---- abilities
-    public static final ModConfigSpec.BooleanValue COLLECT_ORBS = B
-            .comment("Whether the fairy catches stray XP orbs (ones not already close to you) as its own XP.")
-            .define("abilities.collectOrbs", true);
-    public static final ModConfigSpec.IntValue BOTTLE_XP = B
-            .comment("Fairy XP for each Bottle o' Enchanting you give it (right-click the fairy with one).")
-            .defineInRange("abilities.bottleXp", 10, 0, 1000);
     public static final ModConfigSpec.BooleanValue WARNINGS = B
             .comment("Whether the fairy warns you when a held tool or worn armour is about to break, or you are very hungry.")
             .define("abilities.warnings", true);
@@ -152,40 +143,39 @@ public final class Config {
             .define("abilities.monsterWarnings", true);
     public static final ModConfigSpec.IntValue MONSTER_RADIUS = B
             .comment("How far (blocks) monster warnings reach.")
-            .defineInRange("abilities.monsterRadius", 16, 6, 32);
+            .defineInRange("abilities.monsterRadius", 16, 4, 64);
 
-    // ---- spells: they spend the player's own XP points (not levels; 7 points is about level 0 to 1, 1395 points is level 0 to 30)
+    // ---- spells: they cost the fairy's own sparkle, never your XP. Healing tier 1 is free.
     public static final ModConfigSpec.BooleanValue HEAL = B.comment("Whether the fairy heals you when your health is low.").define("spells.heal", true);
-    public static final ModConfigSpec.DoubleValue HEAL_BELOW = B.comment("Heal when your health is at or below this share of your maximum (0.4 = 40%).").defineInRange("spells.healBelow", 0.4, 0.1, 0.9);
-    public static final ModConfigSpec.IntValue HEAL_AMOUNT = B.comment("Health restored (2 = one heart).").defineInRange("spells.healAmount", 8, 1, 40);
-    public static final ModConfigSpec.IntValue HEAL_COST = B.comment("XP points one heal costs.").defineInRange("spells.healCost", 30, 0, 10000);
-    public static final ModConfigSpec.IntValue HEAL_COOLDOWN = B.comment("Seconds between heals.").defineInRange("spells.healCooldown", 45, 1, 3600);
+    public static final ModConfigSpec.DoubleValue HEAL_BELOW = B.comment("Heal when your health is at or below this share of your maximum (0.4 = 40%). Tier 1 waits until 30%.").defineInRange("spells.healBelow", 0.4, 0.1, 0.9);
+    public static final ModConfigSpec.DoubleValue HEAL_SMALL = B.comment("Tier 1 (Dewdrop, free): health restored (2 = one heart).").defineInRange("spells.healSmall", 2.0, 0.5, 40.0);
+    public static final ModConfigSpec.DoubleValue HEAL_SHARE = B.comment("Tier 2 and up (Petal Balm): share of your maximum health restored.").defineInRange("spells.healShare", 0.25, 0.01, 1.0);
+    public static final ModConfigSpec.IntValue HEAL_COST = B.comment("Sparkle one Petal Balm heal costs.").defineInRange("spells.healSparkle", 15, 0, 10000);
+    public static final ModConfigSpec.IntValue HEAL_COOLDOWN = B.comment("Seconds between heals (each higher Healing tier shortens it a little).").defineInRange("spells.healCooldown", 45, 1, 3600);
     public static final ModConfigSpec.BooleanValue PET_CARE = B.comment("Whether the fairy heals your hurt tamed pets nearby.").define("spells.petCare", true);
-    public static final ModConfigSpec.IntValue PET_HEAL_COST = B.comment("XP points one pet heal costs.").defineInRange("spells.petHealCost", 10, 0, 10000);
+    public static final ModConfigSpec.IntValue PET_HEAL_COST = B.comment("Sparkle one pet heal costs.").defineInRange("spells.petHealSparkle", 10, 0, 10000);
     public static final ModConfigSpec.BooleanValue SHIELD = B.comment("Whether the fairy shields you (Resistance I for 8 s) when monsters hurt you and your health is below 70%.").define("spells.shield", true);
-    public static final ModConfigSpec.IntValue SHIELD_COST = B.comment("XP points one shield costs.").defineInRange("spells.shieldCost", 20, 0, 10000);
+    public static final ModConfigSpec.IntValue SHIELD_COST = B.comment("Sparkle one shield costs.").defineInRange("spells.shieldSparkle", 20, 0, 10000);
     public static final ModConfigSpec.IntValue SHIELD_COOLDOWN = B.comment("Seconds between shields.").defineInRange("spells.shieldCooldown", 40, 1, 3600);
-    public static final ModConfigSpec.BooleanValue ZAP = B.comment("Whether the fairy zaps monsters that attack you. Never players, pets or peaceful animals.").define("spells.zap", true);
+    public static final ModConfigSpec.BooleanValue ZAP = B.comment("Whether the fairy zaps monsters that attack you. Never players, pets, peaceful animals or iron and snow golems.").define("spells.zap", true);
     public static final ModConfigSpec.DoubleValue ZAP_DAMAGE = B.comment("Damage per zap (magic damage; 2 = one heart).").defineInRange("spells.zapDamage", 3.0, 0.5, 40.0);
-    public static final ModConfigSpec.IntValue ZAP_COST = B.comment("XP points per zap.").defineInRange("spells.zapCost", 2, 0, 1000);
+    public static final ModConfigSpec.IntValue ZAP_COST = B.comment("Sparkle per zap.").defineInRange("spells.zapSparkle", 5, 0, 1000);
     public static final ModConfigSpec.IntValue ZAP_INTERVAL = B.comment("Ticks between zaps (20 = one second).").defineInRange("spells.zapInterval", 30, 5, 400);
-    public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Whether the fairy harvests ripe crops near you and replants them. Off by default: it changes blocks.").define("spells.harvest", false);
+    public static final ModConfigSpec.IntValue ZAP_MEMORY = B.comment("Seconds the fairy keeps zapping a monster that is still after you, after it last hit you or you hit it.").defineInRange("spells.zapMemorySeconds", 30, 5, 600);
+    public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Server-wide switch for harvesting. A fairy only harvests once it has learned Training tier 3 (Helpful) and it is switched on in its menu.").define("spells.harvestAllowed", true);
     public static final ModConfigSpec.IntValue HARVEST_RADIUS = B.comment("How far (blocks) from you the fairy harvests.").defineInRange("spells.harvestRadius", 6, 2, 12);
 
     public static final ModConfigSpec.BooleanValue REVIVE = B
-            .comment("Whether the fairy can bring you back when you would die. A Totem of Undying and other mods' death protection",
-                     "(for example Charm of Undying) always go first; the fairy only steps in when nothing else did.")
+            .comment("Whether the fairy can bring you back when you would die (Rekindle, Healing tier 5). A Totem of Undying and other",
+                     "mods' death protection (for example Charm of Undying) always go first; the fairy only steps in when nothing else did.")
             .define("spells.revive", true);
-    public static final ModConfigSpec.IntValue REVIVE_COST_LEVELS = B.comment("XP levels (not points) it costs.").defineInRange("spells.reviveCostLevels", 50, 0, 10000);
-    public static final ModConfigSpec.IntValue REVIVE_COOLDOWN = B.comment("Minutes before it can do it again.").defineInRange("spells.reviveCooldownMinutes", 20, 0, 1440);
-
-    // ---- companion health
-    public static final ModConfigSpec.BooleanValue MORTAL = B
-            .comment("Optional health for companions. Off: the fairy can't be hurt. On: it has 5 hearts and can be hurt by monsters,",
-                     "arrows, explosions and other players (never by its owner, falling, drowning or fire). At 0 it doesn't die:",
-                     "it faints back into its bottle and rests for 'faintMinutes', then comes back by itself. It regains 1 health every 5 s.")
-            .define("companion.mortal", false);
-    public static final ModConfigSpec.IntValue FAINT_MINUTES = B.comment("Minutes a fainted fairy rests.").defineInRange("companion.faintMinutes", 3, 1, 120);
+    public static final ModConfigSpec.IntValue REVIVE_SPARKLE = B
+            .comment("Sparkle needed to cast Rekindle (it then uses all of it). With less, the fairy sacrifices itself instead:",
+                     "it always saves you, then rests in its jar for 'sacrificeMinutes'.")
+            .defineInRange("spells.reviveSparkle", 50, 0, 100000);
+    public static final ModConfigSpec.DoubleValue REVIVE_CHANCE = B.comment("Chance that a Rekindle cast works (a sacrifice always works).").defineInRange("spells.reviveChance", 0.95, 0.0, 1.0);
+    public static final ModConfigSpec.IntValue REVIVE_COOLDOWN = B.comment("Minutes before it can cast Rekindle again.").defineInRange("spells.reviveCooldownMinutes", 20, 0, 1440);
+    public static final ModConfigSpec.IntValue SACRIFICE_MINUTES = B.comment("Minutes of online play the fairy rests after sacrificing itself.").defineInRange("spells.sacrificeMinutes", 60, 1, 1440);
 
     // ---- wild fairies
     public static final ModConfigSpec.BooleanValue WILD_FAIRIES = B

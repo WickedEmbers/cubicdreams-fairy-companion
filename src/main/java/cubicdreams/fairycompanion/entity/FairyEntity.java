@@ -8,11 +8,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.resources.ResourceLocation;
-import cubicdreams.fairycompanion.data.FairyLevels;
+import cubicdreams.fairycompanion.data.FairyProfile;
+import cubicdreams.fairycompanion.data.FairyTree;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -71,15 +71,36 @@ import java.util.UUID;
  * and cannot be hurt. All behaviour runs in {@link #customServerAiStep()} as a small state machine.
  */
 public class FairyEntity extends PathfinderMob {
-    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, COLLECT, ALERT, HAZARD, DARK, FETCH, MONSTER, HARVEST }
-    public enum Mood { NORMAL, HAPPY, SLEEPY, JITTERY, DANCING }
+    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, ALERT, HAZARD, DARK, FETCH, MONSTER, HARVEST }
+    public enum Mood { NORMAL, HAPPY, SLEEPY, JITTERY, DANCING, SAD }
+
+    /** Alert colours: red for monsters, yellow for hazards and warnings, blue-green for loot and finds. */
+    public static final int ALERT_MONSTER = 0xE0574F, ALERT_HAZARD = 0xF2D64B, ALERT_FIND = 0x3FD0C0;
+    /** How long an alert colour holds, then how long it fades back (ticks). */
+    public static final int ALERT_HOLD = 60, ALERT_FADE = 20;
+    /** How long the stop key keeps it from doing anything but following (ticks). */
+    public static final int STOP_TICKS = 200;
 
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Byte> MOOD = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Boolean> PERCHED = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<ItemStack> CARRIED = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.ITEM_STACK);
+    /** Sparkle left, 0..1 (the glow dims when it runs low). */
+    private static final EntityDataAccessor<Float> SPARKLE = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.FLOAT);
+    /** Current alert: 0 = none, else (counter << 24) | rgb, so the same colour twice still restarts the fade on the client. */
+    private static final EntityDataAccessor<Integer> ALERT = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
 
     @Nullable private UUID ownerId;
+    private UUID profileId = new UUID(0, 0);
+    private int happiness = FairyProfile.DEFAULT_HAPPINESS;
+    private long lastPetted;
+    private int petCooldown;
+    private int treatCooldown;
+    private int stopTicks;
+    private int alertCounter;
+    private int alertTicks;
+    private int clientAlertAge = Integer.MAX_VALUE;
+    private int lookedAtTicks;
     private State state = State.FOLLOW;
     private int stateTicks;
     private boolean lightOn = true;
@@ -117,7 +138,6 @@ public class FairyEntity extends PathfinderMob {
     @Nullable private Vec3 pointSpot;
     private final java.util.LinkedHashSet<Long> pointedAlready = new java.util.LinkedHashSet<>();
     private int treasureCooldown = 200;
-    @Nullable private ExperienceOrb orbTarget;
     private int alertsLeft;
 
     // stage 3: hazards, dark spots, fetching
@@ -166,6 +186,8 @@ public class FairyEntity extends PathfinderMob {
         builder.define(MOOD, (byte) 0);
         builder.define(PERCHED, false);
         builder.define(CARRIED, ItemStack.EMPTY);
+        builder.define(SPARKLE, 1F);
+        builder.define(ALERT, 0);
     }
 
     // ------------------------------------------------------------------ ownership and data
@@ -173,17 +195,74 @@ public class FairyEntity extends PathfinderMob {
     public void setup(ServerPlayer owner, FairyData data) {
         this.ownerId = owner.getUUID();
         this.lastOwnerPos = owner.position();
+        this.lastPetted = owner.server.overworld().getGameTime();
         applyData(data);
+        FairyProfile p = data.leaderProfile();
+        if (p != null) syncProfile(p);
     }
 
     public void applyData(FairyData data) {
+        FairyProfile p = data.leaderProfile();
+        if (p != null) profileId = p.id();
         entityData.set(COLOR, data.color());
         this.lightOn = data.light();
         super.setCustomName(data.name().isEmpty() ? null : Component.literal(data.name()));
     }
 
+    /** Copies what the client needs to see (colour, sparkle) and what moods use (happiness) from the leader's profile. */
+    public void syncProfile(FairyProfile p) {
+        profileId = p.id();
+        happiness = p.happiness();
+        entityData.set(COLOR, p.color());
+        float f = Math.round(p.sparkleFraction() * 50) / 50F; // 2% steps, so refilling doesn't send an update every second
+        if (entityData.get(SPARKLE) != f) entityData.set(SPARKLE, f);
+    }
+
+    public UUID getProfileId() { return profileId; }
+    public float getSparkle() { return entityData.get(SPARKLE); }
+    public int getHappiness() { return happiness; }
+
+    /** The player's data for this fairy's owner (empty data when the owner is offline). */
+    private FairyData ownerData() {
+        ServerPlayer owner = getOwner();
+        return owner == null ? FairyData.DEFAULT : owner.getData(FairyCompanion.FAIRY_DATA);
+    }
+
+    private boolean has(FairyTree.Ability a) { return ownerData().has(a); }
+
     @Nullable public UUID getOwnerId() { return ownerId; }
     public int getColor() { return entityData.get(COLOR); }
+
+    /** Client side: its own colour, or an alert colour that holds and then fades back. */
+    public int getDisplayColor(float partialTick) {
+        int a = entityData.get(ALERT);
+        int base = getColor();
+        if (a == 0) return base;
+        float age = clientAlertAge + partialTick;
+        if (age >= ALERT_HOLD + ALERT_FADE) return base;
+        float t = age < ALERT_HOLD ? 1F : 1F - (age - ALERT_HOLD) / ALERT_FADE;
+        return blend(base, a & 0xFFFFFF, t);
+    }
+
+    private static int blend(int from, int to, float t) {
+        int r = (int) Mth.lerp(t, (from >> 16) & 255, (to >> 16) & 255);
+        int g = (int) Mth.lerp(t, (from >> 8) & 255, (to >> 8) & 255);
+        int b = (int) Mth.lerp(t, from & 255, to & 255);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (ALERT.equals(key)) clientAlertAge = 0;
+    }
+
+    /** Flashes an alert colour (server side). */
+    public void flashColor(int rgb) {
+        alertCounter = (alertCounter + 1) & 0x7F;
+        entityData.set(ALERT, (alertCounter + 1) << 24 | (rgb & 0xFFFFFF));
+        alertTicks = ALERT_HOLD + ALERT_FADE;
+    }
     public Mood getMood() { return Mood.values()[entityData.get(MOOD) % Mood.values().length]; }
     public boolean isPerched() { return entityData.get(PERCHED); }
     public State getState() { return state; }
@@ -216,25 +295,9 @@ public class FairyEntity extends PathfinderMob {
     @Override public boolean shouldBeSaved() { return false; }
     @Override
     public boolean isInvulnerableTo(DamageSource source) {
-        if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
-        if (!Config.MORTAL.get()) return true;
-        if (source.is(net.minecraft.tags.DamageTypeTags.IS_FALL) || source.is(net.minecraft.tags.DamageTypeTags.IS_DROWNING)
-                || source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)) return true;
-        return ownerId != null && source.getEntity() != null && ownerId.equals(source.getEntity().getUUID());
+        return !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY); // never hurt (only /kill removes it)
     }
 
-    /** With companion.mortal on, a fairy at 0 health faints back into its bottle instead of dying. */
-    @Override
-    public void die(DamageSource source) {
-        ServerPlayer owner = getOwner();
-        if (level().isClientSide || owner == null || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) { super.die(source); return; }
-        long until = owner.server.overworld().getGameTime() + Config.FAINT_MINUTES.get() * 1200L;
-        owner.setData(FairyCompanion.FAIRY_DATA, owner.getData(FairyCompanion.FAIRY_DATA).withSummoned(false).withFaintUntil(until));
-        owner.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.fainted", getDisplayName(), Config.FAINT_MINUTES.get()));
-        burst(ParticleTypes.POOF, 12);
-        playSound(FairyCompanion.SOUND_STARTLE.get(), 1.0F, 0.7F);
-        FairyManager.ensure(owner);
-    }
     @Override public boolean isPushable() { return false; }
     @Override protected void doPush(Entity entity) {}
     @Override public boolean canBeHitByProjectile() { return false; }
@@ -265,13 +328,8 @@ public class FairyEntity extends PathfinderMob {
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!player.getUUID().equals(ownerId) && !level().isClientSide) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
-        if (stack.is(Items.EXPERIENCE_BOTTLE) && Config.BOTTLE_XP.get() > 0) {
-            if (!level().isClientSide) {
-                stack.consume(1, player);
-                playSound(FairyCompanion.SOUND_EAT.get(), 0.6F, 1.4F + random.nextFloat() * 0.3F);
-                burst(ParticleTypes.HAPPY_VILLAGER, 8);
-                FairyManager.addXp((ServerPlayer) player, Config.BOTTLE_XP.get());
-            }
+        if (isTreat(stack)) {
+            if (!level().isClientSide) feedTreat((ServerPlayer) player, stack);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         if (stack.getItem() instanceof DyeItem dye) {
@@ -287,12 +345,87 @@ public class FairyEntity extends PathfinderMob {
         }
         if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND) {
             if (!level().isClientSide) {
-                if (player.isShiftKeyDown()) toggleStay((ServerPlayer) player);
-                else react(Reaction.PET);
+                if (player.isShiftKeyDown()) cubicdreams.fairycompanion.net.FairyMenuPayload.open((ServerPlayer) player);
+                else pet((ServerPlayer) player);
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         return InteractionResult.PASS;
+    }
+
+    /** Flowers and sweet things: a sparkle refill and a happier fairy. */
+    public static boolean isTreat(ItemStack s) {
+        return s.is(net.minecraft.tags.ItemTags.FLOWERS) || s.is(Items.SWEET_BERRIES) || s.is(Items.GLOW_BERRIES)
+                || s.is(Items.SUGAR) || s.is(Items.HONEY_BOTTLE) || s.is(Items.HONEYCOMB);
+    }
+
+    private void feedTreat(ServerPlayer owner, ItemStack stack) {
+        FairyProfile p = owner.getData(FairyCompanion.FAIRY_DATA).leaderProfile();
+        if (p == null) return;
+        if (treatCooldown > 0 || p.sparkleFraction() >= 0.999F && p.happiness() >= 100) { // full: a polite no, nothing eaten
+            playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.4F, 0.9F);
+            return;
+        }
+        treatCooldown = 20;
+        if (stack.is(Items.HONEY_BOTTLE)) owner.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
+        stack.consume(1, owner);
+        FairyManager.updateLeader(owner, q -> q.withSparkle((float) (q.currentSparkle() + Config.SPARKLE_TREAT.get())).withHappiness(q.happiness() + 3));
+        playSound(FairyCompanion.SOUND_EAT.get(), 0.6F, 1.4F + random.nextFloat() * 0.3F);
+        burst(ParticleTypes.HAPPY_VILLAGER, 6);
+        react(Reaction.EAT);
+    }
+
+    /** A pet: hearts, a giggle and (once every half minute) a little more happiness. A sad fairy cheers up. */
+    public void pet(ServerPlayer owner) {
+        boolean wasSad = getMood() == Mood.SAD;
+        lastPetted = owner.server.overworld().getGameTime();
+        if (petCooldown <= 0) {
+            petCooldown = 600;
+            FairyManager.updateLeader(owner, q -> q.withHappiness(q.happiness() + (wasSad ? 10 : 4)));
+        }
+        react(Reaction.PET);
+        if (wasSad) entityData.set(MOOD, (byte) Mood.HAPPY.ordinal());
+    }
+
+    public long secondsSincePetted() {
+        return (level().getGameTime() - lastPetted) / 20; // FairyManager reads this once a minute
+    }
+
+    public boolean isRainedOn() {
+        BlockPos p = blockPosition();
+        return level().isRainingAt(p) || level().isRainingAt(p.above());
+    }
+
+    /** Dark around it: no daylight and its own light switched off, so nothing but darkness. */
+    public boolean isInDarkness() {
+        BlockPos p = blockPosition();
+        int sky = level().getBrightness(net.minecraft.world.level.LightLayer.SKY, p) - level().getSkyDarken();
+        int block = level().getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p);
+        boolean ownLight = lightOn && Config.LIGHT_ENABLED.get() && lightPos != null;
+        return sky <= 3 && (ownLight ? block < Config.LIGHT_LEVEL.get() - 1 : block <= 3);
+    }
+
+    // ------------------------------------------------------------------ stop key and fizzles
+
+    public boolean isStopped() { return stopTicks > 0; }
+
+    /** The stop key: drop everything (it hands over what it carries), come back and do nothing but follow for a while. */
+    public void stop(ServerPlayer owner) {
+        stopTicks = STOP_TICKS;
+        if (!getCarried().isEmpty()) deliver(owner);
+        fetchTarget = null; monster = null; harvestPos = null; guideTarget = null; hazardBlock = null;
+        if (state == State.DARK) cubicdreams.fairycompanion.net.HighlightPayload.send(owner, cubicdreams.fairycompanion.net.HighlightPayload.FLOOR, getColor(), 1, List.of());
+        if (state != State.PERCH_SHOULDER) setState(State.FOLLOW);
+        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.stopped", getDisplayName()), true);
+        playSound(FairyCompanion.SOUND_CHIME.get(), 0.6F, 0.9F);
+    }
+
+    /** A spell that didn't work: a puff of grey sparks and a sputter. */
+    public void fizzle() {
+        if (level() instanceof ServerLevel sl)
+            sl.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.2, getZ(), 8, 0.15, 0.15, 0.15, 0.02);
+        playSound(FairyCompanion.SOUND_FIZZLE.get(), 0.6F, 1.3F + random.nextFloat() * 0.3F);
+        jitteryTicks = Math.max(jitteryTicks, 40);
     }
 
     public void toggleStay(ServerPlayer owner) {
@@ -340,6 +473,10 @@ public class FairyEntity extends PathfinderMob {
         }
     }
 
+    private static Vector3f rgb(int c) {
+        return new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
+    }
+
     private void burst(ParticleOptions p, int count) {
         if (level() instanceof ServerLevel sl) sl.sendParticles(p, getX(), getY() + 0.3, getZ(), count, 0.2, 0.2, 0.2, 0.02);
     }
@@ -349,14 +486,18 @@ public class FairyEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide) clientSparkles();
+        if (level().isClientSide) {
+            if (clientAlertAge < Integer.MAX_VALUE) clientAlertAge++;
+            clientSparkles();
+        }
     }
 
     private void clientSparkles() {
         Mood mood = getMood();
-        int every = mood == Mood.SLEEPY ? 8 : mood == Mood.HAPPY || mood == Mood.DANCING ? 2 : 3;
+        int every = mood == Mood.SLEEPY || mood == Mood.SAD ? 8 : mood == Mood.HAPPY || mood == Mood.DANCING ? 2 : 3;
+        if (getSparkle() < 0.25F) every *= 2; // low sparkle: fewer sparkles
         if (tickCount % every != 0 || isPerched() && random.nextInt(3) != 0) return;
-        int c = getColor();
+        int c = getDisplayColor(0);
         Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
         level().addParticle(new DustParticleOptions(rgb, 0.5F + random.nextFloat() * 0.3F),
                 getX() + (random.nextDouble() - 0.5) * 0.3, getY() + 0.1 + random.nextDouble() * 0.2, getZ() + (random.nextDouble() - 0.5) * 0.3, 0, 0, 0);
@@ -371,8 +512,11 @@ public class FairyEntity extends PathfinderMob {
         if (happyTicks > 0) happyTicks--;
         if (treasureCooldown > 0) treasureCooldown--;
         if (fetchCooldown > 0) fetchCooldown--;
-        if (Config.MORTAL.get() && tickCount % 100 == 0 && getHealth() < getMaxHealth()) heal(1);
         if (jitteryTicks > 0) jitteryTicks--;
+        if (stopTicks > 0) stopTicks--;
+        if (petCooldown > 0) petCooldown--;
+        if (treatCooldown > 0) treatCooldown--;
+        if (alertTicks > 0 && --alertTicks == 0) entityData.set(ALERT, 0);
         if (startleCooldown > 0) startleCooldown--;
 
         trackOwnerStillness(owner);
@@ -390,7 +534,7 @@ public class FairyEntity extends PathfinderMob {
             if (state != State.FOLLOW && state != State.GUIDE && state != State.FETCH && state != State.DARK) setState(State.FOLLOW);
             teleportToOwner(owner);
         } else {
-            if (state == State.FOLLOW || state == State.PERCH_SHOULDER || state == State.PERCH_BLOCK) tryAbilities(owner);
+            if (!isStopped() && (state == State.FOLLOW || state == State.PERCH_SHOULDER || state == State.PERCH_BLOCK)) tryAbilities(owner);
             switch (state) {
                 case FOLLOW -> tickFollow(owner, dist);
                 case CURIOUS -> tickCurious(owner, dist);
@@ -399,7 +543,6 @@ public class FairyEntity extends PathfinderMob {
                 case CELEBRATE -> tickCelebrate(owner);
                 case GUIDE -> tickGuide(owner);
                 case POINT -> tickPoint(owner);
-                case COLLECT -> tickCollect(owner);
                 case ALERT -> tickAlert(owner);
                 case HAZARD -> tickHazard(owner);
                 case DARK -> tickDark(owner);
@@ -438,6 +581,7 @@ public class FairyEntity extends PathfinderMob {
         if (Config.MOODS.get()) {
             if (happyTicks > 0) m = Mood.HAPPY;
             else if (musicNearby) m = Mood.DANCING;
+            else if (happiness < 25) m = Mood.SAD;
             else if (jitteryTicks > 0 || level().dimension() == Level.NETHER) m = Mood.JITTERY;
             else if (owner.isSleeping() || (level().dimension() == Level.OVERWORLD && level().isNight())) m = Mood.SLEEPY;
         } else if (musicNearby) m = Mood.DANCING;
@@ -446,7 +590,7 @@ public class FairyEntity extends PathfinderMob {
 
     private double moodSpeed() {
         return switch (getMood()) {
-            case SLEEPY -> 0.65;
+            case SLEEPY, SAD -> 0.65;
             case JITTERY -> 1.4;
             case HAPPY, DANCING -> 1.15;
             default -> 1.0;
@@ -458,15 +602,31 @@ public class FairyEntity extends PathfinderMob {
     private void tickFollow(ServerPlayer owner, double dist) {
         double radius = Config.FOLLOW_RADIUS.get();
         Mood mood = getMood();
-        int retarget = mood == Mood.JITTERY ? 12 : mood == Mood.SLEEPY ? 60 : 30;
+        if (isLookedAt(owner, dist)) {
+            // you look at it: it stops, turns to you and bobs in place, so you can get a good look
+            if (++lookedAtTicks == 10 && random.nextInt(3) == 0) playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.3F, 1.5F + random.nextFloat() * 0.3F);
+            getNavigation().stop();
+            Vec3 here = position().add(0, Math.sin(tickCount * 0.15) * 0.02, 0);
+            getMoveControl().setWantedPosition(here.x, here.y, here.z, 0.2);
+            getLookControl().setLookAt(owner, 30F, 30F);
+            return;
+        }
+        lookedAtTicks = 0;
+        int retarget = mood == Mood.JITTERY ? 30 : mood == Mood.SLEEPY || mood == Mood.SAD ? 120 : 70;
         if (--wanderTimer <= 0 || position().distanceToSqr(wanderTarget) < 0.3 || wanderTarget.distanceToSqr(owner.getEyePosition()) > radius * radius * 2.5) {
-            wanderTarget = pickWanderPoint(owner.getEyePosition(), radius, mood == Mood.SLEEPY ? 0.6 : 1.0);
+            Vec3 centre = mood == Mood.SAD ? owner.getEyePosition().add(0, -0.5, 0) : owner.getEyePosition(); // droops lower when sad
+            wanderTarget = pickWanderPoint(centre, radius, mood == Mood.SLEEPY || mood == Mood.SAD ? 0.5 : 1.0);
             wanderTimer = retarget + random.nextInt(retarget);
         }
         Vec3 t = wanderTarget;
         if (mood == Mood.DANCING) t = t.add(0, Math.sin(tickCount * 0.5) * 0.35, 0);
-        double speed = Mth.clamp(dist / 2.5, 1.0, 3.5) * moodSpeed();
-        flyTo(t, speed);
+        flyTo(t, Mth.clamp(dist / 2.5, 1.0, 3.5) * baseSpeed());
+
+        if (mood == Mood.HAPPY && stateTicks > 100 && random.nextInt(400) == 0) { // a happy loop-the-loop
+            playSound(FairyCompanion.SOUND_WEE.get(), 0.5F, 1.3F + random.nextFloat() * 0.4F);
+            setState(State.CELEBRATE);
+            return;
+        }
 
         if (mood == Mood.DANCING && tickCount % 10 == 0 && level() instanceof ServerLevel sl)
             sl.sendParticles(ParticleTypes.NOTE, getX(), getY() + 0.5, getZ(), 1, 0.2, 0.1, 0.2, random.nextDouble());
@@ -486,6 +646,20 @@ public class FairyEntity extends PathfinderMob {
         }
     }
 
+    /** Mood and sparkle: low sparkle makes it slower (flyTo adds the config's speed). */
+    private double baseSpeed() {
+        float sp = getSparkle();
+        double tired = sp < 0.1F ? 0.6 : sp < 0.25F ? 0.8 : 1.0;
+        return moodSpeed() * tired;
+    }
+
+    /** The owner looks straight at it from close by. */
+    private boolean isLookedAt(ServerPlayer owner, double dist) {
+        if (dist > 6 || dist < 0.8) return false;
+        Vec3 to = getBoundingBox().getCenter().subtract(owner.getEyePosition()).normalize();
+        return owner.getLookAngle().dot(to) > 0.985 - 0.02 / dist;
+    }
+
     private Vec3 pickWanderPoint(Vec3 center, double radius, double heightScale) {
         for (int i = 0; i < 10; i++) {
             double a = random.nextDouble() * Math.PI * 2, r = 1.2 + random.nextDouble() * (radius - 1.2);
@@ -500,6 +674,7 @@ public class FairyEntity extends PathfinderMob {
     }
 
     private void flyTo(Vec3 p, double speed) {
+        speed *= Config.SPEED.get();
         if (position().distanceToSqr(p) > 9 && getNavigation().moveTo(p.x, p.y, p.z, speed)) return;
         getNavigation().stop();
         getMoveControl().setWantedPosition(p.x, p.y, p.z, speed);
@@ -628,7 +803,7 @@ public class FairyEntity extends PathfinderMob {
             target = Vec3.atBottomCenterOf(curiousBlock).add(0, 1.05, 0);
         } else { setState(State.FOLLOW); return; }
 
-        if (position().distanceToSqr(target) > 0.8) { flyTo(target, 1.3 * moodSpeed()); return; }
+        if (position().distanceToSqr(target) > 0.8) { flyTo(target, 1.3 * baseSpeed()); return; }
         if (--boopTimer > 0) { getMoveControl().setWantedPosition(target.x, target.y + 0.15, target.z, 0.6); return; }
         if (boopsLeft-- <= 0) { setState(State.FOLLOW); return; }
         boopTimer = 8 + random.nextInt(6);
@@ -655,33 +830,23 @@ public class FairyEntity extends PathfinderMob {
 
     // ------------------------------------------------------------------ stage 2 abilities
 
-    public int fairyLevel() {
-        ServerPlayer owner = getOwner();
-        return owner == null ? 1 : owner.getData(FairyCompanion.FAIRY_DATA).level();
-    }
-
     private void tryAbilities(ServerPlayer owner) {
-        if (tickCount % 40 == 0 && Config.HARVEST.get() && FairyLevels.has(fairyLevel(), FairyLevels.Ability.HARVEST)
+        FairyData data = owner.getData(FairyCompanion.FAIRY_DATA);
+        if (tickCount % 40 == 0 && Config.HARVEST.get() && data.has(FairyTree.Ability.HARVEST)
                 && level() instanceof ServerLevel sl && net.neoforged.neoforge.event.EventHooks.canEntityGrief(sl, this)) {
             BlockPos crop = findRipeCrop(owner);
             if (crop != null) { harvestPos = crop; setState(State.HARVEST); return; }
         }
-        if (tickCount % 10 == 0 && Config.DARK_SPOTS.get() && holdsLight(owner) && FairyLevels.has(fairyLevel(), FairyLevels.Ability.DARK_SPOTS)) {
+        if (tickCount % 10 == 0 && Config.DARK_SPOTS.get() && holdsLight(owner) && data.has(FairyTree.Ability.DARK_SPOTS)) {
             startDark(owner);
             return;
         }
-        if (tickCount % 20 == 0 && fetchCooldown <= 0 && Config.FETCH.get() && FairyLevels.has(fairyLevel(), FairyLevels.Ability.FETCH)
-                && owner.getData(FairyCompanion.FAIRY_DATA).fetch()) {
+        if (tickCount % 20 == 0 && fetchCooldown <= 0 && Config.FETCH.get() && data.has(FairyTree.Ability.FETCH)) {
             var item = findFetchable(owner);
             if (item != null) { fetchTarget = item; setState(State.FETCH); return; }
             fetchCooldown = 20;
         }
-        if (tickCount % 10 == 0 && Config.COLLECT_ORBS.get()) {
-            ExperienceOrb orb = findStrayOrb(owner);
-            if (orb != null) { orbTarget = orb; setState(State.COLLECT); return; }
-        }
-        if (tickCount % 100 == 0 && treasureCooldown <= 0 && Config.TREASURE_SENSE.get()
-                && FairyLevels.has(fairyLevel(), FairyLevels.Ability.TREASURE_SENSE)) {
+        if (tickCount % 100 == 0 && treasureCooldown <= 0 && Config.TREASURE_SENSE.get() && data.has(FairyTree.Ability.TREASURE_SENSE)) {
             if (findTreasure(owner)) setState(State.POINT);
         }
     }
@@ -691,6 +856,7 @@ public class FairyEntity extends PathfinderMob {
     /** Flies in front of the owner's face, flashes and chimes; the message goes to the action bar. */
     public void alert(ServerPlayer owner, Component message) {
         owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
+        flashColor(ALERT_HAZARD);
         if (state == State.STAY || state == State.GUIDE) { playSound(FairyCompanion.SOUND_ALERT.get(), 0.8F, 1.5F); return; }
         alertsLeft = 3;
         setState(State.ALERT);
@@ -698,38 +864,12 @@ public class FairyEntity extends PathfinderMob {
 
     private void tickAlert(ServerPlayer owner) {
         Vec3 front = owner.getEyePosition().add(owner.getLookAngle().scale(1.3)).add(0, 0.1, 0);
-        getMoveControl().setWantedPosition(front.x, front.y, front.z, 3.0);
+        getMoveControl().setWantedPosition(front.x, front.y, front.z, 3.0 * Config.SPEED.get());
         if (stateTicks % 12 == 1 && alertsLeft-- > 0) {
             playSound(FairyCompanion.SOUND_ALERT.get(), 0.8F, 1.5F + (3 - alertsLeft) * 0.15F);
             burst(ParticleTypes.ELECTRIC_SPARK, 10);
         }
         if (stateTicks > 45) setState(State.FOLLOW);
-    }
-
-    // ---- XP orbs
-
-    @Nullable
-    private ExperienceOrb findStrayOrb(ServerPlayer owner) {
-        List<ExperienceOrb> orbs = level().getEntitiesOfClass(ExperienceOrb.class, owner.getBoundingBox().inflate(8),
-                o -> o.isAlive() && o.distanceToSqr(owner) > 2.5 * 2.5);
-        ExperienceOrb best = null;
-        for (ExperienceOrb o : orbs) if (best == null || o.distanceToSqr(this) < best.distanceToSqr(this)) best = o;
-        return best;
-    }
-
-    private void tickCollect(ServerPlayer owner) {
-        ExperienceOrb orb = orbTarget;
-        if (orb == null || !orb.isAlive() || stateTicks > 100 || orb.distanceToSqr(owner) < 1.5) { orbTarget = null; setState(State.FOLLOW); return; }
-        Vec3 t = orb.position().add(0, 0.2, 0);
-        flyTo(t, 2.2 * moodSpeed());
-        if (position().distanceToSqr(t) < 0.8) {
-            int xp = orb.getValue() * Math.max(1, orb.count);
-            orb.discard();
-            playSound(FairyCompanion.SOUND_EAT.get(), 0.4F, 1.6F + random.nextFloat() * 0.4F);
-            FairyManager.addXp(owner, xp);
-            orbTarget = null;
-            setState(State.FOLLOW);
-        }
     }
 
     // ---- treasure sense
@@ -766,8 +906,10 @@ public class FairyEntity extends PathfinderMob {
                 ? Component.translatable("message.cubicdreams_fairy_companion.loot", s.getBlock().getName())
                 : s.getBlock().getName();
         owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.senses", getDisplayName(), what), true);
-        if (Config.HIGHLIGHT.get() && FairyLevels.has(fairyLevel(), FairyLevels.Ability.HIGHLIGHT))
-            cubicdreams.fairycompanion.net.HighlightPayload.send(owner, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, getColor(),
+        flashColor(ALERT_FIND);
+        FairyManager.jobXp(owner, 2);
+        if (Config.HIGHLIGHT.get() && has(FairyTree.Ability.HIGHLIGHT))
+            cubicdreams.fairycompanion.net.HighlightPayload.send(owner, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, ALERT_FIND,
                     Config.HIGHLIGHT_SECONDS.get() * 20, connected(best, s, 64));
         return true;
     }
@@ -846,7 +988,8 @@ public class FairyEntity extends PathfinderMob {
     public void warnHazard(ServerPlayer owner, BlockPos block, Component message) {
         owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
         playSound(FairyCompanion.SOUND_ALERT.get(), 0.9F, 1.2F);
-        if (state == State.STAY || state == State.GUIDE) return;
+        flashColor(ALERT_HAZARD);
+        if (state == State.STAY || state == State.GUIDE || isStopped()) return;
         dropCarried();
         hazardBlock = block.immutable();
         Vec3 above = Vec3.atCenterOf(block).add(0, 1.2, 0);
@@ -860,7 +1003,7 @@ public class FairyEntity extends PathfinderMob {
         if (hazardSpot == null || stateTicks > 60) { setState(State.FOLLOW); return; }
         flyTo(hazardSpot.add(0, Math.sin(stateTicks * 0.5) * 0.1, 0), 3.0);
         if (stateTicks % 6 == 0 && level() instanceof ServerLevel sl) {
-            sl.sendParticles(new DustParticleOptions(new Vector3f(1F, 0.35F, 0.1F), 1.0F), getX(), getY() + 0.1, getZ(), 6, 0.2, 0.2, 0.2, 0);
+            sl.sendParticles(new DustParticleOptions(rgb(ALERT_HAZARD), 1.0F), getX(), getY() + 0.1, getZ(), 6, 0.2, 0.2, 0.2, 0);
             if (stateTicks % 18 == 0) playSound(FairyCompanion.SOUND_ALERT.get(), 0.6F, 1.3F);
         }
     }
@@ -876,7 +1019,8 @@ public class FairyEntity extends PathfinderMob {
     public void warnMonster(ServerPlayer owner, LivingEntity mob, Component message, boolean urgent) {
         owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
         playSound(FairyCompanion.SOUND_ALERT.get(), urgent ? 1.0F : 0.8F, urgent ? 1.9F : 1.4F);
-        if (!canFlyToMonster()) return;
+        flashColor(ALERT_MONSTER);
+        if (!canFlyToMonster() || isStopped()) return;
         dropCarried();
         monster = mob;
         setState(State.MONSTER);
@@ -891,9 +1035,7 @@ public class FairyEntity extends PathfinderMob {
         Vec3 over = m.position().add(0, m.getBbHeight() + 0.7 + Math.sin(stateTicks * 0.4) * 0.15, 0);
         flyTo(isFreeAt(over) ? over : approachSpot(owner.getEyePosition(), m.getEyePosition()), 3.2);
         if (stateTicks % 4 == 0 && level() instanceof ServerLevel sl) {
-            int c = getColor();
-            Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
-            sl.sendParticles(new DustParticleOptions(rgb, 1.2F), m.getX(), m.getY() + m.getBbHeight() * 0.6, m.getZ(), 4,
+            sl.sendParticles(new DustParticleOptions(rgb(ALERT_MONSTER), 1.2F), m.getX(), m.getY() + m.getBbHeight() * 0.6, m.getZ(), 4,
                     m.getBbWidth() * 0.5, m.getBbHeight() * 0.35, m.getBbWidth() * 0.5, 0);
             if (stateTicks % 16 == 0) playSound(FairyCompanion.SOUND_ALERT.get(), 0.6F, 1.5F);
         }
@@ -963,7 +1105,7 @@ public class FairyEntity extends PathfinderMob {
     private void tickHarvest(ServerPlayer owner) {
         if (harvestPos == null || stateTicks > 100) { setState(State.FOLLOW); return; }
         Vec3 over = Vec3.atBottomCenterOf(harvestPos).add(0, 0.9, 0);
-        flyTo(over, 1.6 * moodSpeed());
+        flyTo(over, 1.6 * baseSpeed());
         if (position().distanceToSqr(over) < 0.6) {
             harvest(harvestPos);
             harvestPos = null;
@@ -1095,7 +1237,7 @@ public class FairyEntity extends PathfinderMob {
             var it = fetchTarget;
             if (it == null || !it.isAlive() || it.hasPickUpDelay() || stateTicks > 120) { fetchTarget = null; fetchCooldown = 40; setState(State.FOLLOW); return; }
             Vec3 t = it.position().add(0, 0.3, 0);
-            flyTo(t, 2.0 * moodSpeed());
+            flyTo(t, 2.0 * baseSpeed());
             if (position().distanceToSqr(t) < 0.9) {
                 entityData.set(CARRIED, it.getItem().copy());
                 it.discard();
@@ -1106,7 +1248,7 @@ public class FairyEntity extends PathfinderMob {
             return;
         }
         Vec3 t = owner.position().add(0, owner.getBbHeight() * 0.6, 0);
-        flyTo(t, 2.0 * moodSpeed());
+        flyTo(t, 2.0 * baseSpeed());
         if (position().distanceToSqr(t) < 1.6 || stateTicks > 160) {
             deliver(owner);
             fetchCooldown = 10;
@@ -1124,6 +1266,7 @@ public class FairyEntity extends PathfinderMob {
         drop.setTarget(owner.getUUID());
         level().addFreshEntity(drop);
         playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.5F, 1.5F);
+        FairyManager.jobXp(owner, 1);
     }
 
     /** /fairy fetch off: hand over what it carries and stop. */
@@ -1221,6 +1364,7 @@ public class FairyEntity extends PathfinderMob {
         if (!Config.AMBIENT_SOUNDS.get() || --ambientCooldown > 0) return;
         boolean sleepy = getMood() == Mood.SLEEPY;
         ambientCooldown = (400 + random.nextInt(800)) * (sleepy ? 2 : 1);
+        if (getMood() == Mood.SAD) { playSound(FairyCompanion.SOUND_SAD.get(), 0.4F, 0.7F + random.nextFloat() * 0.15F); return; }
         boolean giggle = !sleepy && random.nextInt(5) == 0;
         playSound(giggle ? FairyCompanion.SOUND_GIGGLE.get() : FairyCompanion.SOUND_CHIME.get(),
                 sleepy ? 0.2F : 0.4F, giggle ? 1.4F + random.nextFloat() * 0.3F : 1.2F + random.nextFloat() * 0.8F);

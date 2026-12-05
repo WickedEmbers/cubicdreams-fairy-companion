@@ -3,7 +3,11 @@
     "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.chime",
     "sounds": [
       {
-        "name": "minecraft:block.amethyst_block.chime",
+        "name": "minecraft:entity.allay.ambient_with_item",
+        "type": "event"
+      },
+      {
+        "name": "minecraft:entity.allay.ambient_without_item",
         "type": "event"
       }
     ]
@@ -12,7 +16,7 @@
     "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.boop",
     "sounds": [
       {
-        "name": "minecraft:block.note_block.chime",
+        "name": "minecraft:entity.allay.item_taken",
         "type": "event"
       }
     ]
@@ -48,7 +52,7 @@
     "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.alert",
     "sounds": [
       {
-        "name": "minecraft:block.note_block.pling",
+        "name": "minecraft:entity.allay.item_thrown",
         "type": "event"
       }
     ]
@@ -57,7 +61,7 @@
     "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.discover",
     "sounds": [
       {
-        "name": "minecraft:block.note_block.bell",
+        "name": "minecraft:entity.allay.item_given",
         "type": "event"
       }
     ]
@@ -66,7 +70,7 @@
     "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.eat",
     "sounds": [
       {
-        "name": "minecraft:entity.experience_orb.pickup",
+        "name": "minecraft:entity.allay.item_taken",
         "type": "event"
       }
     ]
@@ -103,6 +107,33 @@
     "sounds": [
       {
         "name": "minecraft:item.totem.use",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.sad": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.sad",
+    "sounds": [
+      {
+        "name": "minecraft:entity.allay.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.wee": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.wee",
+    "sounds": [
+      {
+        "name": "minecraft:entity.allay.ambient_with_item",
+        "type": "event"
+      }
+    ]
+  },
+  "fairy.fizzle": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.fizzle",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
         "type": "event"
       }
     ]

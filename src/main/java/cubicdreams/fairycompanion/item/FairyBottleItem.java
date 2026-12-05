@@ -31,7 +31,8 @@ public class FairyBottleItem extends Item {
                 sp.displayClientMessage(Component.translatable("commands.cubicdreams_fairy_companion.resting", FairyManager.restingMinutes(sp)), true);
                 return InteractionResultHolder.fail(stack);
             }
-            sp.setData(FairyCompanion.FAIRY_DATA, sp.getData(FairyCompanion.FAIRY_DATA).withSummoned(out));
+            var d0 = sp.getData(FairyCompanion.FAIRY_DATA);
+            sp.setData(FairyCompanion.FAIRY_DATA, (d0.leaderProfile() == null ? d0.withFairy(sp.getRandom()) : d0).withSummoned(out));
             FairyManager.ensure(sp);
             level.playSound(null, sp.blockPosition(), out ? SoundEvents.BOTTLE_EMPTY : SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 0.8F, 1.3F);
             sp.displayClientMessage(Component.translatable(out ? "commands.cubicdreams_fairy_companion.summon" : "commands.cubicdreams_fairy_companion.dismiss"), true);

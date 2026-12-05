@@ -75,6 +75,9 @@ public final class FairyCompanion {
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_ZAP = sound("fairy.zap");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_SHIELD = sound("fairy.shield");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_REVIVE = sound("fairy.revive");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_FIZZLE = sound("fairy.fizzle");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_SAD = sound("fairy.sad");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_WEE = sound("fairy.wee");
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(id(name)));
@@ -93,7 +96,7 @@ public final class FairyCompanion {
             if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(WILD_FAIRY_SPAWN_EGG.get());
         });
         ATTACHMENTS.register(modBus);
-        cubicdreams.fairycompanion.net.HighlightPayload.register(modBus);
+        cubicdreams.fairycompanion.net.FairyNetwork.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
         modBus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(FAIRY.get(), FairyEntity.createAttributes().build());
