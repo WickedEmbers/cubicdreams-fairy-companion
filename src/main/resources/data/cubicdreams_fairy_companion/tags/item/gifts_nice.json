@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:amethyst_shard",
+    "minecraft:honeycomb",
+    "minecraft:glow_ink_sac",
+    "minecraft:lapis_lazuli",
+    "minecraft:gold_nugget",
+    "minecraft:prismarine_crystals",
+    "minecraft:emerald",
+    "minecraft:glow_berries",
+    "minecraft:nautilus_shell"
+  ]
+}

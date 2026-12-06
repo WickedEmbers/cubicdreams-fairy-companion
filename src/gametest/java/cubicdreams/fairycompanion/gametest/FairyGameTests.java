@@ -369,6 +369,7 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void fairyBottleLetsOutAndCallsBack(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 1, 8);
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withFairy(p.getRandom())); // befriended earlier
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(FairyCompanion.FAIRY_BOTTLE.get()));
         FairyCompanion.FAIRY_BOTTLE.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
         h.assertTrue(FairyManager.get(p) != null, "bottle should let the fairy out");
@@ -527,10 +528,46 @@ public final class FairyGameTests {
             FairyEntity f = FairyManager.get(p);
             h.assertTrue(f.getState() == FairyEntity.State.HAZARD, "fairy should warn about lava, is " + f.getState());
             h.assertTrue(h.absolutePos(new BlockPos(9, 0, 8)).equals(f.getHazardBlock()), "should hover over the lava, not " + f.getHazardBlock());
+            keepChecking(h, p, 30);
             h.runAfterDelay(30, () -> {
                 h.assertTrue(f.distanceToSqr(Vec3.atCenterOf(h.absolutePos(new BlockPos(9, 1, 8)))) < 2.5 * 2.5, "fairy should be over the lava");
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 200));
                 done(h, p);
+            });
+        });
+    }
+
+    /** Runs the hazard check every 5 ticks, as the player tick does (FakePlayers don't tick). */
+    private static void keepChecking(GameTestHelper h, ServerPlayer p, int ticks) {
+        for (int k = 5; k <= ticks; k += 5) h.runAfterDelay(k, () -> FairyManager.checkHazards(p));
+    }
+
+    /** The warning lasts while you stay near the lava (play-test: it used to end after a second or two), and ends when you walk off. */
+    @GameTest(template = ARENA, timeoutTicks = 180)
+    public static void lavaWarningHoldsWhileNearThenReleases(GameTestHelper h) {
+        h.setBlock(new BlockPos(9, -1, 8), Blocks.STONE);
+        h.setBlock(new BlockPos(9, 0, 8), Blocks.LAVA);
+        ServerPlayer p = player(h, 8, 1, 8);
+        p.setOnGround(true);
+        teach(p, FairyTree.Branch.HAZARDS, 1);
+        summon(p);
+        h.runAfterDelay(5, () -> {
+            FairyManager.checkHazards(p);
+            FairyManager.checkHazards(p);
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f.getState() == FairyEntity.State.HAZARD, "fairy should warn about lava, is " + f.getState());
+            keepChecking(h, p, 80);
+            h.runAfterDelay(85, () -> {
+                h.assertTrue(f.getState() == FairyEntity.State.HAZARD, "still beside the lava after 4 s, the warning should hold, is " + f.getState());
+                for (int i = 1; i <= 5; i++) { // walk away in the structure's -x, 1.5 blocks a step
+                    move(h, p, h.absoluteVec(new Vec3(8.5 - 1.5 * i, 1, 8.5)));
+                    FairyManager.checkHazards(p);
+                }
+                h.runAfterDelay(25, () -> {
+                    h.assertTrue(f.getState() != FairyEntity.State.HAZARD, "walked 8 blocks away, the warning should end, is " + f.getState());
+                    p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 200));
+                    done(h, p);
+                });
             });
         });
     }
@@ -945,8 +982,8 @@ public final class FairyGameTests {
 
     // ------------------------------------------------------------------ stage 6
 
-    @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void rekindleCastsWithSparkleThenRests(GameTestHelper h) {
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void rekindleCastsThenSacrificesOnASecondDeath(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 0, 8);
         teach(p, FairyTree.Branch.HEALING, 5);
         summon(p);
@@ -958,9 +995,13 @@ public final class FairyGameTests {
         h.assertTrue(fairy(p).currentSparkle() == 0, "it drains all sparkle");
         h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION), "should get regeneration");
         h.assertTrue(FairyManager.get(p) != null, "with enough sparkle it stays out");
-        setSparkle(p, 100);
-        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, src), "must rest before doing it again");
-        done(h, p);
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, src), "not twice from the same blow");
+        h.runAfterDelay(45, () -> {
+            // no long cooldown: right after, with its sparkle drained, it sacrifices itself instead
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, src), "a second death soon after is saved by the sacrifice");
+            h.assertTrue(FairyManager.restingMinutes(p) == Config.SACRIFICE_MINUTES.get(), "and it rests in its jar");
+            done(h, p);
+        });
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
@@ -1046,6 +1087,560 @@ public final class FairyGameTests {
         f.hurt(h.getLevel().damageSources().playerAttack(p), 100);
         h.assertTrue(f.isAlive() && FairyManager.get(p) == f && f.getHealth() == f.getMaxHealth(), "the companion can never be hurt");
         z.discard();
+        done(h, p);
+    }
+
+    // ------------------------------------------------------------------ phase 2: combat
+
+    private static net.minecraft.world.entity.monster.Zombie calmZombie(GameTestHelper h, BlockPos rel) {
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        return h.spawnWithNoFreeWill(EntityType.ZOMBIE, rel);
+    }
+
+    private static void finishMobs(GameTestHelper h, ServerPlayer p, net.minecraft.world.entity.Entity... mobs) {
+        for (var e : mobs) e.discard();
+        cubicdreams.fairycompanion.entity.FairyCombat.forget(p);
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void pesterReachGrowsWithTier(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 1);
+        // a Diligent fairy: no trait scaling of the reach
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withLeader(q -> q.withTrait(cubicdreams.fairycompanion.data.FairyProfile.Trait.DILIGENT)));
+        summon(p);
+        var z = calmZombie(h, new BlockPos(1, 0, 8)); // 7 blocks away, not after you
+        h.runAfterDelay(2, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.currentTarget(p) == null, "tier 1 reaches 4 blocks, the zombie is 7 away");
+            teach(p, FairyTree.Branch.COMBAT, 2);
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(z.getUUID().equals(cubicdreams.fairycompanion.entity.FairyCombat.currentTarget(p)), "tier 2 reaches 8 blocks");
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f.getState() == FairyEntity.State.MONSTER && f.getMonster() == z, "it should hover over the zombie, is " + f.getState());
+            finishMobs(h, p, z);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void pesterSwitchedOffStaysHome(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 1);
+        summon(p);
+        FairyManager.updateLeader(p, q -> q.withEnabled(FairyTree.Ability.MONSTERS, false));
+        var z = hunter(h, new BlockPos(6, 0, 8), p);
+        h.runAfterDelay(2, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(FairyManager.get(p).getState() != FairyEntity.State.MONSTER, "Pester is off in the menu");
+            finishMobs(h, p, z);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void markOutlinesAndThistledownLifts(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 2);
+        summon(p);
+        var z = hunter(h, new BlockPos(4, 0, 8), p);
+        h.runAfterDelay(3, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.isMarked(p, z), "the zombie should be marked");
+            h.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION), "Thistledown should lift it");
+            h.assertTrue(!z.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "fairy dust comes at tier 3");
+            finishMobs(h, p, z);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void meddleFizzlesAHissingCreeper(GameTestHelper h) {
+        clearArena(h);
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 3);
+        summon(p);
+        var c = h.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(10, 0, 8));
+        c.setTarget(p);
+        c.setSwellDir(1);
+        h.runAfterDelay(5, () -> {
+            h.assertTrue(c.getSwelling(1F) > 0, "the creeper should be hissing");
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(c.getSwellDir() < 0 && c.getSwelling(1F) == 0, "the fuse should be reset, swelling " + c.getSwelling(1F));
+            h.runAfterDelay(40, () -> {
+                h.assertTrue(c.isAlive(), "a fizzled creeper doesn't explode");
+                finishMobs(h, p, c);
+            });
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void meddlePushesAndMagelightSlowsAndLights(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 4);
+        summon(p);
+        var z = hunter(h, new BlockPos(9, 0, 8), p);
+        h.runAfterDelay(3, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(z.getDeltaMovement().horizontalDistanceSqr() > 0.05, "the zombie right next to you should be pushed back");
+            h.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "fairy dust slows marked monsters");
+            h.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS), "at Sting, marked monsters are weakened");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.lightCount(p) == 1, "Magelight: the marked zombie gives off light");
+            cubicdreams.fairycompanion.entity.FairyCombat.forget(p);
+            h.assertTrue(countLights(h.getLevel(), z.blockPosition(), 3) <= 1, "forgetting removes the monster's light (the fairy's own may remain)");
+            finishMobs(h, p, z);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void wildMagicWhisksACreeperAway(GameTestHelper h) {
+        clearArena(h);
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 5);
+        summon(p);
+        var c = h.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(10, 0, 8));
+        c.setTarget(p);
+        h.runAfterDelay(3, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p) == cubicdreams.fairycompanion.entity.FairyCombat.Wild.WHISK,
+                    "a creeper close by should be whisked away, cast " + cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p));
+            finishMobs(h, p, c);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void wildMagicRingWhenSurroundedAndGlamourForTwo(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 5);
+        summon(p);
+        var a = hunter(h, new BlockPos(4, 0, 8), p);
+        var b = hunter(h, new BlockPos(12, 0, 8), p);
+        var c = hunter(h, new BlockPos(8, 0, 13), p);
+        h.runAfterDelay(3, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p) == cubicdreams.fairycompanion.entity.FairyCombat.Wild.RING,
+                    "three monsters around you: a fairy ring, cast " + cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p));
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.ringActive(p), "the ring should last a while");
+            c.discard();
+            cubicdreams.fairycompanion.entity.FairyCombat.forget(p); // forget the cooldown and the last spell
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p) == cubicdreams.fairycompanion.entity.FairyCombat.Wild.GLAMOUR,
+                    "two monsters: Glamour, cast " + cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p));
+            h.assertTrue(a.getTarget() == b || b.getTarget() == a, "glamoured, they should turn on each other");
+            finishMobs(h, p, a, b);
+        });
+    }
+
+    // ------------------------------------------------------------------ phase 2: healing
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void petalHeartsAsAFightStarts(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.HEALING, 3);
+        summon(p);
+        var z = hunter(h, new BlockPos(4, 0, 8), p);
+        h.runAfterDelay(2, () -> {
+            cubicdreams.fairycompanion.entity.FairySpells.check(p);
+            h.assertTrue(p.getAbsorptionAmount() > 0, "Petal hearts should give absorption");
+            finishMobs(h, p, z);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void heartsongHealsOverTime(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.HEALING, 4);
+        summon(p);
+        p.setHealth(6);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(p.getHealth() > 6, "Petal Balm should heal");
+        h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION), "Heartsong adds healing over time");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void petalWardIsStrongerAtRekindle(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.HEALING, 5);
+        summon(p);
+        var z = hunter(h, new BlockPos(6, 0, 8), p);
+        p.setHealth(12);
+        p.setLastHurtByMob(z);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        var res = p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
+        h.assertTrue(res != null && res.getAmplifier() == 1, "the ward should be Resistance II at tier 5, is " + res);
+        finishMobs(h, p, z);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void kindredGlowHealsAnotherPlayer(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        ServerPlayer friend = player(h, 10, 0, 8);
+        teach(p, FairyTree.Branch.HEALING, 3);
+        summon(p);
+        friend.setHealth(6);
+        cubicdreams.fairycompanion.entity.FairySpells.check(p);
+        h.assertTrue(friend.getHealth() > 6, "a hurt player nearby should be healed, has " + friend.getHealth());
+        h.getLevel().removePlayerImmediately(friend, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        done(h, p);
+    }
+
+    // ------------------------------------------------------------------ phase 3: training
+
+    /** Game test servers count as multiplayer, so pranks need a home: a mark where the player stands. */
+    private static void markHome(ServerPlayer p) {
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withMark("home",
+                net.minecraft.core.GlobalPos.of(p.level().dimension(), p.blockPosition())));
+    }
+
+    private static void keepTraining(GameTestHelper h, ServerPlayer p) {
+        h.onEachTick(() -> { if (h.getTick() % 10 == 0 && p.isAlive() && !p.isRemoved()) cubicdreams.fairycompanion.entity.FairyTraining.check(p); });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void untrainedFairyFlipsADoorThenShutsIt(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        markHome(p);
+        BlockPos door = new BlockPos(10, 0, 8);
+        h.setBlock(door, Blocks.OAK_DOOR.defaultBlockState());
+        h.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        h.runAfterDelay(2, () -> {
+            var pr = cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.DOOR);
+            h.assertTrue(pr == cubicdreams.fairycompanion.entity.FairyTraining.Prank.DOOR, "a door prank should start, got " + pr);
+        });
+        boolean[] opened = {false};
+        h.onEachTick(() -> { if (h.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)) opened[0] = true; });
+        keepTraining(h, p);
+        h.runAfterDelay(260, () -> {
+            h.assertTrue(opened[0], "the fairy should have opened the door");
+            h.assertTrue(!h.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "and shut it again");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void rummagedJunkNeverDespawnsAndTidyPutsItBack(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        markHome(p);
+        BlockPos chest = new BlockPos(10, 0, 8);
+        h.setBlock(chest, Blocks.CHEST);
+        var be = (net.minecraft.world.level.block.entity.ChestBlockEntity) h.getBlockEntity(chest);
+        be.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND));
+        be.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ROTTEN_FLESH, 3));
+        h.runAfterDelay(2, () -> cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.RUMMAGE));
+        keepTraining(h, p);
+        h.runAfterDelay(150, () -> {
+            h.assertTrue(be.getItem(1).getCount() == 2 && be.getItem(0).getCount() == 1, "one rotten flesh tossed, the diamond untouched: " + be.getItem(0) + " " + be.getItem(1));
+            var tossed = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(chest)).inflate(4));
+            h.assertTrue(tossed.size() == 1 && tossed.get(0).getAge() < -1000, "the junk should lie there and never despawn");
+            teach(p, FairyTree.Branch.TRAINING, 4);
+            FairyManager.updateLeader(p, q -> q.withEnabled(FairyTree.Ability.ON_DUTY, false)); // cleaning up its mess needs no duty
+        });
+        h.runAfterDelay(380, () -> {
+            h.assertTrue(be.getItem(1).getCount() == 3 || countIn(be, net.minecraft.world.item.Items.ROTTEN_FLESH) == 3,
+                    "Tidy should put its mess back, chest has " + countIn(be, net.minecraft.world.item.Items.ROTTEN_FLESH));
+            done(h, p);
+        });
+    }
+
+    private static int countIn(net.minecraft.world.Container c, net.minecraft.world.item.Item item) {
+        int n = 0;
+        for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(item)) n += c.getItem(i).getCount();
+        return n;
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void nibblesAnAppleAndPokes(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE, 2));
+        h.runAfterDelay(2, () -> cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.NIBBLE));
+        h.runAfterDelay(150, () -> {
+            h.assertTrue(countIn(p.getInventory(), net.minecraft.world.item.Items.APPLE) == 1, "it should have nibbled one apple");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void noPranksOnTrappedChests(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        markHome(p);
+        h.setBlock(new BlockPos(10, 0, 8), Blocks.TRAPPED_CHEST);
+        var pr = cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.RUMMAGE);
+        h.assertTrue(pr == null, "a trapped chest must never be pranked");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void dutyTiresThenComesBack(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.TRAINING, 2);
+        summon(p);
+        cubicdreams.fairycompanion.entity.FairyTraining.check(p);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.onDuty(p), "on duty once learned");
+        setSparkle(p, fairy(p).maxSparkle() * 0.2F);
+        cubicdreams.fairycompanion.entity.FairyTraining.check(p);
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairyTraining.onDuty(p), "low on sparkle: off duty to refill");
+        setSparkle(p, fairy(p).maxSparkle() * 0.95F);
+        cubicdreams.fairycompanion.entity.FairyTraining.check(p);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.onDuty(p), "refilled: back on duty by itself");
+        teach(p, FairyTree.Branch.TRAINING, 5);
+        cubicdreams.fairycompanion.entity.FairyTraining.check(p);
+        h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.LUCK), "Devoted gives Luck");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.drain(5) == 0, "Devoted duty is free");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void shearsSheepOnDuty(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.TRAINING, 2);
+        summon(p);
+        var sheep = h.spawnWithNoFreeWill(EntityType.SHEEP, new BlockPos(11, 0, 8));
+        keepTraining(h, p);
+        h.succeedWhen(() -> {
+            h.assertTrue(sheep.isSheared(), "the sheep should be sheared");
+            sheep.discard();
+            FairyManager.remove(p);
+            h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void tidyPutsAThrownItemAway(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.TRAINING, 4);
+        summon(p);
+        BlockPos chest = new BlockPos(11, 0, 11);
+        h.setBlock(chest, Blocks.CHEST);
+        var be = (net.minecraft.world.level.block.entity.ChestBlockEntity) h.getBlockEntity(chest);
+        be.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 1));
+        var thrown = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), h.absoluteVec(new Vec3(9.5, 0.2, 10.5)).x, h.absoluteVec(new Vec3(9.5, 0.2, 10.5)).y,
+                h.absoluteVec(new Vec3(9.5, 0.2, 10.5)).z, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 5));
+        thrown.setThrower(p);
+        thrown.setPickUpDelay(32767); // the test player can't pick it up first
+        h.getLevel().addFreshEntity(thrown);
+        keepTraining(h, p);
+        h.succeedWhen(() -> {
+            h.assertTrue(countIn(be, net.minecraft.world.item.Items.COBBLESTONE) == 6, "the thrown cobblestone should be in the chest, has " + countIn(be, net.minecraft.world.item.Items.COBBLESTONE));
+            FairyManager.remove(p);
+            h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        });
+    }
+
+    // ------------------------------------------------------------------ phase 4: hazards
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void featherfallAndSnacks(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.HAZARDS, 2);
+        summon(p);
+        p.setOnGround(false);
+        p.fallDistance = 4;
+        p.setDeltaMovement(0, -0.6, 0);
+        p.getFoodData().setFoodLevel(4);
+        cubicdreams.fairycompanion.entity.FairyGuard.check(p);
+        h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING), "Featherfall should slow the fall");
+        var food = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(2));
+        h.assertTrue(food.size() == 1 && food.get(0).getItem().has(net.minecraft.core.component.DataComponents.FOOD), "a snack should land at your feet: " + food);
+        food.forEach(net.minecraft.world.entity.Entity::discard);
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void emberVeilAndAntidote(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.HAZARDS, 4);
+        summon(p);
+        p.setRemainingFireTicks(200);
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 200));
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 200));
+        cubicdreams.fairycompanion.entity.FairyGuard.check(p);
+        h.assertTrue(!p.isOnFire() && p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE), "Ember veil puts you out");
+        h.assertTrue(!p.hasEffect(net.minecraft.world.effect.MobEffects.POISON) && !p.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS), "Antidote clears them");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void safeHavenCatchesAFallIntoTheVoid(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.HAZARDS, 5);
+        summon(p);
+        p.setOnGround(true);
+        cubicdreams.fairycompanion.entity.FairyGuard.check(p); // remembers the safe ground
+        Vec3 safe = p.position();
+        p.setOnGround(false);
+        p.moveTo(safe.x, h.getLevel().getMinBuildHeight() - 10, safe.z);
+        cubicdreams.fairycompanion.entity.FairyGuard.check(p);
+        h.assertTrue(p.position().distanceTo(safe) < 0.5, "Safe haven should bring you back, you are at " + p.position());
+        done(h, p);
+    }
+
+    // ------------------------------------------------------------------ phase 4: explorer
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void findTabSearchGrowsWithTier(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.EXPLORER, 2);
+        summon(p);
+        var r = cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "diamond");
+        h.assertTrue(r.isEmpty(), "Biomes only at tier 2: " + r);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "plains").contains("biome\tminecraft:plains"), "plains is a biome");
+        teach(p, FairyTree.Branch.EXPLORER, 5);
+        r = cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "diamond");
+        h.assertTrue(r.contains("ore\tminecraft:diamond_ore") && r.contains("block\tminecraft:diamond_block"), "ores and blocks at tier 5: " + r);
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void findsANearbyBlockAndSpawner(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.EXPLORER, 5);
+        summon(p);
+        h.setBlock(new BlockPos(13, 0, 8), Blocks.DIAMOND_BLOCK);
+        var err = cubicdreams.fairycompanion.entity.FairyExplorer.find(p, "block", "minecraft:diamond_block");
+        h.assertTrue(err == null, "it should find the diamond block: " + (err == null ? "" : err.getString()));
+        h.assertTrue(FairyManager.get(p).getPointBlock().map(b -> b.equals(h.absolutePos(new BlockPos(13, 0, 8)))).orElse(false), "and point at it");
+        h.setBlock(new BlockPos(3, 0, 3), Blocks.SPAWNER);
+        err = cubicdreams.fairycompanion.entity.FairyExplorer.spawner(p);
+        h.assertTrue(err == null, "it should find the spawner: " + (err == null ? "" : err.getString()));
+        h.setBlock(new BlockPos(13, 0, 8), Blocks.AIR);
+        h.setBlock(new BlockPos(3, 0, 3), Blocks.AIR);
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void errandTakesTheFairyAwayAndBringsABundle(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.EXPLORER, 5);
+        summon(p);
+        var err = cubicdreams.fairycompanion.entity.FairyExplorer.errand(p);
+        h.assertTrue(err == null, "the errand should start: " + (err == null ? "" : err.getString()));
+        h.assertTrue(FairyManager.get(p) == null && p.getData(FairyCompanion.FAIRY_DATA).onErrand(), "it should be away");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyExplorer.errand(p) != null, "no second errand while it's away");
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withRestTicks(20)); // skip the waiting
+        FairyManager.tickSecond(p);
+        h.assertTrue(FairyManager.get(p) != null, "it should be back");
+        var bundle = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(2));
+        h.assertTrue(bundle.size() == 1 && bundle.get(0).getItem().getCount() > 1, "with a bundle: " + bundle);
+        bundle.forEach(net.minecraft.world.entity.Entity::discard);
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void wayfinderFindsALostPet(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 1, 0, 1);
+        teach(p, FairyTree.Branch.EXPLORER, 1);
+        summon(p);
+        var wolf = h.spawnWithNoFreeWill(EntityType.WOLF, new BlockPos(15, 0, 15));
+        wolf.tame(p);
+        p.moveTo(p.getX() - 10, p.getY(), p.getZ() - 10); // over 16 blocks from the wolf
+        var pets = cubicdreams.fairycompanion.entity.FairyPlaces.lostPets(p);
+        h.assertTrue(pets.size() == 1 && pets.get(0).startsWith(wolf.getUUID().toString()), "the wolf should be listed: " + pets);
+        var err = cubicdreams.fairycompanion.entity.FairyPlaces.guide(p, "pet:" + wolf.getUUID());
+        h.assertTrue(err == null, "it should guide to the wolf: " + (err == null ? "" : err.getString()));
+        wolf.discard();
+        done(h, p);
+    }
+
+    // ------------------------------------------------------------------ phase 5: befriending and several fairies
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void emptyBottleExplainsBefriending(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(FairyCompanion.FAIRY_BOTTLE.get()));
+        FairyCompanion.FAIRY_BOTTLE.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(FairyManager.get(p) == null && fairy(p) == null, "no fairy until one is befriended");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void fiveFlowerWishesMakeAFriend(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
+        wild.setColor(0xFFB3E6);
+        wild.befriendBy(p);
+        h.assertTrue(!wild.getWish().isEmpty(), "it should wish for a flower");
+        // a wrong item: a pout, and the item is kept
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIRT, 1));
+        wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(wild.getGranted() == 0 && p.getMainHandItem().getCount() == 1, "dirt is not a flower");
+        for (int i = 1; i <= cubicdreams.fairycompanion.entity.WildFairyEntity.WISHES; i++) {
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wild.getWish().copyWithCount(1));
+            wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+            // the fifth wish puts a Fairy Bottle in the now empty hand, so check for the flower
+            h.assertTrue(!p.getMainHandItem().is(net.minecraft.tags.ItemTags.SMALL_FLOWERS), "the wished flower is taken (wish " + i + ")");
+        }
+        h.assertTrue(wild.isRemoved(), "after five wishes the wild fairy is gone...");
+        h.assertTrue(fairy(p) != null && fairy(p).color() == 0xFFB3E6 && FairyManager.get(p) != null, "...and it's your companion, in its colour");
+        h.assertTrue(p.getInventory().hasAnyMatching(st -> st.is(FairyCompanion.FAIRY_BOTTLE.get())), "with a Fairy Bottle to call it");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void moreFairiesHelpAndTheMostTrainedLeads(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        var first = fairy(p).id();
+        FairyManager.befriend(p, 0x8AF0E6);
+        var d = p.getData(FairyCompanion.FAIRY_DATA);
+        h.assertTrue(d.roster().size() == 2 && d.helperProfiles().size() == 1, "the new fairy comes out as a helper");
+        h.assertTrue(FairyManager.helpers(p).size() == 1 && FairyManager.helperBoost(p) > 1.0, "a helper fairy flies along and boosts the leader");
+        var second = d.helperProfiles().get(0).id();
+        // train the helper beyond the leader: when the group changes, it takes the lead
+        p.setData(FairyCompanion.FAIRY_DATA, d.withProfile(second, q -> q.addBonusPoints(3).learn(FairyTree.Branch.HEALING).learn(FairyTree.Branch.HEALING).learn(FairyTree.Branch.HEALING)));
+        FairyManager.befriend(p, 0xFFD38A);
+        d = p.getData(FairyCompanion.FAIRY_DATA);
+        h.assertTrue(d.outIds().size() == 3, "three out: " + d.outIds());
+        h.assertTrue(d.leaderProfile().id().equals(second), "the most trained one leads");
+        p.setData(FairyCompanion.FAIRY_DATA, d.withOut(first, false));
+        FairyManager.ensure(p);
+        h.assertTrue(FairyManager.helpers(p).size() == 1, "resting one leaves one helper");
+        FairyManager.befriend(p, 0xFFFFFF);
+        h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).outIds().size() == 3, "room again: the newest comes out");
+        FairyManager.befriend(p, 0xFFFFFF);
+        h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).outIds().size() == 3, "never more than three out");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void aHappyFairyHasGiftsToGive(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        for (int i = 0; i < 20; i++) {
+            ItemStack g = cubicdreams.fairycompanion.entity.FairyLife.pickGift(p, FairyManager.get(p), fairy(p), p.getData(FairyCompanion.FAIRY_DATA));
+            h.assertTrue(!g.isEmpty(), "a gift should never be empty");
+        }
         done(h, p);
     }
 }

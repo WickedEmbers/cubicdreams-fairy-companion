@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:rotten_flesh",
+    "minecraft:poisonous_potato",
+    "minecraft:dirt",
+    "minecraft:cobblestone",
+    "minecraft:cobbled_deepslate",
+    "minecraft:gravel",
+    "minecraft:stick",
+    "minecraft:bone",
+    "minecraft:string",
+    "minecraft:spider_eye",
+    "minecraft:wheat_seeds",
+    "minecraft:netherrack",
+    "minecraft:andesite",
+    "minecraft:diorite",
+    "minecraft:granite",
+    "minecraft:tuff"
+  ]
+}

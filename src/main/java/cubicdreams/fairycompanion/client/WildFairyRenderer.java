@@ -25,6 +25,18 @@ public class WildFairyRenderer extends EntityRenderer<WildFairyEntity> {
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
         FairyRenderer.drawFairy(pose, buffers, ((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F, 0.8F + 0.04F * pulse, 1F, t * 1.7F);
         pose.popPose();
+        var wish = fairy.getWish();
+        if (!wish.isEmpty()) { // the thought bubble: the flower it wishes for, bobbing above it, with a few little dots below
+            pose.pushPose();
+            pose.translate(0, fairy.getBbHeight() + 0.55 + 0.05 * Mth.sin(t * 0.12F), 0);
+            pose.mulPose(entityRenderDispatcher.cameraOrientation());
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180)); // face the camera, not away from it (a dark back side)
+            pose.scale(0.45F, 0.45F, 0.45F);
+            net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderStatic(wish, net.minecraft.world.item.ItemDisplayContext.FIXED,
+                    net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                    pose, buffers, fairy.level(), fairy.getId());
+            pose.popPose();
+        }
         super.render(fairy, yaw, partialTick, pose, buffers, packedLight);
     }
 

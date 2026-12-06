@@ -123,6 +123,7 @@ public record FairyProfile(UUID id, String name, int color, String trait, int xp
     public FairyProfile addXp(int v) { return new FairyProfile(id, name, color, trait, (int) Math.min(Integer.MAX_VALUE, (long) xp + Math.max(0, v)), bonusPoints, tiers, sparkle, happiness, disabled, reviveReadyAt); }
     public FairyProfile addBonusPoints(int v) { return new FairyProfile(id, name, color, trait, xp, Math.max(0, bonusPoints + v), tiers, sparkle, happiness, disabled, reviveReadyAt); }
     public FairyProfile withSparkle(float v) { return new FairyProfile(id, name, color, trait, xp, bonusPoints, tiers, Mth.clamp(v, 0F, maxSparkle()), happiness, disabled, reviveReadyAt); }
+    public FairyProfile withTrait(Trait v) { return new FairyProfile(id, name, color, v.key(), xp, bonusPoints, tiers, sparkle, happiness, disabled, reviveReadyAt); }
     public FairyProfile withHappiness(int v) { return new FairyProfile(id, name, color, trait, xp, bonusPoints, tiers, sparkle, v, disabled, reviveReadyAt); }
     public FairyProfile withReviveReadyAt(long v) { return new FairyProfile(id, name, color, trait, xp, bonusPoints, tiers, sparkle, happiness, disabled, v); }
 

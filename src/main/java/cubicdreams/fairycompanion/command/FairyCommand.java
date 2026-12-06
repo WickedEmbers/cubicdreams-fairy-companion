@@ -160,7 +160,7 @@ public final class FairyCommand {
                                 }))));
     }
 
-    private static final java.util.Set<String> RESERVED = java.util.Set.of("stop", "bed", "spawn", "death");
+    private static final java.util.Set<String> RESERVED = cubicdreams.fairycompanion.entity.FairyPlaces.RESERVED;
     private static final SimpleCommandExceptionType NEED_BOTTLE =
             new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.need_bottle"));
     private static final SimpleCommandExceptionType NO_DEATH =
@@ -217,7 +217,7 @@ public final class FairyCommand {
         if (f.knows(FairyTree.Ability.REVIVE) && Config.REVIVE.get()) {
             long wait = f.reviveReadyAt() - p.server.overworld().getGameTime();
             src.sendSuccess(() -> wait > 0
-                    ? Component.translatable("commands.cubicdreams_fairy_companion.info_revive_wait", (wait + 1199) / 1200)
+                    ? Component.translatable("commands.cubicdreams_fairy_companion.info_revive_wait")
                     : Component.translatable("commands.cubicdreams_fairy_companion.info_revive_ready"), false);
         }
         return f.earnedPoints();
@@ -250,13 +250,9 @@ public final class FairyCommand {
 
     private static int mark(CommandContext<CommandSourceStack> c, String raw) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
-        String key = raw.toLowerCase(Locale.ROOT);
-        if (RESERVED.contains(key)) throw RESERVED_MARK.create();
-        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        if (!d.marks().containsKey(key) && d.marks().size() >= FairyData.MAX_MARKS) throw TOO_MANY_MARKS.create();
-        BlockPos pos = p.blockPosition();
-        update(p, x -> x.withMark(key, GlobalPos.of(p.level().dimension(), pos)));
-        return ok(c, "marked", key, pos.getX() + " " + pos.getY() + " " + pos.getZ());
+        Component err = cubicdreams.fairycompanion.entity.FairyPlaces.mark(p, raw);
+        if (err != null) { c.getSource().sendFailure(err); return 0; }
+        return 1;
     }
 
     private static int unmark(CommandContext<CommandSourceStack> c, String raw) throws CommandSyntaxException {
@@ -285,16 +281,9 @@ public final class FairyCommand {
 
     private static int guide(CommandContext<CommandSourceStack> c, GlobalPos target, Component label) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
-        FairyEntity f = FairyManager.get(p);
-        if (f == null) throw NOT_SUMMONED.create();
-        if (!Config.WAYFINDER.get() || !p.getData(FairyCompanion.FAIRY_DATA).has(FairyTree.Ability.WAYFINDER))
-            throw NOT_YET.create(FairyTree.Ability.WAYFINDER.branch.tierName(FairyTree.Ability.WAYFINDER.tier));
-        if (!target.dimension().equals(p.level().dimension())) {
-            c.getSource().sendFailure(Component.translatable("message.cubicdreams_fairy_companion.guide_other_dimension", f.getDisplayName(), label));
-            return 0;
-        }
-        f.startGuide(target, label);
-        return ok(c, "guide", f.getDisplayName(), label);
+        Component err = cubicdreams.fairycompanion.entity.FairyPlaces.guide(p, target, label, "");
+        if (err != null) { c.getSource().sendFailure(err); return 0; }
+        return 1;
     }
 
     private static int guideStop(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {

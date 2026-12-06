@@ -36,12 +36,22 @@ import org.joml.Vector3f;
 import javax.annotation.Nullable;
 
 /**
- * A wild fairy: a small glowing orb that drifts around flowery places at night (and in lush caves). It heals a hurt
- * player who comes close, once, and then flutters off; with a glass bottle you can catch it in a Fairy Jar.
- * It gives no block light (so many of them never touch the world) and it can't be hurt.
+ * A wild fairy: a small glowing orb that drifts about at night or underground in most overworld biomes (more often in
+ * flowery ones), tinted by its biome. It heals a hurt player who comes close, once, and then flutters off; with a glass
+ * bottle you can catch it in a Fairy Jar. Released from a jar it stays and makes five flower wishes, shown in a thought
+ * bubble: grant them all and it becomes your companion. It gives no block light and it can't be hurt.
  */
 public class WildFairyEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(WildFairyEntity.class, EntityDataSerializers.INT);
+    /** The flower it wishes for (empty: no wish showing). */
+    private static final EntityDataAccessor<ItemStack> WISH = SynchedEntityData.defineId(WildFairyEntity.class, EntityDataSerializers.ITEM_STACK);
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> WISH_FLOWERS =
+            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, FairyCompanion.id("wish_flowers"));
+    public static final int WISHES = 5;
+
+    /** Who released it (only they can befriend it), and how many wishes they've granted. */
+    @Nullable private java.util.UUID friend;
+    private int granted;
     /** Soft pastel colours, picked at random when one appears. */
     public static final int[] PALETTE = {0xFFB3E6, 0xB3F0FF, 0xFFF2B3, 0xC9FFB3, 0xD9C2FF, 0xFFD1B3};
 
@@ -79,15 +89,52 @@ public class WildFairyEntity extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(COLOR, PALETTE[0]);
+        builder.define(WISH, ItemStack.EMPTY);
     }
 
     public int getColor() { return entityData.get(COLOR); }
+    public ItemStack getWish() { return entityData.get(WISH); }
+    public int getGranted() { return granted; }
+    @Nullable public java.util.UUID getFriend() { return friend; }
+
+    /** Released from a jar by this player: it stays, and wishes for flowers. */
+    public void befriendBy(Player p) {
+        friend = p.getUUID();
+        granted = 0;
+        setPersistenceRequired();
+        nextWish();
+    }
+
+    private void nextWish() {
+        var flowers = net.minecraft.core.registries.BuiltInRegistries.ITEM.getTag(WISH_FLOWERS).map(t -> t.stream().map(ItemStack::new).toList()).orElse(java.util.List.of());
+        if (flowers.isEmpty()) { entityData.set(WISH, new ItemStack(Items.POPPY)); return; }
+        ItemStack last = getWish(), next;
+        int tries = 0;
+        do next = flowers.get(random.nextInt(flowers.size())); while (flowers.size() > 1 && ItemStack.isSameItem(next, last) && ++tries < 8);
+        entityData.set(WISH, next);
+    }
+
+    /** Biome colours: green jungles, icy snow, aqua water, sandy deserts, mossy swamps, pink flowers, lavender peaks. */
+    private int biomeColor(ServerLevelAccessor level, BlockPos pos) {
+        var b = level.getBiome(pos);
+        if (b.is(net.minecraft.tags.BiomeTags.IS_JUNGLE)) return 0x9CFF8A;
+        if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_SNOWY)) return 0xCFF3FF;
+        if (b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || b.is(net.minecraft.tags.BiomeTags.IS_BEACH) || b.is(net.minecraft.tags.BiomeTags.IS_RIVER)) return 0x8AF0E6;
+        if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_DESERT) || b.is(net.minecraft.tags.BiomeTags.IS_BADLANDS) || b.is(net.minecraft.tags.BiomeTags.IS_SAVANNA)) return 0xFFD38A;
+        if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_SWAMP)) return 0xB8E68A;
+        if (b.is(net.minecraft.world.level.biome.Biomes.LUSH_CAVES)) return 0xC9FFB3;
+        if (b.is(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE) || b.is(net.minecraft.world.level.biome.Biomes.FLOWER_FOREST)
+                || b.is(net.minecraft.world.level.biome.Biomes.MEADOW) || b.is(net.minecraft.world.level.biome.Biomes.SUNFLOWER_PLAINS)) return 0xFFB3E6;
+        if (b.is(net.minecraft.tags.BiomeTags.IS_TAIGA)) return 0xB3FFD9;
+        if (b.is(net.minecraft.tags.BiomeTags.IS_MOUNTAIN)) return 0xD9C2FF;
+        return PALETTE[random.nextInt(PALETTE.length)];
+    }
     public void setColor(int c) { entityData.set(COLOR, c & 0xFFFFFF); }
 
     @Override
     public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(ServerLevelAccessor level, net.minecraft.world.DifficultyInstance difficulty,
                                                                    MobSpawnType reason, @Nullable net.minecraft.world.entity.SpawnGroupData data) {
-        setColor(PALETTE[random.nextInt(PALETTE.length)]);
+        setColor(biomeColor(level, blockPosition()));
         return super.finalizeSpawn(level, difficulty, reason, data);
     }
 
@@ -118,7 +165,12 @@ public class WildFairyEntity extends PathfinderMob {
                 }
             }
         }
-        if (tickCount % 10 == 0 && Config.WILD_HEAL.get()) {
+        if (friend != null) { // a released fairy waits for its friend, wishing, and heals no one
+            if (tickCount % 30 == 0 && level() instanceof ServerLevel sl) {
+                Player f = sl.getPlayerByUUID(friend);
+                if (f != null && f.distanceToSqr(this) < 10 * 10) getLookControl().setLookAt(f);
+            }
+        } else if (tickCount % 10 == 0 && Config.WILD_HEAL.get()) {
             Player p = level().getNearestPlayer(this, 1.6);
             if (p != null && !p.isSpectator() && p.getHealth() < p.getMaxHealth()) healAndLeave(p);
         }
@@ -146,6 +198,10 @@ public class WildFairyEntity extends PathfinderMob {
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
+        if (friend != null && player.getUUID().equals(friend) && !held.isEmpty() && !held.is(Items.GLASS_BOTTLE) && !isLeaving()) {
+            if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) grant(sp, held);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (!held.is(Items.GLASS_BOTTLE) || isLeaving() || !Config.WILD_CATCHING.get()) return InteractionResult.PASS;
         if (!level().isClientSide) {
             ItemStack jar = new ItemStack(FairyCompanion.FAIRY_JAR.get());
@@ -158,21 +214,61 @@ public class WildFairyEntity extends PathfinderMob {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
+    /** Offering an item: the wished flower is taken (one wish granted); anything else gets a pout and is kept. */
+    private void grant(net.minecraft.server.level.ServerPlayer p, ItemStack held) {
+        ServerLevel sl = (ServerLevel) level();
+        if (!ItemStack.isSameItem(held, getWish())) {
+            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 2, 0.15, 0.1, 0.15, 0);
+            level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_wrong", getWish().getHoverName()), true);
+            return;
+        }
+        held.consume(1, p);
+        granted++;
+        sl.sendParticles(ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), 3, 0.2, 0.2, 0.2, 0);
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, 1.2F + granted * 0.1F);
+        if (granted < WISHES) {
+            nextWish();
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_granted", granted, WISHES, getWish().getHoverName()), true);
+            return;
+        }
+        // the fifth wish: it becomes a companion
+        FairyManager.befriend(p, getColor());
+        poof();
+        discard();
+    }
+
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Color", getColor());
+        if (friend != null) {
+            tag.putUUID("Friend", friend);
+            tag.putInt("Granted", granted);
+            if (!getWish().isEmpty()) tag.put("Wish", getWish().save(registryAccess()));
+        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Color")) setColor(tag.getInt("Color"));
+        if (tag.hasUUID("Friend")) {
+            friend = tag.getUUID("Friend");
+            granted = tag.getInt("Granted");
+            ItemStack w = tag.contains("Wish") ? ItemStack.parseOptional(registryAccess(), tag.getCompound("Wish")) : ItemStack.EMPTY;
+            if (w.isEmpty()) nextWish(); else entityData.set(WISH, w);
+        }
     }
 
     @Override
     public void tick() {
         super.tick();
+        if (level().isClientSide && tickCount % 6 == 0 && !getWish().isEmpty()) { // the thought bubble's little dots
+            double a = tickCount * 0.4;
+            level().addParticle(new DustParticleOptions(new Vector3f(1F, 1F, 1F), 0.4F),
+                    getX() + Math.cos(a) * 0.3, getY() + getBbHeight() + 0.55, getZ() + Math.sin(a) * 0.3, 0, 0, 0);
+        }
         if (level().isClientSide && tickCount % 4 == 0) {
             int c = getColor();
             level().addParticle(new DustParticleOptions(new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 0.5F),

@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:poppy",
+    "minecraft:dandelion",
+    "minecraft:cornflower",
+    "minecraft:oxeye_daisy",
+    "minecraft:azure_bluet",
+    "minecraft:feather",
+    "minecraft:flint",
+    "minecraft:string",
+    "minecraft:wheat_seeds",
+    "minecraft:sweet_berries",
+    "minecraft:bone_meal",
+    "minecraft:pink_petals"
+  ]
+}

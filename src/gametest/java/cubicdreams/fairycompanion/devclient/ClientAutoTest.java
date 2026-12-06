@@ -46,8 +46,8 @@ public final class ClientAutoTest {
     private static void clickTab(Minecraft mc, int i) {
         var s = mc.screen;
         if (s == null) return;
-        int left = (s.width - 300) / 2, top = (s.height - 210) / 2;
-        s.mouseClicked(left + 6 + i * 74 + 30, top + 12, 0);
+        int left = (s.width - 360) / 2, top = (s.height - 222) / 2;
+        s.mouseClicked(left + 5 + i * 50 + 24, top + 12, 0);
     }
 
     @SubscribeEvent
@@ -78,26 +78,52 @@ public final class ClientAutoTest {
             case 80 -> lookAtFairy(mc);
             case 100 -> lookAtFairy(mc);
             case 110 -> lookAtFairy(mc);
-            case 120 -> shot(mc, "fc8_01_fairy_night");
+            case 120 -> shot(mc, "fc9_01_fairy_night");
             case 130 -> { cmd(mc, "time set noon"); lookAtFairy(mc); }
-            case 160 -> { lookAtFairy(mc); shot(mc, "fc8_02_fairy_day"); }
+            case 160 -> { lookAtFairy(mc); shot(mc, "fc9_02_fairy_day"); }
             // a red alert flash, then it fades back
             case 170 -> { server(mc, f -> f.flashColor(cubicdreams.fairycompanion.entity.FairyEntity.ALERT_MONSTER)); lookAtFairy(mc); }
-            case 180 -> shot(mc, "fc8_03_alert_red");
+            case 180 -> shot(mc, "fc9_03_alert_red");
             case 190 -> server(mc, f -> f.flashColor(cubicdreams.fairycompanion.entity.FairyEntity.ALERT_FIND));
-            case 200 -> { lookAtFairy(mc); shot(mc, "fc8_04_alert_find"); }
+            case 200 -> { lookAtFairy(mc); shot(mc, "fc9_04_alert_find"); }
+            // a wild fairy with a wish bubble
+            case 205 -> server(mc, f -> {
+                var sp = f.getOwner();
+                var w = FairyCompanion.WILD_FAIRY.get().create(sp.serverLevel());
+                w.moveTo(sp.getX() + 1.5, sp.getEyeY() - 0.2, sp.getZ() - 2.5, 0, 0);
+                w.setColor(0xB3F0FF);
+                sp.serverLevel().addFreshEntity(w);
+                w.befriendBy(sp);
+            });
+            case 240 -> { for (var en : mc.level.entitiesForRendering()) if (en instanceof cubicdreams.fairycompanion.entity.WildFairyEntity w) mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, w.position()); }
+            case 250 -> shot(mc, "fc9_04b_wild_wish");
+            case 255 -> cmd(mc, "kill @e[type=cubicdreams_fairy_companion:wild_fairy]");
             // sad: droopy and dim
             case 270 -> { cmd(mc, "time set midnight"); server(mc, f -> cubicdreams.fairycompanion.entity.FairyManager.updateLeader(f.getOwner(), q -> q.withHappiness(5))); }
             case 320 -> lookAtFairy(mc);
-            case 330 -> shot(mc, "fc8_05_sad");
-            // the menu, all three tabs
+            case 330 -> shot(mc, "fc9_05_sad");
+            // the menu, all seven tabs, with two more fairies
+            case 335 -> {
+                for (String m : new String[]{"mine-entrance", "base", "nether-portal", "village", "witch-hut"}) cmd(mc, "fairy mark " + m);
+                for (String i : new String[]{"minecraft:cobblestone", "minecraft:dirt", "minecraft:rotten_flesh", "minecraft:andesite"}) cmd(mc, "fairy fetch ignore " + i);
+                cmd(mc, "fairy guide spawn");
+                server(mc, f -> { cubicdreams.fairycompanion.entity.FairyManager.befriend(f.getOwner(), 0x99E6FF); cubicdreams.fairycompanion.entity.FairyManager.befriend(f.getOwner(), 0xFFD966); });
+            }
             case 340 -> cmd(mc, "fairy menu");
-            case 360 -> shot(mc, "fc8_06_menu_fairy");
+            case 360 -> shot(mc, "fc9_06_menu_fairy");
             case 370 -> clickTab(mc, 1);
-            case 380 -> shot(mc, "fc8_07_menu_behaviour");
+            case 380 -> shot(mc, "fc9_07_menu_fairies");
             case 390 -> clickTab(mc, 2);
-            case 405 -> shot(mc, "fc8_08_menu_tree");
-            case 420 -> mc.stop();
+            case 400 -> shot(mc, "fc9_08_menu_toggles");
+            case 410 -> clickTab(mc, 3);
+            case 420 -> shot(mc, "fc9_09_menu_places");
+            case 430 -> clickTab(mc, 4);
+            case 440 -> shot(mc, "fc9_10_menu_find");
+            case 450 -> clickTab(mc, 5);
+            case 460 -> shot(mc, "fc9_11_menu_fetch");
+            case 470 -> clickTab(mc, 6);
+            case 485 -> shot(mc, "fc9_12_menu_tree");
+            case 500 -> mc.stop();
             default -> {}
         }
     }

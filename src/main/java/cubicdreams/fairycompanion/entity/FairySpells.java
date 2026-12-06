@@ -26,9 +26,10 @@ import java.util.UUID;
  */
 public final class FairySpells {
     private static final class Memory {
-        long nextHeal, nextShield, nextZap;
+        long nextHeal, nextShield, nextZap, nextHearts, wardUntil;
         @Nullable UUID zapTarget;
         final Map<UUID, Long> nextPet = new HashMap<>();
+        final Map<UUID, Long> nextFriend = new HashMap<>();
     }
 
     private static final Map<UUID, Memory> MEMORY = new HashMap<>();
@@ -43,7 +44,7 @@ public final class FairySpells {
      * is spent and the caller should only wait a short while before trying again.
      * @return true if the spell should happen now
  */
-    private static boolean attempt(ServerPlayer p, FairyEntity f, FairyTree.Branch branch, float cost) {
+    static boolean attempt(ServerPlayer p, FairyEntity f, FairyTree.Branch branch, float cost) {
         if (FairyManager.sparkle(p) < cost) return false;
         double chance = FairyTree.reliability(p.getData(FairyCompanion.FAIRY_DATA).tier(branch));
         if (f.getRandom().nextDouble() < chance) {
@@ -57,7 +58,12 @@ public final class FairySpells {
     }
 
     /** A cooldown, a little shorter for every tier above the first. */
-    private static long cooldown(int seconds, int tier) {
+    /** A cooldown for this player's fairy: shorter for higher tiers and with helpers out. */
+    static long cooldown(ServerPlayer p, int seconds, int tier) {
+        return Math.round(cooldown(seconds, tier) / FairyManager.helperBoost(p));
+    }
+
+    static long cooldown(int seconds, int tier) {
         return Math.round(seconds * 20L * Math.max(0.5, 1.0 - 0.05 * Math.max(0, tier - 1)));
     }
 
@@ -79,7 +85,10 @@ public final class FairySpells {
                     float amount = balm ? (float) (max * (Config.HEAL_SHARE.get() + 0.05 * (healing - 2)))
                             : (float) (Config.HEAL_SMALL.get() + 0.5 * (healing - 1));
                     p.heal(amount);
-                    m.nextHeal = now + cooldown(Config.HEAL_COOLDOWN.get(), healing);
+                    // Heartsong (tier 4): the balm keeps working for a few seconds
+                    if (balm && data.has(FairyTree.Ability.HEARTSONG) && Config.HEARTSONG_SECONDS.get() > 0)
+                        p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, Config.HEARTSONG_SECONDS.get() * 20, 0, false, true, true), f);
+                    m.nextHeal = now + cooldown(p, Config.HEAL_COOLDOWN.get(), healing);
                     f.castOn(p, FairyEntity.Spell.HEAL);
                     p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.healed", f.getDisplayName()), true);
                 } else m.nextHeal = now + 100;
@@ -87,17 +96,32 @@ public final class FairySpells {
         }
 
         LivingEntity attacker = recentAttacker(p);
+        boolean threatened = attacker != null || closeChaser(p, 8) != null;
 
-        // shield: monsters are hurting you and you're below 70%
-        if (Config.SHIELD.get() && data.has(FairyTree.Ability.SHIELD) && now >= m.nextShield && attacker != null
-                && p.getHealth() < p.getMaxHealth() * 0.7F && !p.hasEffect(MobEffects.DAMAGE_RESISTANCE)
-                && FairyManager.sparkle(p) >= Config.SHIELD_COST.get()) {
+        // Petal ward: monsters are hurting you and you're below 70%, or now and then just before a fight starts
+        boolean wardNow = attacker != null && p.getHealth() < p.getMaxHealth() * 0.7F
+                || attacker == null && threatened && f.getRandom().nextFloat() < 0.3F;
+        if (Config.SHIELD.get() && data.has(FairyTree.Ability.SHIELD) && now >= m.nextShield && wardNow
+                && !p.hasEffect(MobEffects.DAMAGE_RESISTANCE) && FairyManager.sparkle(p) >= Config.SHIELD_COST.get()) {
             if (attempt(p, f, FairyTree.Branch.HEALING, Config.SHIELD_COST.get())) {
-                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 160, 0, false, true, true), f);
-                m.nextShield = now + cooldown(Config.SHIELD_COOLDOWN.get(), healing);
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 160, healing >= 5 ? 1 : 0, false, true, true), f); // stronger at Rekindle
+                m.nextShield = now + cooldown(p, Config.SHIELD_COOLDOWN.get(), healing);
+                m.wardUntil = now + 160;
                 f.castOn(p, FairyEntity.Spell.SHIELD);
                 p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.shielded", f.getDisplayName()), true);
             } else m.nextShield = now + 100;
+        }
+        if (now < m.wardUntil) wardPetals(p, now);
+
+        // Petal hearts (tier 3): absorption hearts as a fight starts
+        if (Config.PETAL_HEARTS.get() && data.has(FairyTree.Ability.PETAL_HEARTS) && now >= m.nextHearts && threatened
+                && p.getAbsorptionAmount() < 1 && FairyManager.sparkle(p) >= Config.PETAL_HEARTS_COST.get()) {
+            if (attempt(p, f, FairyTree.Branch.HEALING, Config.PETAL_HEARTS_COST.get())) {
+                p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, healing >= 4 ? 1 : 0, false, true, true), f);
+                m.nextHearts = now + cooldown(p, Config.PETAL_HEARTS_COOLDOWN.get(), healing);
+                f.castOn(p, FairyEntity.Spell.HEARTS);
+                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.petal_hearts", f.getDisplayName()), true);
+            } else m.nextHearts = now + 100;
         }
 
         // zap: the monster attacking you, or the one it is already zapping while that is still after you
@@ -110,6 +134,14 @@ public final class FairySpells {
                 if (attempt(p, f, FairyTree.Branch.COMBAT, Config.ZAP_COST.get())) {
                     f.castOn(target, FairyEntity.Spell.ZAP);
                     target.hurt(p.level().damageSources().indirectMagic(f, p), Config.ZAP_DAMAGE.get().floatValue());
+                    // Sting: now and then the spark jumps on to a second monster close by, at half strength
+                    LivingEntity first = target;
+                    if (f.getRandom().nextFloat() < 0.5F) p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, first.getBoundingBox().inflate(4),
+                                    e -> e != first && isFoe(e, p) && (e.getTarget() == p || e instanceof Enemy)).stream()
+                            .min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(first))).ifPresent(second -> {
+                                f.castOn(second, FairyEntity.Spell.ZAP);
+                                second.hurt(p.level().damageSources().indirectMagic(f, p), Config.ZAP_DAMAGE.get().floatValue() * 0.5F);
+                            });
                 }
             } else if (target == null) m.zapTarget = null;
         }
@@ -129,7 +161,38 @@ public final class FairySpells {
                 } else m.nextPet.put(pet.getUUID(), now + 100);
                 break; // one per check
             }
+            // Kindred Glow also looks after other players close by
+            m.nextFriend.values().removeIf(t -> t < now);
+            for (Player other : p.level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(12),
+                    e -> e != p && e.isAlive() && !e.isSpectator() && e.getHealth() <= e.getMaxHealth() * 0.5F)) {
+                if (m.nextFriend.containsKey(other.getUUID())) continue;
+                if (FairyManager.sparkle(p) < Config.HEAL_COST.get()) break;
+                m.nextFriend.put(other.getUUID(), now + 600);
+                if (attempt(p, f, FairyTree.Branch.HEALING, Config.HEAL_COST.get())) {
+                    other.heal(other.getMaxHealth() * Config.HEAL_SHARE.get().floatValue());
+                    f.castOn(other, FairyEntity.Spell.HEAL);
+                    p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.healed_pet", f.getDisplayName(), other.getDisplayName()), true);
+                } else m.nextFriend.put(other.getUUID(), now + 100);
+                break;
+            }
         }
+    }
+
+    /** Petals circling you while the ward lasts. */
+    private static void wardPetals(ServerPlayer p, long now) {
+        var level = p.serverLevel();
+        for (int i = 0; i < 6; i++) {
+            double a = i * Math.PI / 3 + now * 0.12, r = 1.0;
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES, p.getX() + Math.cos(a) * r, p.getY() + 0.6 + (i % 3) * 0.4,
+                    p.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
+        }
+    }
+
+    /** A monster that is after you and close by, about to start a fight. */
+    @Nullable
+    private static LivingEntity closeChaser(ServerPlayer p, double within) {
+        return p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(within),
+                e -> e.getTarget() == p && e.distanceToSqr(p) < within * within && isFoe(e, p)).stream().findFirst().orElse(null);
     }
 
     /**
@@ -147,7 +210,7 @@ public final class FairySpells {
         if (p.getY() < p.level().getMinBuildHeight()) return false;
         long now = p.server.overworld().getGameTime();
         if (now < prof.reviveReadyAt()) return false;
-        long ready = now + Config.REVIVE_COOLDOWN.get() * 1200L;
+        long ready = now + Math.max(40, Config.REVIVE_COOLDOWN.get() * 20L); // at least 2 s, so one blow can't use it twice
         boolean cast = prof.currentSparkle() >= Config.REVIVE_SPARKLE.get();
         if (cast && f.getRandom().nextDouble() >= Config.REVIVE_CHANCE.get()) {
             // it tried and couldn't: everything spent, and it is sad for a while
@@ -178,7 +241,11 @@ public final class FairySpells {
 
     /** Never iron or snow golems, players or anyone's pets; neutral mobs only while they are angry at you. */
     static boolean isFoe(LivingEntity e, ServerPlayer p) {
-        if (!e.isAlive() || e instanceof Player || e.distanceToSqr(p) > 16 * 16) return false;
+        return isFoe(e, p, Math.max(16, FairyCombat.radius(p.getData(FairyCompanion.FAIRY_DATA).tier(FairyTree.Branch.COMBAT))));
+    }
+
+    static boolean isFoe(LivingEntity e, ServerPlayer p, int range) {
+        if (!e.isAlive() || e instanceof Player || e.distanceToSqr(p) > range * range) return false;
         if (e instanceof net.minecraft.world.entity.animal.IronGolem || e instanceof net.minecraft.world.entity.animal.SnowGolem) return false;
         if (e instanceof OwnableEntity o && o.getOwnerUUID() != null) return false; // anyone's pet
         return e instanceof Enemy || e instanceof NeutralMob n && n.isAngryAt(p);

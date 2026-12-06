@@ -27,7 +27,24 @@ import java.util.List;
  */
 public record FairyMenuPayload(boolean open, String name, int color, String trait, List<Integer> tiers, int points, int earned,
                                int xp, int xpToNext, float sparkle, float maxSparkle, int happiness,
-                               List<String> known, List<String> disabled, boolean light, boolean staying, boolean out) implements CustomPacketPayload {
+                               List<String> known, List<String> disabled, boolean light, boolean staying, boolean out,
+                               List<String> marks, boolean hasBed, boolean hasDeath, boolean wayfinder, String guiding,
+                               List<String> ignore, List<String> pets, int errandWait, List<String> roster) implements CustomPacketPayload {
+    /** One roster line: id, name, colour, trait, points learned, points earned, L(eading)/H(elping)/R(esting), happiness. */
+    public static String rosterLine(FairyProfile f, String status) {
+        return f.id() + "\t" + f.name() + "\t" + f.color() + "\t" + f.trait() + "\t" + f.spentPoints() + "\t" + f.earnedPoints() + "\t" + status + "\t" + f.happiness();
+    }
+
+    /** A translatable label goes as "#key" so the client shows it in its own language; a mark name goes as is. */
+    private static String guideLabel(net.minecraft.network.chat.Component c) {
+        return c.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t ? "#" + t.getKey() : c.getString();
+    }
+
+    /** One mark as sent: name, a tab, "x y z", a tab, the dimension id. */
+    public static String markLine(String name, net.minecraft.core.GlobalPos gp) {
+        return name + "\t" + gp.pos().getX() + " " + gp.pos().getY() + " " + gp.pos().getZ() + "\t" + gp.dimension().location();
+    }
+
     public static final Type<FairyMenuPayload> TYPE = new Type<>(FairyCompanion.id("menu"));
     public static final StreamCodec<FriendlyByteBuf, FairyMenuPayload> CODEC = StreamCodec.of((buf, p) -> {
         buf.writeBoolean(p.open);
@@ -47,10 +64,21 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
         buf.writeBoolean(p.light);
         buf.writeBoolean(p.staying);
         buf.writeBoolean(p.out);
+        buf.writeCollection(p.marks, (b, s) -> b.writeUtf(s, 256));
+        buf.writeBoolean(p.hasBed);
+        buf.writeBoolean(p.hasDeath);
+        buf.writeBoolean(p.wayfinder);
+        buf.writeUtf(p.guiding, 128);
+        buf.writeCollection(p.ignore, (b, s) -> b.writeUtf(s, 256));
+        buf.writeCollection(p.pets, (b, s) -> b.writeUtf(s, 256));
+        buf.writeVarInt(p.errandWait);
+        buf.writeCollection(p.roster, (b, s) -> b.writeUtf(s, 256));
     }, buf -> new FairyMenuPayload(buf.readBoolean(), buf.readUtf(64), buf.readInt(), buf.readUtf(32),
             buf.readList(FriendlyByteBuf::readVarInt), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
             buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readList(b -> b.readUtf(64)), buf.readList(b -> b.readUtf(64)),
-            buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
+            buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
+            buf.readList(b -> b.readUtf(256)), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(128),
+            buf.readList(b -> b.readUtf(256)), buf.readList(b -> b.readUtf(256)), buf.readVarInt(), buf.readList(b -> b.readUtf(256))));
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
@@ -73,6 +101,12 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
         FairyEntity e = FairyManager.get(p);
         PacketDistributor.sendToPlayer(p, new FairyMenuPayload(open, f.name(), f.color(), f.trait(), tiers, f.availablePoints(),
                 f.earnedPoints(), f.xp(), FairyTree.xpToNextPoint(f.xp()), f.currentSparkle(), f.maxSparkle(), f.happiness(),
-                known, f.disabled(), d.light(), e != null && e.getState() == FairyEntity.State.STAY, e != null));
+                known, f.disabled(), d.light(), e != null && e.getState() == FairyEntity.State.STAY, e != null,
+                d.marks().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey()).map(m -> markLine(m.getKey(), m.getValue())).toList(),
+                p.getRespawnPosition() != null, p.getLastDeathLocation().isPresent(),
+                d.has(FairyTree.Ability.WAYFINDER) && cubicdreams.fairycompanion.Config.WAYFINDER.get(),
+                e != null && e.getGuideTarget() != null ? guideLabel(e.getGuideLabel()) : "", d.ignore(),
+                cubicdreams.fairycompanion.entity.FairyPlaces.lostPets(p), (int) cubicdreams.fairycompanion.entity.FairyExplorer.errandWaitMinutes(p),
+                d.roster().stream().map(r -> rosterLine(r, r.id().equals(f.id()) ? "L" : d.helperProfiles().stream().anyMatch(h -> h.id().equals(r.id())) ? "H" : "R")).toList()));
     }
 }

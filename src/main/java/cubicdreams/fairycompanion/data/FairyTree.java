@@ -30,6 +30,8 @@ public final class FairyTree {
 
         public String key() { return name().toLowerCase(Locale.ROOT); }
         public Component displayName() { return Component.translatable("branch.cubicdreams_fairy_companion." + key()); }
+        /** Fits a small button (falls back to the full name). */
+        public Component shortName() { return Component.translatableWithFallback("branch.cubicdreams_fairy_companion." + key() + ".short", displayName().getString()); }
         public Component tierName(int tier) { return Component.translatable("node.cubicdreams_fairy_companion." + key() + "." + tier); }
         public Component tierDescription(int tier) { return Component.translatable("node.cubicdreams_fairy_companion." + key() + "." + tier + ".desc"); }
 
@@ -47,18 +49,43 @@ public final class FairyTree {
     public enum Ability {
         WARNINGS(null, 0),
         HAZARDS(Branch.HAZARDS, 1),
+        FEATHERFALL(Branch.HAZARDS, 2),
+        SNACKS(Branch.HAZARDS, 2),
+        EMBER_VEIL(Branch.HAZARDS, 3),
+        AIR_BUBBLE(Branch.HAZARDS, 3),
+        ANTIDOTE(Branch.HAZARDS, 4),
+        SAFE_HAVEN(Branch.HAZARDS, 5),
         WAYFINDER(Branch.EXPLORER, 1),
         DARK_SPOTS(Branch.EXPLORER, 1),
+        BIOMES(Branch.EXPLORER, 2),
         TREASURE_SENSE(Branch.EXPLORER, 3),
         HIGHLIGHT(Branch.EXPLORER, 3),
-        MONSTERS(Branch.COMBAT, 1),
-        MONSTER_OUTLINES(Branch.COMBAT, 2),
-        ZAP(Branch.COMBAT, 4),
+        ORE_SIGHT(Branch.EXPLORER, 3),
+        NIGHT_VISION(Branch.EXPLORER, 3),
+        BUILDINGS(Branch.EXPLORER, 4),
+        FIND_ANYTHING(Branch.EXPLORER, 5),
+        ERRAND(Branch.EXPLORER, 5),
+        MONSTERS(Branch.COMBAT, 1),          // Pester (and the sneaking-monster warnings)
+        MONSTER_OUTLINES(Branch.COMBAT, 2),  // Mark
+        THISTLEDOWN(Branch.COMBAT, 2),
+        MEDDLE(Branch.COMBAT, 3),
+        MAGELIGHT(Branch.COMBAT, 3),         // Magelight and fairy dust
+        ZAP(Branch.COMBAT, 4),               // Sting
+        SPECTRAL(Branch.COMBAT, 4),
+        WILD_MAGIC(Branch.COMBAT, 5),
         FETCH(Branch.TRAINING, 1),
+        ON_DUTY(Branch.TRAINING, 2),
+        SHEAR(Branch.TRAINING, 2),
         HARVEST(Branch.TRAINING, 3),
+        GROWTH_DUST(Branch.TRAINING, 3),
+        XP_ORBS(Branch.TRAINING, 3),
+        TIDY(Branch.TRAINING, 4),
+        LUCK(Branch.TRAINING, 5),
         HEAL(Branch.HEALING, 1),
-        SHIELD(Branch.HEALING, 2),
-        PET_CARE(Branch.HEALING, 3),
+        SHIELD(Branch.HEALING, 2),           // Petal ward
+        PET_CARE(Branch.HEALING, 3),         // Kindred Glow: pets and other players
+        PETAL_HEARTS(Branch.HEALING, 3),
+        HEARTSONG(Branch.HEALING, 4),
         REVIVE(Branch.HEALING, 5);
 
         @Nullable public final Branch branch;

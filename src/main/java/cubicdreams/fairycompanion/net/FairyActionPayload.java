@@ -19,12 +19,14 @@ import net.minecraft.server.level.ServerPlayer;
  * their own fairy, names are cleaned and capped, points must be available).
  */
 public record FairyActionPayload(byte action, String arg) implements CustomPacketPayload {
-    public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7;
+    public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
+            GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
+            FIND_QUERY = 14, FIND = 15, SPAWNER = 16, ERRAND = 17, OUT = 18, REST = 19;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.BYTE, FairyActionPayload::action,
-            ByteBufCodecs.stringUtf8(64), FairyActionPayload::arg,
+            ByteBufCodecs.stringUtf8(256), FairyActionPayload::arg,
             FairyActionPayload::new);
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
@@ -70,6 +72,48 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 if (f != null) f.setLightOn(on);
             }
             case STAY -> { if (f != null) f.toggleStay(p); }
+            case GUIDE -> {
+                Component err = cubicdreams.fairycompanion.entity.FairyPlaces.guide(p, a.arg);
+                if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
+            }
+            case GUIDE_STOP -> { if (f != null) f.stopGuide(); }
+            case MARK -> {
+                Component err = cubicdreams.fairycompanion.entity.FairyPlaces.mark(p, a.arg);
+                if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
+            }
+            case UNMARK -> p.setData(FairyCompanion.FAIRY_DATA, d.withoutMark(a.arg));
+            case IGNORE_HELD -> {
+                var item = p.getMainHandItem().getItem();
+                if (item == net.minecraft.world.item.Items.AIR) {
+                    p.displayClientMessage(Component.translatable("screen.cubicdreams_fairy_companion.hold_item").withStyle(ChatFormatting.RED), true);
+                    return;
+                }
+                String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString();
+                if (!d.ignore().contains(id) && d.ignore().size() >= FairyData.MAX_IGNORE) return;
+                p.setData(FairyCompanion.FAIRY_DATA, d.withIgnored(id, true));
+            }
+            case UNIGNORE -> p.setData(FairyCompanion.FAIRY_DATA, d.withIgnored(a.arg, false));
+            case FIND_QUERY -> { FairyFindPayload.send(p, a.arg, cubicdreams.fairycompanion.entity.FairyExplorer.search(p, a.arg)); return; }
+            case FIND -> {
+                String[] kv = a.arg.split("\t", 2);
+                Component err = kv.length < 2 ? null : cubicdreams.fairycompanion.entity.FairyExplorer.find(p, kv[0], kv[1]);
+                if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
+            }
+            case SPAWNER -> {
+                Component err = cubicdreams.fairycompanion.entity.FairyExplorer.spawner(p);
+                if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
+            }
+            case OUT, REST -> {
+                try {
+                    var id = java.util.UUID.fromString(a.arg);
+                    p.setData(FairyCompanion.FAIRY_DATA, d.withOut(id, a.action == OUT));
+                    FairyManager.ensure(p);
+                } catch (IllegalArgumentException ignored) { return; }
+            }
+            case ERRAND -> {
+                Component err = cubicdreams.fairycompanion.entity.FairyExplorer.errand(p);
+                if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
+            }
             default -> { return; }
         }
         FairyMenuPayload.refresh(p);

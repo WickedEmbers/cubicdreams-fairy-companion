@@ -10,11 +10,13 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("2");
+            var r = e.registrar("3");
             r.playToClient(HighlightPayload.TYPE, HighlightPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientHighlights.accept(p)));
             r.playToClient(FairyMenuPayload.TYPE, FairyMenuPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.FairyScreen.accept(p)));
+            r.playToClient(FairyFindPayload.TYPE, FairyFindPayload.CODEC,
+                    (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.FairyScreen.acceptFind(p)));
             r.playToServer(FairyActionPayload.TYPE, FairyActionPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> { if (ctx.player() instanceof ServerPlayer sp) FairyActionPayload.handle(p, sp); }));
         });

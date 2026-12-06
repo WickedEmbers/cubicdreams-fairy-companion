@@ -56,8 +56,10 @@ public class FairyJarItem extends Item {
                     Vec3 at = player.getEyePosition().add(player.getLookAngle());
                     f.moveTo(at.x, at.y, at.z, 0, 0);
                     f.setColor(getColor(stack));
-                    f.setPersistenceRequired(); // a released fairy stays where you let it go
+                    f.befriendBy(player); // a released fairy stays where you let it go, and makes five flower wishes
                     sl.addFreshEntity(f);
+                    player.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wish_first", f.getWish().getHoverName(),
+                            WildFairyEntity.WISHES), false);
                 }
                 sl.playSound(null, player.blockPosition(), SoundEvents.BOTTLE_EMPTY, SoundSource.PLAYERS, 0.8F, 1.6F);
             } else {
