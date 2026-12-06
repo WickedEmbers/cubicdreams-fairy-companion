@@ -97,7 +97,20 @@ public final class ClientAutoTest {
             });
             case 240 -> { for (var en : mc.level.entitiesForRendering()) if (en instanceof cubicdreams.fairycompanion.entity.WildFairyEntity w) mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, w.position()); }
             case 250 -> shot(mc, "fc9_04b_wild_wish");
-            case 255 -> cmd(mc, "kill @e[type=cubicdreams_fairy_companion:wild_fairy]");
+            case 255 -> {
+                cmd(mc, "kill @e[type=cubicdreams_fairy_companion:wild_fairy]");
+                // a marked monster: it should glow in the fairy's colour like with a Spectral arrow, not get a box
+                server(mc, f -> {
+                    var sp = f.getOwner();
+                    var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(sp.serverLevel());
+                    z.moveTo(sp.getX() + 1, sp.getY(), sp.getZ() - 4, 180, 0);
+                    z.setNoAi(true);
+                    sp.serverLevel().addFreshEntity(z);
+                    cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(sp, 0xB07CFF, 200, java.util.List.of(z.getId()));
+                });
+            }
+            case 262 -> { for (var en : mc.level.entitiesForRendering()) if (en instanceof net.minecraft.world.entity.monster.Zombie z) mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, z.position().add(0, 1, 0)); }
+            case 266 -> { shot(mc, "fc10_glow"); cmd(mc, "kill @e[type=minecraft:zombie]"); }
             // sad: droopy and dim
             case 270 -> { cmd(mc, "time set midnight"); server(mc, f -> cubicdreams.fairycompanion.entity.FairyManager.updateLeader(f.getOwner(), q -> q.withHappiness(5))); }
             case 320 -> lookAtFairy(mc);
@@ -123,7 +136,11 @@ public final class ClientAutoTest {
             case 460 -> shot(mc, "fc9_11_menu_fetch");
             case 470 -> clickTab(mc, 6);
             case 485 -> shot(mc, "fc9_12_menu_tree");
-            case 500 -> mc.stop();
+            // a helper's own page: open the Fairies tab and click the second fairy's name
+            case 490 -> clickTab(mc, 1);
+            case 500 -> { var sc = mc.screen; if (sc != null) sc.mouseClicked((sc.width - 360) / 2 + 60, (sc.height - 222) / 2 + 34 + 20 + 9, 0); }
+            case 515 -> shot(mc, "fc10_helper_page");
+            case 530 -> mc.stop();
             default -> {}
         }
     }

@@ -602,6 +602,26 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void warnsAboutADeepHoleBesideThePath(GameTestHelper h) {
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(2, 0, 5), new BlockPos(13, 9, 11))) h.setBlock(q, Blocks.STONE);
+        for (int y = 0; y <= 11; y++) h.setBlock(new BlockPos(9, y, 9), Blocks.AIR); // a one-block hole, 10 deep, a step to the side
+        ServerPlayer p = player(h, 6, 10, 8);
+        p.setOnGround(true);
+        teach(p, FairyTree.Branch.HAZARDS, 1);
+        summon(p);
+        h.runAfterDelay(5, () -> {
+            FairyEntity f = FairyManager.get(p);
+            FairyManager.checkHazards(p);
+            move(h, p, h.absoluteVec(new Vec3(7.6, 10, 8.5)));
+            p.setOnGround(true);
+            FairyManager.checkHazards(p);
+            h.assertTrue(f.getState() == FairyEntity.State.HAZARD && h.absolutePos(new BlockPos(9, 10, 9)).equals(f.getHazardBlock()),
+                    "the hole should be pointed out, state " + f.getState() + " at " + f.getHazardBlock());
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
     public static void noDropWarningOnFlatGroundOrSmallStep(GameTestHelper h) {
         h.setBlock(new BlockPos(9, 1, 8), Blocks.STONE); // a step up ahead
         ServerPlayer p = player(h, 5, 1, 8);
@@ -1458,7 +1478,7 @@ public final class FairyGameTests {
         summon(p);
         p.setOnGround(false);
         p.fallDistance = 4;
-        p.setDeltaMovement(0, -0.6, 0);
+        p.setDeltaMovement(Vec3.ZERO); // like a real player on a server: the server doesn't see the client's fall speed
         p.getFoodData().setFoodLevel(4);
         cubicdreams.fairycompanion.entity.FairyGuard.check(p);
         h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING), "Featherfall should slow the fall");
@@ -1629,6 +1649,31 @@ public final class FairyGameTests {
         h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).outIds().size() == 3, "room again: the newest comes out");
         FairyManager.befriend(p, 0xFFFFFF);
         h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).outIds().size() == 3, "never more than three out");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void eachFairyHasItsOwnMenuPage(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        var lead = fairy(p).id();
+        FairyManager.befriend(p, 0x8AF0E6);
+        var helper = p.getData(FairyCompanion.FAIRY_DATA).helperProfiles().get(0).id();
+        // sneak + right-click on the helper opens its page: renaming and learning go to it, not to the leader
+        cubicdreams.fairycompanion.net.FairyMenuPayload.view(p, helper);
+        cubicdreams.fairycompanion.net.FairyActionPayload.handle(new cubicdreams.fairycompanion.net.FairyActionPayload(cubicdreams.fairycompanion.net.FairyActionPayload.RENAME, "Bramble"), p);
+        var d = p.getData(FairyCompanion.FAIRY_DATA);
+        h.assertTrue("Bramble".equals(d.profile(helper).name()) && !"Bramble".equals(d.profile(lead).name()), "the helper is renamed, not the leader");
+        var e = FairyManager.entityOf(p, helper);
+        h.assertTrue(e != null && e.getCustomName() != null && "Bramble".equals(e.getCustomName().getString()), "the helper shows its new name");
+        p.setData(FairyCompanion.FAIRY_DATA, d.withProfile(helper, q -> q.addBonusPoints(2)));
+        cubicdreams.fairycompanion.net.FairyActionPayload.handle(new cubicdreams.fairycompanion.net.FairyActionPayload(cubicdreams.fairycompanion.net.FairyActionPayload.LEARN, "combat"), p);
+        cubicdreams.fairycompanion.net.FairyActionPayload.handle(new cubicdreams.fairycompanion.net.FairyActionPayload(cubicdreams.fairycompanion.net.FairyActionPayload.LEARN, "combat"), p);
+        d = p.getData(FairyCompanion.FAIRY_DATA);
+        h.assertTrue(d.profile(helper).tier(FairyTree.Branch.COMBAT) == 2 && d.profile(lead).tier(FairyTree.Branch.COMBAT) == 0, "the helper learned, not the leader");
+        h.assertTrue(d.leaderProfile().id().equals(helper), "now more trained, it takes the lead");
+        cubicdreams.fairycompanion.net.FairyMenuPayload.forget(p);
         done(h, p);
     }
 

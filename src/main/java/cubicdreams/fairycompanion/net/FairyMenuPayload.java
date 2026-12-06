@@ -29,7 +29,7 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                                int xp, int xpToNext, float sparkle, float maxSparkle, int happiness,
                                List<String> known, List<String> disabled, boolean light, boolean staying, boolean out,
                                List<String> marks, boolean hasBed, boolean hasDeath, boolean wayfinder, String guiding,
-                               List<String> ignore, List<String> pets, int errandWait, List<String> roster) implements CustomPacketPayload {
+                               List<String> ignore, List<String> pets, int errandWait, List<String> roster, String viewing) implements CustomPacketPayload {
     /** One roster line: id, name, colour, trait, points learned, points earned, L(eading)/H(elping)/R(esting), happiness. */
     public static String rosterLine(FairyProfile f, String status) {
         return f.id() + "\t" + f.name() + "\t" + f.color() + "\t" + f.trait() + "\t" + f.spentPoints() + "\t" + f.earnedPoints() + "\t" + status + "\t" + f.happiness();
@@ -73,27 +73,47 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
         buf.writeCollection(p.pets, (b, s) -> b.writeUtf(s, 256));
         buf.writeVarInt(p.errandWait);
         buf.writeCollection(p.roster, (b, s) -> b.writeUtf(s, 256));
+        buf.writeUtf(p.viewing, 64);
     }, buf -> new FairyMenuPayload(buf.readBoolean(), buf.readUtf(64), buf.readInt(), buf.readUtf(32),
             buf.readList(FriendlyByteBuf::readVarInt), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
             buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readList(b -> b.readUtf(64)), buf.readList(b -> b.readUtf(64)),
             buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
             buf.readList(b -> b.readUtf(256)), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(128),
-            buf.readList(b -> b.readUtf(256)), buf.readList(b -> b.readUtf(256)), buf.readVarInt(), buf.readList(b -> b.readUtf(256))));
+            buf.readList(b -> b.readUtf(256)), buf.readList(b -> b.readUtf(256)), buf.readVarInt(), buf.readList(b -> b.readUtf(256)), buf.readUtf(64)));
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public int tier(FairyTree.Branch b) { return b.ordinal() < tiers.size() ? tiers.get(b.ordinal()) : 0; }
 
     /** Opens the menu for the player's leading fairy (nothing happens without one). */
-    public static void open(ServerPlayer p) { send(p, true); }
+    public static void open(ServerPlayer p) { VIEWING.remove(p.getUUID()); send(p, true); }
+
+    /** Opens the menu showing this fairy (sneak + right-click on a helper opens that helper's page). */
+    public static void open(ServerPlayer p, java.util.UUID fairy) { view(p, fairy); send(p, true); }
+
+    /** Which fairy the Fairy, Toggles and Tree tabs show, per player; the leader when unset. Forgotten on log out. */
+    private static final java.util.Map<java.util.UUID, java.util.UUID> VIEWING = new java.util.HashMap<>();
+
+    public static void view(ServerPlayer p, java.util.UUID fairy) { VIEWING.put(p.getUUID(), fairy); }
+    public static void forget(ServerPlayer p) { VIEWING.remove(p.getUUID()); }
+
+    /** The fairy the menu is showing: the chosen one if it's still in the roster, else the leader. */
+    @org.jetbrains.annotations.Nullable
+    public static FairyProfile viewed(ServerPlayer p) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        java.util.UUID id = VIEWING.get(p.getUUID());
+        FairyProfile v = id == null ? null : d.profile(id);
+        return v != null ? v : d.leaderProfile();
+    }
 
     /** Refreshes the menu if it is open. */
     public static void refresh(ServerPlayer p) { send(p, false); }
 
     private static void send(ServerPlayer p, boolean open) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        FairyProfile f = d.leaderProfile();
-        if (f == null) return;
+        FairyProfile lead = d.leaderProfile();
+        FairyProfile f = viewed(p);
+        if (f == null || lead == null) return;
         List<Integer> tiers = new ArrayList<>();
         for (FairyTree.Branch b : FairyTree.Branch.values()) tiers.add(f.tier(b));
         List<String> known = new ArrayList<>();
@@ -107,6 +127,6 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                 d.has(FairyTree.Ability.WAYFINDER) && cubicdreams.fairycompanion.Config.WAYFINDER.get(),
                 e != null && e.getGuideTarget() != null ? guideLabel(e.getGuideLabel()) : "", d.ignore(),
                 cubicdreams.fairycompanion.entity.FairyPlaces.lostPets(p), (int) cubicdreams.fairycompanion.entity.FairyExplorer.errandWaitMinutes(p),
-                d.roster().stream().map(r -> rosterLine(r, r.id().equals(f.id()) ? "L" : d.helperProfiles().stream().anyMatch(h -> h.id().equals(r.id())) ? "H" : "R")).toList()));
+                d.roster().stream().map(r -> rosterLine(r, r.id().equals(lead.id()) ? "L" : d.helperProfiles().stream().anyMatch(h -> h.id().equals(r.id())) ? "H" : "R")).toList(), f.id().toString()));
     }
 }

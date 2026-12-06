@@ -41,6 +41,7 @@ public final class ClientHighlights {
             for (int id : p.entities()) {
                 ENTITIES.removeIf(m -> m.id == id);
                 ENTITIES.add(new EntityMark(id, p.color(), now + p.ticks(), p.ticks()));
+                cubicdreams.fairycompanion.GlowMarks.set(id, p.color()); // monsters glow like with a Spectral arrow (see the mixins)
             }
             return;
         }
@@ -61,7 +62,7 @@ public final class ClientHighlights {
     }
 
     @SubscribeEvent
-    static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) { OUTLINES.clear(); FLOORS.clear(); ENTITIES.clear(); }
+    static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) { OUTLINES.clear(); FLOORS.clear(); ENTITIES.clear(); cubicdreams.fairycompanion.GlowMarks.clear(); }
 
     @SubscribeEvent
     static void onRender(RenderLevelStageEvent e) {
@@ -70,8 +71,12 @@ public final class ClientHighlights {
         OUTLINES.removeIf(m -> m.until <= now);
         FLOORS.removeIf(m -> m.until <= now);
         var level = Minecraft.getInstance().level;
-        ENTITIES.removeIf(m -> m.until <= now || level == null || !(level.getEntity(m.id) instanceof net.minecraft.world.entity.LivingEntity le) || !le.isAlive());
-        if (OUTLINES.isEmpty() && FLOORS.isEmpty() && ENTITIES.isEmpty()) return;
+        ENTITIES.removeIf(m -> {
+            boolean gone = m.until <= now || level == null || !(level.getEntity(m.id) instanceof net.minecraft.world.entity.LivingEntity le) || !le.isAlive();
+            if (gone && ENTITIES.stream().filter(o -> o.id == m.id).count() <= 1) cubicdreams.fairycompanion.GlowMarks.remove(m.id);
+            return gone;
+        });
+        if (OUTLINES.isEmpty() && FLOORS.isEmpty()) return;
 
         float pt = e.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = e.getCamera().getPosition();
@@ -95,13 +100,6 @@ public final class ClientHighlights {
         RenderSystem.lineWidth(2.0F);
         BufferBuilder lines = Tesselator.getInstance().begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
         for (Mark m : OUTLINES) box(lines, m, cam, now, pt, 0.9F, false);
-        for (EntityMark m : ENTITIES) {
-            var ent = level.getEntity(m.id);
-            if (ent == null) continue;
-            var bb = ent.getBoundingBox().move(ent.getPosition(pt).subtract(ent.position())).inflate(0.05);
-            int a = alpha(new Mark(BlockPos.ZERO, m.color, m.until, m.ticks), now, pt, 0.95F);
-            boxLines(lines, bb.minX - cam.x, bb.minY - cam.y, bb.minZ - cam.z, bb.maxX - cam.x, bb.maxY - cam.y, bb.maxZ - cam.z, m.color, a);
-        }
         for (Mark m : FLOORS) floorEdges(lines, m, cam, now, pt, 0.8F);
         draw(lines.build());
         RenderSystem.lineWidth(1.0F);

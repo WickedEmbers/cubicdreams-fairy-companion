@@ -242,6 +242,7 @@ public class FairyEntity extends PathfinderMob {
     /** Copies what the client needs to see (colour, sparkle) and what moods use (happiness) from the leader's profile. */
     public void syncProfile(FairyProfile p) {
         profileId = p.id();
+        if (helper) super.setCustomName(p.name().isEmpty() ? null : Component.literal(p.name()));
         happiness = p.happiness();
         entityData.set(COLOR, p.color());
         float f = Math.round(p.sparkleFraction() * 50) / 50F; // 2% steps, so refilling doesn't send an update every second
@@ -292,6 +293,7 @@ public class FairyEntity extends PathfinderMob {
         alertCounter = (alertCounter + 1) & 0x7F;
         entityData.set(ALERT, (alertCounter + 1) << 24 | (rgb & 0xFFFFFF));
         alertTicks = ALERT_HOLD + ALERT_FADE;
+        if (!helper && getOwner() instanceof ServerPlayer op) for (FairyEntity h : FairyManager.helpers(op)) h.flashColor(rgb); // they all glow together
     }
     public Mood getMood() { return Mood.values()[entityData.get(MOOD) % Mood.values().length]; }
     public boolean isPerched() { return entityData.get(PERCHED); }
@@ -372,7 +374,7 @@ public class FairyEntity extends PathfinderMob {
         }
         if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND) {
             if (!level().isClientSide) {
-                if (player.isShiftKeyDown()) cubicdreams.fairycompanion.net.FairyMenuPayload.open((ServerPlayer) player);
+                if (player.isShiftKeyDown()) cubicdreams.fairycompanion.net.FairyMenuPayload.open((ServerPlayer) player, profileId != null ? profileId : player.getUUID());
                 else pet((ServerPlayer) player);
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -562,6 +564,7 @@ public class FairyEntity extends PathfinderMob {
             teleportToOwner(owner);
         } else {
             if (!helper && !isStopped() && (state == State.FOLLOW || state == State.PERCH_SHOULDER || state == State.PERCH_BLOCK)) tryAbilities(owner);
+            if (helper && state == State.FOLLOW && mimicLeader(owner)) { tickAmbientSound(); tickJingle(); updateLight(); return; }
             switch (state) {
                 case FOLLOW -> tickFollow(owner, dist);
                 case CURIOUS -> tickCurious(owner, dist);
@@ -583,6 +586,51 @@ public class FairyEntity extends PathfinderMob {
         tickAmbientSound();
         tickJingle();
         updateLight();
+    }
+
+    /** Where the leader is busy right now (a monster, a danger, a find, a job), or null when it's just following. */
+    @Nullable
+    public Vec3 focus() {
+        return switch (state) {
+            case MONSTER -> monster != null && monster.isAlive() ? monster.position().add(0, monster.getBbHeight() * 0.7, 0) : null;
+            case HAZARD -> hazardBlock != null ? Vec3.atCenterOf(hazardBlock) : null;
+            case POINT -> pointBlock != null ? Vec3.atCenterOf(pointBlock) : null;
+            case HARVEST -> harvestPos != null ? Vec3.atCenterOf(harvestPos) : null;
+            case WORK -> workSpot != null ? workSpot.get() : null;
+            default -> null;
+        };
+    }
+
+    /**
+     * Helpers can't cast, but they join in: while the leader is busy they circle what it's busy with, sparkling towards it,
+     * so a group of fairies looks like it's working together. Returns false when there's nothing to join.
+ */
+    private boolean mimicLeader(ServerPlayer owner) {
+        FairyEntity lead = FairyManager.get(owner);
+        Vec3 at = lead == null || lead == this ? null : lead.focus();
+        if (at == null || at.distanceToSqr(owner.position()) > 24 * 24) return false;
+        double phase = (getUUID().getLeastSignificantBits() & 0xFF) / 255.0 * Math.PI * 2 + tickCount * 0.06;
+        Vec3 spot = at.add(Math.cos(phase) * 1.4, 0.6 + Math.sin(tickCount * 0.2 + phase) * 0.2, Math.sin(phase) * 1.4);
+        flyTo(isFreeAt(spot) ? spot : approachSpot(owner.getEyePosition(), spot), 2.6);
+        getLookControl().setLookAt(at.x, at.y, at.z);
+        if (tickCount % 25 == 0 && level() instanceof ServerLevel sl) {
+            int c = getColor();
+            Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
+            Vec3 from = position().add(0, 0.15, 0), step = at.subtract(from).scale(1 / 6.0);
+            for (int i = 1; i <= 6; i++) { Vec3 q = from.add(step.scale(i)); sl.sendParticles(new DustParticleOptions(rgb, 0.6F), q.x, q.y, q.z, 1, 0.02, 0.02, 0.02, 0); }
+        }
+        return true;
+    }
+
+    /** A helper's small echo of the leader's spell: a trail in its own colour, no effect and no sound. */
+    public void echoCast(LivingEntity target) {
+        if (!(level() instanceof ServerLevel sl) || distanceToSqr(target) > 24 * 24) return;
+        int c = getColor();
+        Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
+        Vec3 from = position().add(0, 0.15, 0), to = target.position().add(0, target.getBbHeight() * 0.6, 0);
+        Vec3 step = to.subtract(from).scale(1 / 8.0);
+        for (int i = 1; i <= 8; i++) { Vec3 q = from.add(step.scale(i)); sl.sendParticles(new DustParticleOptions(rgb, 0.7F), q.x, q.y, q.z, 1, 0.02, 0.02, 0.02, 0); }
+        sl.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 3, 0.2, 0.2, 0.2, 0.01);
     }
 
     private void setState(State s) {
@@ -864,6 +912,10 @@ public class FairyEntity extends PathfinderMob {
 
     private void tryAbilities(ServerPlayer owner) {
         FairyData data = owner.getData(FairyCompanion.FAIRY_DATA);
+        // treasure first: it's rare and quick, and fetching or dark spots shouldn't crowd it out
+        if (tickCount % 40 == 5 && treasureCooldown <= 0 && Config.TREASURE_SENSE.get() && data.has(FairyTree.Ability.TREASURE_SENSE)) {
+            if (findTreasure(owner)) { setState(State.POINT); return; }
+        }
         if (tickCount % 40 == 0 && Config.HARVEST.get() && data.has(FairyTree.Ability.HARVEST) && FairyTraining.onDuty(owner)
                 && level() instanceof ServerLevel sl && net.neoforged.neoforge.event.EventHooks.canEntityGrief(sl, this)) {
             BlockPos crop = findRipeCrop(owner);
@@ -877,9 +929,6 @@ public class FairyEntity extends PathfinderMob {
             var item = findFetchable(owner);
             if (item != null) { fetchTarget = item; setState(State.FETCH); return; }
             fetchCooldown = 20;
-        }
-        if (tickCount % 100 == 0 && treasureCooldown <= 0 && Config.TREASURE_SENSE.get() && data.has(FairyTree.Ability.TREASURE_SENSE)) {
-            if (findTreasure(owner)) setState(State.POINT);
         }
     }
 
@@ -922,19 +971,19 @@ public class FairyEntity extends PathfinderMob {
             if (s.isAir()) continue;
             boolean found = false;
             for (TagKey<net.minecraft.world.level.block.Block> tag : tags) if (s.is(tag)) { found = true; break; }
-            if (!found && s.hasBlockEntity()) found = isLootContainer(p, s);
+            if (!found && (s.hasBlockEntity() || s.is(TREASURE))) found = isLootContainer(p, s);
             if (!found) continue;
             double d = p.distSqr(c);
             if (d < bestD) { bestD = d; best = p.immutable(); }
         }
-        if (best == null) { treasureCooldown = 100; return false; }
+        if (best == null) { treasureCooldown = 40; return false; }
         pointBlock = best;
         pointedAlready.add(best.asLong());
         if (pointedAlready.size() > 256) pointedAlready.remove(pointedAlready.iterator().next());
         pointSpot = approachSpot(owner.getEyePosition(), Vec3.atCenterOf(best));
         treasureCooldown = 200;
         BlockState s = level().getBlockState(best);
-        Component what = s.hasBlockEntity() && isLootContainer(best, s)
+        Component what = (s.hasBlockEntity() || s.is(TREASURE)) && isLootContainer(best, s)
                 ? Component.translatable("message.cubicdreams_fairy_companion.loot", s.getBlock().getName())
                 : s.getBlock().getName();
         owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.senses", getDisplayName(), what), true);
@@ -950,10 +999,14 @@ public class FairyEntity extends PathfinderMob {
      * A container whose loot has not been rolled yet (vanilla loot chests, barrels, etc.), or any block from the Lootr mod
      * (ATM10 turns generated loot chests into Lootr chests, which give every player their own loot).
  */
+    public static final TagKey<net.minecraft.world.level.block.Block> TREASURE = TagKey.create(Registries.BLOCK, FairyCompanion.id("treasure"));
+
     private boolean isLootContainer(BlockPos p, BlockState s) {
         ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
         if ("lootr".equals(id.getNamespace()) && (id.getPath().contains("chest") || id.getPath().contains("barrel") || id.getPath().contains("shulker"))) return true;
-        return level().getBlockEntity(p) instanceof RandomizableContainerBlockEntity rc && rc.getLootTable() != null;
+        if (s.is(TREASURE)) return true; // urns and the like (block tag cubicdreams_fairy_companion:treasure)
+        // chests, barrels, and also decorated pots and other containers that use vanilla loot tables
+        return level().getBlockEntity(p) instanceof net.minecraft.world.RandomizableContainer rc && rc.getLootTable() != null;
     }
 
     /** The free spot closest to the target along the line from the owner's eyes (the target itself may be buried in rock). */
@@ -1121,6 +1174,7 @@ public class FairyEntity extends PathfinderMob {
     private void tickMonster(ServerPlayer owner) {
         LivingEntity m = monster;
         if (m == null || !m.isAlive() || level().getGameTime() > monsterHoldUntil || m.distanceToSqr(owner) > 40 * 40) { monster = null; setState(State.FOLLOW); return; }
+        if (stateTicks % 40 == 0) flashColor(ALERT_MONSTER); // red for as long as it's busy with a monster
         Vec3 over = m.position().add(0, m.getBbHeight() + 0.7 + Math.sin(stateTicks * 0.4) * 0.15, 0);
         flyTo(isFreeAt(over) ? over : approachSpot(owner.getEyePosition(), m.getEyePosition()), 3.2);
         if (stateTicks % 4 == 0 && level() instanceof ServerLevel sl) {
@@ -1137,6 +1191,7 @@ public class FairyEntity extends PathfinderMob {
     /** The visible part of a spell: a stream of sparkles from the fairy to the target, a burst there and a sound. */
     public void castOn(LivingEntity target, Spell spell) {
         if (!(level() instanceof ServerLevel sl)) return;
+        if (!helper && getOwner() instanceof ServerPlayer op) for (FairyEntity h : FairyManager.helpers(op)) h.echoCast(target);
         int c = getColor();
         Vector3f rgb = spell == Spell.ZAP ? new Vector3f(1F, 0.95F, 0.6F) : new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
         Vec3 from = position().add(0, 0.15, 0), to = target.position().add(0, target.getBbHeight() * 0.6, 0);

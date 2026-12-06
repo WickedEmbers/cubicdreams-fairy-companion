@@ -155,6 +155,10 @@ public class FairyScreen extends Screen {
     private void renderFairy(GuiGraphics g, int mx, int my) {
         int x = left + 10;
         g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.name"), x, top + 34, 0xFFE0E0E0, false);
+        String st = viewedStatus();
+        if (s.roster().size() > 1)
+            g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.viewing." + st), x + 40, top + 34,
+                    st.equals("L") ? 0xFFF0E0A0 : st.equals("H") ? 0xFF9FE8FF : 0xFF909090, false);
         g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.color"), x, top + 70, 0xFFE0E0E0, false);
         int y = top + 116;
         Component traitLine = Component.translatable("screen.cubicdreams_fairy_companion.trait", Component.translatable("trait.cubicdreams_fairy_companion." + s.trait()));
@@ -197,6 +201,8 @@ public class FairyScreen extends Screen {
             String[] f = r.get(scroll + row).split("\t", -1);
             if (f.length < 8) continue;
             boolean resting = f[6].equals("R");
+            // click a fairy's name (colour, name, trait, points) to show its own page in the Fairy, Toggles and Tree tabs
+            addRenderableWidget(new RowButton(left + 8, rosterY(row), 258, 18, f[0]));
             Button b = Button.builder(Component.translatable(resting ? "screen.cubicdreams_fairy_companion.bring_out" : "screen.cubicdreams_fairy_companion.rest"),
                     x -> send(resting ? FairyActionPayload.OUT : FairyActionPayload.REST, f[0])).bounds(left + W - 90, rosterY(row), 70, 18).build();
             b.active = s.out() && (resting ? outCount() < 3 : outCount() > 1);
@@ -205,6 +211,27 @@ public class FairyScreen extends Screen {
             addRenderableWidget(b);
         }
         scrollButtons(left + W - 16, rosterY(0), ROSTER_ROWS * ROSTER_ROW_H - 2);
+    }
+
+    private class RowButton extends Button {
+        final String id;
+        RowButton(int x, int y, int w, int h, String id) {
+            super(x, y, w, h, Component.empty(), b -> { send(FairyActionPayload.VIEW, id); tab = lastTab = TAB_FAIRY; scroll = 0; }, DEFAULT_NARRATION);
+            this.id = id;
+            setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.roster_open")));
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
+            boolean sel = id.equals(s.viewing());
+            if (sel || isHovered()) g.fill(getX(), getY(), getX() + width, getY() + height, sel ? 0x30FFFFFF : 0x18FFFFFF);
+        }
+    }
+
+    /** The status letter (L, H or R) of the fairy the menu shows. */
+    private String viewedStatus() {
+        for (String l : s.roster()) { String[] f = l.split("\t", -1); if (f.length >= 8 && f[0].equals(s.viewing())) return f[6]; }
+        return "L";
     }
 
     private int outCount() {

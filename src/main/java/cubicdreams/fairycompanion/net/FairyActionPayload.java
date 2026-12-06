@@ -21,7 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 public record FairyActionPayload(byte action, String arg) implements CustomPacketPayload {
     public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
             GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
-            FIND_QUERY = 14, FIND = 15, SPAWNER = 16, ERRAND = 17, OUT = 18, REST = 19;
+            FIND_QUERY = 14, FIND = 15, SPAWNER = 16, ERRAND = 17, OUT = 18, REST = 19, VIEW = 20;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
@@ -33,8 +33,9 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
 
     public static void handle(FairyActionPayload a, ServerPlayer p) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        FairyProfile prof = d.leaderProfile();
+        FairyProfile prof = FairyMenuPayload.viewed(p); // name, colour, switches and learning go to the fairy the menu shows
         if (prof == null) return;
+        java.util.UUID pid = prof.id();
         FairyEntity f = FairyManager.get(p);
         switch (a.action) {
             case OPEN -> { FairyMenuPayload.open(p); return; }
@@ -43,28 +44,31 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 String name = ChatFormatting.stripFormatting(a.arg).replaceAll("\\p{Cntrl}", "").strip();
                 if (name.length() > MAX_NAME) name = name.substring(0, MAX_NAME);
                 String n = name;
-                FairyManager.updateLeader(p, q -> q.withName(n));
+                FairyManager.updateFairy(p, pid, q -> q.withName(n));
             }
             case COLOR -> {
                 try {
                     int c = Integer.parseInt(a.arg.startsWith("#") ? a.arg.substring(1) : a.arg, 16) & 0xFFFFFF;
-                    FairyManager.updateLeader(p, q -> q.withColor(c));
+                    FairyManager.updateFairy(p, pid, q -> q.withColor(c));
                 } catch (NumberFormatException ignored) { return; }
             }
             case TOGGLE -> {
                 FairyTree.Ability ab = FairyTree.Ability.byKey(a.arg);
                 if (ab == null || !prof.knows(ab)) return;
                 boolean on = !prof.has(ab);
-                FairyManager.updateLeader(p, q -> q.withEnabled(ab, on));
+                FairyManager.updateFairy(p, pid, q -> q.withEnabled(ab, on));
                 if (ab == FairyTree.Ability.FETCH && !on && f != null) f.stopFetching();
             }
             case LEARN -> {
                 FairyTree.Branch b = FairyTree.Branch.byKey(a.arg);
                 if (b == null || prof.availablePoints() <= 0 || prof.tier(b) >= FairyTree.TIERS) return;
-                FairyManager.updateLeader(p, q -> q.learn(b));
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.learned", FairyManager.displayName(p.getData(FairyCompanion.FAIRY_DATA)),
+                FairyManager.updateFairy(p, pid, q -> q.learn(b));
+                FairyData nd = p.getData(FairyCompanion.FAIRY_DATA);
+                if (nd.outIds().contains(pid)) { p.setData(FairyCompanion.FAIRY_DATA, nd.withOut(pid, true)); FairyManager.ensure(p); } // the most trained leads
+                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.learned", FairyManager.displayName(prof.name()),
                         b.tierName(prof.tier(b) + 1)), true);
-                if (f != null) f.react(FairyEntity.Reaction.LEVEL_UP);
+                FairyEntity learner = FairyManager.entityOf(p, pid);
+                if (learner != null) learner.react(FairyEntity.Reaction.LEVEL_UP);
             }
             case LIGHT -> {
                 boolean on = !d.light();
@@ -102,6 +106,13 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
             case SPAWNER -> {
                 Component err = cubicdreams.fairycompanion.entity.FairyExplorer.spawner(p);
                 if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
+            }
+            case VIEW -> {
+                try {
+                    var id = java.util.UUID.fromString(a.arg);
+                    if (d.profile(id) == null) return;
+                    FairyMenuPayload.view(p, id);
+                } catch (IllegalArgumentException ignored) { return; }
             }
             case OUT, REST -> {
                 try {

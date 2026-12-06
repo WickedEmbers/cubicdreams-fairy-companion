@@ -54,8 +54,8 @@ public final class FairyExplorer {
 
     private FairyExplorer() {}
 
-    public static void forget(UUID player) { NEXT_FIND.remove(player); }
-    public static void forgetAll() { NEXT_FIND.clear(); NEXT_ERRAND.clear(); }
+    public static void forget(UUID player) { NEXT_FIND.remove(player); OUTSIDE.remove(player); }
+    public static void forgetAll() { NEXT_FIND.clear(); NEXT_ERRAND.clear(); OUTSIDE.clear(); }
 
     public static int minTier(Kind k) {
         return switch (k) { case BIOME -> 2; case ORE -> 3; case STRUCTURE -> 4; case BLOCK -> 5; };
@@ -228,17 +228,28 @@ public final class FairyExplorer {
 
     // ------------------------------------------------------------------ night vision (every second)
 
+    private static final java.util.Map<java.util.UUID, Integer> OUTSIDE = new java.util.HashMap<>();
+    private static int outside(ServerPlayer p) { return OUTSIDE.merge(p.getUUID(), 1, Integer::sum) ; }
+
     public static void tickSecond(ServerPlayer p) {
         FairyEntity f = FairyManager.get(p);
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (f == null || f.isStopped() || d.tier(FairyTree.Branch.EXPLORER) < 3 || !d.has(FairyTree.Ability.NIGHT_VISION)) return;
         ServerLevel level = p.serverLevel();
         BlockPos eye = BlockPos.containing(p.getEyePosition());
-        boolean dark = level.getMaxLocalRawBrightness(eye) < 5 && !level.canSeeSky(eye);
+        // "underground" by sky light only: block light would count the fairy's own light and make it switch on and off
+        boolean cave = level.dimensionType().hasSkyLight() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, eye) < 4 && !level.canSeeSky(eye);
         var nv = p.getEffect(MobEffects.NIGHT_VISION);
-        // renewed before it gets to the last 10 seconds, so it never starts flickering
-        if (dark && (nv == null || nv.getDuration() < 240) && FairyManager.spend(p, 1))
-            p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, true, false, true), f);
+        boolean ours = nv != null && nv.isAmbient() && nv.getDuration() <= 400;
+        if (cave) {
+            // renewed well before the last 10 seconds, when vanilla starts flickering it
+            if ((nv == null || ours && nv.getDuration() < 300) && FairyManager.spend(p, 1))
+                p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, true, false, true), f);
+        } else if (ours && outside(p) >= 3) {
+            OUTSIDE.remove(p.getUUID());
+            p.removeEffect(MobEffects.NIGHT_VISION); // out of the cave for 3 s: switched off cleanly, not left to flicker out
+        }
+        if (cave) OUTSIDE.remove(p.getUUID());
     }
 
     // ------------------------------------------------------------------ the Errand

@@ -76,7 +76,7 @@ public final class FairyGuard {
             }
         }
         if (tier >= 2 && data.has(FairyTree.Ability.FEATHERFALL) && now >= m.nextFeather && p.fallDistance >= 3 && !p.onGround()
-                && p.getDeltaMovement().y < -0.3 && !p.isFallFlying() && !p.getAbilities().flying && !p.isInWater()
+                && !p.isFallFlying() && !p.getAbilities().flying && !p.isInWater()
                 && !p.hasEffect(MobEffects.SLOW_FALLING) && FairyManager.sparkle(p) >= Config.FEATHERFALL_COST.get()) {
             if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.FEATHERFALL_COST.get())) {
                 p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60 + 20 * (tier - 2), 0, false, true, true), f);

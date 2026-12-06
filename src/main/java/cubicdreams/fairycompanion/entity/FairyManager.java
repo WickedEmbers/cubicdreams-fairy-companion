@@ -164,6 +164,30 @@ public final class FairyManager {
         return left > 0 ? (left + 1199) / 1200 : 0;
     }
 
+    public static Component displayName(String name) {
+        return name.isEmpty() ? Component.translatable("entity.cubicdreams_fairy_companion.fairy") : Component.literal(name);
+    }
+
+    /** The fairy entity out in the world for this profile (leader or helper), or null if it's resting. */
+    @Nullable
+    public static FairyEntity entityOf(ServerPlayer p, UUID profile) {
+        FairyEntity f = get(p);
+        if (f != null && profile.equals(f.getProfileId())) return f;
+        for (FairyEntity h : helpers(p)) if (profile.equals(h.getProfileId())) return h;
+        return null;
+    }
+
+    /** Changes one fairy's profile (leader, helper or resting) and shows the result on its entity if it's out. */
+    public static void updateFairy(ServerPlayer p, UUID profile, java.util.function.UnaryOperator<FairyProfile> change) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (d.leaderProfile() != null && profile.equals(d.leaderProfile().id())) { updateLeader(p, change); return; }
+        d = d.withProfile(profile, change);
+        p.setData(FairyCompanion.FAIRY_DATA, d);
+        FairyEntity e = entityOf(p, profile);
+        FairyProfile np = d.profile(profile);
+        if (e != null && np != null) e.syncProfile(np);
+    }
+
     public static Component displayName(FairyData d) {
         return d.name().isEmpty() ? Component.translatable("entity.cubicdreams_fairy_companion.fairy") : Component.literal(d.name());
     }
@@ -377,30 +401,46 @@ public final class FairyManager {
         return best;
     }
 
-    /** Walking (not sneaking) toward an edge with a drop of at least hazardDropHeight blocks that does not end in water. */
+    /**
+     * Walking (not sneaking) toward a drop of at least hazardDropHeight blocks that doesn't end in water: the edge of a chasm,
+     * or a hole in the floor, even one block wide. It looks up to 2.5 blocks ahead, in a fan a little to each side, and also
+     * right beside you, and picks the closest such spot.
+ */
     @Nullable
     private static net.minecraft.core.BlockPos dropAhead(ServerPlayer p, Vec3 move) {
         if (!p.onGround() || p.isShiftKeyDown() || p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING) || move.lengthSqr() < 0.3 * 0.3) return null;
         var level = p.level();
         int need = cubicdreams.fairycompanion.Config.HAZARD_DROP_HEIGHT.get();
-        Vec3 dir = move.normalize();
-        for (double d = 0.8; d <= 2.0; d += 0.6) {
-            net.minecraft.core.BlockPos q = net.minecraft.core.BlockPos.containing(p.getX() + dir.x * d, p.getY() + 0.1, p.getZ() + dir.z * d);
-            if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) return null; // a wall ahead, not an edge
-            int fall = 0;
-            net.minecraft.core.BlockPos c = q;
-            while (fall <= need && level.isInWorldBounds(c)) {
-                var st = level.getBlockState(c);
-                if (!st.getFluidState().isEmpty()) { if (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) fall = -1; break; }
-                if (!st.getCollisionShape(level, c).isEmpty()) break;
-                fall++;
-                c = c.below();
+        Vec3 dir = move.normalize(), side = new Vec3(-dir.z, 0, dir.x);
+        int feetY = net.minecraft.core.BlockPos.containing(p.getX(), p.getY() + 0.1, p.getZ()).getY();
+        net.minecraft.core.BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (double d = 0.6; d <= 2.5; d += 0.35) {
+            for (double s = -1; s <= 1; s += 0.5) {
+                if (Math.abs(s) > d) continue; // a narrow fan close by, wider further out
+                double x = p.getX() + dir.x * d + side.x * s, z = p.getZ() + dir.z * d + side.z * s;
+                net.minecraft.core.BlockPos q = net.minecraft.core.BlockPos.containing(x, feetY, z);
+                if (!seen.add(q.asLong()) || q.equals(p.blockPosition())) continue;
+                if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) continue; // a wall, not a hole
+                int fall = 0;
+                net.minecraft.core.BlockPos c = q;
+                boolean water = false;
+                while (fall <= need && level.isInWorldBounds(c)) {
+                    var st = level.getBlockState(c);
+                    if (!st.getFluidState().isEmpty()) { water = st.getFluidState().is(net.minecraft.tags.FluidTags.WATER); break; }
+                    if (!st.getCollisionShape(level, c).isEmpty()) break;
+                    fall++;
+                    c = c.below();
+                }
+                if (water) continue;
+                if (fall > need || (fall > 1 && !level.isInWorldBounds(c))) { // fall counts the air at feet level too
+                    double dd = q.distToCenterSqr(p.position());
+                    if (dd < bestD) { bestD = dd; best = q.immutable(); }
+                }
             }
-            if (fall == 1) continue; // a step down: look a little further
-            if (fall > need || (fall > 1 && !level.isInWorldBounds(c))) return q.immutable(); // fall counts the air at feet level too
-            if (fall >= 2 || fall < 0) return null;
         }
-        return null;
+        return best;
     }
 
     // ---- monsters: something that is after you from behind or out of sight, or a creeper about to blow
@@ -477,7 +517,7 @@ public final class FairyManager {
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 8) FairyCombat.check(sp);
             if (e.getEntity() instanceof ServerPlayer sp && sp.tickCount % 10 == 1) FairyTraining.check(sp);
         });
-        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID()); FairySpells.forget(sp.getUUID()); FairyCombat.forget(sp); FairyTraining.forget(sp); FairyGuard.forget(sp.getUUID()); FairyExplorer.forget(sp.getUUID()); } });
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID()); FairySpells.forget(sp.getUUID()); FairyCombat.forget(sp); FairyTraining.forget(sp); FairyGuard.forget(sp.getUUID()); FairyExplorer.forget(sp.getUUID()); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp); } });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
