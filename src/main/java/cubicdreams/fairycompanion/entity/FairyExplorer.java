@@ -282,6 +282,7 @@ public final class FairyExplorer {
         p.setData(FairyCompanion.FAIRY_DATA, d.withErrand(0, "").withSummoned(true));
         NEXT_ERRAND.put(p.getUUID(), p.server.overworld().getGameTime() + Config.ERRAND_COOLDOWN_MINUTES.get() * 1200L);
         FairyManager.ensure(p);
+        cubicdreams.fairycompanion.FairyLog.log(p, "errand", "called back at %.0f%%, brings %d", done * 100, n);
         if (n > 0) returnFromErrand(p, BuiltInRegistries.ITEM.getKey(full.getItem()) + "=" + n);
         else p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.errand_early",
                 FairyManager.displayName(p.getData(FairyCompanion.FAIRY_DATA))), false);
@@ -303,6 +304,7 @@ public final class FairyExplorer {
         long ticks = Config.ERRAND_MINUTES.get() * 1200L;
         NEXT_ERRAND.put(p.getUUID(), p.server.overworld().getGameTime() + ticks + Config.ERRAND_COOLDOWN_MINUTES.get() * 1200L);
         p.setData(FairyCompanion.FAIRY_DATA, d.withErrand(ticks, bundle));
+        cubicdreams.fairycompanion.FairyLog.log(p, "errand", "off for %s (asked for: %s), back in %d min", bundle, wish.isEmpty() ? "anything" : wish, Config.ERRAND_MINUTES.get());
         p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.errand_off", f.getDisplayName(), Config.ERRAND_MINUTES.get()), false);
         f.playSound(FairyCompanion.SOUND_WEE.get(), 0.9F, 1.2F);
         FairyManager.ensure(p); // it flies off (the entity goes away until it comes back)
@@ -312,6 +314,7 @@ public final class FairyExplorer {
     /** Called when the errand time is up: the bundle lands at your feet. */
     public static void returnFromErrand(ServerPlayer p, String bundle) {
         ItemStack stack = parse(bundle);
+        cubicdreams.fairycompanion.FairyLog.log(p, "errand", "back with %s", stack == null ? "nothing (unknown item " + bundle + ")" : bundle);
         if (stack == null) return;
         var drop = new ItemEntity(p.level(), p.getX(), p.getY() + 0.3, p.getZ(), stack, 0, 0, 0);
         drop.setNoPickUpDelay();

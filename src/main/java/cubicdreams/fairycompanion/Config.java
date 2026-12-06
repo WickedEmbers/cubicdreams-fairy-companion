@@ -273,6 +273,11 @@ public final class Config {
             .defineInRange("personality.giftMinutes", 10, 0, 600);
     public static final ModConfigSpec.BooleanValue WILD_CATCHING = B.comment("Whether wild fairies can be caught with a glass bottle.").define("wild.catching", true);
 
+    public static final ModConfigSpec.BooleanValue DEBUG_LOG = B
+            .comment("Play-test log: writes what the fairy decides and why (targets, warnings, items it skips, spells, errands) to logs/latest.log,",
+                     "in lines starting with [FairyDebug]. Players show as a short tag, never by name. Off by default; changes apply at once.")
+            .define("debug.log", false);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

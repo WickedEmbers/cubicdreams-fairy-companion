@@ -1,5 +1,7 @@
 package cubicdreams.fairycompanion.entity;
 
+import cubicdreams.fairycompanion.FairyLog;
+
 import cubicdreams.fairycompanion.Config;
 import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.data.FairyData;
@@ -108,6 +110,11 @@ public final class FairyCombat {
             updateLights(p, m, level, data, tier);
             if (data.has(FairyTree.Ability.SPECTRAL) && now >= m.nextSpectral) spectral(p, m, now, r);
             return;
+        }
+        if (FairyLog.on() && !target.getUUID().equals(m.current)) {
+            Mob nearest = foes.stream().filter(e -> after(e, p)).min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(p))).orElse(null);
+            FairyLog.log(p, "target", "%s, after you: %s, %d monsters in reach, nearest after you: %s", FairyLog.at(target, p), after(target, p) ? "yes" : "no",
+                    foes.size(), nearest == null ? "none" : FairyLog.at(nearest, p));
         }
         m.current = target.getUUID();
         if (data.has(FairyTree.Ability.MONSTERS)) f.engage(target);

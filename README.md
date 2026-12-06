@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: a small, fuzzy, winged fairy that follows you, lights the way, perches on your shoulder, has moods, and learns abilities from its own skill tree as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.12.1 (the whole design 1.0.0, plus fixes from the play-tests) · **Built:** 2026-12-06
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.12.1.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.12.2 (the whole design 1.0.0, plus fixes from the play-tests) · **Built:** 2026-12-06
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.12.2.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -142,6 +142,8 @@ For testing and admins; everything players need is in the menu. All players can 
 | `wild.bottleStartsFairy` | false | true = a crafted bottle makes a fairy (the 0.8.0 way, for servers that want it) |
 | `personality.giftMinutes` | 10 | Minutes between gifts at full happiness; 0 = no gifts |
 
+**New in 0.12.2:** `debug.log` (false). The play-test log; see **Debug log** under Usage.
+
 `abilities.monsterRadius` (16) from 0.8.0 is now only the range of the "sneaking up on you" warning (plus or minus a few blocks by trait); how far the fairy goes after monsters comes from `combat.radiusByTier`.
 
 **Data you can change with a datapack** (tags under `data/cubicdreams_fairy_companion/tags/`): items `wish_flowers` (what wild fairies wish for: the 12 common vanilla flowers), `gifts`, `gifts_nice`, `prank_junk`, `nibbles`; blocks `prank_doors`, `prank_containers`, `never_touch`, `iron`, `treasure` (extra blocks treasure sense counts, e.g. Supplementaries urns). Wild fairy spawns: `data/cubicdreams_fairy_companion/neoforge/biome_modifier/wild_fairies.json` and `wild_fairies_everywhere.json`.
@@ -165,7 +167,7 @@ For testing and admins; everything players need is in the menu. All players can 
 ## Setup
 
 1. Keep your main instance untouched. Use a test copy of it (right-click, **Copy**, if you don't have one).
-2. **Back up the test world.** In its `minecraft/mods/`, remove the old `cubicdreams_fairy_companion-1.21.1-*.jar` and put `cubicdreams_fairy_companion-1.21.1-0.12.1.jar` in.
+2. **Back up the test world.** In its `minecraft/mods/`, remove the old `cubicdreams_fairy_companion-1.21.1-*.jar` and put `cubicdreams_fairy_companion-1.21.1-0.12.2.jar` in.
 3. Start the copy and open the test world. Your fairy comes back as before. Sneak + right-click it: the menu now has seven tabs.
 4. When you're happy with it, put the same jar into your main instance's `mods/` folder (and remove the old one).
 
@@ -183,10 +185,26 @@ If the game **crashed** while a fairy was out, start the world once with the mod
 
 Find a wild fairy at night, bottle it, release it and grant its five flower wishes. Then play together: pet it, feed it flowers when tired, and spend its points in the **Tree** tab. Switch anything off in **Toggles**, ask it to find things in **Find**, and press **Y** whenever you want it to stop. Befriend more wild fairies to have helpers.
 
+### Debug log (for play-testing)
+
+1. Open `config/cubicdreams_fairy_companion-server.toml` in the instance folder (or the world's `serverconfig/` copy, if there is one). Under `[debug]` set `log = true` and save. NeoForge reloads the file while the game runs; no restart needed.
+2. Play. The lines go to `logs/latest.log` and start with `[FairyDebug]`. For example: `grep FairyDebug logs/latest.log`.
+3. Set it back to `false` when done. It costs almost nothing when on, but it does make the log longer.
+
+What it writes, one line per event (the same line at most once every 5 s):
+- `state`: the fairy's state changes (FOLLOW -> FETCH, MONSTER, HAZARD …), helpers marked as such.
+- `target`: each new combat target, its distance, whether it's after you, how many monsters are in reach and the nearest one after you.
+- `warn` / `hazard`: every warning with the monster or block position and yours.
+- `fetch`: what it goes for, or for each item nearby why it skips it (within 3 blocks of you, thrown by a player, in running water …).
+- `spell`: every spell attempt (by source line), its branch, cost, sparkle left and the result: cast, fizzled, not enough sparkle, or saving sparkle for Wild Magic.
+- `errand`: off, called back, back with what.
+
+Privacy: players show as a short tag made from their id (like `p3bcf`), never by name. Coordinates are included. `latest.log` already holds your name from Minecraft itself, so check it before sharing it anywhere public.
+
 ## Build from source
 
     # needs Java 21
-    unzip Fairy-Companion-Source_0.12.1.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
+    unzip Fairy-Companion-Source_0.12.2.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
     ./gradlew build                 # jar appears in build/libs/
     ./gradlew runGameTestServer     # runs the 81 automated tests (prints "All 81 required tests passed")
     ./gradlew runClient             # dev client; a scripted visit that takes screenshots (see below)
@@ -198,10 +216,12 @@ To also test Lootr support, put `lootr-neoforge-1.21.1-1.11.38.127.jar` (from AT
 
 Test code (`src/gametest/`) is a separate source set and is **never** included in the mod jar.
 
-## How it was tested (0.12.1)
+## How it was tested (0.12.2)
 
 | Test | Result |
 |---|---|
+| 0.12.2: the 81 automated game tests with `debug.log` on and off | All pass both ways. With it on, the test run wrote state, target, warn, hazard, fetch, spell and errand lines as described |
+| ATM10 8.6 dedicated server, 0.12.2 | Starts and stops cleanly |
 | 0.12.1: 81 automated game tests (1 new: an item floating in a still pond is fetched, one in running water is left alone). All pass. `sparkleRefillsEverySecond` now pins the trait: it failed once because a random Dreamy fairy refills slower by day | All pass |
 | ATM10 8.6 dedicated server, 0.12.1 | Starts and stops cleanly |
 | 0.12.0: 80 automated game tests (1 new: with a monster 7 blocks away after you, a second one 2 blocks away takes over as the target) | All pass |
@@ -218,7 +238,7 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 | ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | Starts ("Done") and stops cleanly, with the 0.8.0 config in place (NeoForge added the new settings) and no errors from this mod |
 | Large modpacks, extra mods, shaders, real play | **Not tested yet.** Especially: the feel and balance of everything, pranks in your base, structure searches in a big pack, and the menu at your GUI scale |
 
-## Known limits (0.12.1)
+## Known limits (0.12.2)
 
 - **Balance is untuned.** Costs, cooldowns, ranges and prank rates are first guesses, all in the config.
 - **The node list isn't a datapack file** (design deviation): the 5 × 5 layout is in code, names in the language file, numbers in the config. Tags cover the lists people usually want to change.
@@ -236,6 +256,12 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 - The wayfinder can't guide across dimensions.
 
 ## Changelog
+
+### 0.12.2 (2026-12-06): debug log
+
+- **New `debug.log` setting** (off by default): writes what the fairy decides and why to `logs/latest.log`, in lines starting with `[FairyDebug]`. Asked for so play-test logs can show why the fairy did or skipped something; before, the mod logged almost nothing. Details under Usage. Players appear only as a short tag, never by name; each identical line is written at most once every 5 seconds.
+- Spells are named by their source line (for example `FairySpells.java:97`), because most spells are cast from one shared method. Naming each spell would mean touching all 19 call sites; rejected as not worth it for a debugging aid.
+- **Test fix:** the 0.12.1 fix for `sparkleRefillsEverySecond` didn't take: it set the trait before the fairy existed. It's now set after summoning.
 
 ### 0.12.1 (2026-12-06): fetching from water
 
@@ -419,6 +445,7 @@ For anyone who continues this mod:
 - **Menu page per fairy:** `FairyMenuPayload.VIEWING` (player → profile id, forgotten on log out; `viewed(p)` falls back to the leader); the payload's last field `viewing` is that id. `FairyActionPayload` applies RENAME, COLOR, TOGGLE and LEARN to the viewed profile through `FairyManager.updateFairy`; VIEW = 20 sets it. `FairyManager.entityOf(p, id)` finds the entity of a profile.
 - **Glow:** `GlowMarks` (common, client-filled map entity id → colour) read by `mixin/MinecraftGlowMixin` (client) and `mixin/EntityGlowColorMixin` (checks `isClientSide`). `ClientHighlights` fills it from ENTITIES highlights.
 - **Helpers:** `FairyEntity.focus()` (the leader's current target), `mimicLeader`, `echoCast`; `flashColor` and `castOn` on the leader also reach the helpers.
+- **Debug log (0.12.2):** `cubicdreams.fairycompanion.FairyLog` (`on()`, `log(player, area, fmt, args)`, `at(entity, from)`); config `Config.DEBUG_LOG`. Hooks: `FairyEntity.setState`, `warnHazard`, `warnMonster`, `findFetchable` (+ `whyNotFetch`, keep it in step with the filter), `FairySpells.attempt` (`spellLog`), `FairyCombat.check` on a target change, `FairyExplorer` errands.
 - **Targeting and outlines (0.12.0):** `FairyCombat.pick` order: hissing creeper within 7, what hurt you in the last 100 ticks, the nearest monster after you (`after()`; the current one is kept if also after you and within +3 blocks), then Mark hops among calm monsters, then the nearest. Every monster outline (Mark, spectral, warnings) uses `FairyEntity.ALERT_MONSTER`; keep it that way, mixed colours flip-flop because the senders run on different timers.
 - **Network:** `net/FairyNetwork`, registrar version "3": `HighlightPayload`, `FairyMenuPayload` (snapshot incl. roster lines, places, ignore list), `FairyFindPayload` (S2C search results), `FairyActionPayload` (C2S action code + strings; codes 0–19, see the class). The server validates every action.
 - **Client:** `client/FairyScreen` (W 360 × H 222, 7 tabs at `left+5+i*50`, width 48; help lines at `top+H-19`), `client/ClientKeys`, `client/FairyRenderer`, `client/WildFairyRenderer` (wish item above the fairy, FIXED context, turned 180° to face the camera), `client/ClientHighlights`.

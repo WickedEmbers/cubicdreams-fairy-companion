@@ -634,6 +634,8 @@ public class FairyEntity extends PathfinderMob {
     }
 
     private void setState(State s) {
+        if (state != s && cubicdreams.fairycompanion.FairyLog.on() && getOwner() instanceof ServerPlayer op)
+            cubicdreams.fairycompanion.FairyLog.log(op, "state", "%s%s -> %s", helper ? "helper " : "", state, s);
         if (state == State.CURIOUS) closeChestIfOpened();
         state = s;
         stateTicks = 0;
@@ -1108,6 +1110,7 @@ public class FairyEntity extends PathfinderMob {
 
     /** Flies to the hazard and hovers over it, flashing warm sparks, so you can see where the danger is. */
     public void warnHazard(ServerPlayer owner, BlockPos block, Component message) {
+        cubicdreams.fairycompanion.FairyLog.log(owner, "hazard", "%s at %d,%d,%d (you at %d,%d,%d)", message.getString(), block.getX(), block.getY(), block.getZ(), owner.getBlockX(), owner.getBlockY(), owner.getBlockZ());
         owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
         playSound(FairyCompanion.SOUND_ALERT.get(), 0.9F, 1.2F);
         flashColor(ALERT_HAZARD);
@@ -1137,6 +1140,7 @@ public class FairyEntity extends PathfinderMob {
 
     /** Chimes, names the monster above the hotbar and hovers over it for a couple of seconds, scattering dust in its colour. */
     public void warnMonster(ServerPlayer owner, LivingEntity mob, Component message, boolean urgent) {
+        cubicdreams.fairycompanion.FairyLog.log(owner, "warn", "%s (%s)", message.getString(), cubicdreams.fairycompanion.FairyLog.at(mob, owner));
         owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
         playSound(FairyCompanion.SOUND_ALERT.get(), urgent ? 1.0F : 0.8F, urgent ? 1.9F : 1.4F);
         flashColor(ALERT_MONSTER);
@@ -1399,7 +1403,26 @@ public class FairyEntity extends PathfinderMob {
                         && level().getBlockState(it.blockPosition().below()).getBlock() != Blocks.HOPPER);
         net.minecraft.world.entity.item.ItemEntity best = null;
         for (var it : items) if (best == null || it.distanceToSqr(owner) < best.distanceToSqr(owner)) best = it;
+        if (cubicdreams.fairycompanion.FairyLog.on()) {
+            if (best != null) cubicdreams.fairycompanion.FairyLog.log(owner, "fetch", "going for %s x%d (%s)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(best.getItem().getItem()), best.getItem().getCount(), cubicdreams.fairycompanion.FairyLog.at(best, owner));
+            else for (var it : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, owner.getBoundingBox().inflate(r + 6), net.minecraft.world.entity.Entity::isAlive))
+                cubicdreams.fairycompanion.FairyLog.log(owner, "fetch", "skips %s (%s): %s", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()), cubicdreams.fairycompanion.FairyLog.at(it, owner), whyNotFetch(owner, it, r, ignore));
+        }
         return best;
+    }
+
+    private String whyNotFetch(ServerPlayer owner, net.minecraft.world.entity.item.ItemEntity it, int r, List<String> ignore) {
+        if (it.distanceTo(owner) > r) return "further than fetchRadius " + r;
+        if (it.distanceToSqr(owner) <= 3 * 3) return "within 3 blocks of you";
+        if (it.hasPickUpDelay()) return "pickup delay";
+        if (it.getAge() <= 20) return "just dropped";
+        if (it.getOwner() != null) return "thrown by a player";
+        if (it.getTarget() != null && !it.getTarget().equals(owner.getUUID())) return "meant for someone else";
+        if (ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())) return "on the ignore list";
+        if (it.isInWater() && !resting(it)) return "in running water";
+        if (!resting(it)) return "not on the ground";
+        if (it.getDeltaMovement().horizontalDistanceSqr() >= 1.0E-4) return "still moving";
+        return "on or above a hopper";
     }
 
     /** On the ground, or floating in still water: a source block with no current, at the item or just below it. */

@@ -45,19 +45,29 @@ public final class FairySpells {
      * @return true if the spell should happen now
  */
     static boolean attempt(ServerPlayer p, FairyEntity f, FairyTree.Branch branch, float cost) {
-        if (FairyManager.sparkle(p) < cost) return false;
+        if (FairyManager.sparkle(p) < cost) { spellLog(p, branch, cost, "not enough sparkle"); return false; }
         // in a fight, the small combat spells leave enough sparkle for Wild Magic when it's ready, or it would never get cast
         if (branch == FairyTree.Branch.COMBAT && !FairyCombat.castingWild && FairyCombat.wildReady(p)
-                && FairyManager.sparkle(p) - cost < cubicdreams.fairycompanion.Config.WILD_MAGIC_COST.get()) return false;
+                && FairyManager.sparkle(p) - cost < cubicdreams.fairycompanion.Config.WILD_MAGIC_COST.get()) { spellLog(p, branch, cost, "saving sparkle for Wild Magic"); return false; }
         double chance = FairyTree.reliability(p.getData(FairyCompanion.FAIRY_DATA).tier(branch));
         if (f.getRandom().nextDouble() < chance) {
             FairyManager.spend(p, cost);
             FairyManager.jobXp(p, 1);
+            spellLog(p, branch, cost, "cast");
             return true;
         }
         FairyManager.spend(p, cost * 0.2F);
         f.fizzle();
+        spellLog(p, branch, cost, "fizzled");
         return false;
+    }
+
+    /** Names the spell by where in the source it was asked for (method, file and line), which pins down the exact spell. */
+    private static void spellLog(ServerPlayer p, FairyTree.Branch branch, float cost, String result) {
+        if (!cubicdreams.fairycompanion.FairyLog.on()) return;
+        String spell = StackWalker.getInstance().walk(s -> s.skip(2).findFirst()
+                .map(fr -> fr.getMethodName() + " " + fr.getFileName() + ":" + fr.getLineNumber()).orElse("?"));
+        cubicdreams.fairycompanion.FairyLog.log(p, "spell", "%s (%s, cost %.0f, sparkle %.0f): %s", spell, branch, cost, FairyManager.sparkle(p), result);
     }
 
     /** A cooldown, a little shorter for every tier above the first. */

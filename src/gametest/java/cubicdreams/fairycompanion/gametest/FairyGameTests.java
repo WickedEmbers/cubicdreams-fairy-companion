@@ -344,9 +344,9 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void sparkleRefillsEverySecond(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 1, 8);
-        // Diligent: a Dreamy fairy refills slower by day, which made this test fail now and then
-        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withLeader(q -> q.withTrait(cubicdreams.fairycompanion.data.FairyProfile.Trait.DILIGENT)));
         summon(p);
+        // Diligent: a Dreamy fairy refills slower by day, which made this test fail now and then (set after summoning, which creates the fairy)
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withLeader(q -> q.withTrait(cubicdreams.fairycompanion.data.FairyProfile.Trait.DILIGENT)));
         setSparkle(p, 10);
         FairyManager.tickSecond(p);
         float now = fairy(p).currentSparkle();
