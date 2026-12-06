@@ -1382,14 +1382,15 @@ public class FairyEntity extends PathfinderMob {
 
     /**
      * An item lying still on the ground near the owner, out of their reach: not thrown by a player, not meant for someone else,
-     * not floating in water or riding a stream (so item farms and sorting lines are left alone) and not on the ignore list.
+     * not riding a stream (so item farms and sorting lines are left alone) and not on the ignore list. Items bobbing in still water
+     * (a pond, a swamp) count as lying still.
  */
     @Nullable
     private net.minecraft.world.entity.item.ItemEntity findFetchable(ServerPlayer owner) {
         int r = Config.FETCH_RADIUS.get();
         List<String> ignore = owner.getData(FairyCompanion.FAIRY_DATA).ignore();
         List<net.minecraft.world.entity.item.ItemEntity> items = level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                owner.getBoundingBox().inflate(r), it -> it.isAlive() && !it.hasPickUpDelay() && it.onGround() && !it.isInWater()
+                owner.getBoundingBox().inflate(r), it -> it.isAlive() && !it.hasPickUpDelay() && resting(it)
                         && it.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4 && it.getAge() > 20
                         && it.getOwner() == null && (it.getTarget() == null || it.getTarget().equals(owner.getUUID()))
                         && it.distanceToSqr(owner) > 3 * 3
@@ -1399,6 +1400,15 @@ public class FairyEntity extends PathfinderMob {
         net.minecraft.world.entity.item.ItemEntity best = null;
         for (var it : items) if (best == null || it.distanceToSqr(owner) < best.distanceToSqr(owner)) best = it;
         return best;
+    }
+
+    /** On the ground, or floating in still water: a source block with no current, at the item or just below it. */
+    private boolean resting(net.minecraft.world.entity.item.ItemEntity it) {
+        if (!it.isInWater()) return it.onGround();
+        BlockPos at = it.blockPosition();
+        if (level().getFluidState(at).isEmpty()) at = at.below();
+        var fluid = level().getFluidState(at);
+        return fluid.isSource() && fluid.getFlow(level(), at).lengthSqr() < 1.0E-6;
     }
 
     private void tickFetch(ServerPlayer owner) {

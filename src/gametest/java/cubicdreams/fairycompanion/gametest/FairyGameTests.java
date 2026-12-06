@@ -344,6 +344,8 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void sparkleRefillsEverySecond(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 1, 8);
+        // Diligent: a Dreamy fairy refills slower by day, which made this test fail now and then
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withLeader(q -> q.withTrait(cubicdreams.fairycompanion.data.FairyProfile.Trait.DILIGENT)));
         summon(p);
         setSparkle(p, 10);
         FairyManager.tickSecond(p);
@@ -760,6 +762,29 @@ public final class FairyGameTests {
             h.assertTrue(p.getUUID().equals(got.get(0).getTarget()), "a fetched item should be meant for its owner");
             h.assertTrue(dirt.isAlive() && dirt.distanceToSqr(p) > 4 * 4, "ignored dirt must stay: " + dirt.isAlive() + " at " + dirt.position() + " carried=" + (FairyManager.get(p) == null ? "-" : FairyManager.get(p).getCarried()));
             h.assertTrue(thrown.isAlive() && thrown.distanceToSqr(p) > 4 * 4, "a thrown item must stay");
+            finish(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void fetchesFromStillWaterButNotFromAStream(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 4, 1, 8);
+        teach(p, FairyTree.Branch.TRAINING, 1);
+        summon(p);
+        // a pond: one still water block in a stone basin; a stream: water running along a stone channel
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(11, 0, 7), new BlockPos(13, 1, 9))) h.setBlock(q, Blocks.STONE);
+        h.setBlock(new BlockPos(12, 1, 8), Blocks.WATER);
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(10, 0, 12), new BlockPos(14, 1, 14))) h.setBlock(q, Blocks.STONE);
+        for (int x = 11; x <= 13; x++) h.setBlock(new BlockPos(x, 1, 13), Blocks.AIR);
+        h.setBlock(new BlockPos(11, 1, 13), Blocks.WATER);
+        var pond = dropItem(h, new BlockPos(12, 2, 8), Items.DIAMOND);
+        dropItem(h, new BlockPos(13, 2, 13), Items.EMERALD);
+        h.succeedWhen(() -> {
+            h.assertTrue(!itemsNear(h, p.position(), 1.5, Items.DIAMOND).isEmpty(), "the diamond in the pond has not been brought yet: " + pond.position() + " fluid=" + h.getLevel().getFluidState(pond.blockPosition()));
+            h.assertTrue(itemsNear(h, p.position(), 4, Items.EMERALD).isEmpty(), "an item in running water must stay");
+            clearArena(h);
+            for (var e : itemsNear(h, p.position(), 20, Items.EMERALD)) e.discard();
             finish(h, p);
         });
     }

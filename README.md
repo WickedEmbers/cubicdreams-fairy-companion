@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: a small, fuzzy, winged fairy that follows you, lights the way, perches on your shoulder, has moods, and learns abilities from its own skill tree as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.12.0 (the whole design 1.0.0, plus fixes from the play-tests) · **Built:** 2026-12-06
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.12.0.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.12.1 (the whole design 1.0.0, plus fixes from the play-tests) · **Built:** 2026-12-06
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.12.1.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -165,7 +165,7 @@ For testing and admins; everything players need is in the menu. All players can 
 ## Setup
 
 1. Keep your main instance untouched. Use a test copy of it (right-click, **Copy**, if you don't have one).
-2. **Back up the test world.** In its `minecraft/mods/`, remove the old `cubicdreams_fairy_companion-1.21.1-*.jar` and put `cubicdreams_fairy_companion-1.21.1-0.12.0.jar` in.
+2. **Back up the test world.** In its `minecraft/mods/`, remove the old `cubicdreams_fairy_companion-1.21.1-*.jar` and put `cubicdreams_fairy_companion-1.21.1-0.12.1.jar` in.
 3. Start the copy and open the test world. Your fairy comes back as before. Sneak + right-click it: the menu now has seven tabs.
 4. When you're happy with it, put the same jar into your main instance's `mods/` folder (and remove the old one).
 
@@ -186,9 +186,9 @@ Find a wild fairy at night, bottle it, release it and grant its five flower wish
 ## Build from source
 
     # needs Java 21
-    unzip Fairy-Companion-Source_0.12.0.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
+    unzip Fairy-Companion-Source_0.12.1.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
     ./gradlew build                 # jar appears in build/libs/
-    ./gradlew runGameTestServer     # runs the 80 automated tests (prints "All 80 required tests passed")
+    ./gradlew runGameTestServer     # runs the 81 automated tests (prints "All 81 required tests passed")
     ./gradlew runClient             # dev client; a scripted visit that takes screenshots (see below)
     python3 -I tools/make_textures.py src/main/resources/assets/cubicdreams_fairy_companion/textures/entity   # only to regenerate fairy.png
 
@@ -198,10 +198,12 @@ To also test Lootr support, put `lootr-neoforge-1.21.1-1.11.38.127.jar` (from AT
 
 Test code (`src/gametest/`) is a separate source set and is **never** included in the mod jar.
 
-## How it was tested (0.12.0)
+## How it was tested (0.12.1)
 
 | Test | Result |
 |---|---|
+| 0.12.1: 81 automated game tests (1 new: an item floating in a still pond is fetched, one in running water is left alone). All pass. `sparkleRefillsEverySecond` now pins the trait: it failed once because a random Dreamy fairy refills slower by day | All pass |
+| ATM10 8.6 dedicated server, 0.12.1 | Starts and stops cleanly |
 | 0.12.0: 80 automated game tests (1 new: with a monster 7 blocks away after you, a second one 2 blocks away takes over as the target) | All pass |
 | Headless client, 0.12.0 | Screenshots `fc9_12_menu_tree` (the new branch icons) and `fc10_glow` (a monster with the red outline) |
 | ATM10 8.6 dedicated server, 0.12.0 | Starts and stops cleanly |
@@ -216,7 +218,7 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 | ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | Starts ("Done") and stops cleanly, with the 0.8.0 config in place (NeoForge added the new settings) and no errors from this mod |
 | Large modpacks, extra mods, shaders, real play | **Not tested yet.** Especially: the feel and balance of everything, pranks in your base, structure searches in a big pack, and the menu at your GUI scale |
 
-## Known limits (0.12.0)
+## Known limits (0.12.1)
 
 - **Balance is untuned.** Costs, cooldowns, ranges and prank rates are first guesses, all in the config.
 - **The node list isn't a datapack file** (design deviation): the 5 × 5 layout is in code, names in the language file, numbers in the config. Tags cover the lists people usually want to change.
@@ -227,12 +229,19 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 - The iron dislike uses the block tag `cubicdreams_fairy_companion:iron` (vanilla iron blocks); modded iron blocks count only if a datapack adds them.
 - Whisked away and Safe haven teleport you; mods that forbid teleporting in some places may refuse.
 - Happiness drops in the rain even under a roof if the fairy itself is out in it.
+- With shader packs the fairies' glow can smear or break up against the sky (seen in play-testing, likely the pack's temporal anti-aliasing or motion blur on the see-through glow). Cosmetic; not fixed.
 - The monster glow is the vanilla glowing outline; with shader packs it looks the way the pack draws glowing (Spectral arrows show you how). Block highlights and the body are drawn with vanilla render types.
 - The mixins haven't been tried with your full ATM10 client yet; if another mod changes the same two methods the game says so at start-up.
 - The light moves in whole-block steps and stops mob spawning like torches would (turn it off at a mob farm).
 - The wayfinder can't guide across dimensions.
 
 ## Changelog
+
+### 0.12.1 (2026-12-06): fetching from water
+
+- **Fetch picks items out of still water** (ponds, swamps). Before, it skipped every item in water, so in a swamp it seemed to fetch only now and then. Items in running water are still left alone, so item farms and water sorting lines aren't touched. Rule: the item's water block (or the one just below it) must be a source block with no current.
+- **Test fix:** `sparkleRefillsEverySecond` now uses a Diligent fairy. With a random Dreamy fairy it failed by day (Dreamy refills at 0.85 by day). The mod itself was fine.
+- Play-test log check: the run with the red-then-purple outlines was on 0.11.0; 0.12.0 already makes every monster outline red.
 
 ### 0.12.0 (2026-12-06): third round of play-test notes
 
