@@ -18,10 +18,10 @@ public final class FairyTree {
     public static final int NODES = 25;
 
     public enum Branch {
-        TRAINING(Items.WHEAT, 0xE8C15A),
-        HEALING(Items.POPPY, 0xF27C9B),
-        HAZARDS(Items.FEATHER, 0xF2D64B),
-        COMBAT(Items.SWEET_BERRIES, 0xE0574F),
+        TRAINING(Items.BOOK, 0xE8C15A),
+        HEALING(Items.GOLDEN_APPLE, 0xF27C9B),
+        HAZARDS(Items.LAVA_BUCKET, 0xF2D64B),
+        COMBAT(Items.IRON_SWORD, 0xE0574F),
         EXPLORER(Items.COMPASS, 0x52C7B8);
 
         public final Item icon;

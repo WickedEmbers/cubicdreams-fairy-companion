@@ -1172,6 +1172,26 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void switchesToACloserMonsterAfterYou(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 2);
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withLeader(q -> q.withTrait(cubicdreams.fairycompanion.data.FairyProfile.Trait.DILIGENT)));
+        summon(p);
+        var far = calmZombie(h, new BlockPos(1, 0, 8)); // 7 blocks away
+        h.runAfterDelay(2, () -> {
+            far.setTarget(p);
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(far.getUUID().equals(cubicdreams.fairycompanion.entity.FairyCombat.currentTarget(p)), "the only monster after you");
+            var near = calmZombie(h, new BlockPos(10, 0, 8)); // 2 blocks away
+            near.setTarget(p);
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(near.getUUID().equals(cubicdreams.fairycompanion.entity.FairyCombat.currentTarget(p)), "a much closer monster after you comes first");
+            finishMobs(h, p, far, near);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
     public static void pesterSwitchedOffStaysHome(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);

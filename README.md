@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: a small, fuzzy, winged fairy that follows you, lights the way, perches on your shoulder, has moods, and learns abilities from its own skill tree as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.11.0 (the whole design 1.0.0, plus fixes from the first play-tests) · **Built:** 2026-12-06
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.11.0.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.12.0 (the whole design 1.0.0, plus fixes from the play-tests) · **Built:** 2026-12-06
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.12.0.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -165,7 +165,7 @@ For testing and admins; everything players need is in the menu. All players can 
 ## Setup
 
 1. Keep your main instance untouched. Use a test copy of it (right-click, **Copy**, if you don't have one).
-2. **Back up the test world.** In its `minecraft/mods/`, remove the old `cubicdreams_fairy_companion-1.21.1-*.jar` and put `cubicdreams_fairy_companion-1.21.1-0.11.0.jar` in.
+2. **Back up the test world.** In its `minecraft/mods/`, remove the old `cubicdreams_fairy_companion-1.21.1-*.jar` and put `cubicdreams_fairy_companion-1.21.1-0.12.0.jar` in.
 3. Start the copy and open the test world. Your fairy comes back as before. Sneak + right-click it: the menu now has seven tabs.
 4. When you're happy with it, put the same jar into your main instance's `mods/` folder (and remove the old one).
 
@@ -186,9 +186,9 @@ Find a wild fairy at night, bottle it, release it and grant its five flower wish
 ## Build from source
 
     # needs Java 21
-    unzip Fairy-Companion-Source_0.11.0.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
+    unzip Fairy-Companion-Source_0.12.0.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
     ./gradlew build                 # jar appears in build/libs/
-    ./gradlew runGameTestServer     # runs the 79 automated tests (prints "All 79 required tests passed")
+    ./gradlew runGameTestServer     # runs the 80 automated tests (prints "All 80 required tests passed")
     ./gradlew runClient             # dev client; a scripted visit that takes screenshots (see below)
     python3 -I tools/make_textures.py src/main/resources/assets/cubicdreams_fairy_companion/textures/entity   # only to regenerate fairy.png
 
@@ -198,22 +198,25 @@ To also test Lootr support, put `lootr-neoforge-1.21.1-1.11.38.127.jar` (from AT
 
 Test code (`src/gametest/`) is a separate source set and is **never** included in the mod jar.
 
-## How it was tested (0.11.0)
+## How it was tested (0.12.0)
 
 | Test | Result |
 |---|---|
+| 0.12.0: 80 automated game tests (1 new: with a monster 7 blocks away after you, a second one 2 blocks away takes over as the target) | All pass |
+| Headless client, 0.12.0 | Screenshots `fc9_12_menu_tree` (the new branch icons) and `fc10_glow` (a monster with the red outline) |
+| ATM10 8.6 dedicated server, 0.12.0 | Starts and stops cleanly |
 | 0.11.0: 79 automated game tests (2 new: a lava pit two blocks below the edge is pointed out but lava under a solid floor isn't; an errand brings what you chose, and calling it back half way brings half). All pass on the final code. Two lava tests started failing when a new test left blocks behind in a shared test spot; they now clear their spot first, which likely also explains the one-off lava failure in 0.10.0 |
 | Headless client, 0.11.0 | Screenshots `fc11_wild_group` (three wild fairies drifting together) and the Find tab with the errand choice |
 | ATM10 8.6 dedicated server, 0.11.0 | Starts and stops cleanly |
 | 0.10.0: 77 automated game tests (2 new: a one-block hole beside your path is pointed out; each fairy's menu page renames and teaches that fairy, and a more trained helper takes the lead; the Featherfall test now uses a player whose fall speed the server can't see, which is what hid the bug) | **77 of 77 pass** on the final code (one earlier run had a timing failure in the lava test, which passed on the rerun with no change) |
-| Headless client, 0.10.0 | Screenshots `fc10_glow` (a marked zombie with the purple glow outline) and `fc10_helper_page` (a helper's own Fairy tab) |
+| Headless client, 0.10.0 | Screenshots `fc10_glow` (a marked zombie with the glow outline; purple then, red since 0.12.0) and `fc10_helper_page` (a helper's own Fairy tab) |
 | ATM10 8.6 dedicated server, 0.10.0 | Starts and stops cleanly with the mixins |
 | 75 automated game tests: the 45 from 0.8.0 (some updated) plus 30 new ones. Combat: reach grows with tier, switched off stays home, Mark outlines and Thistledown, Meddle fizzles a hissing creeper, push and Magelight, Wild Magic (Whisked away; Fairy ring and Glamour). Healing: Petal hearts, Heartsong, stronger ward at Rekindle, Kindred Glow heals another player. Training: a door prank and shutting it, rummaged junk that never despawns and Tidy putting it back, nibbling and poking, no pranks on trapped chests, duty tiring and coming back, shearing, Tidy. Hazards: Featherfall and snacks, Ember veil and Antidote, Safe haven from the void, the lasting lava warning. Explorer: search grows with tier, a nearby block and spawner, the errand, a lost pet. Phase 5: the empty bottle explains, five wishes make a friend, more fairies help and the most trained leads, a happy fairy brings gifts | **75 of 75 pass** on the final code |
 | Headless client (software rendering, no shaders) | Screenshots in `previews/`: the look, alerts, sad mood, a wild fairy's wish bubble and all seven menu tabs. They showed a cut-off branch button, a stale "next point" line and a dark wish icon, all fixed |
 | ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | Starts ("Done") and stops cleanly, with the 0.8.0 config in place (NeoForge added the new settings) and no errors from this mod |
 | Large modpacks, extra mods, shaders, real play | **Not tested yet.** Especially: the feel and balance of everything, pranks in your base, structure searches in a big pack, and the menu at your GUI scale |
 
-## Known limits (0.11.0)
+## Known limits (0.12.0)
 
 - **Balance is untuned.** Costs, cooldowns, ranges and prank rates are first guesses, all in the config.
 - **The node list isn't a datapack file** (design deviation): the 5 × 5 layout is in code, names in the language file, numbers in the config. Tags cover the lists people usually want to change.
@@ -230,6 +233,13 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 - The wayfinder can't guide across dimensions.
 
 ## Changelog
+
+### 0.12.0 (2026-12-06): third round of play-test notes
+
+- **Branch icons** now say what the branch is: Training a book, Healing a golden apple, Hazards a lava bucket, Combat an iron sword, Explorer a compass. Combat was sweet berries, which didn't fit.
+- **One outline colour for monsters: red.** Spectral vision outlined monsters purple while Mark and the warnings outlined them red, so a monster flipped red then purple every time the fairy picked it. Every monster outline now uses the alert red. Considered and rejected: red for monsters after you and purple for the rest, because the flipping would come back whenever a monster changes its mind about you.
+- **Targeting:** the nearest monster that is after you now comes first. Before, the fairy stuck to its current monster until a Mark hop moved it, even with closer monsters after you. It keeps its current one only while that one is also after you and at most 3 blocks further than the nearest (so it doesn't flicker between two). Mark hops (touring monsters to outline them) now only happen while nothing is after you. Still first: a hissing creeper close by, then whatever hurt you in the last 5 seconds.
+- **Not changed:** the "behind you" warning. It compares your look direction with the direction to the monster and warns only when it's behind you, beside you or out of sight, as intended.
 
 ### 0.11.0 (2026-12-06): second round of play-test notes
 - **Why:** notes from the second run (still on 0.9.0) and on wild fairy spawns.
@@ -259,7 +269,7 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
   - Rekindle has no cooldown: it just needs 50 sparkle (casting drains it all, so a second death soon after makes it sacrifice itself instead).
   - The hazard warning glows for as long as you're near the danger, not 3 seconds.
   - Slower when idle; a chat hint on the first summon; the bottle tooltip points at the menu.
-- **Phase 2, Combat and Healing:** reach by tier (4 to 32 blocks), a priority for which monster matters (hissing creeper, what hurt you, the current one, a Mark hop, a chaser, the nearest), Mark hops, Thistledown, Meddle (push, creeper fizzle, lure), Magelight (temporary light blocks on marked monsters, at most 4, always removed), Sting chains, spectral outlines, Wild Magic (Glamour, Fairy ring, Whisked away, Swarm); Petal ward pre-cast, Petal hearts, Heartsong, Kindred Glow for other players, Resistance II ward at Rekindle.
+- **Phase 2, Combat and Healing:** reach by tier (4 to 32 blocks), a priority for which monster matters (hissing creeper, what hurt you, the current one, a Mark hop, a chaser, the nearest; reordered in 0.12.0), Mark hops, Thistledown, Meddle (push, creeper fizzle, lure), Magelight (temporary light blocks on marked monsters, at most 4, always removed), Sting chains, spectral outlines, Wild Magic (Glamour, Fairy ring, Whisked away, Swarm); Petal ward pre-cast, Petal hearts, Heartsong, Kindred Glow for other players, Resistance II ward at Rekindle.
 - **Phase 3, Training:** pranks (doors, rummaging, nibbling, poking) that are always undone or tidied; at home only on servers. On duty with sparkle drain and automatic rest; shearing, growth dust, XP orbs, Tidy, Devoted Luck.
 - **Phase 4, Hazards and Explorer:** Featherfall, biome snacks, Ember veil, Air bubble, Antidote, Safe haven; the Find tab (biomes, ores, buildings, any block, spawners) with a sparkle trail or pointing, night vision in caves, the Errand, lost pets in Places.
 - **Phase 5, fairies:** befriending by five flower wishes (a thought bubble shows the wish), wild fairies in every Overworld biome with biome colours, an empty bottle that explains, several fairies with the most trained leading and helpers boosting it, the Fairies tab, traits that matter, moonlight refill, gifts by happiness, the iron sneeze, joy after a death.
@@ -400,6 +410,7 @@ For anyone who continues this mod:
 - **Menu page per fairy:** `FairyMenuPayload.VIEWING` (player → profile id, forgotten on log out; `viewed(p)` falls back to the leader); the payload's last field `viewing` is that id. `FairyActionPayload` applies RENAME, COLOR, TOGGLE and LEARN to the viewed profile through `FairyManager.updateFairy`; VIEW = 20 sets it. `FairyManager.entityOf(p, id)` finds the entity of a profile.
 - **Glow:** `GlowMarks` (common, client-filled map entity id → colour) read by `mixin/MinecraftGlowMixin` (client) and `mixin/EntityGlowColorMixin` (checks `isClientSide`). `ClientHighlights` fills it from ENTITIES highlights.
 - **Helpers:** `FairyEntity.focus()` (the leader's current target), `mimicLeader`, `echoCast`; `flashColor` and `castOn` on the leader also reach the helpers.
+- **Targeting and outlines (0.12.0):** `FairyCombat.pick` order: hissing creeper within 7, what hurt you in the last 100 ticks, the nearest monster after you (`after()`; the current one is kept if also after you and within +3 blocks), then Mark hops among calm monsters, then the nearest. Every monster outline (Mark, spectral, warnings) uses `FairyEntity.ALERT_MONSTER`; keep it that way, mixed colours flip-flop because the senders run on different timers.
 - **Network:** `net/FairyNetwork`, registrar version "3": `HighlightPayload`, `FairyMenuPayload` (snapshot incl. roster lines, places, ignore list), `FairyFindPayload` (S2C search results), `FairyActionPayload` (C2S action code + strings; codes 0–19, see the class). The server validates every action.
 - **Client:** `client/FairyScreen` (W 360 × H 222, 7 tabs at `left+5+i*50`, width 48; help lines at `top+H-19`), `client/ClientKeys`, `client/FairyRenderer`, `client/WildFairyRenderer` (wish item above the fairy, FIXED context, turned 180° to face the camera), `client/ClientHighlights`.
 - **Tags:** items `wish_flowers`, `gifts`, `gifts_nice`, `prank_junk`, `nibbles`; blocks `prank_doors`, `prank_containers`, `never_touch`, `iron`. Biome modifiers `wild_fairies.json`, `wild_fairies_everywhere.json`.

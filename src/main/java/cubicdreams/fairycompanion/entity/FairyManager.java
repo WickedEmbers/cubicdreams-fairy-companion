@@ -488,7 +488,7 @@ public final class FairyManager {
         f.warnMonster(p, pick, msg, pickUrgent);
         jobXp(p, 1);
         if (data.has(FairyTree.Ability.MONSTER_OUTLINES))
-            cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(p, 0xFF5544, 100, after.stream().map(net.minecraft.world.entity.Entity::getId).toList());
+            cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, 100, after.stream().map(net.minecraft.world.entity.Entity::getId).toList());
     }
 
     /** A monster that is targeting you, or an angry neutral mob (enderman, piglin, wolf ...) that is angry at you. */

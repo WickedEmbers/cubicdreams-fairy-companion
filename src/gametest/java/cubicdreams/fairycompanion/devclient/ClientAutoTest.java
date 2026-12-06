@@ -106,7 +106,7 @@ public final class ClientAutoTest {
                     z.moveTo(sp.getX() + 1, sp.getY(), sp.getZ() - 4, 180, 0);
                     z.setNoAi(true);
                     sp.serverLevel().addFreshEntity(z);
-                    cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(sp, 0xB07CFF, 200, java.util.List.of(z.getId()));
+                    cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(sp, cubicdreams.fairycompanion.entity.FairyEntity.ALERT_MONSTER, 200, java.util.List.of(z.getId()));
                 });
             }
             case 262 -> { for (var en : mc.level.entitiesForRendering()) if (en instanceof net.minecraft.world.entity.monster.Zombie z) mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, z.position().add(0, 1, 0)); }

@@ -160,17 +160,23 @@ public final class FairyCombat {
         LivingEntity hurt = p.getLastHurtByMob();
         if (hurt instanceof Mob hm && foes.contains(hm) && p.tickCount - p.getLastHurtByMobTimestamp() < 100) return hm;
         Mob current = m.current == null ? null : foes.stream().filter(e -> e.getUUID().equals(m.current)).findFirst().orElse(null);
+        // a monster that is after you comes first, the nearest one; it only stays on its current one while that one is
+        // also after you and not clearly further away (3 blocks of slack, so it doesn't flicker between two)
+        Mob chaser = foes.stream().filter(e -> after(e, p)).min(near).orElse(null);
+        if (chaser != null) {
+            if (current != null && current != chaser && after(current, p) && current.distanceTo(p) <= chaser.distanceTo(p) + 3) return current;
+            return chaser;
+        }
+        // nothing is after you: it tours the calm ones to mark them, nearest unmarked first
         boolean hop = tier >= 2 && data.has(FairyTree.Ability.MONSTER_OUTLINES) && foes.size() > 1 && now >= m.hopAt;
         if (current != null && !hop) return current;
         if (hop) {
             m.hopAt = now + 40;
-            // the nearest monster it hasn't marked yet, else the one marked longest ago
             Mob next = foes.stream().filter(e -> !m.marked.containsKey(e.getUUID())).min(near)
                     .orElse(foes.stream().min(Comparator.comparingLong(e -> m.marked.getOrDefault(e.getUUID(), 0L))).orElse(null));
             if (next != null) return next;
         }
-        Mob chaser = foes.stream().filter(e -> e.getTarget() == p).min(near).orElse(null);
-        return chaser != null ? chaser : foes.stream().min(near).orElse(null);
+        return foes.stream().min(near).orElse(null);
     }
 
     private static List<Mob> markedMobs(ServerLevel level, Memory m) {
@@ -309,7 +315,7 @@ public final class FairyCombat {
         m.nextSpectral = now + 40;
         List<Integer> ids = p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(r),
                 e -> e.isAlive() && e instanceof Enemy && e.distanceTo(p) <= r && FairySpells.isFoe(e, p, 64)).stream().map(Mob::getId).toList();
-        if (!ids.isEmpty()) HighlightPayload.sendEntities(p, 0xB07CFF, 50, ids);
+        if (!ids.isEmpty()) HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, 50, ids);
     }
 
     // ------------------------------------------------------------------ Wild Magic
