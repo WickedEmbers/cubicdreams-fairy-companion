@@ -385,13 +385,24 @@ public final class FairyManager {
     /** How far (blocks) you can walk away from a danger before the fairy stops watching it. */
     public static final double RELEASE_DISTANCE = 7;
 
-    /** Lava within 2 blocks (from one below the feet to head height) that is right beside you or that you are walking toward. */
+    /** Nothing solid between this lava and the player's feet level (so you could actually step or fall into it). */
+    private static boolean openAbove(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos lava, int feetY) {
+        for (int y = lava.getY() + 1; y <= feetY; y++) {
+            net.minecraft.core.BlockPos c = new net.minecraft.core.BlockPos(lava.getX(), y, lava.getZ());
+            if (!level.getBlockState(c).getCollisionShape(level, c).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    /** Lava within 3 blocks (from 4 below the feet to head height) that is right beside you or that you are walking toward. */
     @Nullable
     private static net.minecraft.core.BlockPos nearbyLava(ServerPlayer p, Vec3 move) {
         net.minecraft.core.BlockPos feet = p.blockPosition(), best = null;
         double bestD = Double.MAX_VALUE;
-        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(feet.offset(-3, -1, -3), feet.offset(3, 1, 3))) {
+        // from 4 below the feet: a lava pit sunk into the ground counts too, not just lava at your own level
+        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(feet.offset(-3, -4, -3), feet.offset(3, 1, 3))) {
             if (!p.level().getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) continue;
+            if (q.getY() < feet.getY() && !openAbove(p.level(), q, feet.getY())) continue; // lava under the floor isn't a danger
             Vec3 to = new Vec3(q.getX() + 0.5 - p.getX(), 0, q.getZ() + 0.5 - p.getZ());
             double d = to.length();
             boolean beside = d <= 1.6;

@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: a small, fuzzy, winged fairy that follows you, lights the way, perches on your shoulder, has moods, and learns abilities from its own skill tree as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.10.0 (the whole design 1.0.0, plus fixes from the first play-test) · **Built:** 2026-12-06
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.10.0.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.11.0 (the whole design 1.0.0, plus fixes from the first play-tests) · **Built:** 2026-12-06
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.11.0.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -17,7 +17,7 @@ It's a fairy mod in its own right: no names, sounds, art or catchphrases from an
 ## How it works
 
 **Getting a fairy**
-- Wild fairies glow softly at night in every Overworld biome (more in flower forests, meadows, cherry groves, sunflower plains, and any time in lush caves). Their colour fits the biome.
+- Wild fairies glow softly at night in every Overworld biome (more in flower forests, meadows, cherry groves, sunflower plains, and any time in lush caves), alone or in little groups of up to 3 (up to 4 in the flower biomes). Their colour fits the biome. They roam: a fairy drifts from spot to spot up to 10 blocks at a time, within 24 blocks of where it appeared, and the others in its group swirl around it as it goes.
 - Catch one with a **glass bottle** (you get a Fairy Jar), then **sneak + use the jar** to release it. It stays and **wishes for a flower**, shown in a little thought bubble above it. Right-click it with that flower; anything else gets a pout and is kept. **Five wishes** granted, and it's your friend, in its own colour, with a random trait.
 - Your first fairy comes with a **Fairy Bottle** (right-click to let it out or call it in to rest). An empty bottle (crafted, with no fairy yet) explains how to befriend one. The recipe stays, for lost bottles.
 - Fairies from 0.8.0 and 0.7.0 saves carry over unchanged.
@@ -80,7 +80,7 @@ It's a fairy mod in its own right: no names, sounds, art or catchphrases from an
 | Healing | 3 | Kindred Glow | Heals your pets **and other players** nearby; **Petal hearts** (absorption) as a fight starts |
 | Healing | 4 | Heartsong | Heals keep working (Regeneration) for 5 s; stronger Petal hearts |
 | Healing | 5 | Rekindle | Brings you back from death (50+ sparkle: casts; less: gives everything and rests in its jar for an hour of play); Petal ward becomes Resistance II |
-| Hazards | 1 | Warnings | Lava and dangerous drops (cliff edges and holes, even one block wide, ahead of you or a step to the side): says so, glows yellow over them |
+| Hazards | 1 | Warnings | Lava (beside you, ahead, or in a pit up to 4 blocks below you, but not under a solid floor) and dangerous drops (cliff edges and holes, even one block wide, ahead of you or a step to the side): says so, glows yellow over them |
 | Hazards | 2 | Featherfall | Slow Falling after 3 blocks of falling; **snacks** foraged from the biome when you're hungry |
 | Hazards | 3 | Ember veil | Puts you out with brief Fire Resistance; **Air bubble** refills your air under water |
 | Hazards | 4 | Antidote | Clears poison, wither, blindness, nausea and darkness |
@@ -89,12 +89,12 @@ It's a fairy mod in its own right: no names, sounds, art or catchphrases from an
 | Combat | 2 | Mark | Hops from monster to monster outlining each; **Thistledown** lifts one and drops it. Range 8 |
 | Combat | 3 | Meddle | Pushes monsters back, **fizzles hissing creepers**, lures a chaser away; marked monsters glow, are lit up (Magelight) and slowed. Range 16 |
 | Combat | 4 | Sting | Spark shots that can jump to a second monster; every monster in range outlined through walls; marked ones weakened. Range 24 |
-| Combat | 5 | Wild Magic | Picks what suits the fight: **Glamour** (monsters fight each other), **Fairy ring**, **Whisked away**, **Swarm**. Range 32 |
+| Combat | 5 | Wild Magic | While a monster is after you, the other combat spells leave enough sparkle for it. Picks what suits the fight: **Glamour** (monsters fight each other), **Fairy ring**, **Whisked away**, **Swarm**. Range 32 |
 | Explorer | 1 | Home | Guides you home (Places tab); shows dark spots while you hold a torch |
 | Explorer | 2 | Biomes | "Find me a jungle": leads the way along a sparkle trail |
 | Explorer | 3 | Ores and treasure | Finds the nearest vein of an ore you pick; senses loot chests, loot pots, urns and rare ores within 8 blocks (checks every 2 s); night vision underground (a separate switch in Toggles) |
 | Explorer | 4 | Buildings | Any structure in the pack (vanilla and modded), and the nearest spawner |
-| Explorer | 5 | Anything | Any block nearby; **the Errand**: it flies off for 20 minutes of play and brings back a small bundle |
+| Explorer | 5 | Anything | Any block nearby; **the Errand**: it flies off for 20 minutes of play and brings back a small bundle. Choose what it looks for (or "anything") with the button next to "Send on errand". Call it back early with the button in the Find tab or the Fairy Bottle: it brings the share it found so far |
 | (free) | – | – | Warnings about a tool or armour piece about to break, and about hunger |
 
 Never targets players, pets, villagers, iron or snow golems. Monsters are found within the tier's range; calm monsters only if you can see them within 12 blocks.
@@ -165,7 +165,7 @@ For testing and admins; everything players need is in the menu. All players can 
 ## Setup
 
 1. Keep your main instance untouched. Use a test copy of it (right-click, **Copy**, if you don't have one).
-2. **Back up the test world.** In its `minecraft/mods/`, remove the old `cubicdreams_fairy_companion-1.21.1-*.jar` and put `cubicdreams_fairy_companion-1.21.1-0.10.0.jar` in.
+2. **Back up the test world.** In its `minecraft/mods/`, remove the old `cubicdreams_fairy_companion-1.21.1-*.jar` and put `cubicdreams_fairy_companion-1.21.1-0.11.0.jar` in.
 3. Start the copy and open the test world. Your fairy comes back as before. Sneak + right-click it: the menu now has seven tabs.
 4. When you're happy with it, put the same jar into your main instance's `mods/` folder (and remove the old one).
 
@@ -186,9 +186,9 @@ Find a wild fairy at night, bottle it, release it and grant its five flower wish
 ## Build from source
 
     # needs Java 21
-    unzip Fairy-Companion-Source_0.10.0.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
+    unzip Fairy-Companion-Source_0.11.0.zip -d cubicdreams_fairy_companion && cd cubicdreams_fairy_companion
     ./gradlew build                 # jar appears in build/libs/
-    ./gradlew runGameTestServer     # runs the 77 automated tests (prints "All 77 required tests passed")
+    ./gradlew runGameTestServer     # runs the 79 automated tests (prints "All 79 required tests passed")
     ./gradlew runClient             # dev client; a scripted visit that takes screenshots (see below)
     python3 -I tools/make_textures.py src/main/resources/assets/cubicdreams_fairy_companion/textures/entity   # only to regenerate fairy.png
 
@@ -198,10 +198,13 @@ To also test Lootr support, put `lootr-neoforge-1.21.1-1.11.38.127.jar` (from AT
 
 Test code (`src/gametest/`) is a separate source set and is **never** included in the mod jar.
 
-## How it was tested (0.10.0)
+## How it was tested (0.11.0)
 
 | Test | Result |
 |---|---|
+| 0.11.0: 79 automated game tests (2 new: a lava pit two blocks below the edge is pointed out but lava under a solid floor isn't; an errand brings what you chose, and calling it back half way brings half). All pass on the final code. Two lava tests started failing when a new test left blocks behind in a shared test spot; they now clear their spot first, which likely also explains the one-off lava failure in 0.10.0 |
+| Headless client, 0.11.0 | Screenshots `fc11_wild_group` (three wild fairies drifting together) and the Find tab with the errand choice |
+| ATM10 8.6 dedicated server, 0.11.0 | Starts and stops cleanly |
 | 0.10.0: 77 automated game tests (2 new: a one-block hole beside your path is pointed out; each fairy's menu page renames and teaches that fairy, and a more trained helper takes the lead; the Featherfall test now uses a player whose fall speed the server can't see, which is what hid the bug) | **77 of 77 pass** on the final code (one earlier run had a timing failure in the lava test, which passed on the rerun with no change) |
 | Headless client, 0.10.0 | Screenshots `fc10_glow` (a marked zombie with the purple glow outline) and `fc10_helper_page` (a helper's own Fairy tab) |
 | ATM10 8.6 dedicated server, 0.10.0 | Starts and stops cleanly with the mixins |
@@ -210,7 +213,7 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 | ATM10 8.6 dedicated server (ServerFiles-8.6, NeoForge 21.1.266, 468 mods + this jar) | Starts ("Done") and stops cleanly, with the 0.8.0 config in place (NeoForge added the new settings) and no errors from this mod |
 | Large modpacks, extra mods, shaders, real play | **Not tested yet.** Especially: the feel and balance of everything, pranks in your base, structure searches in a big pack, and the menu at your GUI scale |
 
-## Known limits (0.10.0)
+## Known limits (0.11.0)
 
 - **Balance is untuned.** Costs, cooldowns, ranges and prank rates are first guesses, all in the config.
 - **The node list isn't a datapack file** (design deviation): the 5 × 5 layout is in code, names in the language file, numbers in the config. Tags cover the lists people usually want to change.
@@ -227,6 +230,15 @@ Test code (`src/gametest/`) is a separate source set and is **never** included i
 - The wayfinder can't guide across dimensions.
 
 ## Changelog
+
+### 0.11.0 (2026-12-06): second round of play-test notes
+- **Why:** notes from the second run (still on 0.9.0) and on wild fairy spawns.
+- **Cancel an errand:** the Find tab shows "Call back early" while it's away, and the Fairy Bottle does the same. It brings back the share of the bundle it found so far (half the time, half the bundle), and the rest time starts then.
+- **Choose what an errand looks for:** a button next to "Send on errand" cycles through "anything" and each bundle in the errand list (`explorer.errandItems` in the config). It stays with that list rather than any item, so an errand can't fetch diamonds or netherite.
+- **No Wild Magic seen:** it costs 25 sparkle, and in a fight the smaller combat spells (Thistledown, Meddle, Sting, Magelight) used the sparkle up first. While a monster is after you and Wild Magic is ready, they now leave enough for it.
+- **No warning at a sunken lava pit:** lava was only looked for at your own level. It now also looks up to 4 blocks below you, but only where nothing solid is between you and the lava (lava under a floor isn't a danger). New test.
+- **Wild fairies just sat there:** they only drifted about 4 blocks around their spawn spot. Now they roam: up to 10 blocks at a time, within 24 blocks of where they appeared. Fairies that spawn together stay together, swirling around the oldest of the group. A fairy that's wishing for your flowers still stays close to where you released it.
+- **Spawn groups:** 1 to 3 everywhere, 2 to 4 in flower forests, meadows, cherry groves, sunflower plains and lush caves (was 1–2 and 1–3).
 
 ### 0.10.0 (2026-12-06): first play-test fixes
 - **Why:** notes from the first 0.9.0 play-test.

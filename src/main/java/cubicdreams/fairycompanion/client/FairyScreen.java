@@ -600,17 +600,41 @@ public class FairyScreen extends Screen {
         scrollButtons(left + W - 20, findY(0), FIND_ROWS * FIND_ROW_H - 2);
         int by = top + H - 40;
         Button sp = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.spawner"), b -> send(FairyActionPayload.SPAWNER, ""))
-                .bounds(x, by, 150, 20).build();
+                .bounds(x, by, 100, 20).build();
         sp.active = explorer() >= 4 && s.out();
         if (explorer() < 4) sp.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.needs_explorer", 4)));
         addRenderableWidget(sp);
+        if (s.errandWait() < 0) { // away on an errand: call it back early
+            Button cb = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.call_back", -s.errandWait()), b -> send(FairyActionPayload.CALL_BACK, ""))
+                    .bounds(x + 104, by, 230, 20).build();
+            cb.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.call_back_tip")));
+            addRenderableWidget(cb);
+            return;
+        }
+        // what to bring: cycles through the errand list from the config, starting with "whatever it finds"
+        List<String> choices = cubicdreams.fairycompanion.entity.FairyExplorer.errandChoices();
+        if (errandPick >= choices.size()) errandPick = -1;
+        Component what = errandPick < 0 ? Component.translatable("screen.cubicdreams_fairy_companion.errand_any") : errandLabel(choices.get(errandPick));
+        Button pick = Button.builder(what, b -> { errandPick = errandPick + 1 >= choices.size() ? -1 : errandPick + 1; rebuildWidgets(); })
+                .bounds(x + 104, by, 126, 20).build();
+        pick.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.errand_pick")));
+        pick.active = explorer() >= 5;
+        addRenderableWidget(pick);
         Button er = Button.builder(s.errandWait() > 0 ? Component.translatable("screen.cubicdreams_fairy_companion.errand_wait", s.errandWait())
-                : Component.translatable("screen.cubicdreams_fairy_companion.errand"), b -> { send(FairyActionPayload.ERRAND, ""); onClose(); })
-                .bounds(x + 156, by, 150, 20).build();
+                : Component.translatable("screen.cubicdreams_fairy_companion.errand"), b -> { send(FairyActionPayload.ERRAND, errandPick < 0 ? "" : choices.get(errandPick)); onClose(); })
+                .bounds(x + 234, by, 100, 20).build();
         er.active = explorer() >= 5 && s.out() && s.errandWait() <= 0;
         er.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(explorer() < 5 ? "screen.cubicdreams_fairy_companion.needs_explorer_errand"
                 : "screen.cubicdreams_fairy_companion.errand_tip")));
         addRenderableWidget(er);
+    }
+
+    /** Remembered while the game runs, so the errand button keeps your last choice. -1 = whatever it finds. */
+    private static int errandPick = -1;
+
+    private static Component errandLabel(String entry) {
+        var st = cubicdreams.fairycompanion.entity.FairyExplorer.parse(entry);
+        return st == null ? Component.literal(entry) : Component.literal(st.getCount() + "× ").append(st.getHoverName());
     }
 
     /** How a search result reads: the kind in its colour, then the name in the player's language. */

@@ -260,18 +260,46 @@ public final class FairyExplorer {
         return left > 0 ? (left + 1199) / 1200 : 0;
     }
 
+    /** The errand bundles from the config that exist in this game ("item=count"). The client reads the same synced config. */
+    public static List<String> errandChoices() {
+        return Config.ERRAND_ITEMS.get().stream().map(String::valueOf).filter(s -> parse(s) != null).toList();
+    }
+
     @Nullable
-    public static Component errand(ServerPlayer p) {
+    public static Component errand(ServerPlayer p) { return errand(p, ""); }
+
+    /**
+     * Calls the fairy back early from its errand: it brings a share of the bundle in proportion to how long it was away
+     * (nothing if it barely left), and the rest time starts now.
+ */
+    public static void callBack(ServerPlayer p) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (!d.onErrand()) return;
+        long total = Math.max(1, Config.ERRAND_MINUTES.get() * 1200L);
+        double done = Math.max(0, Math.min(1, 1 - d.restTicks() / (double) total));
+        ItemStack full = parse(d.errand());
+        int n = full == null ? 0 : (int) Math.floor(full.getCount() * done);
+        p.setData(FairyCompanion.FAIRY_DATA, d.withErrand(0, "").withSummoned(true));
+        NEXT_ERRAND.put(p.getUUID(), p.server.overworld().getGameTime() + Config.ERRAND_COOLDOWN_MINUTES.get() * 1200L);
+        FairyManager.ensure(p);
+        if (n > 0) returnFromErrand(p, BuiltInRegistries.ITEM.getKey(full.getItem()) + "=" + n);
+        else p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.errand_early",
+                FairyManager.displayName(p.getData(FairyCompanion.FAIRY_DATA))), false);
+    }
+
+    /** @param wish one of {@link #errandChoices()} to ask for, or empty for "whatever you find" (a random one). */
+    @Nullable
+    public static Component errand(ServerPlayer p, String wish) {
         FairyEntity f = FairyManager.get(p);
         if (f == null) return Component.translatable("commands.cubicdreams_fairy_companion.not_summoned");
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (d.tier(FairyTree.Branch.EXPLORER) < 5 || !d.has(FairyTree.Ability.ERRAND)) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", 5);
         if (errandWaitMinutes(p) > 0) return Component.translatable("message.cubicdreams_fairy_companion.errand_wait", f.getDisplayName(), errandWaitMinutes(p));
         if (FairyManager.sparkle(p) < Config.ERRAND_COST.get()) return Component.translatable("message.cubicdreams_fairy_companion.find_tired", f.getDisplayName());
-        List<String> items = Config.ERRAND_ITEMS.get().stream().map(String::valueOf).filter(s -> parse(s) != null).toList();
+        List<String> items = errandChoices();
         if (items.isEmpty()) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
         FairyManager.spend(p, Config.ERRAND_COST.get());
-        String bundle = items.get(p.getRandom().nextInt(items.size()));
+        String bundle = items.contains(wish) ? wish : items.get(p.getRandom().nextInt(items.size()));
         long ticks = Config.ERRAND_MINUTES.get() * 1200L;
         NEXT_ERRAND.put(p.getUUID(), p.server.overworld().getGameTime() + ticks + Config.ERRAND_COOLDOWN_MINUTES.get() * 1200L);
         p.setData(FairyCompanion.FAIRY_DATA, d.withErrand(ticks, bundle));
@@ -295,7 +323,7 @@ public final class FairyExplorer {
 
     /** "minecraft:oak_log=16" as a stack, or null if the item doesn't exist. */
     @Nullable
-    static ItemStack parse(String s) {
+    public static ItemStack parse(String s) {
         int eq = s.indexOf('=');
         ResourceLocation id = ResourceLocation.tryParse((eq < 0 ? s : s.substring(0, eq)).strip());
         if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) return null;

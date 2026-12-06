@@ -113,6 +113,17 @@ public final class ClientAutoTest {
             case 266 -> { shot(mc, "fc10_glow"); cmd(mc, "kill @e[type=minecraft:zombie]"); }
             // sad: droopy and dim
             case 270 -> { cmd(mc, "time set midnight"); server(mc, f -> cubicdreams.fairycompanion.entity.FairyManager.updateLeader(f.getOwner(), q -> q.withHappiness(5))); }
+            case 275 -> server(mc, f -> { // a little group of wild fairies: they should drift about together
+                var sp = f.getOwner();
+                for (int i = 0; i < 3; i++) {
+                    var w = FairyCompanion.WILD_FAIRY.get().create(sp.serverLevel());
+                    w.moveTo(sp.getX() - 3 + i, sp.getY() + 1.5, sp.getZ() - 6, 0, 0);
+                    w.setColor(new int[]{0xFFB3E6, 0xB3F0FF, 0xFFF2A0}[i]);
+                    sp.serverLevel().addFreshEntity(w);
+                }
+            });
+            case 300 -> { for (var en : mc.level.entitiesForRendering()) if (en instanceof cubicdreams.fairycompanion.entity.WildFairyEntity w) { mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, w.position()); break; } }
+            case 305 -> { shot(mc, "fc11_wild_group"); cmd(mc, "kill @e[type=cubicdreams_fairy_companion:wild_fairy]"); }
             case 320 -> lookAtFairy(mc);
             case 330 -> shot(mc, "fc9_05_sad");
             // the menu, all seven tabs, with two more fairies

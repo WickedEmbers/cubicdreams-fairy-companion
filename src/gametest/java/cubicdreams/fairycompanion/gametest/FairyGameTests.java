@@ -516,6 +516,7 @@ public final class FairyGameTests {
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void warnsAboutLavaRightBeside(GameTestHelper h) {
+        clearArena(h); // other tests build in this spot; lava under a leftover block wouldn't count as a danger
         h.setBlock(new BlockPos(9, -1, 8), Blocks.STONE);
         h.setBlock(new BlockPos(9, 0, 8), Blocks.LAVA); // a lava pit in the floor, next to the player
         ServerPlayer p = player(h, 8, 1, 8);
@@ -545,6 +546,7 @@ public final class FairyGameTests {
     /** The warning lasts while you stay near the lava (play-test: it used to end after a second or two), and ends when you walk off. */
     @GameTest(template = ARENA, timeoutTicks = 180)
     public static void lavaWarningHoldsWhileNearThenReleases(GameTestHelper h) {
+        clearArena(h); // other tests build in this spot; lava under a leftover block wouldn't count as a danger
         h.setBlock(new BlockPos(9, -1, 8), Blocks.STONE);
         h.setBlock(new BlockPos(9, 0, 8), Blocks.LAVA);
         ServerPlayer p = player(h, 8, 1, 8);
@@ -617,6 +619,31 @@ public final class FairyGameTests {
             FairyManager.checkHazards(p);
             h.assertTrue(f.getState() == FairyEntity.State.HAZARD && h.absolutePos(new BlockPos(9, 10, 9)).equals(f.getHazardBlock()),
                     "the hole should be pointed out, state " + f.getState() + " at " + f.getHazardBlock());
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(2, 0, 5), new BlockPos(13, 11, 11))) h.setBlock(q, Blocks.AIR);
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void warnsAboutALavaPitBelowTheEdge(GameTestHelper h) {
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(3, 0, 5), new BlockPos(13, 1, 11))) h.setBlock(q, Blocks.STONE);
+        h.setBlock(new BlockPos(11, 1, 8), Blocks.AIR);
+        h.setBlock(new BlockPos(11, 0, 8), Blocks.LAVA); // a pit sunk two blocks below where you walk
+        h.setBlock(new BlockPos(6, 0, 8), Blocks.LAVA); // and lava under the floor, which is no danger
+        ServerPlayer p = player(h, 8, 2, 8);
+        p.setOnGround(true);
+        teach(p, FairyTree.Branch.HAZARDS, 1);
+        summon(p);
+        h.runAfterDelay(5, () -> {
+            FairyEntity f = FairyManager.get(p);
+            FairyManager.checkHazards(p);
+            move(h, p, h.absoluteVec(new Vec3(9.3, 2, 8.5)));
+            p.setOnGround(true);
+            FairyManager.checkHazards(p);
+            h.assertTrue(f.getState() == FairyEntity.State.HAZARD && h.absolutePos(new BlockPos(11, 0, 8)).equals(f.getHazardBlock()),
+                    "the sunken lava pit should be pointed out, state " + f.getState() + " at " + f.getHazardBlock());
+            // leave the arena empty for the next test that uses this spot
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(3, 0, 5), new BlockPos(13, 1, 11))) h.setBlock(q, Blocks.AIR);
             done(h, p);
         });
     }
@@ -1570,6 +1597,28 @@ public final class FairyGameTests {
         var bundle = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(2));
         h.assertTrue(bundle.size() == 1 && bundle.get(0).getItem().getCount() > 1, "with a bundle: " + bundle);
         bundle.forEach(net.minecraft.world.entity.Entity::discard);
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void errandCanBeChosenAndCalledBack(GameTestHelper h) {
+        clearArena(h);
+        cubicdreams.fairycompanion.entity.FairyExplorer.forgetAll();
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.EXPLORER, 5);
+        summon(p);
+        var choices = cubicdreams.fairycompanion.entity.FairyExplorer.errandChoices();
+        String wish = choices.get(choices.size() - 1);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyExplorer.errand(p, wish) == null && wish.equals(p.getData(FairyCompanion.FAIRY_DATA).errand()), "it looks for what you asked");
+        long total = cubicdreams.fairycompanion.Config.ERRAND_MINUTES.get() * 1200L;
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withRestTicks(total / 2)); // half way
+        cubicdreams.fairycompanion.entity.FairyExplorer.callBack(p);
+        h.assertTrue(FairyManager.get(p) != null && !p.getData(FairyCompanion.FAIRY_DATA).onErrand(), "called back, it's here again");
+        var bundle = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(2));
+        int full = cubicdreams.fairycompanion.entity.FairyExplorer.parse(wish).getCount();
+        h.assertTrue(bundle.size() == (full / 2 > 0 ? 1 : 0) && (bundle.isEmpty() || bundle.get(0).getItem().getCount() == full / 2), "half the bundle: " + bundle);
+        bundle.forEach(net.minecraft.world.entity.Entity::discard);
+        cubicdreams.fairycompanion.entity.FairyExplorer.forgetAll();
         done(h, p);
     }
 

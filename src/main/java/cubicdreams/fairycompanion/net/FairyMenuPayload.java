@@ -24,6 +24,7 @@ import java.util.List;
  * @param disabled  learned abilities switched off (keys)
  * @param xpToNext  fairy XP until the next point, -1 when all are earned
  * @param staying   whether it's in lantern mode (staying put)
+ * @param errandWait minutes until the next errand; negative while it's away on one (minus the minutes left)
  */
 public record FairyMenuPayload(boolean open, String name, int color, String trait, List<Integer> tiers, int points, int earned,
                                int xp, int xpToNext, float sparkle, float maxSparkle, int happiness,
@@ -126,7 +127,7 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                 p.getRespawnPosition() != null, p.getLastDeathLocation().isPresent(),
                 d.has(FairyTree.Ability.WAYFINDER) && cubicdreams.fairycompanion.Config.WAYFINDER.get(),
                 e != null && e.getGuideTarget() != null ? guideLabel(e.getGuideLabel()) : "", d.ignore(),
-                cubicdreams.fairycompanion.entity.FairyPlaces.lostPets(p), (int) cubicdreams.fairycompanion.entity.FairyExplorer.errandWaitMinutes(p),
+                cubicdreams.fairycompanion.entity.FairyPlaces.lostPets(p), d.onErrand() ? -(int) Math.max(1, (d.restTicks() + 1199) / 1200) : (int) cubicdreams.fairycompanion.entity.FairyExplorer.errandWaitMinutes(p),
                 d.roster().stream().map(r -> rosterLine(r, r.id().equals(lead.id()) ? "L" : d.helperProfiles().stream().anyMatch(h -> h.id().equals(r.id())) ? "H" : "R")).toList(), f.id().toString()));
     }
 }

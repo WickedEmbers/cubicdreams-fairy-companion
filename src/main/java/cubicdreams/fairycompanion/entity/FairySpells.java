@@ -46,6 +46,9 @@ public final class FairySpells {
  */
     static boolean attempt(ServerPlayer p, FairyEntity f, FairyTree.Branch branch, float cost) {
         if (FairyManager.sparkle(p) < cost) return false;
+        // in a fight, the small combat spells leave enough sparkle for Wild Magic when it's ready, or it would never get cast
+        if (branch == FairyTree.Branch.COMBAT && !FairyCombat.castingWild && FairyCombat.wildReady(p)
+                && FairyManager.sparkle(p) - cost < cubicdreams.fairycompanion.Config.WILD_MAGIC_COST.get()) return false;
         double chance = FairyTree.reliability(p.getData(FairyCompanion.FAIRY_DATA).tier(branch));
         if (f.getRandom().nextDouble() < chance) {
             FairyManager.spend(p, cost);

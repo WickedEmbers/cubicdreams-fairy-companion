@@ -314,6 +314,17 @@ public final class FairyCombat {
 
     // ------------------------------------------------------------------ Wild Magic
 
+    /** Set while Wild Magic itself is being paid for (so the reserve below doesn't block it). Server thread only. */
+    static boolean castingWild;
+
+    /** Wild Magic is learned, switched on, off cooldown and a fight is on: the other combat spells save sparkle for it. */
+    static boolean wildReady(ServerPlayer p) {
+        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+        Memory m = MEMORY.get(p.getUUID());
+        return m != null && m.current != null && data.tier(FairyTree.Branch.COMBAT) >= 5 && data.has(FairyTree.Ability.WILD_MAGIC)
+                && p.serverLevel().getGameTime() >= m.nextWild;
+    }
+
     private static void wildMagic(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, Mob target, long now) {
         if (FairyManager.sparkle(p) < Config.WILD_MAGIC_COST.get()) return;
         List<Wild> fits = new ArrayList<>();
@@ -328,7 +339,10 @@ public final class FairyCombat {
         if (fits.isEmpty()) return;
         // the most fitting spell, unless it was the last one and something else also fits: it varies its moves
         Wild pick = fits.size() > 1 && fits.get(0) == m.lastWild && fits.get(0) != Wild.WHISK ? fits.get(1) : fits.get(0);
-        if (!FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.WILD_MAGIC_COST.get())) { m.nextWild = now + 100; return; }
+        castingWild = true;
+        boolean ok;
+        try { ok = FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.WILD_MAGIC_COST.get()); } finally { castingWild = false; }
+        if (!ok) { m.nextWild = now + 100; return; }
         m.lastWild = pick;
         m.nextWild = now + FairySpells.cooldown(p, Config.WILD_MAGIC_COOLDOWN.get(), 5);
         switch (pick) {

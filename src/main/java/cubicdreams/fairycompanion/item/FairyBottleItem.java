@@ -27,6 +27,10 @@ public class FairyBottleItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             boolean out = !sp.getData(FairyCompanion.FAIRY_DATA).summoned();
+            if (out && sp.getData(FairyCompanion.FAIRY_DATA).onErrand()) { // the bottle calls it back early
+                cubicdreams.fairycompanion.entity.FairyExplorer.callBack(sp);
+                return InteractionResultHolder.success(stack);
+            }
             if (out && FairyManager.restingMinutes(sp) > 0) {
                 sp.displayClientMessage(Component.translatable(sp.getData(FairyCompanion.FAIRY_DATA).onErrand() ? "commands.cubicdreams_fairy_companion.on_errand"
                         : "commands.cubicdreams_fairy_companion.resting", FairyManager.restingMinutes(sp)), true);

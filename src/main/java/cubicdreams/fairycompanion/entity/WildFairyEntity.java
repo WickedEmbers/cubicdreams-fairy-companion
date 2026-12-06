@@ -155,16 +155,7 @@ public class WildFairyEntity extends PathfinderMob {
             if (leaveIn-- == 0) { poof(); discard(); }
             return;
         }
-        if (--wanderIn <= 0) {
-            wanderIn = 40 + random.nextInt(80);
-            for (int i = 0; i < 6; i++) {
-                Vec3 t = Vec3.atCenterOf(home).add(random.nextGaussian() * 4, 0.5 + random.nextDouble() * 2.5, random.nextGaussian() * 4);
-                if (level().noCollision(this, getBoundingBox().move(t.subtract(position())))) {
-                    getMoveControl().setWantedPosition(t.x, t.y, t.z, 0.6);
-                    break;
-                }
-            }
-        }
+        if (--wanderIn <= 0) wander();
         if (friend != null) { // a released fairy waits for its friend, wishing, and heals no one
             if (tickCount % 30 == 0 && level() instanceof ServerLevel sl) {
                 Player f = sl.getPlayerByUUID(friend);
@@ -176,6 +167,58 @@ public class WildFairyEntity extends PathfinderMob {
         }
         if (tickCount % 200 == 0 && random.nextInt(3) == 0)
             level().playSound(null, blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.AMBIENT, 0.25F, 1.8F + random.nextFloat() * 0.3F);
+    }
+
+    @Nullable private java.util.UUID flock;
+
+    /**
+     * Wild fairies roam: a lone fairy (or the leader of a little group) drifts from spot to spot up to 10 blocks at a time,
+     * within 24 blocks of where it appeared; others nearby join it and dance around it, so groups move together. A fairy
+     * that is wishing for a friend's flowers stays close to where it was released.
+ */
+    private void wander() {
+        if (friend != null) { // waiting for its friend: small hops around the release spot
+            wanderIn = 40 + random.nextInt(60);
+            flyNear(Vec3.atCenterOf(home), 3, 0.5, 2.5, 0.6);
+            return;
+        }
+        WildFairyEntity lead = leader();
+        if (lead != null) { // in a group: stay close to the leader, swirling around it
+            wanderIn = 15 + random.nextInt(25);
+            flyNear(lead.position(), 1.8, -0.5, 1.2, 1.1);
+            return;
+        }
+        wanderIn = 50 + random.nextInt(90);
+        Vec3 from = position();
+        for (int i = 0; i < 8; i++) {
+            double a = random.nextDouble() * Math.PI * 2, d = 4 + random.nextDouble() * 6;
+            Vec3 t = new Vec3(from.x + Math.cos(a) * d, home.getY() + 0.8 + random.nextDouble() * 3, from.z + Math.sin(a) * d);
+            if (t.distanceToSqr(Vec3.atCenterOf(home)) > 24 * 24) continue; // it keeps to its own patch
+            if (!level().noCollision(this, getBoundingBox().move(t.subtract(position())))) continue;
+            getMoveControl().setWantedPosition(t.x, t.y, t.z, 0.8);
+            return;
+        }
+    }
+
+    private void flyNear(Vec3 c, double spread, double minUp, double maxUp, double speed) {
+        for (int i = 0; i < 6; i++) {
+            Vec3 t = c.add(random.nextGaussian() * spread, minUp + random.nextDouble() * (maxUp - minUp), random.nextGaussian() * spread);
+            if (level().noCollision(this, getBoundingBox().move(t.subtract(position())))) { getMoveControl().setWantedPosition(t.x, t.y, t.z, speed); return; }
+        }
+    }
+
+    /** The fairy this one flies with: the oldest free wild fairy within 12 blocks, if that isn't this one. */
+    @Nullable
+    private WildFairyEntity leader() {
+        if (!(level() instanceof ServerLevel sl)) return null;
+        if (flock != null && sl.getEntity(flock) instanceof WildFairyEntity w && w.isAlive() && w.friend == null && w.distanceToSqr(this) < 16 * 16)
+            return w;
+        flock = null;
+        WildFairyEntity best = null;
+        for (WildFairyEntity w : sl.getEntitiesOfClass(WildFairyEntity.class, getBoundingBox().inflate(12), w -> w != this && w.friend == null && !w.isLeaving()))
+            if (w.getId() < getId() && (best == null || w.getId() < best.getId())) best = w;
+        if (best != null) flock = best.getUUID();
+        return best;
     }
 
     /** A wild fairy heals once (4 hearts) and then flies away. */
