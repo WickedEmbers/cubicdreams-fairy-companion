@@ -919,7 +919,7 @@ public class FairyEntity extends PathfinderMob {
             if (findTreasure(owner)) { setState(State.POINT); return; }
         }
         if (tickCount % 40 == 0 && Config.HARVEST.get() && data.has(FairyTree.Ability.HARVEST) && FairyTraining.onDuty(owner)
-                && level() instanceof ServerLevel sl && net.neoforged.neoforge.event.EventHooks.canEntityGrief(sl, this)) {
+                && level() instanceof ServerLevel sl && FairyManager.mayGrief(sl, this)) {
             BlockPos crop = findRipeCrop(owner);
             if (crop != null) { harvestPos = crop; setState(State.HARVEST); return; }
         }

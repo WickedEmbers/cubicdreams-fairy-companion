@@ -273,6 +273,11 @@ public final class Config {
             .defineInRange("personality.giftMinutes", 10, 0, 600);
     public static final ModConfigSpec.BooleanValue WILD_CATCHING = B.comment("Whether wild fairies can be caught with a glass bottle.").define("wild.catching", true);
 
+    public static final ModConfigSpec.BooleanValue NO_GRIEF = B
+            .comment("No-grief mode: when true, fairies follow the mobGriefing game rule and protection mods that use it, so harvesting,",
+                     "shearing and other work that changes blocks stops where mobs may not grief. Off by default: fairies work everywhere.")
+            .define("general.noGrief", false);
+
     public static final ModConfigSpec.BooleanValue DEBUG_LOG = B
             .comment("Play-test log: writes what the fairy decides and why (targets, warnings, items it skips, spells, errands) to logs/latest.log,",
                      "in lines starting with [FairyDebug]. Players show as a short tag, never by name. Off by default; changes apply at once.")

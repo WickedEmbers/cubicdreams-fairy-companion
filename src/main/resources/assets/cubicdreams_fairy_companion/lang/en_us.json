@@ -58,6 +58,7 @@
   "ability.cubicdreams_fairy_companion.highlight": "Highlighting ore veins and chests",
   "message.cubicdreams_fairy_companion.warn_lava": "Careful, lava!",
   "message.cubicdreams_fairy_companion.warn_drop": "Watch out, that's a long drop!",
+  "message.cubicdreams_fairy_companion.warn_explosive": "Careful, %s here!",
   "message.cubicdreams_fairy_companion.dark_spots": "%s dims its glow: %s dark spots where monsters could spawn",
   "message.cubicdreams_fairy_companion.all_lit": "%s: all lit up!",
   "commands.cubicdreams_fairy_companion.fetch_on": "Your fairy will fetch dropped items (once it has learned Curious)",

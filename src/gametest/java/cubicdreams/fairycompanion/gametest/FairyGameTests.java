@@ -650,6 +650,42 @@ public final class FairyGameTests {
         });
     }
 
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void fairiesWorkEvenWithMobGriefingOff(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        var rule = h.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING);
+        boolean was = rule.get();
+        rule.set(false, h.getLevel().getServer());
+        try {
+            h.assertTrue(FairyManager.mayGrief(h.getLevel(), FairyManager.get(p)), "fairies work everywhere unless no-grief mode is on");
+        } finally {
+            rule.set(was, h.getLevel().getServer());
+        }
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void pointsOutTntNearby(GameTestHelper h) {
+        clearArena(h);
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(2, 0, 2), new BlockPos(14, 0, 14))) h.setBlock(q, Blocks.STONE);
+        h.setBlock(new BlockPos(13, 1, 8), Blocks.TNT); // 5 blocks away
+        ServerPlayer p = player(h, 8, 1, 8);
+        p.setOnGround(true);
+        teach(p, FairyTree.Branch.HAZARDS, 1);
+        summon(p);
+        h.runAfterDelay(5, () -> {
+            FairyEntity f = FairyManager.get(p);
+            FairyManager.checkHazards(p); // the first check only learns where you are
+            p.tickCount = 20; // a test player doesn't tick; the explosives check runs once a second
+            FairyManager.checkHazards(p);
+            h.assertTrue(f.getState() == FairyEntity.State.HAZARD && h.absolutePos(new BlockPos(13, 1, 8)).equals(f.getHazardBlock()),
+                    "the TNT should be pointed out, state " + f.getState() + " at " + f.getHazardBlock());
+            clearArena(h);
+            done(h, p);
+        });
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void noDropWarningOnFlatGroundOrSmallStep(GameTestHelper h) {
         h.setBlock(new BlockPos(9, 1, 8), Blocks.STONE); // a step up ahead
@@ -786,6 +822,26 @@ public final class FairyGameTests {
             clearArena(h);
             for (var e : itemsNear(h, p.position(), 20, Items.EMERALD)) e.discard();
             finish(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void wildFairiesFlyAround(GameTestHelper h) {
+        clearArena(h);
+        var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(8, 3, 8));
+        var start = w.position();
+        double[] far = {0}, fastest = {0};
+        net.minecraft.world.phys.Vec3[] last = {start};
+        h.onEachTick(() -> {
+            far[0] = Math.max(far[0], w.position().distanceTo(start));
+            fastest[0] = Math.max(fastest[0], w.position().distanceTo(last[0]));
+            last[0] = w.position();
+        });
+        h.runAfterDelay(300, () -> {
+            h.assertTrue(far[0] > 3, "a wild fairy should roam, got only " + String.format("%.2f", far[0]) + " blocks from where it appeared in 15 s");
+            h.assertTrue(fastest[0] < 0.3, "and drift gently, not dart: fastest " + String.format("%.2f", fastest[0]) + " blocks a tick");
+            w.discard();
+            h.succeed();
         });
     }
 

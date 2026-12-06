@@ -140,7 +140,7 @@ public final class FairyTraining {
         if (duty && p.tickCount % 20 < 10) FairyManager.spend(p, (float) (drain(tier) * FairyTraits.dutyDrain(data.leaderProfile().traitEnum())));
 
         if (f.isStopped()) return;
-        boolean grief = net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, f);
+        boolean grief = FairyManager.mayGrief(level, f);
         // Tidy cleans up its own mess even off duty
         if (tier >= 4 && data.has(FairyTree.Ability.TIDY) && f.canWork() && cleanMess(p, f, m, level)) return;
         if (duty) {

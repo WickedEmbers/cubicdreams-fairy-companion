@@ -337,6 +337,32 @@ public final class FairyManager {
         @Nullable net.minecraft.core.BlockPos active;
         boolean activeLava;
         long lastOutline;
+        final java.util.Set<net.minecraft.core.BlockPos> explosivesSeen = new java.util.HashSet<>();
+    }
+
+    /** Blocks that blow up: TNT, plus whatever a pack adds to the tag. */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> EXPLOSIVES =
+            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(FairyCompanion.MODID, "explosives"));
+    private static final int EXPLOSIVE_RADIUS = 8;
+
+    /**
+     * Every second: explosives within 8 blocks stay outlined while you're near them, and the first time it sees new ones
+     * the fairy says so and flies over. Spots are forgotten once you're 24 blocks away, so it warns again when you come back.
+ */
+    private static void checkExplosives(ServerPlayer p, FairyEntity f, HazardMemory h) {
+        net.minecraft.core.BlockPos feet = p.blockPosition();
+        h.explosivesSeen.removeIf(q -> q.distSqr(feet) > 24 * 24);
+        java.util.List<net.minecraft.core.BlockPos> found = new java.util.ArrayList<>();
+        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(feet.offset(-EXPLOSIVE_RADIUS, -EXPLOSIVE_RADIUS, -EXPLOSIVE_RADIUS), feet.offset(EXPLOSIVE_RADIUS, EXPLOSIVE_RADIUS, EXPLOSIVE_RADIUS)))
+            if (p.level().getBlockState(q).is(EXPLOSIVES)) found.add(q.immutable());
+        if (found.isEmpty()) return;
+        cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_HAZARD, 30, found);
+        net.minecraft.core.BlockPos fresh = found.stream().filter(q -> !h.explosivesSeen.contains(q))
+                .min(java.util.Comparator.comparingDouble(q -> q.distSqr(feet))).orElse(null);
+        h.explosivesSeen.addAll(found);
+        if (fresh == null || h.active != null) return;
+        f.warnHazard(p, fresh, Component.translatable("message.cubicdreams_fairy_companion.warn_explosive", p.level().getBlockState(fresh).getBlock().getName()));
+        jobXp(p, 1);
     }
 
     private static final Map<UUID, HazardMemory> HAZARDS = new HashMap<>();
@@ -353,6 +379,7 @@ public final class FairyManager {
                 || !p.getData(FairyCompanion.FAIRY_DATA).has(FairyTree.Ability.HAZARDS)) { h.active = null; return; }
         if (p.isCreative() || p.isSpectator() || p.getAbilities().flying || p.isFallFlying() || p.isPassenger()) { h.active = null; return; }
         long now = p.serverLevel().getGameTime();
+        if (p.tickCount % 20 == 0) checkExplosives(p, f, h);
 
         // keep watching the danger it warned about while you stay near it: it hovers there, glowing, until you move away
         if (h.active != null) {
@@ -380,6 +407,11 @@ public final class FairyManager {
         f.warnHazard(p, spot, Component.translatable(lava != null ? "message.cubicdreams_fairy_companion.warn_lava" : "message.cubicdreams_fairy_companion.warn_drop"));
         cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_HAZARD, 15, java.util.List.of(spot));
         jobXp(p, 1);
+    }
+
+    /** Whether a fairy may change blocks here: always, unless no-grief mode is on (then the mobGriefing rule and protection mods decide). */
+    public static boolean mayGrief(net.minecraft.server.level.ServerLevel level, net.minecraft.world.entity.Entity fairy) {
+        return !cubicdreams.fairycompanion.Config.NO_GRIEF.get() || net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, fairy);
     }
 
     /** How far (blocks) you can walk away from a danger before the fairy stops watching it. */

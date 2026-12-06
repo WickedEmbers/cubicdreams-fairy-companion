@@ -66,7 +66,7 @@ public class WildFairyEntity extends PathfinderMob {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 4.0).add(Attributes.FLYING_SPEED, 0.3).add(Attributes.MOVEMENT_SPEED, 0.15);
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 4.0).add(Attributes.FLYING_SPEED, 0.15).add(Attributes.MOVEMENT_SPEED, 0.15);
     }
 
     /** Spawn rule: open air, and either night time or underground (lush caves). Rare on purpose. */
@@ -146,16 +146,34 @@ public class WildFairyEntity extends PathfinderMob {
     @Override public boolean isFlapping() { return false; }
     @Override public boolean removeWhenFarAway(double distSqr) { return !isPersistenceRequired(); }
 
+    /**
+     * Flies like the companion: the vanilla air movement of a mob without wings is tiny (0.02 a tick), which kept wild fairies
+     * all but still. Speed comes from the move control (flying speed attribute), with a little air drag.
+ */
+    @Override
+    public void travel(Vec3 input) {
+        if (isControlledByLocalInstance()) {
+            moveRelative(getSpeed(), input);
+            move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
+            setDeltaMovement(getDeltaMovement().scale(0.85));
+        }
+    }
+
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (home == null) home = blockPosition();
         if (leaveIn >= 0) { // flutter up and away, then vanish in a puff
-            getMoveControl().setWantedPosition(getX() + 0.5, getY() + 3, getZ() + 0.5, 1.5);
+            getMoveControl().setWantedPosition(getX() + 0.5, getY() + 3, getZ() + 0.5, 1.5); // asked again every tick
             if (leaveIn-- == 0) { poof(); discard(); }
             return;
         }
         if (--wanderIn <= 0) wander();
+        // the move control only pushes for one tick per wish, so keep asking until it gets there
+        if (goal != null) {
+            if (position().distanceToSqr(goal) < 0.25) goal = null;
+            else getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, goalSpeed);
+        }
         if (friend != null) { // a released fairy waits for its friend, wishing, and heals no one
             if (tickCount % 30 == 0 && level() instanceof ServerLevel sl) {
                 Player f = sl.getPlayerByUUID(friend);
@@ -182,6 +200,10 @@ public class WildFairyEntity extends PathfinderMob {
             flyNear(Vec3.atCenterOf(home), 3, 0.5, 2.5, 0.6);
             return;
         }
+        if (Config.WILD_HEAL.get()) { // a hurt player close by draws it in, so roaming doesn't carry it away from them
+            Player hurt = level().getNearestPlayer(getX(), getY(), getZ(), 6, e -> e instanceof Player pl && !pl.isSpectator() && pl.getHealth() < pl.getMaxHealth());
+            if (hurt != null) { wanderIn = 10; goTo(hurt.position().add(0, 1, 0), 0.9); return; }
+        }
         WildFairyEntity lead = leader();
         if (lead != null) { // in a group: stay close to the leader, swirling around it
             wanderIn = 15 + random.nextInt(25);
@@ -195,15 +217,20 @@ public class WildFairyEntity extends PathfinderMob {
             Vec3 t = new Vec3(from.x + Math.cos(a) * d, home.getY() + 0.8 + random.nextDouble() * 3, from.z + Math.sin(a) * d);
             if (t.distanceToSqr(Vec3.atCenterOf(home)) > 24 * 24) continue; // it keeps to its own patch
             if (!level().noCollision(this, getBoundingBox().move(t.subtract(position())))) continue;
-            getMoveControl().setWantedPosition(t.x, t.y, t.z, 0.8);
+            goTo(t, 0.8);
             return;
         }
     }
 
+    @Nullable private Vec3 goal;
+    private double goalSpeed;
+
+    private void goTo(Vec3 t, double speed) { goal = t; goalSpeed = speed; }
+
     private void flyNear(Vec3 c, double spread, double minUp, double maxUp, double speed) {
         for (int i = 0; i < 6; i++) {
             Vec3 t = c.add(random.nextGaussian() * spread, minUp + random.nextDouble() * (maxUp - minUp), random.nextGaussian() * spread);
-            if (level().noCollision(this, getBoundingBox().move(t.subtract(position())))) { getMoveControl().setWantedPosition(t.x, t.y, t.z, speed); return; }
+            if (level().noCollision(this, getBoundingBox().move(t.subtract(position())))) { goTo(t, speed); return; }
         }
     }
 
