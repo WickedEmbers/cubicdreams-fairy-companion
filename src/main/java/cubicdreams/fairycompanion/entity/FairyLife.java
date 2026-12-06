@@ -73,7 +73,8 @@ public final class FairyLife {
         int base = Config.GIFT_MINUTES.get();
         if (base <= 0 || prof.happiness() < 50 || !f.canWork() || p.isSleeping()) return;
         // from 2.5x the base at half happiness down to the base at 100
-        double minutes = base * (1 + 1.5 * (100 - prof.happiness()) / 50.0) * FairyTraits.giftMinutes(prof.traitEnum());
+        double minutes = base * (1 + 1.5 * (100 - prof.happiness()) / 50.0) * FairyTraits.giftMinutes(prof.traitEnum())
+                * (1 - 0.08 * Math.max(0, prof.tier(FairyTree.Branch.COMPANION) - 1)); // gifts a little more often from Companion 2
         if (f.getRandom().nextDouble() >= 1.0 / (minutes * 60)) return;
         ItemStack gift = pickGift(p, f, prof, d);
         if (gift.isEmpty()) return;
@@ -89,8 +90,8 @@ public final class FairyLife {
 
     public static ItemStack pickGift(ServerPlayer p, FairyEntity f, FairyProfile prof, FairyData d) {
         var rnd = f.getRandom();
-        boolean devoted = prof.tier(FairyTree.Branch.TRAINING) >= 5 && prof.has(FairyTree.Ability.LUCK);
-        double nice = (devoted ? 0.2 : 0) + (prof.happiness() >= 90 ? 0.1 : 0);
+        // gift quality from happiness and Companion tier together: up to 20% from the tier, 10% more when overjoyed
+        double nice = 0.04 * prof.tier(FairyTree.Branch.COMPANION) + (prof.happiness() >= 90 ? 0.1 : 0);
         if (rnd.nextDouble() < nice) {
             ItemStack s = random(GIFTS_NICE, rnd);
             if (!s.isEmpty()) return s;

@@ -21,7 +21,8 @@ import net.minecraft.server.level.ServerPlayer;
 public record FairyActionPayload(byte action, String arg) implements CustomPacketPayload {
     public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
             GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
-            FIND_QUERY = 14, FIND = 15, SPAWNER = 16, ERRAND = 17, OUT = 18, REST = 19, VIEW = 20, CALL_BACK = 21;
+            FIND_QUERY = 14, FIND = 15, SPAWNER = 16, OUT = 18, REST = 19, VIEW = 20, BIG_JOB = 22, FOCUS = 23, RESET = 24, STYLE = 25,
+            RING = 26, FIRST = 27;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
@@ -39,7 +40,8 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
         FairyEntity f = FairyManager.get(p);
         switch (a.action) {
             case OPEN -> { FairyMenuPayload.open(p); return; }
-            case STOP -> { if (f != null) f.stop(p); return; }
+            case STOP -> { cubicdreams.fairycompanion.entity.FairyTraining.stop(p); for (FairyEntity e : FairyManager.all(p)) e.stop(p); return; }
+            case BIG_JOB -> { cubicdreams.fairycompanion.entity.FairyTraining.bigJob(p); return; }
             case RENAME -> {
                 String name = ChatFormatting.stripFormatting(a.arg).replaceAll("\\p{Cntrl}", "").strip();
                 if (name.length() > MAX_NAME) name = name.substring(0, MAX_NAME);
@@ -107,7 +109,6 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 Component err = cubicdreams.fairycompanion.entity.FairyExplorer.spawner(p);
                 if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
             }
-            case CALL_BACK -> cubicdreams.fairycompanion.entity.FairyExplorer.callBack(p);
             case VIEW -> {
                 try {
                     var id = java.util.UUID.fromString(a.arg);
@@ -122,8 +123,30 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                     FairyManager.ensure(p);
                 } catch (IllegalArgumentException ignored) { return; }
             }
-            case ERRAND -> {
-                Component err = cubicdreams.fairycompanion.entity.FairyExplorer.errand(p, a.arg);
+            case FIRST -> {
+                try {
+                    var id = java.util.UUID.fromString(a.arg);
+                    if (!d.outIds().contains(id)) return;
+                    p.setData(FairyCompanion.FAIRY_DATA, d.withFirst(id));
+                    FairyManager.ensure(p);
+                } catch (IllegalArgumentException ignored) { return; }
+            }
+            case FOCUS -> cubicdreams.fairycompanion.entity.FairyFocus.toggle(p, pid);
+            case STYLE -> {
+                var styles = FairyProfile.Style.values();
+                FairyProfile.Style now = prof.style();
+                FairyProfile.Style next = styles[(now.ordinal() + 1) % styles.length];
+                FairyManager.updateFairy(p, pid, q -> q.withStyle(next));
+            }
+            case RESET -> {
+                long now = p.server.overworld().getGameTime();
+                if (!prof.ready("reset", now) || prof.spentPoints() == 0) return;
+                FairyManager.updateFairy(p, pid, q -> q.forgetAll().withTimer("reset", now + cubicdreams.fairycompanion.Config.RESET_MINUTES.get() * 1200L));
+                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.tree_reset", FairyManager.displayName(prof.name())), true);
+                FairyManager.ensure(p);
+            }
+            case RING -> {
+                Component err = cubicdreams.fairycompanion.entity.FairyExplorer.ring(p, a.arg);
                 if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
             }
             default -> { return; }

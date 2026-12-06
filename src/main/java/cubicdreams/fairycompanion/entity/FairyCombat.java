@@ -53,12 +53,16 @@ import java.util.UUID;
  * lured or whisked away.
  */
 public final class FairyCombat {
+    /** Entity types she never fights or targets with any spell (data pack tag). */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> NEVER_TARGET =
+            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, FairyCompanion.id("never_target"));
+
     public enum Wild { GLAMOUR, RING, WHISK, SWARM }
 
     private static final class Memory {
         final Map<UUID, Long> marked = new HashMap<>();
         @Nullable UUID current;
-        long hopAt, nextThistle, nextPush, nextFizzle, nextLure, nextDust, nextSpectral, nextWild, nextOutline;
+        long hopAt, nextThistle, nextPush, nextFizzle, nextLure, nextDust, nextSpectral, nextWild, nextOutline, nextSting;
         @Nullable UUID lured; long lureUntil; Vec3 lureSpot = Vec3.ZERO;
         final Map<UUID, BlockPos> lights = new HashMap<>();
         @Nullable ResourceKey<Level> lightLevel;
@@ -84,7 +88,7 @@ public final class FairyCombat {
     // ------------------------------------------------------------------ the check
 
     public static void check(ServerPlayer p) {
-        Memory m = MEMORY.computeIfAbsent(p.getUUID(), k -> new Memory());
+        Memory m = MEMORY.computeIfAbsent(FairyManager.key(p), k -> new Memory());
         FairyEntity f = FairyManager.get(p);
         FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
         int tier = data.tier(FairyTree.Branch.COMBAT);
@@ -108,7 +112,7 @@ public final class FairyCombat {
         if (target == null) {
             m.current = null;
             updateLights(p, m, level, data, tier);
-            if (data.has(FairyTree.Ability.SPECTRAL) && now >= m.nextSpectral) spectral(p, m, now, r);
+            if (tier >= 4 && data.has(FairyTree.Ability.HEX) && now >= m.nextSpectral) spectral(p, m, now, r);
             return;
         }
         if (FairyLog.on() && !target.getUUID().equals(m.current)) {
@@ -117,10 +121,10 @@ public final class FairyCombat {
                     foes.size(), nearest == null ? "none" : FairyLog.at(nearest, p));
         }
         m.current = target.getUUID();
-        if (data.has(FairyTree.Ability.MONSTERS)) f.engage(target);
-        if (tier >= 2 && data.has(FairyTree.Ability.MONSTER_OUTLINES) && m.marked.size() < MAX_MARKED)
+        if (data.has(FairyTree.Ability.PESTER)) f.engage(target);
+        if (tier >= 2 && data.has(FairyTree.Ability.MARK) && m.marked.size() < MAX_MARKED)
             m.marked.putIfAbsent(target.getUUID(), now + MARK_TICKS);
-        if (tier >= 2 && data.has(FairyTree.Ability.MONSTER_OUTLINES) && now >= m.nextOutline && !m.marked.isEmpty()) {
+        if (tier >= 2 && data.has(FairyTree.Ability.MARK) && now >= m.nextOutline && !m.marked.isEmpty()) {
             m.nextOutline = now + 40;
             HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, 50, markedMobs(level, m).stream().map(Mob::getId).toList());
         }
@@ -128,13 +132,14 @@ public final class FairyCombat {
         // it only starts real trouble with monsters that are after you; calm ones are just pestered, marked and dusted
         boolean fight = foes.stream().anyMatch(e -> after(e, p));
         // Meddle first: a hissing creeper beside you is the most urgent thing there is
-        if (data.has(FairyTree.Ability.MEDDLE) && tier >= 3) meddle(p, f, m, foes, now, tier);
+        if (data.has(FairyTree.Ability.MEDDLE) && tier >= 2) meddle(p, f, m, foes, now, tier, data);
+        if (fight && tier >= 3 && data.has(FairyTree.Ability.STING) && now >= m.nextSting) sting(p, f, m, foes, target, now, tier);
         if (fight && tier >= 5 && data.has(FairyTree.Ability.WILD_MAGIC) && now >= m.nextWild) wildMagic(p, f, m, foes, after(target, p) ? target
                 : foes.stream().filter(e -> after(e, p)).findFirst().get(), now);
-        if (after(target, p) && tier >= 2 && data.has(FairyTree.Ability.THISTLEDOWN) && now >= m.nextThistle) thistledown(p, f, m, target, now, tier);
-        if (tier >= 3 && data.has(FairyTree.Ability.MAGELIGHT) && now >= m.nextDust) dust(p, f, m, level, now, tier);
+        if (after(target, p) && tier >= 3 && data.has(FairyTree.Ability.THISTLEDOWN) && now >= m.nextThistle) thistledown(p, f, m, target, now, tier);
+        if (tier >= 4 && data.has(FairyTree.Ability.HEX) && now >= m.nextDust) dust(p, f, m, level, now, tier);
         updateLights(p, m, level, data, tier);
-        if (data.has(FairyTree.Ability.SPECTRAL) && tier >= 4 && now >= m.nextSpectral) spectral(p, m, now, r);
+        if (tier >= 4 && data.has(FairyTree.Ability.HEX) && now >= m.nextSpectral) spectral(p, m, now, r);
     }
 
     /** Monsters within the radius that are after you, plus calm monsters you can see close by. */
@@ -175,7 +180,7 @@ public final class FairyCombat {
             return chaser;
         }
         // nothing is after you: it tours the calm ones to mark them, nearest unmarked first
-        boolean hop = tier >= 2 && data.has(FairyTree.Ability.MONSTER_OUTLINES) && foes.size() > 1 && now >= m.hopAt;
+        boolean hop = tier >= 2 && data.has(FairyTree.Ability.MARK) && foes.size() > 1 && now >= m.hopAt;
         if (current != null && !hop) return current;
         if (hop) {
             m.hopAt = now + 40;
@@ -210,9 +215,9 @@ public final class FairyCombat {
 
     // ------------------------------------------------------------------ Meddle
 
-    private static void meddle(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, long now, int tier) {
-        // fizzle a creeper that is about to blow
-        if (now >= m.nextFizzle) {
+    private static void meddle(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, long now, int tier, FairyData data) {
+        // fizzle a creeper that is about to blow (tier 3)
+        if (tier >= 3 && data.has(FairyTree.Ability.FIZZLE) && now >= m.nextFizzle) {
             Mob c = foes.stream().filter(e -> hissing(e, p, 6)).min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).orElse(null);
             if (c instanceof Creeper creeper && FairyManager.sparkle(p) >= Config.FIZZLE_COST.get()) {
                 if (FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.FIZZLE_COST.get())) {
@@ -240,7 +245,7 @@ public final class FairyCombat {
             }
         }
         // lure one of two or more chasers away for a few seconds
-        if (now >= m.nextLure && m.lured == null && FairyManager.sparkle(p) >= Config.LURE_COST.get()) {
+        if (tier >= 3 && data.has(FairyTree.Ability.LURE) && now >= m.nextLure && m.lured == null && FairyManager.sparkle(p) >= Config.LURE_COST.get()) {
             List<Mob> chasers = foes.stream().filter(e -> e.getTarget() == p && !(e instanceof Creeper) && !isBoss(e)).toList();
             if (chasers.size() >= 2) {
                 Mob lure = chasers.stream().max(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get(); // the one furthest back
@@ -256,6 +261,27 @@ public final class FairyCombat {
                 } else m.nextLure = now + 100;
             }
         }
+    }
+
+    /**
+     * Sting (tier 3): a spark at the monster she's on, while it's after you; from tier 4 it jumps to a second monster close
+     * to the first (stronger and farther at tier 5). Focus makes it stronger.
+ */
+    private static void sting(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, Mob target, long now, int tier) {
+        m.nextSting = now + Config.ZAP_INTERVAL.get();
+        if (!after(target, p) || target.distanceToSqr(f) > 12 * 12) return;
+        if (!FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.ZAP_COST.get())) return;
+        ServerLevel level = p.serverLevel();
+        float dmg = (float) (Config.ZAP_DAMAGE.get() * FairyFocus.mult(p) * (tier >= 4 ? 1.25 : 1.0));
+        f.castOn(target, FairyEntity.Spell.ZAP);
+        target.hurt(level.damageSources().indirectMagic(f, p), dmg);
+        if (tier < 4) return;
+        double jump = tier >= 5 ? 6 : 4;
+        foes.stream().filter(e -> e != target && e.isAlive() && e.distanceToSqr(target) < jump * jump)
+                .min(Comparator.comparingDouble(e -> e.distanceToSqr(target))).ifPresent(second -> {
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, second.getX(), second.getY() + second.getBbHeight() * 0.6, second.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
+                    second.hurt(level.damageSources().indirectMagic(f, p), dmg * 0.6F);
+                });
     }
 
     /** Stops a creeper's fuse: resets its swell, sends it back a few blocks and makes it forget you for a moment. */
@@ -290,7 +316,7 @@ public final class FairyCombat {
 
     /** Magelight: a light block at the head of up to four marked monsters, moved as they move, removed when they're unmarked. */
     private static void updateLights(ServerPlayer p, Memory m, ServerLevel level, FairyData data, int tier) {
-        boolean on = tier >= 3 && data.has(FairyTree.Ability.MAGELIGHT) && Config.MAGELIGHT_LIGHT.get() && Config.LIGHT_ENABLED.get();
+        boolean on = tier >= 2 && data.has(FairyTree.Ability.MARK) && Config.MAGELIGHT_LIGHT.get() && Config.LIGHT_ENABLED.get();
         if (m.lightLevel != null && m.lightLevel != level.dimension()) clearLights(p.server, m);
         Map<UUID, BlockPos> want = new HashMap<>();
         if (on) for (Mob mob : markedMobs(level, m)) {
@@ -333,7 +359,7 @@ public final class FairyCombat {
     /** Wild Magic is learned, switched on, off cooldown and a fight is on: the other combat spells save sparkle for it. */
     static boolean wildReady(ServerPlayer p) {
         FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
-        Memory m = MEMORY.get(p.getUUID());
+        Memory m = MEMORY.get(FairyManager.key(p));
         return m != null && m.current != null && data.tier(FairyTree.Branch.COMBAT) >= 5 && data.has(FairyTree.Ability.WILD_MAGIC)
                 && p.serverLevel().getGameTime() >= m.nextWild;
     }
@@ -456,11 +482,11 @@ public final class FairyCombat {
 
     // ------------------------------------------------------------------ for tests and the rest of the mod
 
-    @Nullable public static UUID currentTarget(ServerPlayer p) { Memory m = MEMORY.get(p.getUUID()); return m == null ? null : m.current; }
-    public static boolean isMarked(ServerPlayer p, LivingEntity e) { Memory m = MEMORY.get(p.getUUID()); return m != null && m.marked.containsKey(e.getUUID()); }
-    public static boolean ringActive(ServerPlayer p) { Memory m = MEMORY.get(p.getUUID()); return m != null && p.level().getGameTime() < m.ringUntil; }
-    @Nullable public static Wild lastWild(ServerPlayer p) { Memory m = MEMORY.get(p.getUUID()); return m == null ? null : m.lastWild; }
-    public static int lightCount(ServerPlayer p) { Memory m = MEMORY.get(p.getUUID()); return m == null ? 0 : m.lights.size(); }
+    @Nullable public static UUID currentTarget(ServerPlayer p) { Memory m = MEMORY.get(FairyManager.key(p)); return m == null ? null : m.current; }
+    public static boolean isMarked(ServerPlayer p, LivingEntity e) { Memory m = MEMORY.get(FairyManager.key(p)); return m != null && m.marked.containsKey(e.getUUID()); }
+    public static boolean ringActive(ServerPlayer p) { Memory m = MEMORY.get(FairyManager.key(p)); return m != null && p.level().getGameTime() < m.ringUntil; }
+    @Nullable public static Wild lastWild(ServerPlayer p) { Memory m = MEMORY.get(FairyManager.key(p)); return m == null ? null : m.lastWild; }
+    public static int lightCount(ServerPlayer p) { Memory m = MEMORY.get(FairyManager.key(p)); return m == null ? 0 : m.lights.size(); }
 
     /** Ends everything that is going on (lights included); the memory itself is kept for cooldowns. */
     private static void release(ServerPlayer p, Memory m) {
@@ -474,8 +500,10 @@ public final class FairyCombat {
     }
 
     public static void forget(ServerPlayer p) {
-        Memory m = MEMORY.remove(p.getUUID());
-        if (m != null) clearLights(p.server, m);
+        for (UUID k : FairyManager.keys(p)) {
+            Memory m = MEMORY.remove(k);
+            if (m != null) clearLights(p.server, m);
+        }
     }
 
     public static void forgetAll(MinecraftServer server) {

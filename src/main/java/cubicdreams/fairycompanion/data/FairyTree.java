@@ -18,7 +18,7 @@ public final class FairyTree {
     public static final int NODES = 25;
 
     public enum Branch {
-        TRAINING(Items.BOOK, 0xE8C15A),
+        COMPANION(Items.BOOK, 0xE8C15A),
         HEALING(Items.GOLDEN_APPLE, 0xF27C9B),
         HAZARDS(Items.LAVA_BUCKET, 0xF2D64B),
         COMBAT(Items.IRON_SWORD, 0xE0574F),
@@ -43,50 +43,61 @@ public final class FairyTree {
     }
 
     /**
-     * Everything the fairy can do that a node unlocks. {@code branch == null} means always free (companion basics).
-     * Phase 1 carries over the 0.7.0 abilities; later phases add the rest of the design.
+     * Everything a fairy can do that a node unlocks, each with an on/off switch in the menu. {@code branch == null} means
+     * every fairy has it.
  */
     public enum Ability {
-        WARNINGS(null, 0),
+        // always on, outside the trees
+        WARNINGS(null, 0),           // gear about to break, hunger
+        FAIRY_HOP(null, 0),
+        FISH_BITE(null, 0),
+        SHOO_PHANTOMS(null, 0),
+        GRAVE_WATCH(null, 0),
+        // Companion
+        FETCH(Branch.COMPANION, 1),
+        FOCUS(Branch.COMPANION, 2),
+        FARM_HELP(Branch.COMPANION, 3),
+        HELPING_HAND(Branch.COMPANION, 3),
+        TIDY(Branch.COMPANION, 4),
+        CLOSE_DOORS(Branch.COMPANION, 4),
+        BIG_JOB(Branch.COMPANION, 5),
+        // Healing and protection
+        DEWDROP(Branch.HEALING, 1),
+        BALM(Branch.HEALING, 2),
+        WARD(Branch.HEALING, 2),
+        HEARTSONG(Branch.HEALING, 3),
+        BLOOM(Branch.HEALING, 4),
+        REKINDLE(Branch.HEALING, 5),
+        // Hazards
         HAZARDS(Branch.HAZARDS, 1),
+        LIGHTS(Branch.HAZARDS, 1),
         FEATHERFALL(Branch.HAZARDS, 2),
-        SNACKS(Branch.HAZARDS, 2),
-        EMBER_VEIL(Branch.HAZARDS, 3),
-        AIR_BUBBLE(Branch.HAZARDS, 3),
-        ANTIDOTE(Branch.HAZARDS, 4),
+        AIR(Branch.HAZARDS, 2),
+        WATCHFUL(Branch.HAZARDS, 3),
+        FORETHOUGHT(Branch.HAZARDS, 4),
         SAFE_HAVEN(Branch.HAZARDS, 5),
+        // Combat
+        PESTER(Branch.COMBAT, 1),
+        ARCH_ENEMY(Branch.COMBAT, 1),
+        MARK(Branch.COMBAT, 2),
+        MEDDLE(Branch.COMBAT, 2),
+        STING(Branch.COMBAT, 3),
+        THISTLEDOWN(Branch.COMBAT, 3),
+        LURE(Branch.COMBAT, 3),
+        FIZZLE(Branch.COMBAT, 3),
+        HEX(Branch.COMBAT, 4),
+        SWARM(Branch.COMBAT, 5),
+        WILD_MAGIC(Branch.COMBAT, 5),
+        // Explorer
         WAYFINDER(Branch.EXPLORER, 1),
         DARK_SPOTS(Branch.EXPLORER, 1),
         BIOMES(Branch.EXPLORER, 2),
-        TREASURE_SENSE(Branch.EXPLORER, 3),
-        HIGHLIGHT(Branch.EXPLORER, 3),
-        ORE_SIGHT(Branch.EXPLORER, 3),
-        NIGHT_VISION(Branch.EXPLORER, 3),
-        BUILDINGS(Branch.EXPLORER, 4),
-        FIND_ANYTHING(Branch.EXPLORER, 5),
-        ERRAND(Branch.EXPLORER, 5),
-        MONSTERS(Branch.COMBAT, 1),          // Pester (and the sneaking-monster warnings)
-        MONSTER_OUTLINES(Branch.COMBAT, 2),  // Mark
-        THISTLEDOWN(Branch.COMBAT, 2),
-        MEDDLE(Branch.COMBAT, 3),
-        MAGELIGHT(Branch.COMBAT, 3),         // Magelight and fairy dust
-        ZAP(Branch.COMBAT, 4),               // Sting
-        SPECTRAL(Branch.COMBAT, 4),
-        WILD_MAGIC(Branch.COMBAT, 5),
-        FETCH(Branch.TRAINING, 1),
-        ON_DUTY(Branch.TRAINING, 2),
-        SHEAR(Branch.TRAINING, 2),
-        HARVEST(Branch.TRAINING, 3),
-        GROWTH_DUST(Branch.TRAINING, 3),
-        XP_ORBS(Branch.TRAINING, 3),
-        TIDY(Branch.TRAINING, 4),
-        LUCK(Branch.TRAINING, 5),
-        HEAL(Branch.HEALING, 1),
-        SHIELD(Branch.HEALING, 2),           // Petal ward
-        PET_CARE(Branch.HEALING, 3),         // Kindred Glow: pets and other players
-        PETAL_HEARTS(Branch.HEALING, 3),
-        HEARTSONG(Branch.HEALING, 4),
-        REVIVE(Branch.HEALING, 5);
+        TREASURE_HUNTER(Branch.EXPLORER, 2),
+        BUILDINGS(Branch.EXPLORER, 3),
+        FAIRY_RING(Branch.EXPLORER, 3),
+        SIGHT(Branch.EXPLORER, 4),
+        TREASURE_SENSE(Branch.EXPLORER, 4),
+        FETCH_ITEM(Branch.EXPLORER, 5);
 
         @Nullable public final Branch branch;
         public final int tier;
@@ -134,7 +145,7 @@ public final class FairyTree {
         return (int) (need - xp);
     }
 
-    /** Success chance of spells at a branch tier: a tier lifts everything below it. */
+    /** Success chance of abilities at a branch tier (50 / 60 / 70 / 80 / 90 %): a tier lifts everything below it. Focus adds to it. */
     public static double reliability(int tier) {
         var list = Config.RELIABILITY.get();
         if (list.isEmpty()) return 1.0;

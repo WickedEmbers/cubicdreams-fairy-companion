@@ -2,7 +2,9 @@ package cubicdreams.fairycompanion.entity;
 
 import cubicdreams.fairycompanion.Config;
 import cubicdreams.fairycompanion.FairyCompanion;
+import cubicdreams.fairycompanion.data.Acting;
 import cubicdreams.fairycompanion.data.FairyData;
+import cubicdreams.fairycompanion.data.FairyProfile;
 import cubicdreams.fairycompanion.data.FairyTree;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -12,6 +14,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -35,44 +39,63 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Explorer branch beyond Wayfinder (phase 4): the menu's Find tab, night vision and the Errand.
+ * The Explorer tree beyond Waypoints: the menu's Find tab, Sight and the Fairy ring.
  * <ul>
- *   <li>2 Biomes: "find me a jungle"; it leads the way along a sparkle trail.</li>
- *   <li>3 Ores and treasure: shows the nearest vein of a chosen ore (treasure sense already finds loot chests); night vision
- *       in dark caves.</li>
- *   <li>4 Buildings: any structure in the pack (from the game's registry, so modded ones too), plus the nearest spawner.</li>
- *   <li>5 Anything: any block in the loaded area, and the Errand: it flies off for a while and brings back a small bundle.</li>
+ *   <li>2 Biomes: "find me a jungle"; she leads the way along a sparkle trail.</li>
+ *   <li>3 Buildings: any structure in the pack (from the game's registry, so modded ones too), plus the nearest spawner.
+ *       Fairy ring to your own places.</li>
+ *   <li>4 Sight: highlights a group (ores, wood, plants) or one block through walls, ATM metals included. Fairy ring reaches
+ *       biomes.</li>
+ *   <li>5 Fairy ring reaches structures. (Treasure hunter and Fetch come with their own trips.)</li>
  * </ul>
- * Searches for biomes and structures use the game's own locate code, limited in range and with a short cooldown so they
- * can't be spammed.
+ * Searches use the game's own locate code, limited in range by tier and with a short cooldown so they can't be spammed.
  */
 public final class FairyExplorer {
-    public enum Kind { BIOME, ORE, STRUCTURE, BLOCK }
+    public enum Kind { BIOME, STRUCTURE, BLOCK, GROUP }
 
-    private static final Map<UUID, Long> NEXT_FIND = new HashMap<>(), NEXT_ERRAND = new HashMap<>();
+    /** Sight groups: name and the block tags in it. */
+    public static final Map<String, List<TagKey<Block>>> GROUPS = new java.util.LinkedHashMap<>();
+    static {
+        GROUPS.put("ores", List.of(Tags.Blocks.ORES));
+        GROUPS.put("wood", List.of(BlockTags.LOGS));
+        GROUPS.put("plants", List.of(BlockTags.FLOWERS, BlockTags.CROPS, BlockTags.SAPLINGS, BlockTags.CAVE_VINES,
+                TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("c", "mushrooms"))));
+    }
+
+    private static final Map<UUID, Long> NEXT_FIND = new HashMap<>();
     private static final int MAX_RESULTS = 40;
 
     private FairyExplorer() {}
 
-    public static void forget(UUID player) { NEXT_FIND.remove(player); OUTSIDE.remove(player); }
-    public static void forgetAll() { NEXT_FIND.clear(); NEXT_ERRAND.clear(); OUTSIDE.clear(); }
+    public static void forget(UUID player) { NEXT_FIND.remove(player); }
+    public static void forgetAll() { NEXT_FIND.clear(); }
 
     public static int minTier(Kind k) {
-        return switch (k) { case BIOME -> 2; case ORE -> 3; case STRUCTURE -> 4; case BLOCK -> 5; };
+        return switch (k) { case BIOME -> 2; case STRUCTURE -> 3; case BLOCK, GROUP -> 4; };
     }
 
     private static FairyTree.Ability ability(Kind k) {
         return switch (k) {
             case BIOME -> FairyTree.Ability.BIOMES;
-            case ORE -> FairyTree.Ability.ORE_SIGHT;
             case STRUCTURE -> FairyTree.Ability.BUILDINGS;
-            case BLOCK -> FairyTree.Ability.FIND_ANYTHING;
+            case BLOCK, GROUP -> FairyTree.Ability.SIGHT;
         };
     }
 
-    private static boolean allowed(ServerPlayer p, Kind k) {
-        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        return d.tier(FairyTree.Branch.EXPLORER) >= minTier(k) && d.has(ability(k));
+    /** The out fairy best at Explorer who has this ability, or null. */
+    @Nullable
+    private static FairyEntity finder(ServerPlayer p, Kind k) {
+        FairyEntity f = FairyManager.best(p, FairyTree.Branch.EXPLORER, ability(k));
+        if (f == null) return null;
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        return q != null && q.tier(FairyTree.Branch.EXPLORER) >= minTier(k) ? f : null;
+    }
+
+    private static boolean allowed(ServerPlayer p, Kind k) { return finder(p, k) != null; }
+
+    private static int explorerTier(ServerPlayer p, FairyEntity f) {
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        return q == null ? 0 : q.tier(FairyTree.Branch.EXPLORER);
     }
 
     // ------------------------------------------------------------------ search (what can I look for?)
@@ -89,13 +112,12 @@ public final class FairyExplorer {
         List<String[]> hits = new ArrayList<>();
         if (allowed(p, Kind.BIOME)) for (var k : reg.registryOrThrow(Registries.BIOME).keySet()) if (k.toString().contains(q)) hits.add(new String[]{"biome", k.toString()});
         if (allowed(p, Kind.STRUCTURE)) for (var k : reg.registryOrThrow(Registries.STRUCTURE).keySet()) if (k.toString().contains(q)) hits.add(new String[]{"structure", k.toString()});
-        boolean any = allowed(p, Kind.BLOCK), ores = allowed(p, Kind.ORE);
-        if (any || ores) for (Block b : BuiltInRegistries.BLOCK) {
-            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(b);
-            if (!id.toString().contains(q) || b.defaultBlockState().isAir()) continue;
-            boolean ore = b.defaultBlockState().is(Tags.Blocks.ORES);
-            if (ore && ores) hits.add(new String[]{"ore", id.toString()});
-            else if (any) hits.add(new String[]{"block", id.toString()});
+        if (allowed(p, Kind.BLOCK)) {
+            for (String g : GROUPS.keySet()) if (g.contains(q)) hits.add(new String[]{"group", g});
+            for (Block b : BuiltInRegistries.BLOCK) {
+                ResourceLocation id = BuiltInRegistries.BLOCK.getKey(b);
+                if (id.toString().contains(q) && !b.defaultBlockState().isAir()) hits.add(new String[]{"block", id.toString()});
+            }
         }
         // the closest matches first: the path equal to the query, then starting with it, then the shortest
         hits.sort(Comparator.<String[]>comparingInt(h -> rank(h[1], q)).thenComparingInt(h -> h[1].length()));
@@ -105,56 +127,96 @@ public final class FairyExplorer {
 
     private static int rank(String id, String q) {
         String path = id.substring(id.indexOf(':') + 1);
+        if (id.indexOf(':') < 0) return -1; // Sight groups first
         return path.equals(q) ? 0 : path.startsWith(q) ? 1 : 2;
     }
 
     // ------------------------------------------------------------------ find
 
-    /** Finds the nearest one and leads you there (or points it out if it's close). @return null on success, else why not. */
+    /** Biome search radius (blocks) by Explorer tier: farther from tier 3. */
+    static int biomeRadius(int tier) { return (int) Config.byTier(Config.FIND_BIOME_RADIUS.get(), tier); }
+    /** Structure search radius (chunks) by Explorer tier: farther from tier 4. */
+    static int structureRadius(int tier) { return (int) Config.byTier(Config.FIND_STRUCTURE_RADIUS.get(), tier); }
+    /** Sight radius (blocks) by Explorer tier. */
+    static int sightRadius(int tier) { return (int) Config.byTier(Config.SIGHT_RADIUS.get(), tier); }
+
+    /** Where the nearest biome or structure is (same dimension), or null. For structures, the y is yours. */
+    @Nullable
+    static BlockPos locate(ServerPlayer p, Kind kind, ResourceLocation rl, int tier) {
+        ServerLevel level = p.serverLevel();
+        if (kind == Kind.BIOME) {
+            var key = ResourceKey.create(Registries.BIOME, rl);
+            var hit = level.findClosestBiome3d(h -> h.is(key), p.blockPosition(), biomeRadius(tier), 32, 64);
+            return hit == null ? null : hit.getFirst();
+        }
+        var holder = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolder(ResourceKey.create(Registries.STRUCTURE, rl));
+        if (holder.isEmpty()) return null;
+        var hit = level.getChunkSource().getGenerator().findNearestMapStructure(level, HolderSet.direct(holder.get()), p.blockPosition(),
+                structureRadius(tier), false);
+        return hit == null ? null : new BlockPos(hit.getFirst().getX(), p.getBlockY(), hit.getFirst().getZ());
+    }
+
+    /** Finds the nearest one and leads you there, or (Sight) highlights them. @return null on success, else why not. */
     @Nullable
     public static Component find(ServerPlayer p, String kindKey, String id) {
         Kind kind;
         try { kind = Kind.valueOf(kindKey.toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return Component.translatable("message.cubicdreams_fairy_companion.find_unknown"); }
-        FairyEntity f = FairyManager.get(p);
-        if (f == null) return Component.translatable("commands.cubicdreams_fairy_companion.not_summoned");
-        if (!allowed(p, kind)) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", minTier(kind));
-        ResourceLocation rl = ResourceLocation.tryParse(id);
-        if (rl == null) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+        if (FairyManager.get(p) == null) return Component.translatable("commands.cubicdreams_fairy_companion.not_summoned");
+        FairyEntity f = finder(p, kind);
+        if (f == null) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", minTier(kind));
+        int tier = explorerTier(p, f);
+        ResourceLocation rl = kind == Kind.GROUP ? null : ResourceLocation.tryParse(id);
+        if (kind == Kind.GROUP ? !GROUPS.containsKey(id) : rl == null) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
         long now = p.serverLevel().getGameTime();
         if (now < NEXT_FIND.getOrDefault(p.getUUID(), 0L)) return Component.translatable("message.cubicdreams_fairy_companion.find_wait");
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         int cost = (int) Math.round((kind == Kind.STRUCTURE ? Config.FIND_COST.get() * 2 : Config.FIND_COST.get())
-                * FairyTraits.findCost(p.getData(FairyCompanion.FAIRY_DATA).leaderProfile().traitEnum()));
-        if (FairyManager.sparkle(p) < cost) return Component.translatable("message.cubicdreams_fairy_companion.find_tired", f.getDisplayName());
-        NEXT_FIND.put(p.getUUID(), now + 60);
-        if (!FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, cost)) return Component.translatable("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName());
-        ServerLevel level = p.serverLevel();
-        return switch (kind) {
-            case BIOME -> {
-                var key = ResourceKey.create(Registries.BIOME, rl);
-                var hit = level.findClosestBiome3d(h -> h.is(key), p.blockPosition(), Config.FIND_BIOME_RADIUS.get(), 32, 64);
-                if (hit == null) yield Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), Config.FIND_BIOME_RADIUS.get());
-                yield FairyPlaces.guide(p, GlobalPos.of(level.dimension(), hit.getFirst()), biomeName(rl), "biome");
-            }
-            case STRUCTURE -> {
-                var holder = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolder(ResourceKey.create(Registries.STRUCTURE, rl));
-                if (holder.isEmpty()) yield Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
-                var hit = level.getChunkSource().getGenerator().findNearestMapStructure(level, HolderSet.direct(holder.get()), p.blockPosition(),
-                        Config.FIND_STRUCTURE_RADIUS.get(), false);
-                if (hit == null) yield Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), Config.FIND_STRUCTURE_RADIUS.get() * 16);
-                BlockPos at = hit.getFirst();
-                yield FairyPlaces.guide(p, GlobalPos.of(level.dimension(), new BlockPos(at.getX(), p.getBlockY(), at.getZ())),
-                        Component.literal(pretty(rl)), "structure");
-            }
-            case ORE, BLOCK -> {
-                if (!BuiltInRegistries.BLOCK.containsKey(rl)) yield Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
-                Block b = BuiltInRegistries.BLOCK.get(rl);
-                if (kind == Kind.ORE && !b.defaultBlockState().is(Tags.Blocks.ORES)) yield Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
-                BlockPos at = nearestBlock(level, p.blockPosition(), b, kind == Kind.ORE ? Config.FIND_ORE_RADIUS.get() : Config.FIND_BLOCK_RADIUS.get());
-                if (at == null) yield Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(),
-                        kind == Kind.ORE ? Config.FIND_ORE_RADIUS.get() : Config.FIND_BLOCK_RADIUS.get());
-                yield show(p, f, at, b.getName());
-            }
-        };
+                * FairyTraits.findCost(q.traitEnum()));
+        return Acting.as(f.getProfileId(), () -> {
+            if (FairyManager.sparkle(p) < cost) return Component.translatable("message.cubicdreams_fairy_companion.find_tired", f.getDisplayName());
+            NEXT_FIND.put(p.getUUID(), now + (tier >= 5 ? 30 : 60)); // all searches faster at tier 5
+            if (!FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, cost)) return Component.translatable("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName());
+            ServerLevel level = p.serverLevel();
+            return switch (kind) {
+                case BIOME -> {
+                    BlockPos hit = locate(p, kind, rl, tier);
+                    if (hit == null) yield Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), biomeRadius(tier));
+                    yield FairyPlaces.guide(p, GlobalPos.of(level.dimension(), hit), biomeName(rl), "biome");
+                }
+                case STRUCTURE -> {
+                    BlockPos hit = locate(p, kind, rl, tier);
+                    if (hit == null) yield Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), structureRadius(tier) * 16);
+                    yield FairyPlaces.guide(p, GlobalPos.of(level.dimension(), hit), Component.literal(pretty(rl)), "structure");
+                }
+                case BLOCK, GROUP -> sight(p, f, kind, id, tier);
+            };
+        });
+    }
+
+    /** Sight: every matching block within the radius is outlined through walls; she points at the nearest one. */
+    @Nullable
+    private static Component sight(ServerPlayer p, FairyEntity f, Kind kind, String id, int tier) {
+        java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> match;
+        Component name;
+        if (kind == Kind.GROUP) {
+            List<TagKey<Block>> tags = GROUPS.get(id);
+            match = s -> { for (TagKey<Block> t : tags) if (s.is(t)) return true; return false; };
+            name = Component.translatable("screen.cubicdreams_fairy_companion.group." + id);
+        } else {
+            ResourceLocation rl = ResourceLocation.tryParse(id);
+            if (rl == null || !BuiltInRegistries.BLOCK.containsKey(rl)) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+            Block b = BuiltInRegistries.BLOCK.get(rl);
+            match = s -> s.is(b);
+            name = b.getName();
+        }
+        int r = sightRadius(tier);
+        List<BlockPos> all = blocksNear(p.serverLevel(), p.blockPosition(), match, r, cubicdreams.fairycompanion.net.HighlightPayload.MAX_BLOCKS);
+        if (all.isEmpty()) return Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), r);
+        cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_FIND,
+                Config.HIGHLIGHT_SECONDS.get() * 20, all);
+        f.pointTo(p, all.get(0), name);
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.sight", f.getDisplayName(), all.size(), name), true);
+        return null;
     }
 
     /** Points at a nearby block (outlining the vein it belongs to), or leads the way when it's far. */
@@ -171,10 +233,9 @@ public final class FairyExplorer {
     /** The nearest spawner (mob or trial spawner) in the loaded chunks around you. */
     @Nullable
     public static Component spawner(ServerPlayer p) {
-        FairyEntity f = FairyManager.get(p);
-        if (f == null) return Component.translatable("commands.cubicdreams_fairy_companion.not_summoned");
-        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        if (d.tier(FairyTree.Branch.EXPLORER) < 4 || !d.has(FairyTree.Ability.BUILDINGS)) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", 4);
+        if (FairyManager.get(p) == null) return Component.translatable("commands.cubicdreams_fairy_companion.not_summoned");
+        FairyEntity f = finder(p, Kind.STRUCTURE);
+        if (f == null) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", minTier(Kind.STRUCTURE));
         ServerLevel level = p.serverLevel();
         BlockPos c = p.blockPosition(), best = null;
         double bestD = Double.MAX_VALUE;
@@ -216,6 +277,29 @@ public final class FairyExplorer {
         return best;
     }
 
+    /** Matching blocks within r blocks, nearest first, at most {@code max} (only loaded chunks; empty sections skipped quickly). */
+    static List<BlockPos> blocksNear(ServerLevel level, BlockPos c, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> match, int r, int max) {
+        List<BlockPos> out = new ArrayList<>();
+        int minY = Math.max(level.getMinBuildHeight(), c.getY() - r), maxY = Math.min(level.getMaxBuildHeight() - 1, c.getY() + r);
+        double rr = (double) r * r;
+        for (int cx = (c.getX() - r) >> 4; cx <= (c.getX() + r) >> 4; cx++) for (int cz = (c.getZ() - r) >> 4; cz <= (c.getZ() + r) >> 4; cz++) {
+            if (!level.hasChunk(cx, cz)) continue;
+            LevelChunk ch = level.getChunk(cx, cz);
+            for (int sy = level.getSectionIndex(minY); sy <= level.getSectionIndex(maxY); sy++) {
+                LevelChunkSection sec = ch.getSection(sy);
+                if (sec.hasOnlyAir() || !sec.getStates().maybeHas(match)) continue;
+                int baseY = level.getMinBuildHeight() + sy * 16;
+                for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
+                    if (!match.test(sec.getBlockState(x, y, z))) continue;
+                    BlockPos q = new BlockPos((cx << 4) + x, baseY + y, (cz << 4) + z);
+                    if (q.distSqr(c) <= rr) out.add(q);
+                }
+            }
+        }
+        out.sort(Comparator.comparingDouble(q -> q.distSqr(c)));
+        return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
+    }
+
     private static Component biomeName(ResourceLocation id) {
         return Component.translatableWithFallback("biome." + id.getNamespace() + "." + id.getPath(), pretty(id));
     }
@@ -226,113 +310,142 @@ public final class FairyExplorer {
         return s.isEmpty() ? id.toString() : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
-    // ------------------------------------------------------------------ night vision (every second)
+    // ------------------------------------------------------------------ Fairy ring (tiers 3 to 5)
 
-    private static final java.util.Map<java.util.UUID, Integer> OUTSIDE = new java.util.HashMap<>();
-    private static int outside(ServerPlayer p) { return OUTSIDE.merge(p.getUUID(), 1, Integer::sum) ; }
+    /** The highest place kind the ring reaches at this Explorer tier: 3 own places, 4 biomes, 5 structures. */
+    public static int ringTier(String kind) { return switch (kind) { case "biome" -> 4; case "structure" -> 5; default -> 3; }; }
 
-    public static void tickSecond(ServerPlayer p) {
-        FairyEntity f = FairyManager.get(p);
-        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        if (f == null || f.isStopped() || d.tier(FairyTree.Branch.EXPLORER) < 3 || !d.has(FairyTree.Ability.NIGHT_VISION)) return;
-        ServerLevel level = p.serverLevel();
-        BlockPos eye = BlockPos.containing(p.getEyePosition());
-        // "underground" by sky light only: block light would count the fairy's own light and make it switch on and off
-        boolean cave = level.dimensionType().hasSkyLight() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, eye) < 4 && !level.canSeeSky(eye);
-        var nv = p.getEffect(MobEffects.NIGHT_VISION);
-        boolean ours = nv != null && nv.isAmbient() && nv.getDuration() <= 400;
-        if (cave) {
-            // renewed well before the last 10 seconds, when vanilla starts flickering it
-            if ((nv == null || ours && nv.getDuration() < 300) && FairyManager.spend(p, 1))
-                p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, true, false, true), f);
-        } else if (ours && outside(p) >= 3) {
-            OUTSIDE.remove(p.getUUID());
-            p.removeEffect(MobEffects.NIGHT_VISION); // out of the cave for 3 s: switched off cleanly, not left to flicker out
-        }
-        if (cave) OUTSIDE.remove(p.getUUID());
-    }
-
-    // ------------------------------------------------------------------ the Errand
-
-    /** Minutes until the Errand can be run again (0 = ready). */
-    public static long errandWaitMinutes(ServerPlayer p) {
-        long left = NEXT_ERRAND.getOrDefault(p.getUUID(), 0L) - p.server.overworld().getGameTime();
+    /** Minutes until the ring is ready for the fairy best at it (0 = ready, -1 = nobody knows it). */
+    public static long ringWaitMinutes(ServerPlayer p) {
+        FairyEntity f = FairyManager.best(p, FairyTree.Branch.EXPLORER, FairyTree.Ability.FAIRY_RING);
+        if (f == null) return -1;
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        long left = q == null ? 0 : q.timer("ring") - p.server.overworld().getGameTime();
         return left > 0 ? (left + 1199) / 1200 : 0;
     }
 
-    /** The errand bundles from the config that exist in this game ("item=count"). The client reads the same synced config. */
-    public static List<String> errandChoices() {
-        return Config.ERRAND_ITEMS.get().stream().map(String::valueOf).filter(s -> parse(s) != null).toList();
-    }
-
-    @Nullable
-    public static Component errand(ServerPlayer p) { return errand(p, ""); }
-
     /**
-     * Calls the fairy back early from its errand: it brings a share of the bundle in proportion to how long it was away
-     * (nothing if it barely left), and the rest time starts now.
+     * The Fairy ring: teleports you (never anyone else) to a place in this dimension. {@code arg} is "place:&lt;key&gt;",
+     * "biome:&lt;id&gt;" or "structure:&lt;id&gt;". No sparkle; a long cooldown by her tier (60/50/40 min). You land on solid
+     * ground at the surface near the target, never in water, lava or mid-air, and outside a structure rather than inside.
+     * @return null on success, else why not.
  */
-    public static void callBack(ServerPlayer p) {
-        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        if (!d.onErrand()) return;
-        long total = Math.max(1, Config.ERRAND_MINUTES.get() * 1200L);
-        double done = Math.max(0, Math.min(1, 1 - d.restTicks() / (double) total));
-        ItemStack full = parse(d.errand());
-        int n = full == null ? 0 : (int) Math.floor(full.getCount() * done);
-        p.setData(FairyCompanion.FAIRY_DATA, d.withErrand(0, "").withSummoned(true));
-        NEXT_ERRAND.put(p.getUUID(), p.server.overworld().getGameTime() + Config.ERRAND_COOLDOWN_MINUTES.get() * 1200L);
-        FairyManager.ensure(p);
-        cubicdreams.fairycompanion.FairyLog.log(p, "errand", "called back at %.0f%%, brings %d", done * 100, n);
-        if (n > 0) returnFromErrand(p, BuiltInRegistries.ITEM.getKey(full.getItem()) + "=" + n);
-        else p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.errand_early",
-                FairyManager.displayName(p.getData(FairyCompanion.FAIRY_DATA))), false);
-    }
-
-    /** @param wish one of {@link #errandChoices()} to ask for, or empty for "whatever you find" (a random one). */
     @Nullable
-    public static Component errand(ServerPlayer p, String wish) {
-        FairyEntity f = FairyManager.get(p);
-        if (f == null) return Component.translatable("commands.cubicdreams_fairy_companion.not_summoned");
-        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        if (d.tier(FairyTree.Branch.EXPLORER) < 5 || !d.has(FairyTree.Ability.ERRAND)) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", 5);
-        if (errandWaitMinutes(p) > 0) return Component.translatable("message.cubicdreams_fairy_companion.errand_wait", f.getDisplayName(), errandWaitMinutes(p));
-        if (FairyManager.sparkle(p) < Config.ERRAND_COST.get()) return Component.translatable("message.cubicdreams_fairy_companion.find_tired", f.getDisplayName());
-        List<String> items = errandChoices();
-        if (items.isEmpty()) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
-        FairyManager.spend(p, Config.ERRAND_COST.get());
-        String bundle = items.contains(wish) ? wish : items.get(p.getRandom().nextInt(items.size()));
-        long ticks = Config.ERRAND_MINUTES.get() * 1200L;
-        NEXT_ERRAND.put(p.getUUID(), p.server.overworld().getGameTime() + ticks + Config.ERRAND_COOLDOWN_MINUTES.get() * 1200L);
-        p.setData(FairyCompanion.FAIRY_DATA, d.withErrand(ticks, bundle));
-        cubicdreams.fairycompanion.FairyLog.log(p, "errand", "off for %s (asked for: %s), back in %d min", bundle, wish.isEmpty() ? "anything" : wish, Config.ERRAND_MINUTES.get());
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.errand_off", f.getDisplayName(), Config.ERRAND_MINUTES.get()), false);
-        f.playSound(FairyCompanion.SOUND_WEE.get(), 0.9F, 1.2F);
-        FairyManager.ensure(p); // it flies off (the entity goes away until it comes back)
+    public static Component ring(ServerPlayer p, String arg) {
+        int colon = arg.indexOf(':');
+        if (colon < 0) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+        String kind = arg.substring(0, colon), what = arg.substring(colon + 1);
+        FairyEntity f = FairyManager.best(p, FairyTree.Branch.EXPLORER, FairyTree.Ability.FAIRY_RING);
+        if (f == null) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", 3);
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        int tier = q.tier(FairyTree.Branch.EXPLORER);
+        if (tier < ringTier(kind)) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", ringTier(kind));
+        long now = p.server.overworld().getGameTime();
+        if (!q.ready("ring", now)) return Component.translatable("message.cubicdreams_fairy_companion.ring_wait", f.getDisplayName(), ringWaitMinutes(p));
+        ServerLevel level = p.serverLevel();
+        BlockPos target;
+        Component label;
+        if (kind.equals("place")) {
+            if (what.startsWith("pet:")) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+            GlobalPos g = FairyPlaces.resolve(p, what);
+            if (g == null) return Component.translatable("commands.cubicdreams_fairy_companion.unknown_mark", FairyPlaces.label(what));
+            if (!g.dimension().equals(level.dimension())) return Component.translatable("message.cubicdreams_fairy_companion.ring_other_dimension", f.getDisplayName());
+            target = g.pos();
+            label = FairyPlaces.label(what);
+        } else {
+            ResourceLocation rl = ResourceLocation.tryParse(what);
+            Kind k = kind.equals("biome") ? Kind.BIOME : kind.equals("structure") ? Kind.STRUCTURE : null;
+            if (rl == null || k == null) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+            target = locate(p, k, rl, tier);
+            if (target == null) return Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(),
+                    k == Kind.BIOME ? biomeRadius(tier) : structureRadius(tier) * 16);
+            label = k == Kind.BIOME ? biomeName(rl) : Component.literal(pretty(rl));
+        }
+        BlockPos land = safeLanding(level, target, kind.equals("structure") ? 24 : 0);
+        if (land == null) return Component.translatable("message.cubicdreams_fairy_companion.ring_no_ground", f.getDisplayName());
+        boolean cast = Acting.as(f.getProfileId(), () -> FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, 0));
+        if (!cast) return Component.translatable("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName()); // no cooldown: try again
+        long cd = FairySpells.cooldown(p, Config.byTier(Config.RING_MINUTES.get(), tier) * 60.0);
+        FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("ring", now + cd));
+        ringEffect(level, p.position());
+        p.teleportTo(level, land.getX() + 0.5, land.getY(), land.getZ() + 0.5, p.getYRot(), p.getXRot());
+        p.resetFallDistance();
+        ringEffect(level, p.position());
+        FairyManager.ensure(p);
+        for (FairyEntity e : FairyManager.all(p)) e.teleportToOwner(p);
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.ring", f.getDisplayName(), label), false);
+        FairyManager.jobXp(p, 3);
         return null;
     }
 
-    /** Called when the errand time is up: the bundle lands at your feet. */
-    public static void returnFromErrand(ServerPlayer p, String bundle) {
-        ItemStack stack = parse(bundle);
-        cubicdreams.fairycompanion.FairyLog.log(p, "errand", "back with %s", stack == null ? "nothing (unknown item " + bundle + ")" : bundle);
-        if (stack == null) return;
-        var drop = new ItemEntity(p.level(), p.getX(), p.getY() + 0.3, p.getZ(), stack, 0, 0, 0);
-        drop.setNoPickUpDelay();
-        drop.setTarget(p.getUUID());
-        p.level().addFreshEntity(drop);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.errand_back",
-                FairyManager.displayName(p.getData(FairyCompanion.FAIRY_DATA)), stack.getCount(), stack.getHoverName()), false);
+    /** A ring of mushrooms and sparkles around a spot (particles only: no blocks are placed), with a chime. */
+    private static void ringEffect(ServerLevel level, net.minecraft.world.phys.Vec3 at) {
+        var red = new net.minecraft.core.particles.ItemParticleOption(net.minecraft.core.particles.ParticleTypes.ITEM, new ItemStack(net.minecraft.world.item.Items.RED_MUSHROOM));
+        var brown = new net.minecraft.core.particles.ItemParticleOption(net.minecraft.core.particles.ParticleTypes.ITEM, new ItemStack(net.minecraft.world.item.Items.BROWN_MUSHROOM));
+        for (int i = 0; i < 16; i++) {
+            double a = Math.PI * 2 * i / 16, x = at.x + Math.cos(a) * 1.6, z = at.z + Math.sin(a) * 1.6;
+            level.sendParticles(i % 2 == 0 ? red : brown, x, at.y + 0.1, z, 3, 0.05, 0.02, 0.05, 0.02);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, x, at.y + 0.3, z, 2, 0.05, 0.4, 0.05, 0.01);
+        }
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR, at.x, at.y + 1, at.z, 40, 1.2, 0.8, 1.2, 0);
+        level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.3F);
+        level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.CHORUS_FRUIT_TELEPORT, net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.2F);
     }
 
-    /** "minecraft:oak_log=16" as a stack, or null if the item doesn't exist. */
+    /**
+     * Solid ground near the target to stand on: two blocks of air above a sturdy, dry top, not on leaves, not in a fluid.
+     * Own places first try the spot itself (within 2 blocks across and 3 up or down). Otherwise it spirals outwards from {@code minDist} (structures: land outside, not inside) up to 48 blocks. Loads the chunks it
+     * needs (far, new land is generated once: a short hitch). Works under a ceiling (the Nether) by scanning down.
+ */
     @Nullable
-    public static ItemStack parse(String s) {
-        int eq = s.indexOf('=');
-        ResourceLocation id = ResourceLocation.tryParse((eq < 0 ? s : s.substring(0, eq)).strip());
-        if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) return null;
-        int n = 1;
-        if (eq >= 0) try { n = Integer.parseInt(s.substring(eq + 1).strip()); } catch (NumberFormatException e) { return null; }
-        var item = BuiltInRegistries.ITEM.get(id);
-        return new ItemStack(item, Math.max(1, Math.min(n, item.getDefaultMaxStackSize())));
+    public static BlockPos safeLanding(ServerLevel level, BlockPos target, int minDist) {
+        if (minDist == 0) {
+            // a place you marked (or your bed, a death spot): right there if it's safe, even underground
+            level.getChunk(target.getX() >> 4, target.getZ() >> 4);
+            BlockPos best = null;
+            for (BlockPos q : BlockPos.betweenClosed(target.offset(-2, -3, -2), target.offset(2, 3, 2)))
+                if (standable(level, q) && (best == null || q.distSqr(target) < best.distSqr(target))) best = q.immutable();
+            if (best != null) return best;
+        }
+        for (int r = minDist; r <= minDist + 48; r += 4) {
+            int steps = r == 0 ? 1 : Math.max(8, r);
+            for (int i = 0; i < steps; i++) {
+                double a = Math.PI * 2 * i / steps;
+                int x = target.getX() + (int) Math.round(Math.cos(a) * r), z = target.getZ() + (int) Math.round(Math.sin(a) * r);
+                BlockPos at = standOn(level, x, z, target.getY());
+                if (at != null) return at;
+            }
+        }
+        return null;
     }
+
+    @Nullable
+    private static BlockPos standOn(ServerLevel level, int x, int z, int nearY) {
+        level.getChunk(x >> 4, z >> 4); // generate or load it
+        if (!level.dimensionType().hasCeiling()) {
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            BlockPos feet = new BlockPos(x, y, z);
+            return standable(level, feet) ? feet : null;
+        }
+        int top = Math.min(level.getMinBuildHeight() + level.dimensionType().logicalHeight() - 3, Math.max(nearY + 16, level.getMinBuildHeight() + 8));
+        for (int y = top; y > level.getMinBuildHeight() + 1; y--) {
+            BlockPos feet = new BlockPos(x, y, z);
+            if (standable(level, feet)) return feet;
+        }
+        return null;
+    }
+
+    private static boolean standable(ServerLevel level, BlockPos feet) {
+        BlockPos below = feet.below();
+        var ground = level.getBlockState(below);
+        if (!ground.isFaceSturdy(level, below, net.minecraft.core.Direction.UP) || ground.is(BlockTags.LEAVES) || !ground.getFluidState().isEmpty()
+                || ground.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || ground.is(BlockTags.FIRE) || ground.is(net.minecraft.world.level.block.Blocks.BEDROCK)) return false;
+        for (BlockPos q : List.of(feet, feet.above())) {
+            var s = level.getBlockState(q);
+            if (!s.getCollisionShape(level, q).isEmpty() || !s.getFluidState().isEmpty() || s.is(BlockTags.FIRE)
+                    || s.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) || s.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)) return false;
+        }
+        return true;
+    }
+
 }

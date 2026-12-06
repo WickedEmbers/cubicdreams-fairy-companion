@@ -96,6 +96,7 @@ public final class FairyCompanion {
             if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(WILD_FAIRY_SPAWN_EGG.get());
         });
         ATTACHMENTS.register(modBus);
+        cubicdreams.fairycompanion.effect.FairyEffects.register(modBus);
         cubicdreams.fairycompanion.net.FairyNetwork.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
         modBus.addListener((EntityAttributeCreationEvent e) -> {
@@ -108,5 +109,6 @@ public final class FairyCompanion {
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> FairyCommand.register(e.getDispatcher(), e.getBuildContext()));
         FairyManager.registerEvents(NeoForge.EVENT_BUS);
         FairyLights.registerEvents(NeoForge.EVENT_BUS);
+        cubicdreams.fairycompanion.effect.FairyBlessing.registerEvents(NeoForge.EVENT_BUS);
     }
 }

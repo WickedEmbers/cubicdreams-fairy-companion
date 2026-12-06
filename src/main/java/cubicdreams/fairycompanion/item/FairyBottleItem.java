@@ -16,7 +16,10 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-/** Right-click to let your fairy out, or to call it back in to rest. The bottle is never used up. */
+/**
+ * Right-click to let your fairies out, or to call them back in to rest. While a fairy hides in her bottle (0% happiness),
+ * a right-click coaxes her instead (sneak to toggle as usual). The bottle is never used up.
+ */
 public class FairyBottleItem extends Item {
     public FairyBottleItem(Properties props) {
         super(props);
@@ -27,13 +30,15 @@ public class FairyBottleItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             boolean out = !sp.getData(FairyCompanion.FAIRY_DATA).summoned();
-            if (out && sp.getData(FairyCompanion.FAIRY_DATA).onErrand()) { // the bottle calls it back early
-                cubicdreams.fairycompanion.entity.FairyExplorer.callBack(sp);
+            // a fairy hiding in her bottle (0% happiness): the bottle coaxes her, a little at a time
+            if (sp.getData(FairyCompanion.FAIRY_DATA).roster().stream().anyMatch(cubicdreams.fairycompanion.entity.FairyFocus::hiding) && !sp.isShiftKeyDown()) {
+                cubicdreams.fairycompanion.entity.FairyFocus.coax(sp);
+                sp.getCooldowns().addCooldown(this, 20 * 20);
+                level.playSound(null, sp.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8F, 1.5F);
                 return InteractionResultHolder.success(stack);
             }
-            if (out && FairyManager.restingMinutes(sp) > 0) {
-                sp.displayClientMessage(Component.translatable(sp.getData(FairyCompanion.FAIRY_DATA).onErrand() ? "commands.cubicdreams_fairy_companion.on_errand"
-                        : "commands.cubicdreams_fairy_companion.resting", FairyManager.restingMinutes(sp)), true);
+            if (out && FairyManager.restingMinutes(sp) > 0 && sp.getData(FairyCompanion.FAIRY_DATA).outIds().isEmpty()) {
+                sp.displayClientMessage(Component.translatable("commands.cubicdreams_fairy_companion.resting", FairyManager.restingMinutes(sp)), true);
                 return InteractionResultHolder.fail(stack);
             }
             var d0 = sp.getData(FairyCompanion.FAIRY_DATA);

@@ -3,7 +3,14 @@
   "minVersion": "0.8",
   "package": "cubicdreams.fairycompanion.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["EntityGlowColorMixin"],
-  "client": ["MinecraftGlowMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "mixins": [
+    "EntityGlowColorMixin"
+  ],
+  "client": [
+    "MinecraftGlowMixin",
+    "EffectListMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

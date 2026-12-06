@@ -214,8 +214,8 @@ public final class FairyCommand {
                     t == 0 ? Component.translatable("commands.cubicdreams_fairy_companion.info_untrained") : b.tierName(t))
                     .withStyle(t > 0 ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GRAY), false);
         }
-        if (f.knows(FairyTree.Ability.REVIVE) && Config.REVIVE.get()) {
-            long wait = f.reviveReadyAt() - p.server.overworld().getGameTime();
+        if (f.knows(FairyTree.Ability.REKINDLE) && Config.REVIVE.get()) {
+            long wait = f.timer("revive") - p.server.overworld().getGameTime();
             src.sendSuccess(() -> wait > 0
                     ? Component.translatable("commands.cubicdreams_fairy_companion.info_revive_wait")
                     : Component.translatable("commands.cubicdreams_fairy_companion.info_revive_ready"), false);

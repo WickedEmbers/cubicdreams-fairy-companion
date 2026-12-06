@@ -3,6 +3,7 @@ package cubicdreams.fairycompanion.entity;
 import cubicdreams.fairycompanion.Config;
 import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.data.FairyData;
+import cubicdreams.fairycompanion.data.FairyProfile;
 import cubicdreams.fairycompanion.data.FairyTree;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -16,14 +17,19 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
@@ -37,6 +43,8 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -51,20 +59,21 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Training branch (phase 3). Runs on the server every 10 ticks per player.
+ * The Companion tree (was Training). Runs on the server every 10 ticks for every fairy out, as that fairy.
  * <ul>
- *   <li>Untrained, it is a troublemaker: it flips doors, trapdoors and gates (and shuts them again), rummages in chests and
- *       barrels and tosses out a piece of junk, nibbles your apples and pokes you. Every prank plays a cheeky jingle.</li>
- *   <li>1 Curious: far fewer pranks (fetching comes with it).</li>
- *   <li>2 On duty: a toggle in its menu. On duty it helps instead of playing, which drains sparkle; when it runs low it goes
- *       off duty to play and refill, then back on by itself. It shears sheep.</li>
- *   <li>3 Helpful: harvests and replants, sprinkles growth dust now and then, gathers XP orbs for you.</li>
- *   <li>4 Tidy: items you throw go into the nearest container that already holds them; it cleans up its own prank mess.</li>
- *   <li>5 Devoted: duty costs nothing any more, and it gives you Luck.</li>
+ *   <li>Untrained and unhappy she is a troublemaker: flips doors and gates (and shuts them again), rummages in chests and
+ *       tosses out junk, nibbles your apples, pokes you. Every tier makes pranks rarer (20/35/50/70/85% fewer); from tier 4 a
+ *       happy fairy plays no mean pranks; in Focus none at all.</li>
+ *   <li>1 Curious: fetches items lying near you (in {@link FairyEntity}, radius by tier).</li>
+ *   <li>2 Dutiful: Focus ({@link FairyFocus}).</li>
+ *   <li>3 Helpful: farm help (harvest and replant, shear, milk into a bucket you carry, plant saplings, growth dust) and the
+ *       Helping hand (extra drops when you dig, chop or mine).</li>
+ *   <li>4 Tidy: thrown items go into a chest that already holds them; doors and gates you left open get closed (never
+ *       trapdoors); she cleans up her own prank mess. Helping hand: a low enchantment on gear you craft by hand.</li>
+ *   <li>5 Big job (Shift+Y): every fairy out takes apart the connected group of the block you point at.</li>
  * </ul>
- * Guard rails: only blocks in the data tags (never redstone controls, iron doors, trapped or Lootr chests, or anything in
- * {@code #cubicdreams_fairy_companion:never_touch}); powered doors are left alone; on a server, pranks only happen near your bed or your
- * marked places (your own base), never in someone else's; junk it tosses never despawns and doors it opens are shut again.
+ * Below 25% happiness (outside Focus) she won't help with chores. Guard rails as before: only blocks in the data tags,
+ * powered doors left alone, on a server pranks only near your bed or marked places, tossed junk never despawns.
  */
 public final class FairyTraining {
     public static final TagKey<Block> PRANK_DOORS = TagKey.create(Registries.BLOCK, FairyCompanion.id("prank_doors"));
@@ -73,92 +82,102 @@ public final class FairyTraining {
     public static final TagKey<Item> PRANK_JUNK = TagKey.create(Registries.ITEM, FairyCompanion.id("prank_junk"));
     public static final TagKey<Item> NIBBLES = TagKey.create(Registries.ITEM, FairyCompanion.id("nibbles"));
 
-    public enum Prank { DOOR, RUMMAGE, NIBBLE, POKE }
+    public enum Prank {
+        DOOR(false), POKE(false), RUMMAGE(true), NIBBLE(true);
+        public final boolean mean;
+        Prank(boolean mean) { this.mean = mean; }
+    }
 
     /** Something to put back later: a door to shut, a lid to close. */
     private record Undo(ServerLevel level, BlockPos pos, long at, Runnable action) {}
     /** Junk it tossed out of a container, to put back once it's Tidy. */
     private record Mess(UUID item, BlockPos container) {}
+    /** A door or gate the player used, to close once they've walked away. */
+    private record Opened(net.minecraft.resources.ResourceKey<Level> dim, BlockPos pos, long at) {}
 
+    /** Per fairy. */
     private static final class Memory {
-        boolean resting;
-        long nextShear, nextDust, nextTidy, nextPrankCheck;
+        long nextShear, nextMilk, nextSapling, nextDust, nextTidy, nextDoors, nextPrankCheck, nextHarvest, nextBreak;
         final List<Undo> undo = new ArrayList<>();
         final List<Mess> mess = new ArrayList<>();
         @Nullable Prank lastPrank;
+        @Nullable BlockPos breaking;
+        long breakDeadline;
     }
 
     private static final Map<UUID, Memory> MEMORY = new HashMap<>();
+    /** Per player: doors and gates they opened. */
+    private static final Map<UUID, List<Opened>> OPENED = new HashMap<>();
+    /** Per player: the Big job running. */
+    private static final Map<UUID, Job> JOBS = new HashMap<>();
 
     private FairyTraining() {}
 
-    // ------------------------------------------------------------------ duty
-
-    /** Whether the fairy is on duty right now: Training 2+, the toggle on, and not resting to refill. */
-    public static boolean onDuty(ServerPlayer p) {
-        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
-        Memory m = MEMORY.get(p.getUUID());
-        return d.tier(FairyTree.Branch.TRAINING) >= 2 && d.has(FairyTree.Ability.ON_DUTY) && (m == null || !m.resting);
-    }
-
-    public static boolean isResting(ServerPlayer p) { Memory m = MEMORY.get(p.getUUID()); return m != null && m.resting; }
-
-    /** Sparkle per second that duty costs at this Training tier (the fairy refills about 1 per second). */
-    public static double drain(int tier) {
-        var l = Config.DUTY_DRAIN.get();
-        if (tier < 2 || l.isEmpty()) return 0;
-        return l.get(Math.min(l.size(), tier - 1) - 1);
-    }
+    private static Memory mem(ServerPlayer p) { return MEMORY.computeIfAbsent(FairyManager.key(p), k -> new Memory()); }
 
     // ------------------------------------------------------------------ the check
 
     public static void check(ServerPlayer p) {
-        Memory m = MEMORY.computeIfAbsent(p.getUUID(), k -> new Memory());
+        Memory m = mem(p);
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
         runUndo(m, now, false);
         FairyEntity f = FairyManager.get(p);
-        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
-        if (f == null || !p.isAlive() || p.isSpectator()) return;
-        int tier = data.tier(FairyTree.Branch.TRAINING);
+        FairyProfile me = p.getData(FairyCompanion.FAIRY_DATA).leaderProfile();
+        if (f == null || me == null || !p.isAlive() || p.isSpectator() || FairyFocus.hiding(me)) return;
+        if (f.isStopped()) { m.breaking = null; return; }
+        int tier = me.tier(FairyTree.Branch.COMPANION);
+        boolean focus = FairyFocus.on(me);
 
-        if (tier >= 5 && data.has(FairyTree.Ability.LUCK) && Config.TRAINING_LUCK.get())
-            p.addEffect(new MobEffectInstance(MobEffects.LUCK, 60, 0, true, false, true), f);
-
-        // duty: on, draining, until low; then off to play and refill; back on once full again
-        boolean toggle = tier >= 2 && data.has(FairyTree.Ability.ON_DUTY);
-        float max = Math.max(1, data.leaderProfile().maxSparkle()), frac = FairyManager.sparkle(p) / max;
-        if (!toggle) m.resting = false;
-        else if (!m.resting && frac < 0.3F && drain(tier) > 0) {
-            m.resting = true;
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.off_duty", f.getDisplayName()), true);
-        } else if (m.resting && frac >= 0.9F) {
-            m.resting = false;
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.on_duty", f.getDisplayName()), true);
-        }
-        boolean duty = toggle && !m.resting;
-        if (duty && p.tickCount % 20 < 10) FairyManager.spend(p, (float) (drain(tier) * FairyTraits.dutyDrain(data.leaderProfile().traitEnum())));
-
-        if (f.isStopped()) return;
+        if (bigJobStep(p, f, m, level, now)) return; // the Big job comes first, for every fairy out
+        boolean willing = focus || me.happiness() >= 25;
         boolean grief = FairyManager.mayGrief(level, f);
-        // Tidy cleans up its own mess even off duty
-        if (tier >= 4 && data.has(FairyTree.Ability.TIDY) && f.canWork() && cleanMess(p, f, m, level)) return;
-        if (duty) {
-            if (tier >= 3 && data.has(FairyTree.Ability.XP_ORBS)) gatherOrbs(p, f, level);
-            if (!f.canWork()) return;
-            if (tier >= 4 && data.has(FairyTree.Ability.TIDY) && now >= m.nextTidy && tidy(p, f, m, level, now)) return;
-            if (tier >= 2 && data.has(FairyTree.Ability.SHEAR) && now >= m.nextShear && shear(p, f, m, now)) return;
-            if (tier >= 3 && data.has(FairyTree.Ability.GROWTH_DUST) && grief && now >= m.nextDust && growthDust(p, f, m, level, now)) return;
-            return; // on duty: no pranks
+        // Tidy (or Focus) cleans up her own mess
+        if (willing && (me.has(FairyTree.Ability.TIDY) || focus) && f.canWork() && cleanMess(p, f, m, level)) return;
+        if (!f.canWork()) return;
+        if (willing) {
+            if (me.has(FairyTree.Ability.TIDY) && now >= m.nextTidy && tidy(p, f, m, level, now)) return;
+            if (me.has(FairyTree.Ability.CLOSE_DOORS) && now >= m.nextDoors && closeDoors(p, f, m, level, now)) return;
+            if (me.has(FairyTree.Ability.FARM_HELP) && Config.HARVEST.get() && grief && farmHelp(p, f, m, level, now, tier)) return;
         }
-        if (Config.PRANKS.get() && f.canWork() && now >= m.nextPrankCheck && !p.isSleeping()) maybePrank(p, f, m, level, tier, now);
+        if (!focus && Config.PRANKS.get() && now >= m.nextPrankCheck && !p.isSleeping()) maybePrank(p, f, m, level, me, tier, now);
     }
 
-    // ------------------------------------------------------------------ jobs
+    // ------------------------------------------------------------------ farm help (tier 3)
 
-    private static boolean shear(ServerPlayer p, FairyEntity f, Memory m, long now) {
+    static int farmRadius(int tier) { return (int) Config.byTier(Config.FARM_RADIUS.get(), tier); }
+
+    private static boolean farmHelp(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, int tier) {
+        int r = Math.max(2, farmRadius(tier));
+        if (now >= m.nextHarvest) {
+            m.nextHarvest = now + 40;
+            BlockPos crop = ripeCrop(level, p.blockPosition(), r);
+            if (crop != null && f.startWork(() -> Vec3.atBottomCenterOf(crop).add(0, 0.9, 0), 100, () -> { f.harvest(crop); FairyManager.jobXp(p, 1); }))
+                return true;
+        }
+        if (now >= m.nextShear && shear(p, f, m, now, r)) return true;
+        if (now >= m.nextMilk && milk(p, f, m, now, r)) return true;
+        if (now >= m.nextSapling && sapling(p, f, m, level, now, r)) return true;
+        return now >= m.nextDust && growthDust(p, f, m, level, now, r);
+    }
+
+    @Nullable
+    private static BlockPos ripeCrop(ServerLevel level, BlockPos c, int r) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -2, -r), c.offset(r, 2, r))) {
+            BlockState s = level.getBlockState(q);
+            if (s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop && crop.isMaxAge(s) && !s.is(NEVER_TOUCH)) {
+                double d = q.distSqr(c);
+                if (d < bestD) { bestD = d; best = q.immutable(); }
+            }
+        }
+        return best;
+    }
+
+    private static boolean shear(ServerPlayer p, FairyEntity f, Memory m, long now, int r) {
         m.nextShear = now + 40;
-        Sheep sheep = p.level().getEntitiesOfClass(Sheep.class, p.getBoundingBox().inflate(8), s -> s.isAlive() && s.readyForShearing())
+        Sheep sheep = p.level().getEntitiesOfClass(Sheep.class, p.getBoundingBox().inflate(r), s -> s.isAlive() && s.readyForShearing())
                 .stream().min(java.util.Comparator.comparingDouble(s -> s.distanceToSqr(p))).orElse(null);
         if (sheep == null) return false;
         return f.startWork(() -> sheep.isAlive() && sheep.readyForShearing() ? sheep.position().add(0, sheep.getBbHeight() + 0.3, 0) : null, 160, () -> {
@@ -169,12 +188,61 @@ public final class FairyTraining {
         });
     }
 
-    private static boolean growthDust(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now) {
+    /** Milks a cow into an empty bucket you carry (one bucket a minute, so she doesn't empty your bucket stack). */
+    private static boolean milk(ServerPlayer p, FairyEntity f, Memory m, long now, int r) {
+        m.nextMilk = now + 100;
+        if (p.isCreative() || p.getInventory().findSlotMatchingItem(new ItemStack(Items.BUCKET)) < 0) return false;
+        Cow cow = p.level().getEntitiesOfClass(Cow.class, p.getBoundingBox().inflate(r), c -> c.isAlive() && !c.isBaby())
+                .stream().min(java.util.Comparator.comparingDouble(c -> c.distanceToSqr(p))).orElse(null);
+        if (cow == null) return false;
+        m.nextMilk = now + 1200;
+        return f.startWork(() -> cow.isAlive() ? cow.position().add(0, cow.getBbHeight() + 0.3, 0) : null, 160, () -> {
+            int slot = p.getInventory().findSlotMatchingItem(new ItemStack(Items.BUCKET));
+            if (!cow.isAlive() || slot < 0) return;
+            p.getInventory().getItem(slot).shrink(1);
+            ItemStack milk = new ItemStack(Items.MILK_BUCKET);
+            if (!p.getInventory().add(milk)) p.drop(milk, false);
+            cow.playSound(SoundEvents.COW_MILK, 1.0F, 1.0F);
+            FairyManager.jobXp(p, 1);
+        });
+    }
+
+    /** Plants a sapling lying on the ground near you where it lies, if it can grow there and isn't crowding another tree. */
+    private static boolean sapling(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, int r) {
+        m.nextSapling = now + 100;
+        for (ItemEntity it : level.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(r),
+                e -> e.isAlive() && e.onGround() && e.getAge() > 100 && e.getItem().is(ItemTags.SAPLINGS) && e.getItem().getItem() instanceof BlockItem)) {
+            BlockPos at = it.blockPosition();
+            BlockState plant = ((BlockItem) it.getItem().getItem()).getBlock().defaultBlockState();
+            if (!plantable(level, at, plant)) continue;
+            return f.startWork(() -> it.isAlive() ? Vec3.atBottomCenterOf(at).add(0, 0.6, 0) : null, 120, () -> {
+                if (!it.isAlive() || !plantable(level, at, plant)) return;
+                it.getItem().shrink(1);
+                if (it.getItem().isEmpty()) it.discard();
+                level.setBlock(at, plant, Block.UPDATE_ALL);
+                level.playSound(null, at, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.8F, 1.2F);
+                level.gameEvent(f, GameEvent.BLOCK_PLACE, at);
+                FairyManager.jobXp(p, 1);
+            });
+        }
+        return false;
+    }
+
+    private static boolean plantable(ServerLevel level, BlockPos at, BlockState plant) {
+        if (!level.getBlockState(at).canBeReplaced() || !level.getFluidState(at).isEmpty() || !plant.canSurvive(level, at)) return false;
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 2, 2))) {
+            BlockState s = level.getBlockState(q);
+            if (s.is(BlockTags.SAPLINGS) || s.is(BlockTags.LOGS)) return false; // give every tree room to grow
+        }
+        return true;
+    }
+
+    private static boolean growthDust(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, int r) {
         m.nextDust = now + 20L * Config.GROWTH_DUST_SECONDS.get();
         if (FairyManager.sparkle(p) < Config.GROWTH_DUST_COST.get()) return false;
         BlockPos c = p.blockPosition(), pick = null;
         int seen = 0;
-        for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, -2, -6), c.offset(6, 2, 6))) {
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -2, -r), c.offset(r, 2, r))) {
             BlockState s = level.getBlockState(q);
             if (s.getBlock() instanceof BonemealableBlock b && !(s.getBlock() instanceof net.minecraft.world.level.block.GrassBlock)
                     && !s.is(NEVER_TOUCH) && b.isValidBonemealTarget(level, q, s) && level.random.nextInt(++seen) == 0) pick = q.immutable();
@@ -184,21 +252,287 @@ public final class FairyTraining {
         return f.startWork(() -> Vec3.atBottomCenterOf(at).add(0, 1.0, 0), 120, () -> {
             BlockState s = level.getBlockState(at);
             if (!(s.getBlock() instanceof BonemealableBlock b) || !b.isValidBonemealTarget(level, at, s)) return;
-            if (!FairySpells.attempt(p, f, FairyTree.Branch.TRAINING, Config.GROWTH_DUST_COST.get())) return;
+            if (!FairySpells.attempt(p, f, FairyTree.Branch.COMPANION, Config.GROWTH_DUST_COST.get())) return;
             if (b.isBonemealSuccess(level, level.random, at, s)) b.performBonemeal(level, level.random, at, s);
             level.levelEvent(1505, at, 15); // the bone meal sparkles
         });
     }
 
-    /** XP orbs near you drift to you along a trail of sparkles. */
-    private static void gatherOrbs(ServerPlayer p, FairyEntity f, ServerLevel level) {
-        for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, p.getBoundingBox().inflate(12), o -> o.isAlive() && o.distanceToSqr(p) > 2.5)) {
-            Vec3 to = p.position().add(0, 0.6, 0).subtract(orb.position());
-            orb.setDeltaMovement(to.normalize().scale(0.45));
-            orb.hurtMarked = true;
-            level.sendParticles(ParticleTypes.END_ROD, orb.getX(), orb.getY() + 0.2, orb.getZ(), 1, 0.05, 0.05, 0.05, 0);
+    // ------------------------------------------------------------------ Tidy (tier 4): doors and gates you left open
+
+    private static boolean closeDoors(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now) {
+        m.nextDoors = now + 20;
+        List<Opened> l = OPENED.get(p.getUUID());
+        if (l == null || l.isEmpty()) return false;
+        long wait = 20L * Config.DOOR_SECONDS.get();
+        for (Iterator<Opened> i = l.iterator(); i.hasNext(); ) {
+            Opened o = i.next();
+            if (o.dim() != level.dimension() || o.pos().distSqr(p.blockPosition()) > 32 * 32) { i.remove(); continue; }
+            if (now - o.at() < wait || o.pos().distSqr(p.blockPosition()) < 5 * 5) continue;
+            i.remove();
+            if (!level.isLoaded(o.pos()) || !closable(level.getBlockState(o.pos())) || !level.getBlockState(o.pos()).getValue(BlockStateProperties.OPEN)) continue;
+            BlockPos pos = o.pos();
+            return f.startWork(() -> Vec3.atCenterOf(pos).add(0, 0.4, 0), 160, () -> {
+                BlockState s = level.getBlockState(pos);
+                if (closable(s) && s.getValue(BlockStateProperties.OPEN)) { setOpen(level, pos, false, f); FairyManager.jobXp(p, 1); }
+            });
+        }
+        return false;
+    }
+
+    /** Wooden doors and fence gates that open by hand, not powered, not in never_touch. Never trapdoors. */
+    private static boolean closable(BlockState s) {
+        if (s.is(NEVER_TOUCH) || !s.hasProperty(BlockStateProperties.OPEN)) return false;
+        if (s.hasProperty(BlockStateProperties.POWERED) && s.getValue(BlockStateProperties.POWERED)) return false;
+        if (s.getBlock() instanceof DoorBlock d) return d.type().canOpenByHand();
+        return s.getBlock() instanceof FenceGateBlock;
+    }
+
+    public static void noteOpened(ServerPlayer p, BlockPos pos) {
+        BlockState s = p.level().getBlockState(pos);
+        if (!closable(s)) return;
+        if (s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) pos = pos.below();
+        BlockPos at = pos.immutable();
+        List<Opened> l = OPENED.computeIfAbsent(p.getUUID(), k -> new ArrayList<>());
+        l.removeIf(o -> o.pos().equals(at));
+        l.add(new Opened(p.level().dimension(), at, p.serverLevel().getGameTime()));
+        if (l.size() > 16) l.remove(0);
+    }
+
+    // ------------------------------------------------------------------ Big job (tier 5)
+
+    /** One Big job: the blocks still to take apart, nearest to the one you pointed at first. */
+    private static final class Job {
+        final ServerLevel level;
+        final Block block;
+        final java.util.ArrayDeque<BlockPos> queue;
+        final BlockPos origin;
+        final int total;
+        int done;
+        Job(ServerLevel level, Block block, java.util.ArrayDeque<BlockPos> queue, BlockPos origin) {
+            this.level = level; this.block = block; this.queue = queue; this.origin = origin; this.total = queue.size();
         }
     }
+
+    public static boolean bigJobRunning(ServerPlayer p) { return JOBS.containsKey(p.getUUID()); }
+
+    /** Shift+Y: starts a Big job on the block you look at, or stops the one running. */
+    public static void bigJob(ServerPlayer p) {
+        if (JOBS.containsKey(p.getUUID())) { finishJob(p, true); return; }
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        long now = p.server.overworld().getGameTime();
+        FairyProfile lead = null;
+        long readyAt = Long.MAX_VALUE;
+        for (FairyEntity f : FairyManager.all(p)) {
+            FairyProfile q = d.profile(f.getProfileId());
+            if (q == null || !q.has(FairyTree.Ability.BIG_JOB) || FairyFocus.hiding(q)) continue;
+            if (q.ready("bigjob", now)) { lead = q; break; }
+            readyAt = Math.min(readyAt, q.timer("bigjob"));
+        }
+        if (lead == null) {
+            p.displayClientMessage(readyAt == Long.MAX_VALUE ? Component.translatable("message.cubicdreams_fairy_companion.big_job_locked")
+                    : Component.translatable("message.cubicdreams_fairy_companion.big_job_wait", (readyAt - now + 1199) / 1200), true);
+            return;
+        }
+        if (!(p.pick(p.blockInteractionRange(), 0, false) instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.big_job_point"), true);
+            return;
+        }
+        startBigJob(p, hit.getBlockPos());
+    }
+
+    /** Starts a Big job on this block (the key handler checks who knows it and the cooldown first). @return blocks in the job. */
+    public static int startBigJob(ServerPlayer p, BlockPos start) {
+        ServerLevel level = p.serverLevel();
+        BlockState s = level.getBlockState(start);
+        if (!bigJobAllowed(level, start, s) || !level.mayInteract(p, start)) {
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.big_job_cant", s.getBlock().getName()), true);
+            return 0;
+        }
+        // the connected group of the same block (diagonals count, like a tree's branches), nearest first
+        int max = Config.BIG_JOB_MAX.get(), range = Config.BIG_JOB_RANGE.get();
+        java.util.ArrayDeque<BlockPos> found = new java.util.ArrayDeque<>(), open = new java.util.ArrayDeque<>();
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+        open.add(start); seen.add(start);
+        while (!open.isEmpty() && found.size() < max) {
+            BlockPos q = open.poll();
+            found.add(q);
+            for (BlockPos n : BlockPos.betweenClosed(q.offset(-1, -1, -1), q.offset(1, 1, 1))) {
+                if (seen.size() > max * 30) break;
+                BlockPos ni = n.immutable();
+                if (seen.contains(ni) || !level.isLoaded(ni) || ni.distSqr(p.blockPosition()) > (double) range * range) continue;
+                seen.add(ni);
+                if (level.getBlockState(ni).is(s.getBlock()) && level.mayInteract(p, ni)) open.add(ni);
+            }
+        }
+        JOBS.put(p.getUUID(), new Job(level, s.getBlock(), found, start));
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.big_job_start", found.size(), s.getBlock().getName()), true);
+        level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.4F);
+        for (FairyEntity f : FairyManager.all(p)) f.react(FairyEntity.Reaction.LEVEL_UP);
+        return found.size();
+    }
+
+    /** Anything breakable without a block entity (machines and chests keep their contents), not in never_touch. */
+    private static boolean bigJobAllowed(ServerLevel level, BlockPos pos, BlockState s) {
+        return !s.isAir() && !s.liquid() && s.getDestroySpeed(level, pos) >= 0 && !s.hasBlockEntity() && !s.is(NEVER_TOUCH);
+    }
+
+    /** One fairy's share of the Big job. @return true while the job keeps her busy. */
+    private static boolean bigJobStep(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now) {
+        Job job = JOBS.get(p.getUUID());
+        if (job == null) { m.breaking = null; return false; }
+        if (job.level != level || job.origin.distSqr(p.blockPosition()) > 40 * 40) { finishJob(p, true); return false; }
+        if (m.breaking != null) {
+            boolean there = f.position().distanceToSqr(Vec3.atCenterOf(m.breaking)) < 2.5 * 2.5;
+            if (there || now >= m.breakDeadline) {
+                BlockPos pos = m.breaking;
+                m.breaking = null;
+                m.nextBreak = now + Math.round(20 / Config.BIG_JOB_SPEED.get());
+                if (f.position().distanceToSqr(Vec3.atCenterOf(pos)) < 6 * 6) takeApart(p, f, job, pos);
+                else job.queue.addLast(pos); // she couldn't get there: try again later
+            } else if (f.canWork()) {
+                BlockPos pos = m.breaking;
+                f.startWork(() -> f.approachSpot(p.getEyePosition(), Vec3.atCenterOf(pos)), 40, () -> {});
+            }
+            return true;
+        }
+        if (now < m.nextBreak) return true;
+        BlockPos next;
+        while ((next = job.queue.poll()) != null && !level.getBlockState(next).is(job.block)) job.done++;
+        if (next == null) {
+            if (FairyManager.keys(p).stream().map(MEMORY::get).noneMatch(o -> o != null && o.breaking != null)) finishJob(p, false);
+            return false;
+        }
+        m.breaking = next;
+        m.breakDeadline = now + 50;
+        BlockPos pos = next;
+        if (f.canWork() || f.isWorking()) f.startWork(() -> f.approachSpot(p.getEyePosition(), Vec3.atCenterOf(pos)), 40, () -> {});
+        return true;
+    }
+
+    /** Breaks one block with plain drops (no tool, no Fortune), puts them at your feet and replants trees. */
+    private static void takeApart(ServerPlayer p, FairyEntity f, Job job, BlockPos pos) {
+        ServerLevel level = job.level;
+        BlockState s = level.getBlockState(pos);
+        if (!s.is(job.block) || !level.mayInteract(p, pos)) return;
+        var ev = new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, s, p);
+        if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(ev).isCanceled()) return; // claim and protection mods
+        List<ItemStack> drops = Block.getDrops(s, level, pos, null, f, ItemStack.EMPTY);
+        level.levelEvent(2001, pos, Block.getId(s)); // break particles and sound
+        level.removeBlock(pos, false);
+        s.spawnAfterBreak(level, pos, ItemStack.EMPTY, true);
+        for (ItemStack d : drops) {
+            if (d.isEmpty()) continue;
+            var drop = new ItemEntity(level, p.getX(), p.getY() + 0.2, p.getZ(), d, 0, 0, 0);
+            drop.setNoPickUpDelay(); // put at your feet, so backpacks and pickup filters still apply
+            level.addFreshEntity(drop);
+        }
+        if (s.is(BlockTags.LOGS) && level.getBlockState(pos.below()).is(BlockTags.DIRT)) {
+            BlockState sap = saplingFor(s.getBlock());
+            if (sap != null && sap.canSurvive(level, pos)) level.setBlock(pos, sap, Block.UPDATE_ALL);
+        }
+        f.castOnBlock(pos);
+        if (++job.done % 4 == 0) FairyManager.jobXp(p, 1);
+    }
+
+    /** The sapling of a log by name (oak_log → oak_sapling, mangrove → propagule), or null. Only blocks tagged as saplings. */
+    @Nullable
+    static BlockState saplingFor(Block log) {
+        var id = BuiltInRegistries.BLOCK.getKey(log);
+        String base = id.getPath().replaceFirst("^stripped_", "").replaceFirst("_(log|wood|stem|hyphae)$", "");
+        for (String name : List.of(base + "_sapling", base + "_propagule", base + "_fungus")) {
+            var rl = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id.getNamespace(), name);
+            if (!BuiltInRegistries.BLOCK.containsKey(rl)) continue;
+            Block b = BuiltInRegistries.BLOCK.get(rl);
+            if (b.defaultBlockState().is(BlockTags.SAPLINGS)) return b.defaultBlockState();
+        }
+        return null;
+    }
+
+    private static void finishJob(ServerPlayer p, boolean stopped) {
+        Job job = JOBS.remove(p.getUUID());
+        if (job == null) return;
+        for (UUID k : FairyManager.keys(p)) { Memory o = MEMORY.get(k); if (o != null) o.breaking = null; }
+        long now = p.server.overworld().getGameTime();
+        long cd = FairySpells.cooldown(p, Config.BIG_JOB_COOLDOWN.get() * 60.0);
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        for (FairyEntity f : FairyManager.all(p)) {
+            FairyProfile q = d.profile(f.getProfileId());
+            if (q != null && q.has(FairyTree.Ability.BIG_JOB)) FairyManager.updateFairy(p, q.id(), x -> x.withTimer("bigjob", now + cd));
+        }
+        p.displayClientMessage(Component.translatable(stopped ? "message.cubicdreams_fairy_companion.big_job_stopped" : "message.cubicdreams_fairy_companion.big_job_done",
+                job.done, Config.BIG_JOB_COOLDOWN.get()), true);
+    }
+
+    /** The stop key also stops a Big job. */
+    public static void stop(ServerPlayer p) { if (JOBS.containsKey(p.getUUID())) finishJob(p, true); }
+
+    // ------------------------------------------------------------------ Helping hand (tiers 3 to 5)
+
+    /** The best Companion tier among the fairies out who have Helping hand switched on, or 0. */
+    private static int helpingTier(ServerPlayer p) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        int best = 0;
+        for (FairyProfile q : d.outProfiles()) if (q.has(FairyTree.Ability.HELPING_HAND) && q.happiness() >= 25) best = Math.max(best, q.tier(FairyTree.Branch.COMPANION));
+        return best;
+    }
+
+    /** Extra drops: one or two more of something the block dropped. Never more of the block itself (no place-and-break loops). */
+    private static void extraDrops(net.neoforged.neoforge.event.level.BlockDropsEvent e) {
+        if (!(e.getBreaker() instanceof ServerPlayer p) || p instanceof net.neoforged.neoforge.common.util.FakePlayer || p.isCreative()) return;
+        if (e.getDrops().isEmpty()) return;
+        int tier = helpingTier(p);
+        double pct = Config.byTier(Config.HELPING_DROPS.get(), tier);
+        if (tier < 3 || pct <= 0 || p.getRandom().nextDouble() * 100 >= pct) return;
+        Item self = e.getState().getBlock().asItem();
+        List<ItemEntity> l = e.getDrops().stream().filter(it -> !it.getItem().isEmpty() && it.getItem().getItem() != self).toList();
+        if (l.isEmpty()) return;
+        ItemEntity pick = l.get(p.getRandom().nextInt(l.size()));
+        ItemStack more = pick.getItem().copyWithCount(1 + p.getRandom().nextInt(2));
+        e.getDrops().add(new ItemEntity(e.getLevel(), pick.getX(), pick.getY(), pick.getZ(), more));
+        e.getLevel().sendParticles(ParticleTypes.HAPPY_VILLAGER, pick.getX(), pick.getY() + 0.3, pick.getZ(), 6, 0.25, 0.25, 0.25, 0);
+        e.getLevel().playSound(null, e.getPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6F, 1.8F);
+    }
+
+    /** Hand-crafted gear: now and then a low-level enchantment, never a curse. Only crafting by hand (no fake players). */
+    private static void craftEnchant(net.neoforged.neoforge.event.entity.player.PlayerEvent.ItemCraftedEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || p instanceof net.neoforged.neoforge.common.util.FakePlayer) return;
+        ItemStack made = e.getCrafting();
+        if (made.isEmpty() || made.getMaxStackSize() != 1 || !made.isEnchantable() || made.isEnchanted()) return;
+        // a normal click hands you the very stack; a shift-click moves a copy into your inventory, so find that one
+        ItemStack target = p.containerMenu.getCarried() == made ? made : null;
+        if (target == null) for (ItemStack s : p.getInventory().items)
+            if (ItemStack.isSameItemSameComponents(s, made)) { target = s; break; }
+        enchantCrafted(p, target == null ? made : target);
+    }
+
+    /** Rolls the Helping hand's chance for one hand-crafted item and enchants it in place. @return whether it did. */
+    public static boolean enchantCrafted(ServerPlayer p, ItemStack target) {
+        if (target.isEmpty() || !target.isEnchantable() || target.isEnchanted()) return false;
+        int tier = helpingTier(p);
+        double pct = Config.byTier(Config.HELPING_ENCHANT.get(), tier);
+        if (tier < 4 || pct <= 0 || p.getRandom().nextDouble() * 100 >= pct) return false;
+        var reg = p.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        var table = reg.getTag(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE);
+        if (table.isEmpty()) return false;
+        var choices = net.minecraft.world.item.enchantment.EnchantmentHelper.selectEnchantment(p.getRandom(), target,
+                5 + p.getRandom().nextInt(6), table.get().stream().filter(h -> !h.is(net.minecraft.tags.EnchantmentTags.CURSE)));
+        if (choices.isEmpty()) return false;
+        for (var c : choices) target.enchant(c.enchantment, c.level);
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.helping_enchant", target.getHoverName()), true);
+        p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6F, 1.4F);
+        return true;
+    }
+
+    public static void registerEvents(net.neoforged.bus.api.IEventBus bus) {
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOW, FairyTraining::extraDrops);
+        bus.addListener(FairyTraining::craftEnchant);
+        bus.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {
+            if (e.getEntity() instanceof ServerPlayer sp && !e.isCanceled()) noteOpened(sp, e.getPos());
+        });
+    }
+
+    // ------------------------------------------------------------------ Tidy (tier 4): thrown items, her own mess
 
     /** Tidy: something you threw goes into a container nearby that already holds the same item. */
     private static boolean tidy(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now) {
@@ -276,31 +610,41 @@ public final class FairyTraining {
 
     // ------------------------------------------------------------------ pranks
 
-    /** Average minutes between pranks, by Training tier 0 to 5 (never on duty). */
-    private static double prankMinutes(int tier) {
-        var l = Config.PRANK_MINUTES.get();
-        return l.isEmpty() ? 0 : l.get(Math.min(l.size() - 1, tier));
+    /**
+     * Average minutes between pranks: the base at 50% happiness, up to twice as often when unhappy and less when happy,
+     * then fewer for every Companion tier (20/35/50/70/85%). 0 = never.
+ */
+    public static double prankMinutes(FairyProfile me, int tier) {
+        double base = Config.PRANK_MINUTES.get();
+        if (base <= 0) return 0;
+        double cut = tier <= 0 ? 0 : Config.byTier(Config.PRANK_REDUCTION.get(), tier) / 100.0;
+        if (cut >= 1) return 0;
+        return base * (0.5 + me.happiness() / 100.0) / (1 - cut) * FairyTraits.prankMinutes(me.traitEnum());
     }
 
-    private static void maybePrank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, int tier, long now) {
-        double minutes = prankMinutes(tier) * FairyTraits.prankMinutes(p.getData(FairyCompanion.FAIRY_DATA).leaderProfile().traitEnum());
+    /** No mean pranks (rummaging, nibbling) once she's Tidy and happy. */
+    public static boolean meanAllowed(FairyProfile me, int tier) { return !(tier >= 4 && me.happiness() >= 50); }
+
+    private static void maybePrank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, FairyProfile me, int tier, long now) {
+        double minutes = prankMinutes(me, tier);
         if (minutes <= 0 || level.random.nextDouble() >= 10.0 / (minutes * 1200)) return;
         m.nextPrankCheck = now + 200; // at least 10 s between pranks, whatever the dice say
-        prank(p, f, m, level, null);
+        prank(p, f, m, level, null, meanAllowed(me, tier));
     }
 
     /** Plays one prank (a random one that fits here, or the one asked for). @return the prank played, or null. */
     @Nullable
     public static Prank prank(ServerPlayer p, FairyEntity f, @Nullable Prank want) {
-        return prank(p, f, MEMORY.computeIfAbsent(p.getUUID(), k -> new Memory()), p.serverLevel(), want);
+        return prank(p, f, mem(p), p.serverLevel(), want, true);
     }
 
     @Nullable
-    private static Prank prank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want) {
+    private static Prank prank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want, boolean mean) {
         boolean home = atHome(p);
         List<Prank> order = new ArrayList<>(List.of(Prank.values()));
         java.util.Collections.shuffle(order, new java.util.Random(level.random.nextLong()));
         if (m.lastPrank != null && order.size() > 1) { order.remove(m.lastPrank); order.add(m.lastPrank); } // vary it
+        if (!mean) order.removeIf(pr -> pr.mean);
         if (want != null) order = List.of(want);
         for (Prank pr : order) {
             boolean ok = switch (pr) {
@@ -453,7 +797,7 @@ public final class FairyTraining {
     // ------------------------------------------------------------------ putting things back
 
     private static void later(ServerPlayer p, ServerLevel level, BlockPos pos, int ticks, Runnable action) {
-        MEMORY.computeIfAbsent(p.getUUID(), k -> new Memory()).undo.add(new Undo(level, pos, level.getGameTime() + ticks, action));
+        mem(p).undo.add(new Undo(level, pos, level.getGameTime() + ticks, action));
     }
 
     private static void runUndo(Memory m, long now, boolean all) {
@@ -466,12 +810,18 @@ public final class FairyTraining {
     }
 
     public static void forget(ServerPlayer p) {
-        Memory m = MEMORY.remove(p.getUUID());
-        if (m != null) runUndo(m, 0, true); // shut every door, close every lid now
+        JOBS.remove(p.getUUID());
+        OPENED.remove(p.getUUID());
+        for (UUID k : FairyManager.keys(p)) {
+            Memory m = MEMORY.remove(k);
+            if (m != null) runUndo(m, 0, true); // shut every door, close every lid now
+        }
     }
 
     public static void forgetAll(MinecraftServer server) {
         for (Memory m : MEMORY.values()) runUndo(m, 0, true);
         MEMORY.clear();
+        JOBS.clear();
+        OPENED.clear();
     }
 }

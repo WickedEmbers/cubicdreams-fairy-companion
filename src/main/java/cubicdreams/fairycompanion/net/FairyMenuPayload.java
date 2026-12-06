@@ -24,14 +24,23 @@ import java.util.List;
  * @param disabled  learned abilities switched off (keys)
  * @param xpToNext  fairy XP until the next point, -1 when all are earned
  * @param staying   whether it's in lantern mode (staying put)
- * @param errandWait minutes until the next errand; negative while it's away on one (minus the minutes left)
+ * @param ringWait  minutes until the Fairy ring is ready (0 ready, -1 no fairy out knows it)
+ * @param focus     the shown fairy's Focus: "", "on" or "forced"
+ * @param style     the shown fairy's fighting style key
+ * @param resetWait minutes until the shown fairy's tree can be reset again (0 = now)
+ * @param bigJobWait minutes until a Big job is ready (0 ready, -1 no fairy out knows it)
+ * @param explorerOut the best Explorer tier among the fairies out (Find tab and Fairy ring use the best one)
  */
 public record FairyMenuPayload(boolean open, String name, int color, String trait, List<Integer> tiers, int points, int earned,
                                int xp, int xpToNext, float sparkle, float maxSparkle, int happiness,
                                List<String> known, List<String> disabled, boolean light, boolean staying, boolean out,
                                List<String> marks, boolean hasBed, boolean hasDeath, boolean wayfinder, String guiding,
-                               List<String> ignore, List<String> pets, int errandWait, List<String> roster, String viewing) implements CustomPacketPayload {
-    /** One roster line: id, name, colour, trait, points learned, points earned, L(eading)/H(elping)/R(esting), happiness. */
+                               List<String> ignore, List<String> pets, int ringWait, List<String> roster, String viewing,
+                               String focus, String style, int resetWait, int bigJobWait, int explorerOut) implements CustomPacketPayload {
+    /**
+     * One roster line: id, name, colour, trait, points learned, points earned, status, happiness. Status: F first out,
+     * O out, R resting at home, A away (resting after a sacrifice or on a trip), H hiding in her bottle.
+ */
     public static String rosterLine(FairyProfile f, String status) {
         return f.id() + "\t" + f.name() + "\t" + f.color() + "\t" + f.trait() + "\t" + f.spentPoints() + "\t" + f.earnedPoints() + "\t" + status + "\t" + f.happiness();
     }
@@ -72,15 +81,21 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
         buf.writeUtf(p.guiding, 128);
         buf.writeCollection(p.ignore, (b, s) -> b.writeUtf(s, 256));
         buf.writeCollection(p.pets, (b, s) -> b.writeUtf(s, 256));
-        buf.writeVarInt(p.errandWait);
+        buf.writeVarInt(p.ringWait);
         buf.writeCollection(p.roster, (b, s) -> b.writeUtf(s, 256));
         buf.writeUtf(p.viewing, 64);
+        buf.writeUtf(p.focus, 16);
+        buf.writeUtf(p.style, 16);
+        buf.writeVarInt(p.resetWait);
+        buf.writeVarInt(p.bigJobWait);
+        buf.writeVarInt(p.explorerOut);
     }, buf -> new FairyMenuPayload(buf.readBoolean(), buf.readUtf(64), buf.readInt(), buf.readUtf(32),
             buf.readList(FriendlyByteBuf::readVarInt), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
             buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readList(b -> b.readUtf(64)), buf.readList(b -> b.readUtf(64)),
             buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
             buf.readList(b -> b.readUtf(256)), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(128),
-            buf.readList(b -> b.readUtf(256)), buf.readList(b -> b.readUtf(256)), buf.readVarInt(), buf.readList(b -> b.readUtf(256)), buf.readUtf(64)));
+            buf.readList(b -> b.readUtf(256)), buf.readList(b -> b.readUtf(256)), buf.readVarInt(), buf.readList(b -> b.readUtf(256)), buf.readUtf(64),
+            buf.readUtf(16), buf.readUtf(16), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
@@ -127,7 +142,33 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                 p.getRespawnPosition() != null, p.getLastDeathLocation().isPresent(),
                 d.has(FairyTree.Ability.WAYFINDER) && cubicdreams.fairycompanion.Config.WAYFINDER.get(),
                 e != null && e.getGuideTarget() != null ? guideLabel(e.getGuideLabel()) : "", d.ignore(),
-                cubicdreams.fairycompanion.entity.FairyPlaces.lostPets(p), d.onErrand() ? -(int) Math.max(1, (d.restTicks() + 1199) / 1200) : (int) cubicdreams.fairycompanion.entity.FairyExplorer.errandWaitMinutes(p),
-                d.roster().stream().map(r -> rosterLine(r, r.id().equals(lead.id()) ? "L" : d.helperProfiles().stream().anyMatch(h -> h.id().equals(r.id())) ? "H" : "R")).toList(), f.id().toString()));
+                cubicdreams.fairycompanion.entity.FairyPlaces.lostPets(p), (int) cubicdreams.fairycompanion.entity.FairyExplorer.ringWaitMinutes(p),
+                d.roster().stream().map(r -> rosterLine(r, status(d, r))).toList(), f.id().toString(),
+                f.extra("focus"), f.style().key(), (int) minutesLeft(p, f.timer("reset")), bigJobWait(p),
+                d.outProfiles().stream().mapToInt(q -> q.tier(FairyTree.Branch.EXPLORER)).max().orElse(0)));
+    }
+
+    private static String status(FairyData d, FairyProfile r) {
+        if (cubicdreams.fairycompanion.entity.FairyFocus.hiding(r)) return "H";
+        if (r.isAway()) return "A";
+        var out = d.outIds();
+        if (!out.contains(r.id())) return "R";
+        return out.get(0).equals(r.id()) ? "F" : "O";
+    }
+
+    private static long minutesLeft(ServerPlayer p, long at) {
+        long left = at - p.server.overworld().getGameTime();
+        return left > 0 ? (left + 1199) / 1200 : 0;
+    }
+
+    private static int bigJobWait(ServerPlayer p) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        long best = -1;
+        for (FairyProfile q : d.outProfiles()) {
+            if (!q.has(FairyTree.Ability.BIG_JOB)) continue;
+            long m = minutesLeft(p, q.timer("bigjob"));
+            best = best < 0 ? m : Math.min(best, m);
+        }
+        return (int) best;
     }
 }

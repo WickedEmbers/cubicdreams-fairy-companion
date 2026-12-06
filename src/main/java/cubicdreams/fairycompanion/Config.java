@@ -75,9 +75,9 @@ public final class Config {
             .comment("Most fairy XP its jobs (fetching, warnings, finds, spells) can earn in 10 minutes, so nothing can be farmed.")
             .defineInRange("tree.jobXpPer10Minutes", 20, 0, 100000);
     public static final ModConfigSpec.ConfigValue<List<? extends Double>> RELIABILITY = B
-            .comment("Chance that a spell (heal, shield, zap, pet care) works, by the tier its branch has reached (1 to 5).",
-                     "A failed try shows as a fizzle, costs a little sparkle and can be retried soon.")
-            .defineList("tree.reliability", List.of(0.40, 0.55, 0.70, 0.85, 0.95), () -> 0.7, o -> o instanceof Double d && d >= 0 && d <= 1);
+            .comment("Chance that an ability works, by the tier its branch has reached (1 to 5). Focus adds to it.",
+                     "A failed try shows as a fizzle; an emergency ability tries again after about a second. Rekindle's sacrifice never fails.")
+            .defineList("tree.reliability", List.of(0.50, 0.60, 0.70, 0.80, 0.90), () -> 0.7, o -> o instanceof Double d && d >= 0 && d <= 1);
 
     // ---- sparkle (the fairy's energy)
     public static final ModConfigSpec.DoubleValue SPARKLE_BASE = B
@@ -128,9 +128,6 @@ public final class Config {
             .comment("Whether fairies may fetch items (players can still switch it off for themselves with /fairy fetch off).",
                      "Only items lying still on the ground are fetched; items a player threw, items in water streams and items on the ignore list are left alone.")
             .define("abilities.fetch", true);
-    public static final ModConfigSpec.IntValue FETCH_RADIUS = B
-            .comment("How far (blocks) from you the fairy fetches items.")
-            .defineInRange("abilities.fetchRadius", 10, 3, 16);
     public static final ModConfigSpec.BooleanValue HIGHLIGHT = B
             .comment("Whether treasure sense outlines what it found through walls (only the fairy's owner sees it).")
             .define("abilities.highlight", true);
@@ -166,8 +163,7 @@ public final class Config {
     public static final ModConfigSpec.IntValue PETAL_HEARTS_COST = B.comment("Sparkle per Petal hearts.").defineInRange("spells.petalHeartsSparkle", 12, 0, 10000);
     public static final ModConfigSpec.IntValue PETAL_HEARTS_COOLDOWN = B.comment("Seconds between Petal hearts.").defineInRange("spells.petalHeartsCooldown", 60, 1, 3600);
     public static final ModConfigSpec.IntValue HEARTSONG_SECONDS = B.comment("Heartsong (Healing tier 4): seconds of Regeneration I after each Petal Balm. 0 = off.").defineInRange("spells.heartsongSeconds", 5, 0, 60);
-    public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Server-wide switch for harvesting. A fairy only harvests once it has learned Training tier 3 (Helpful) and it is switched on in its menu.").define("spells.harvestAllowed", true);
-    public static final ModConfigSpec.IntValue HARVEST_RADIUS = B.comment("How far (blocks) from you the fairy harvests.").defineInRange("spells.harvestRadius", 6, 2, 12);
+    public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Server-wide switch for farm help (Companion tier 3): harvesting, shearing, milking, planting saplings, growth dust.").define("spells.harvestAllowed", true);
 
     // ---- hazards and explorer (phase 4)
     public static final ModConfigSpec.IntValue FEATHERFALL_COST = B.comment("Sparkle per Featherfall (Slow Falling once you've fallen 3+ blocks, Hazards tier 2).").defineInRange("hazards.featherfallSparkle", 6, 0, 1000);
@@ -190,38 +186,18 @@ public final class Config {
     public static final ModConfigSpec.IntValue SAFE_HAVEN_COOLDOWN = B.comment("Seconds between Safe havens.").defineInRange("hazards.safeHavenCooldown", 60, 1, 3600);
 
     public static final ModConfigSpec.IntValue FIND_COST = B.comment("Sparkle per search in the Find tab (buildings cost double).").defineInRange("explorer.findSparkle", 10, 0, 1000);
-    public static final ModConfigSpec.IntValue FIND_BIOME_RADIUS = B.comment("How far (blocks) a biome search reaches. Bigger searches take longer.").defineInRange("explorer.biomeRadius", 2048, 256, 6400);
-    public static final ModConfigSpec.IntValue FIND_STRUCTURE_RADIUS = B.comment("How far (chunks) a building search reaches. Bigger searches take longer.").defineInRange("explorer.structureRadiusChunks", 48, 8, 100);
-    public static final ModConfigSpec.IntValue FIND_ORE_RADIUS = B.comment("How far (blocks) an ore search reaches (loaded chunks only).").defineInRange("explorer.oreRadius", 32, 8, 64);
-    public static final ModConfigSpec.IntValue FIND_BLOCK_RADIUS = B.comment("How far (blocks) a search for any block reaches (loaded chunks only).").defineInRange("explorer.blockRadius", 48, 8, 96);
-    public static final ModConfigSpec.IntValue ERRAND_MINUTES = B.comment("Minutes of play the fairy is away on an errand (Explorer tier 5).").defineInRange("explorer.errandMinutes", 20, 1, 600);
-    public static final ModConfigSpec.IntValue ERRAND_COOLDOWN_MINUTES = B.comment("Minutes after it comes back before the next errand.").defineInRange("explorer.errandCooldownMinutes", 40, 0, 6000);
-    public static final ModConfigSpec.IntValue ERRAND_COST = B.comment("Sparkle an errand costs.").defineInRange("explorer.errandSparkle", 60, 0, 10000);
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> ERRAND_ITEMS = B
-            .comment("What an errand can bring back (\"item=count\"), one picked at random.")
-            .defineListAllowEmpty("explorer.errandItems", List.of("minecraft:oak_log=16", "minecraft:cobblestone=32", "minecraft:coal=8",
-                    "minecraft:iron_ingot=4", "minecraft:bread=6", "minecraft:string=8", "minecraft:arrow=16", "minecraft:wheat_seeds=16",
-                    "minecraft:feather=8", "minecraft:clay_ball=16"), () -> "minecraft:apple=4", o -> o instanceof String s && !s.isBlank());
 
     // ---- training (phase 3)
     public static final ModConfigSpec.BooleanValue PRANKS = B
             .comment("Whether untrained fairies play pranks (flip doors and gates, rummage in chests and toss out junk, nibble apples, poke you).",
                      "Pranks never touch redstone controls, iron doors, trapped or Lootr chests, or blocks in #cubicdreams_fairy_companion:never_touch.")
             .define("training.pranks", true);
-    public static final ModConfigSpec.ConfigValue<List<? extends Double>> PRANK_MINUTES = B
-            .comment("Average minutes between pranks by Training tier 0 (untrained) to 5. 0 = never. On duty it never pranks.")
-            .defineList("training.prankMinutesByTier", List.of(3.0, 10.0, 10.0, 10.0, 15.0, 30.0), () -> 10.0, o -> o instanceof Double d && d >= 0 && d <= 1000);
     public static final ModConfigSpec.IntValue PRANK_HOME_RADIUS = B
             .comment("On a server (or a world opened to LAN), blocks are only pranked within this many blocks of the player's bed or marked",
                      "places, so a fairy never pranks someone else's base. Single-player worlds have no limit.")
             .defineInRange("training.prankHomeRadius", 48, 0, 512);
-    public static final ModConfigSpec.ConfigValue<List<? extends Double>> DUTY_DRAIN = B
-            .comment("Sparkle per second that being on duty costs, by Training tier 2 to 5. The fairy refills about 1 per second, so above",
-                     "1 duty is short; it goes off duty below 30% sparkle and back on at 90%.")
-            .defineList("training.dutyDrainByTier", List.of(2.0, 1.6, 1.3, 0.0), () -> 1.0, o -> o instanceof Double d && d >= 0 && d <= 100);
-    public static final ModConfigSpec.IntValue GROWTH_DUST_SECONDS = B.comment("Seconds between sprinkles of growth dust (Training tier 3, on duty).").defineInRange("training.growthDustSeconds", 30, 5, 3600);
+    public static final ModConfigSpec.IntValue GROWTH_DUST_SECONDS = B.comment("Seconds between sprinkles of growth dust (Companion tier 3, farm help).").defineInRange("training.growthDustSeconds", 30, 5, 3600);
     public static final ModConfigSpec.IntValue GROWTH_DUST_COST = B.comment("Sparkle per sprinkle of growth dust.").defineInRange("training.growthDustSparkle", 5, 0, 1000);
-    public static final ModConfigSpec.BooleanValue TRAINING_LUCK = B.comment("Whether a Devoted fairy (Training tier 5) gives you Luck while it's out.").define("training.luck", true);
 
     // ---- combat (phase 2): the fairy meddles; your weapon still does the real work
     public static final ModConfigSpec.BooleanValue COMBAT = B
@@ -231,7 +207,7 @@ public final class Config {
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> COMBAT_RADIUS = B
             .comment("How far (blocks) from you the fairy takes on monsters, by Combat tier 1 to 5. Monsters that aren't after you",
                      "are only pestered when you can see them and they are within 12 blocks.")
-            .defineList("combat.radiusByTier", List.of(4, 8, 16, 24, 32), () -> 8, o -> o instanceof Integer i && i >= 2 && i <= 64);
+            .defineList("combat.radiusByTier", List.of(4, 8, 12, 16, 24), () -> 8, o -> o instanceof Integer i && i >= 2 && i <= 64);
     public static final ModConfigSpec.IntValue THISTLEDOWN_COST = B.comment("Sparkle per Thistledown (lift and drop, Combat tier 2+).").defineInRange("combat.thistledownSparkle", 8, 0, 1000);
     public static final ModConfigSpec.IntValue THISTLEDOWN_COOLDOWN = B.comment("Seconds between Thistledowns.").defineInRange("combat.thistledownCooldown", 18, 1, 600);
     public static final ModConfigSpec.IntValue PUSH_COST = B.comment("Sparkle per push (Meddle, Combat tier 3+: a monster right next to you is pushed back).").defineInRange("combat.pushSparkle", 4, 0, 1000);
@@ -282,6 +258,120 @@ public final class Config {
             .comment("Play-test log: writes what the fairy decides and why (targets, warnings, items it skips, spells, errands) to logs/latest.log,",
                      "in lines starting with [FairyDebug]. Players show as a short tag, never by name. Off by default; changes apply at once.")
             .define("debug.log", false);
+
+    // ================================================================== 1.0
+    public static final ModConfigSpec.IntValue MAX_OUT = B
+            .comment("How many fairies a player can have out at once (1 to 5). Each one is her own companion with her own skills.")
+            .defineInRange("general.maxOut", 5, 1, 5);
+    public static final ModConfigSpec.IntValue RESET_MINUTES = B
+            .comment("Minutes between two tree resets of the same fairy (the Reset button in her Tree tab).")
+            .defineInRange("tree.resetMinutes", 60, 0, 100000);
+
+    /** The value for a tier (1 to 5) from a per-tier list; the last value repeats, tier 0 gives the first. */
+    public static double byTier(List<? extends Number> l, int tier) {
+        if (l.isEmpty()) return 0;
+        return l.get(Math.max(0, Math.min(l.size() - 1, tier - 1))).doubleValue();
+    }
+
+    private static ModConfigSpec.ConfigValue<List<? extends Double>> doubles(String path, List<Double> def, String... comment) {
+        return B.comment(comment).defineList(path, def, () -> 0.0, o -> o instanceof Number n && n.doubleValue() >= 0);
+    }
+
+    private static ModConfigSpec.ConfigValue<List<? extends Integer>> ints(String path, List<Integer> def, String... comment) {
+        return B.comment(comment).defineList(path, def, () -> 0, o -> o instanceof Integer n && n >= 0);
+    }
+
+    // ---- Healing and protection
+    public static final ModConfigSpec.ConfigValue<List<? extends Double>> DEWDROP_PERCENT = doubles("healing.dewdropPercent",
+            List.of(5.0, 8.0, 11.0, 14.0, 18.0), "Dewdrop heal in percent of max health, by Healing tier 1 to 5. Free.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> DEWDROP_COOLDOWN = ints("healing.dewdropCooldown",
+            List.of(60, 45, 35, 25, 20), "Seconds between Dewdrops, by Healing tier 1 to 5.");
+    public static final ModConfigSpec.IntValue BALM_SPARKLE = B.comment("Sparkle Petal Balm costs (puts out fire, cures poison; more from tier 3).")
+            .defineInRange("healing.balmSparkle", 10, 0, 1000);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> BALM_COOLDOWN = ints("healing.balmCooldown",
+            List.of(30, 30, 20, 20, 15), "Seconds between Balms, by Healing tier 1 to 5.");
+    public static final ModConfigSpec.IntValue WARD_SPARKLE = B.comment("Sparkle Petal ward costs (a shield as a fight starts).")
+            .defineInRange("healing.wardSparkle", 12, 0, 1000);
+    public static final ModConfigSpec.IntValue WARD_COOLDOWN = B.comment("Seconds between Petal wards.")
+            .defineInRange("healing.wardCooldown", 40, 1, 3600);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> WARD_SECONDS = ints("healing.wardSeconds",
+            List.of(8, 8, 12, 15, 20), "How long Petal ward lasts, by Healing tier 1 to 5.");
+    public static final ModConfigSpec.IntValue HEARTSONG_SPARKLE = B.comment("Sparkle Heartsong (group heal, Healing 3) costs.")
+            .defineInRange("healing.heartsongSparkle", 20, 0, 1000);
+    public static final ModConfigSpec.IntValue HEARTSONG_COOLDOWN = B.comment("Seconds between Heartsongs.")
+            .defineInRange("healing.heartsongCooldown", 45, 1, 3600);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEARTSONG_RADIUS = ints("healing.heartsongRadius",
+            List.of(8, 8, 8, 12, 16), "Heartsong radius in blocks, by Healing tier 1 to 5 (it starts at tier 3).");
+    public static final ModConfigSpec.ConfigValue<List<? extends Double>> HEARTSONG_PERCENT = doubles("healing.heartsongPercent",
+            List.of(15.0, 15.0, 15.0, 20.0, 25.0), "Heartsong heal in percent of each creature's max health, by Healing tier.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> BLOOM_SECONDS = ints("healing.bloomSeconds",
+            List.of(0, 0, 0, 5, 8), "Bloom: seconds every heal keeps healing (Regeneration), by Healing tier (from 4).");
+    public static final ModConfigSpec.IntValue REKINDLE_COOLDOWN = B.comment("Minutes between two Rekindles of the same fairy. Rekindle costs no sparkle.")
+            .defineInRange("healing.rekindleCooldownMinutes", 30, 1, 1440);
+    public static final ModConfigSpec.IntValue ETHEREAL_SECONDS = B.comment("Seconds of the ethereal state after Rekindle: monsters can't see or hurt you; acting ends it.")
+            .defineInRange("healing.etherealSeconds", 30, 0, 600);
+    public static final ModConfigSpec.IntValue SACRIFICE_HOUSE_MINUTES = B.comment("Minutes a fairy rests after a sacrifice when you have a fairy house (instead of healing.sacrificeMinutes).")
+            .defineInRange("healing.sacrificeMinutesAtHouse", 20, 1, 1440);
+
+    // ---- Companion: Focus
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FOCUS_SECONDS = ints("companion.focusSeconds",
+            List.of(0, 60, 120, 180, 300), "How long Focus lasts from full happiness, by Companion tier (from 2). It costs happiness only.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FOCUS_BONUS = ints("companion.focusBonus",
+            List.of(0, 10, 15, 20, 25), "Focus bonus in percent (everything she does) and in success points, by Companion tier.");
+
+    // ---- Companion
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FETCH_RADIUS = ints("companion.fetchRadius",
+            List.of(6, 10, 14, 14, 14), "How far (blocks) from you she fetches items lying still, by Companion tier 1 to 5.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FETCH_SECONDS = ints("companion.fetchPause",
+            List.of(10, 4, 2, 1, 1), "Seconds she waits between two fetches, by Companion tier (tier 1 fetches only now and then).");
+    public static final ModConfigSpec.DoubleValue PRANK_MINUTES = B
+            .comment("Average minutes between pranks of an untrained fairy at 50% happiness. Unhappy fairies prank up to twice as often,",
+                     "happy ones less. The Companion tiers reduce it (companion.prankReduction). 0 = never.")
+            .defineInRange("companion.prankMinutes", 4.0, 0.0, 1000.0);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> PRANK_REDUCTION = ints("companion.prankReduction",
+            List.of(20, 35, 50, 70, 85), "Percent fewer pranks, by Companion tier 1 to 5. No pranks at all in Focus.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FARM_RADIUS = ints("companion.farmRadius",
+            List.of(0, 0, 8, 12, 12), "How far (blocks) from you farm help works, by Companion tier (from 3).");
+    public static final ModConfigSpec.ConfigValue<List<? extends Double>> HELPING_DROPS = doubles("companion.helpingHandDrops",
+            List.of(0.0, 0.0, 2.0, 4.0, 6.0), "Helping hand: percent chance of 1 to 2 extra drops when you dig, chop or mine, by Companion tier (from 3).");
+    public static final ModConfigSpec.ConfigValue<List<? extends Double>> HELPING_ENCHANT = doubles("companion.helpingHandEnchant",
+            List.of(0.0, 0.0, 0.0, 3.0, 6.0), "Helping hand: percent chance of a low-level enchantment (never a curse) on gear you craft by hand, by Companion tier (from 4).");
+    public static final ModConfigSpec.IntValue DOOR_SECONDS = B.comment("Tidy: seconds after you walk away before she closes a door or gate you left open (never trapdoors).")
+            .defineInRange("companion.closeDoorSeconds", 8, 1, 600);
+    public static final ModConfigSpec.IntValue BIG_JOB_MAX = B.comment("Big job: most blocks in one job (the connected group of the block you point at).")
+            .defineInRange("companion.bigJobMaxBlocks", 64, 1, 512);
+    public static final ModConfigSpec.IntValue BIG_JOB_RANGE = B.comment("Big job: only blocks within this many blocks of you when you start count.")
+            .defineInRange("companion.bigJobRange", 16, 4, 48);
+    public static final ModConfigSpec.IntValue BIG_JOB_COOLDOWN = B.comment("Big job: minutes of cooldown, counted from when the job finishes. No sparkle.")
+            .defineInRange("companion.bigJobCooldownMinutes", 15, 0, 1440);
+    public static final ModConfigSpec.DoubleValue BIG_JOB_SPEED = B.comment("Big job: blocks per second per fairy.")
+            .defineInRange("companion.bigJobBlocksPerSecond", 1.0, 0.1, 10.0);
+
+    // ---- Explorer
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FIND_BIOME_RADIUS = ints("explorer.biomeRadius",
+            List.of(2048, 2048, 3072, 3072, 4096), "How far (blocks) a biome search reaches, by Explorer tier. Bigger searches take longer.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FIND_STRUCTURE_RADIUS = ints("explorer.structureRadiusChunks",
+            List.of(48, 48, 48, 64, 80), "How far (chunks) a building search reaches, by Explorer tier (from 3). Bigger searches take longer.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> SIGHT_RADIUS = ints("explorer.sightRadius",
+            List.of(0, 0, 0, 24, 32), "Sight (Explorer 4): how far (blocks) she highlights a group or block through walls (loaded chunks only).");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> RING_MINUTES = ints("explorer.fairyRingCooldownMinutes",
+            List.of(60, 60, 60, 50, 40), "Fairy ring cooldown (minutes) by Explorer tier: 3 own places, 4 also biomes, 5 also structures. No sparkle.");
+
+    // ---- Hazards
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HAZARD_RADIUS = ints("hazards.radius",
+            List.of(8, 12, 16, 24, 32), "How far (blocks) she watches for lava and explosives, by Hazards tier 1 to 5.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HAZARD_COOLDOWN = ints("hazards.cooldown",
+            List.of(60, 60, 45, 30, 20), "Seconds between two Featherfalls (and between two Air bubbles), by Hazards tier.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FORETHOUGHT_SECONDS = ints("hazards.forethoughtSeconds",
+            List.of(0, 0, 0, 20, 40), "Forethought (Hazards 4): how long a protection cast ahead of time lasts, by tier.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> LIGHTS_PER_10_MINUTES = ints("hazards.lightsPer10Minutes",
+            List.of(20, 30, 30, 36, 40), "Lights in the dark: about how many lights one fairy makes in 10 minutes of darkness, by Hazards tier (more when happy).");
+    public static final ModConfigSpec.IntValue LIGHTS_MAX = B.comment("Most temporary fairy lights per player at once. Each lasts at most a minute.")
+            .defineInRange("hazards.lightsMax", 6, 0, 32);
+    public static final ModConfigSpec.IntValue SAFE_HAVEN_SECONDS = B.comment("Seconds between two Safe havens of the same fairy (no sparkle; it's an emergency).")
+            .defineInRange("hazards.safeHavenCooldown", 120, 1, 3600);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> MORSEL_SECONDS = ints("hazards.morselCooldown",
+            List.of(300, 300, 300, 180, 120), "Seconds between morsels she brings when you're low on health or food, by Hazards tier (from 3).");
 
     public static final ModConfigSpec SPEC = B.build();
 

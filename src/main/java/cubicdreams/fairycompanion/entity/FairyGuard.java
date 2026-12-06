@@ -29,109 +29,223 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import cubicdreams.fairycompanion.data.FairyProfile;
+import cubicdreams.fairycompanion.effect.FairyBlessing;
+import net.minecraft.core.BlockPos;
 /**
- * The Hazards branch beyond the warnings (phase 4). Runs on the server every 5 ticks per player.
- * <ul>
- *   <li>2 Featherfall: Slow Falling once you've fallen 3+ blocks. Snacks: a biome-flavoured snack when you're hungry.</li>
- *   <li>3 Ember veil: puts you out and gives brief Fire Resistance. Air bubble: refills your air when it runs low.</li>
- *   <li>4 Antidote: clears poison, wither, blindness, nausea and darkness.</li>
- *   <li>5 Safe haven: whisks you back to the last safe ground from lava, drowning or the void.</li>
- * </ul>
+ * The Hazards tree beyond the warnings themselves, per fairy, every 5 ticks. Warnings about lava,
+ * drops and explosives are in FairyManager (one fairy speaks for the group).
+ * <ol>
+ *   <li>Lights in the dark: in dark places she now and then makes a small glowing sparkle light that fades within a minute.</li>
+ *   <li>Featherfall (slows a long fall) and Air (air when you're about to drown); cooldowns 60 s.</li>
+ *   <li>Watchful: watches your health and brings a morsel that suits the biome when you're low on health or food (the TNT
+ *       warning is in FairyManager).</li>
+ *   <li>Forethought: protects ahead of time, cast visibly: fire protection near lava, featherfall ready near a drop, water
+ *       breathing in water, night vision in a dark cave.</li>
+ *   <li>Safe haven: back to the last safe ground from lava, drowning or the void, with a big whoosh. No sparkle, 2 min.</li>
+ * </ol>
+ * Everything she gives you is part of Fairy's Blessing.
  */
 public final class FairyGuard {
     private static final class Memory {
-        long nextFeather, nextSnack, nextEmber, nextAir, nextAntidote, nextHaven;
-        @Nullable Vec3 safe;
-        @Nullable net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> safeLevel;
+        long nextFeather, nextSnack, nextAir, nextHaven, nextLight, nextFire, nextReady, nextBreath, nextSight;
+        boolean warnedHealth;
+    }
+
+    /** The last safe ground, per player (shared by all their fairies). */
+    private static final class Safe {
+        @Nullable Vec3 pos;
+        @Nullable net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level;
     }
 
     private static final Map<UUID, Memory> MEMORY = new HashMap<>();
-    private static final List<Holder<MobEffect>> BAD = List.of(MobEffects.POISON, MobEffects.WITHER, MobEffects.BLINDNESS,
-            MobEffects.CONFUSION, MobEffects.DARKNESS);
+    private static final Map<UUID, Safe> SAFE = new HashMap<>();
 
     private FairyGuard() {}
 
-    public static void forget(UUID player) { MEMORY.remove(player); }
-    public static void forgetAll() { MEMORY.clear(); }
+    public static void forget(UUID key) { MEMORY.remove(key); SAFE.remove(key); }
+    public static void forgetAll() { MEMORY.clear(); SAFE.clear(); GLIMMERS.clear(); }
 
     public static void check(ServerPlayer p) {
-        Memory m = MEMORY.computeIfAbsent(p.getUUID(), k -> new Memory());
+        Memory m = MEMORY.computeIfAbsent(FairyManager.key(p), k -> new Memory());
+        Safe safe = SAFE.computeIfAbsent(p.getUUID(), k -> new Safe());
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
-        rememberSafeGround(p, m);
+        rememberSafeGround(p, safe);
         FairyEntity f = FairyManager.get(p);
         FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
-        if (f == null || f.isStopped() || !p.isAlive() || p.isCreative() || p.isSpectator() || !Config.HAZARDS.get()) return;
+        FairyProfile me = data.leaderProfile();
+        if (f == null || me == null || f.isStopped() || !p.isAlive() || p.isSpectator() || !Config.HAZARDS.get()) return;
         int tier = data.tier(FairyTree.Branch.HAZARDS);
+        if (tier < 1) return;
+        double focus = FairyFocus.mult(p);
+        boolean playing = !p.isCreative();
 
         // Safe haven first: it is the last resort and the most urgent
-        if (tier >= 5 && data.has(FairyTree.Ability.SAFE_HAVEN) && now >= m.nextHaven && m.safe != null && inMortalDanger(p)) {
-            if (FairyManager.sparkle(p) >= Config.SAFE_HAVEN_COST.get()) {
-                if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.SAFE_HAVEN_COST.get())) {
-                    haven(p, f, m);
-                    m.nextHaven = now + FairySpells.cooldown(p, Config.SAFE_HAVEN_COOLDOWN.get(), tier);
-                    return;
-                }
-                m.nextHaven = now + 20;
+        if (playing && data.has(FairyTree.Ability.SAFE_HAVEN) && me.ready("haven", now) && now >= m.nextHaven && safe.pos != null && inMortalDanger(p)) {
+            if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, 0)) {
+                haven(p, f, safe);
+                FairyManager.updateLeader(p, x -> x.withTimer("haven", now + FairySpells.cooldown(p, Config.SAFE_HAVEN_SECONDS.get())));
+                return;
             }
+            m.nextHaven = now + 20; // an emergency: try again in a second
         }
-        if (tier >= 2 && data.has(FairyTree.Ability.FEATHERFALL) && now >= m.nextFeather && p.fallDistance >= 3 && !p.onGround()
-                && !p.isFallFlying() && !p.getAbilities().flying && !p.isInWater()
-                && !p.hasEffect(MobEffects.SLOW_FALLING) && FairyManager.sparkle(p) >= Config.FEATHERFALL_COST.get()) {
+        double cd = Config.byTier(Config.HAZARD_COOLDOWN.get(), tier);
+        // Featherfall: 3 blocks of falling at tier 2, from 2 blocks at tier 3
+        float fallFrom = tier >= 3 ? 2F : 3F;
+        if (playing && data.has(FairyTree.Ability.FEATHERFALL) && now >= m.nextFeather && p.fallDistance >= fallFrom && !p.onGround()
+                && !p.isFallFlying() && !p.getAbilities().flying && !p.isInWater() && !p.hasEffect(MobEffects.SLOW_FALLING)) {
             if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.FEATHERFALL_COST.get())) {
-                p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60 + 20 * (tier - 2), 0, false, true, true), f);
+                FairyBlessing.give(p, MobEffects.SLOW_FALLING, (int) (60 * focus), 0, f);
                 f.castOn(p, FairyEntity.Spell.LIFT);
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.featherfall", f.getDisplayName()), true);
-                m.nextFeather = now + 40;
-            } else m.nextFeather = now + 10;
+                say(p, Component.translatable("message.cubicdreams_fairy_companion.featherfall", f.getDisplayName()));
+                m.nextFeather = now + FairySpells.cooldown(p, cd);
+            } else m.nextFeather = now + 20;
+            return;
         }
-        if (tier >= 2 && data.has(FairyTree.Ability.SNACKS) && now >= m.nextSnack && p.getFoodData().getFoodLevel() <= 6
-                && FairyManager.sparkle(p) >= Config.SNACK_COST.get()) {
-            m.nextSnack = now + 20L * Config.SNACK_SECONDS.get();
-            if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.SNACK_COST.get())) snack(p, f, level);
-        }
-        if (tier >= 3 && data.has(FairyTree.Ability.EMBER_VEIL) && now >= m.nextEmber && p.isOnFire() && !p.fireImmune()
-                && !p.hasEffect(MobEffects.FIRE_RESISTANCE) && FairyManager.sparkle(p) >= Config.EMBER_VEIL_COST.get()) {
-            if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.EMBER_VEIL_COST.get())) {
-                p.clearFire();
-                p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100 + 40 * (tier - 3), 0, false, true, true), f);
-                level.sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY() + 1, p.getZ(), 30, 0.4, 0.6, 0.4, 0.1);
-                f.castOn(p, FairyEntity.Spell.SHIELD);
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.ember_veil", f.getDisplayName()), true);
-                m.nextEmber = now + FairySpells.cooldown(p, Config.EMBER_VEIL_COOLDOWN.get(), tier);
-            } else m.nextEmber = now + 20;
-        }
-        if (tier >= 3 && data.has(FairyTree.Ability.AIR_BUBBLE) && now >= m.nextAir && p.isUnderWater()
-                && p.getAirSupply() < p.getMaxAirSupply() / 3 && FairyManager.sparkle(p) >= Config.AIR_BUBBLE_COST.get()) {
+        // Air: about to drown
+        if (playing && data.has(FairyTree.Ability.AIR) && now >= m.nextAir && p.isUnderWater() && !p.canBreatheUnderwater()
+                && p.getAirSupply() < p.getMaxAirSupply() / 3) {
             if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.AIR_BUBBLE_COST.get())) {
                 p.setAirSupply(p.getMaxAirSupply());
                 level.sendParticles(ParticleTypes.BUBBLE, p.getX(), p.getEyeY(), p.getZ(), 30, 0.3, 0.3, 0.3, 0.1);
                 f.castOn(p, FairyEntity.Spell.SHIELD);
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.air_bubble", f.getDisplayName()), true);
-                m.nextAir = now + FairySpells.cooldown(p, Config.AIR_BUBBLE_COOLDOWN.get(), tier);
+                say(p, Component.translatable("message.cubicdreams_fairy_companion.air_bubble", f.getDisplayName()));
+                m.nextAir = now + FairySpells.cooldown(p, cd);
             } else m.nextAir = now + 20;
+            return;
         }
-        if (tier >= 4 && data.has(FairyTree.Ability.ANTIDOTE) && now >= m.nextAntidote && BAD.stream().anyMatch(p::hasEffect)
-                && FairyManager.sparkle(p) >= Config.ANTIDOTE_COST.get()) {
-            if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.ANTIDOTE_COST.get())) {
-                for (Holder<MobEffect> e : BAD) p.removeEffect(e);
-                f.castOn(p, FairyEntity.Spell.HEAL);
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.antidote", f.getDisplayName()), true);
-                m.nextAntidote = now + FairySpells.cooldown(p, Config.ANTIDOTE_COOLDOWN.get(), tier);
-            } else m.nextAntidote = now + 20;
+        // Watchful: your health, and a morsel when you're low on health or food
+        if (playing && data.has(FairyTree.Ability.WATCHFUL)) {
+            float hp = p.getHealth() / p.getMaxHealth();
+            if (hp < 0.3F && !m.warnedHealth) {
+                m.warnedHealth = true;
+                f.alert(p, Component.translatable("message.cubicdreams_fairy_companion.warn_health"));
+            } else if (hp > 0.6F) m.warnedHealth = false;
+            if (now >= m.nextSnack && (p.getFoodData().getFoodLevel() <= 6 || hp < 0.4F)) {
+                m.nextSnack = now + FairySpells.cooldown(p, Config.byTier(Config.MORSEL_SECONDS.get(), tier));
+                if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.SNACK_COST.get())) snack(p, f, level, tier >= 4 ? 2 : 1);
+                return;
+            }
+        }
+        // Forethought: protects ahead of time, longer than the emergency versions
+        if (playing && data.has(FairyTree.Ability.FORETHOUGHT) && forethought(p, f, m, now, tier, focus)) return;
+        // Lights in the dark
+        if (data.has(FairyTree.Ability.LIGHTS) && now >= m.nextLight) lights(p, f, m, me, now, tier);
+    }
+
+    private static void say(ServerPlayer p, Component c) { p.displayClientMessage(c, true); }
+
+    // ------------------------------------------------------------------ Forethought
+
+    private static boolean forethought(ServerPlayer p, FairyEntity f, Memory m, long now, int tier, double focus) {
+        int ticks = (int) (Config.byTier(Config.FORETHOUGHT_SECONDS.get(), tier) * 20 * focus);
+        long cd = FairySpells.cooldown(p, Config.byTier(Config.HAZARD_COOLDOWN.get(), tier));
+        if (now >= m.nextFire && !p.hasEffect(MobEffects.FIRE_RESISTANCE) && !p.fireImmune() && lavaWithin(p, 4)) {
+            return cast(p, f, MobEffects.FIRE_RESISTANCE, ticks, "message.cubicdreams_fairy_companion.forethought_fire", () -> m.nextFire = now + cd, () -> m.nextFire = now + 20);
+        }
+        if (now >= m.nextBreath && p.isUnderWater() && !p.canBreatheUnderwater() && !p.hasEffect(MobEffects.WATER_BREATHING)) {
+            return cast(p, f, MobEffects.WATER_BREATHING, ticks, "message.cubicdreams_fairy_companion.forethought_water", () -> m.nextBreath = now + cd, () -> m.nextBreath = now + 20);
+        }
+        if (now >= m.nextReady && !p.hasEffect(MobEffects.SLOW_FALLING) && p.onGround() && FairyManager.dropNear(p)) {
+            return cast(p, f, MobEffects.SLOW_FALLING, Math.min(ticks, 200), "message.cubicdreams_fairy_companion.forethought_drop", () -> m.nextReady = now + cd, () -> m.nextReady = now + 20);
+        }
+        if (now >= m.nextSight && !p.hasEffect(MobEffects.NIGHT_VISION) && inDarkCave(p)) {
+            return cast(p, f, MobEffects.NIGHT_VISION, ticks, "message.cubicdreams_fairy_companion.forethought_dark", () -> m.nextSight = now + cd, () -> m.nextSight = now + 100);
+        }
+        return false;
+    }
+
+    private static boolean cast(ServerPlayer p, FairyEntity f, Holder<MobEffect> effect, int ticks, String msg, Runnable ok, Runnable failed) {
+        if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, 6)) {
+            FairyBlessing.give(p, effect, ticks, 0, f);
+            f.castOn(p, FairyEntity.Spell.SHIELD);
+            say(p, Component.translatable(msg, f.getDisplayName()));
+            ok.run();
+        } else failed.run();
+        return true;
+    }
+
+    private static boolean lavaWithin(ServerPlayer p, int r) {
+        BlockPos feet = p.blockPosition();
+        for (BlockPos q : BlockPos.betweenClosed(feet.offset(-r, -2, -r), feet.offset(r, 1, r)))
+            if (p.level().getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+        return false;
+    }
+
+    /** Underground (no sky) and dark around you. */
+    static boolean inDarkCave(ServerPlayer p) {
+        BlockPos at = p.blockPosition();
+        var level = p.level();
+        return !level.canSeeSky(at) && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) <= 4
+                && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at) <= 4;
+    }
+
+    // ------------------------------------------------------------------ Lights in the dark (replaces night vision)
+
+    /** A temporary light: where, until when, whose. */
+    private record Glimmer(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level, BlockPos pos, long until, UUID owner, int color) {}
+
+    private static final List<Glimmer> GLIMMERS = new java.util.ArrayList<>();
+
+    private static void lights(ServerPlayer p, FairyEntity f, Memory m, FairyProfile me, long now, int tier) {
+        m.nextLight = now + 20; // looked at once a second
+        BlockPos at = p.blockPosition();
+        var level = p.serverLevel();
+        boolean dark = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) <= 4
+                && (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at) - level.getSkyDarken() <= 4);
+        if (!dark || !Config.LIGHT_ENABLED.get()) return;
+        long mine = GLIMMERS.stream().filter(g -> g.owner.equals(p.getUUID())).count();
+        if (mine >= Config.LIGHTS_MAX.get()) return;
+        // about N per 10 minutes, more when she's happy (up to twice as often)
+        double perSecond = Config.byTier(Config.LIGHTS_PER_10_MINUTES.get(), tier) / 600.0 * (0.5 + me.happiness() / 100.0);
+        if (f.getRandom().nextDouble() >= perSecond) return;
+        for (int tries = 0; tries < 12; tries++) {
+            BlockPos q = at.offset(f.getRandom().nextInt(11) - 5, f.getRandom().nextInt(4), f.getRandom().nextInt(11) - 5);
+            if (!level.getBlockState(q).isAir() || level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, q) > 6) continue;
+            if (!cubicdreams.fairycompanion.data.FairyLights.place(level, q, 11)) continue;
+            GLIMMERS.add(new Glimmer(level.dimension(), q.immutable(), now + 1200, p.getUUID(), f.getColor()));
+            f.castOnBlock(q);
+            return;
         }
     }
+
+    /** Once a second: lights sparkle, and fade after their minute. */
+    public static void tickGlimmers(net.minecraft.server.MinecraftServer server) {
+        if (GLIMMERS.isEmpty()) return;
+        long now = server.overworld().getGameTime();
+        GLIMMERS.removeIf(g -> {
+            ServerLevel l = server.getLevel(g.level);
+            if (l == null) return true;
+            if (now >= g.until) {
+                if (!l.isLoaded(g.pos)) return false; // try again once it's loaded (the start-up cleanup covers crashes)
+                cubicdreams.fairycompanion.data.FairyLights.remove(l, g.pos);
+                l.sendParticles(ParticleTypes.END_ROD, g.pos.getX() + 0.5, g.pos.getY() + 0.5, g.pos.getZ() + 0.5, 4, 0.2, 0.2, 0.2, 0.01);
+                return true;
+            }
+            if (l.isLoaded(g.pos)) {
+                int c = g.color;
+                l.sendParticles(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 0.8F),
+                        g.pos.getX() + 0.5, g.pos.getY() + 0.5, g.pos.getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0);
+                l.sendParticles(ParticleTypes.GLOW, g.pos.getX() + 0.5, g.pos.getY() + 0.5, g.pos.getZ() + 0.5, 1, 0.15, 0.15, 0.15, 0);
+            }
+            return false;
+        });
+    }
+
+    /** How many temporary lights this player has right now (tests). */
+    public static int glimmers(ServerPlayer p) { return (int) GLIMMERS.stream().filter(g -> g.owner.equals(p.getUUID())).count(); }
 
     // ------------------------------------------------------------------ Safe haven
 
     /** Standing on solid ground, dry, not burning and with nothing harmful around: somewhere to come back to. */
-    private static void rememberSafeGround(ServerPlayer p, Memory m) {
+    private static void rememberSafeGround(ServerPlayer p, Safe m) {
         if (!p.onGround() || p.isInWater() || p.isInLava() || p.isOnFire() || p.isPassenger() || p.getY() < p.level().getMinBuildHeight()) return;
         var below = p.blockPosition().below();
         var s = p.level().getBlockState(below);
         if (!s.isFaceSturdy(p.level(), below, net.minecraft.core.Direction.UP) || s.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)) return;
-        m.safe = p.position();
-        m.safeLevel = p.level().dimension();
+        m.pos = p.position();
+        m.level = p.level().dimension();
     }
 
     /** In lava, out of air under water, or falling into the void. */
@@ -141,21 +255,35 @@ public final class FairyGuard {
         return p.getY() < p.level().getMinBuildHeight() - 2;
     }
 
-    private static void haven(ServerPlayer p, FairyEntity f, Memory m) {
-        if (m.safeLevel != p.level().dimension() || m.safe == null) return;
+    private static void haven(ServerPlayer p, FairyEntity f, Safe m) {
+        if (m.level != p.level().dimension() || m.pos == null) return;
         ServerLevel level = p.serverLevel();
-        level.sendParticles(ParticleTypes.PORTAL, p.getX(), p.getY() + 1, p.getZ(), 40, 0.4, 0.8, 0.4, 0.3);
+        // the big whoosh: a spiral of sparkles where you were and where you land, and a rush of sound
+        whoosh(level, p.position(), f.getColor());
         p.stopRiding();
-        p.moveTo(m.safe.x, m.safe.y, m.safe.z); // the server side at once; the teleport below tells the client
-        p.teleportTo(m.safe.x, m.safe.y, m.safe.z);
+        p.moveTo(m.pos.x, m.pos.y, m.pos.z); // the server side at once; the teleport below tells the client
+        p.teleportTo(m.pos.x, m.pos.y, m.pos.z);
         p.resetFallDistance();
         p.setDeltaMovement(Vec3.ZERO);
         p.hurtMarked = true;
         p.clearFire();
         p.setAirSupply(p.getMaxAirSupply());
-        f.teleportToOwner(p);
+        whoosh(level, m.pos, f.getColor());
+        level.playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.ALLAY_THROW, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 0.6F);
+        level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_WEE.get(), net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        for (FairyEntity e : FairyManager.all(p)) e.teleportToOwner(p);
         f.castOn(p, FairyEntity.Spell.WHISK);
         p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.safe_haven", f.getDisplayName()), true);
+    }
+
+    private static void whoosh(ServerLevel level, Vec3 at, int c) {
+        var dust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 1.4F);
+        for (int i = 0; i < 48; i++) {
+            double a = i * Math.PI / 8, h = i * 0.06, r = 1.2 - i * 0.015;
+            level.sendParticles(dust, at.x + Math.cos(a) * r, at.y + h, at.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
+        }
+        level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1, at.z, 24, 0.5, 0.8, 0.5, 0.08);
+        level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 0.2, at.z, 16, 0.6, 0.1, 0.6, 0.05);
     }
 
     // ------------------------------------------------------------------ snacks
@@ -185,8 +313,8 @@ public final class FairyGuard {
         return fallback;
     }
 
-    private static void snack(ServerPlayer p, FairyEntity f, ServerLevel level) {
-        ItemStack food = new ItemStack(snackFor(level, p.blockPosition()));
+    private static void snack(ServerPlayer p, FairyEntity f, ServerLevel level, int count) {
+        ItemStack food = new ItemStack(snackFor(level, p.blockPosition()), count);
         var drop = new ItemEntity(level, p.getX(), p.getY() + 0.3, p.getZ(), food, 0, 0, 0);
         drop.setNoPickUpDelay();
         drop.setTarget(p.getUUID());

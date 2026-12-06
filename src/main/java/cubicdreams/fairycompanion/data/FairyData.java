@@ -2,6 +2,7 @@ package cubicdreams.fairycompanion.data;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import cubicdreams.fairycompanion.Config;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.util.RandomSource;
@@ -16,32 +17,36 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 /**
- * Per-player fairy data, stored on the player (survives death and relogging). The fairy entity itself is never saved to
- * the world; it is recreated from this data.
+ * Per-player fairy data, stored on the player (survives death and relogging). Fairy entities are never saved to the world;
+ * they are recreated from this data.
  *
- * @param summoned  whether the leading fairy is out
- * @param light     whether the fairy gives off light (/fairy light, menu)
+ * <p>Since 1.0 each fairy is her own companion. {@code leader} is only the first fairy out (the one the menu opens on and
+ * the one that guides); {@code helpers} are the others out with her. While a fairy acts ({@link Acting}),
+ * {@link #leaderProfile()} returns that fairy, so per-fairy code reads naturally.
+ *
+ * @param summoned  whether the fairies are out (the bottle and /fairy dismiss put them all away)
+ * @param light     whether the first fairy gives off light (/fairy light, menu)
  * @param marks     named places for the wayfinder
- * @param ignore    item ids the fairy never fetches
- * @param roster    all of this player's fairies (phase 1 uses only the leader)
- * @param leader    id of the fairy that comes out and uses its abilities
- * @param restTicks online ticks the fairy is still away: resting in its jar after sacrificing itself, or out on an errand (0 = here)
- * @param helpers   up to two more fairies out with the leader (they follow and play, and boost the leader)
- * @param errand    what it brings back from its errand ("item=count"), empty when it is resting rather than on an errand
+ * @param ignore    item ids the fairies never fetch
+ * @param roster    all of this player's fairies
+ * @param leader    the first fairy out
+ * @param helpers   the other fairies out (up to {@code general.maxOut} - 1)
+ * @param version   data version: 0 = written by 0.12.x or older (trees are reset once, see {@link #fromStored}), 1 = 1.0
  */
 public record FairyData(boolean summoned, boolean light, Map<String, GlobalPos> marks, List<String> ignore,
-                        List<FairyProfile> roster, Optional<UUID> leader, long restTicks, String errand, List<UUID> helpers) {
+                        List<FairyProfile> roster, Optional<UUID> leader, List<UUID> helpers, int version) {
     public static final int DEFAULT_COLOR = FairyProfile.DEFAULT_COLOR;
     public static final int MAX_MARKS = 32;
     public static final int MAX_IGNORE = 64;
     public static final int MAX_ROSTER = 16;
-    /** Fairies out at once: the leader plus up to this many helpers. */
-    public static final int MAX_HELPERS = 2;
-    public static final FairyData DEFAULT = new FairyData(false, true, Map.of(), List.of(), List.of(), Optional.empty(), 0L, "", List.of());
+    /** Hard limit of fairies out at once; the config can only lower it. */
+    public static final int MAX_OUT = 5;
+    public static final int VERSION = 1;
+    public static final FairyData DEFAULT = new FairyData(false, true, Map.of(), List.of(), List.of(), Optional.empty(), List.of(), VERSION);
 
     /** Fields as saved, including the ones 0.7.0 and older used (read once, then written in the new form). */
     private record Stored(boolean summoned, boolean light, Map<String, GlobalPos> marks, List<String> ignore,
-                          List<FairyProfile> roster, Optional<UUID> leader, long restTicks, String errand, List<UUID> helpers,
+                          List<FairyProfile> roster, Optional<UUID> leader, List<UUID> helpers, int version,
                           Optional<String> oldName, Optional<Integer> oldColor, Optional<Integer> oldXp, Optional<Boolean> oldFetch) {}
 
     private static final Codec<Stored> STORED = RecordCodecBuilder.create(i -> i.group(
@@ -51,53 +56,70 @@ public record FairyData(boolean summoned, boolean light, Map<String, GlobalPos> 
             Codec.STRING.listOf().optionalFieldOf("ignore", List.of()).forGetter(Stored::ignore),
             FairyProfile.CODEC.listOf().optionalFieldOf("roster", List.of()).forGetter(Stored::roster),
             UUIDUtil.CODEC.optionalFieldOf("leader").forGetter(Stored::leader),
-            Codec.LONG.optionalFieldOf("restTicks", 0L).forGetter(Stored::restTicks),
-            Codec.STRING.optionalFieldOf("errand", "").forGetter(Stored::errand),
             UUIDUtil.CODEC.listOf().optionalFieldOf("helpers", List.of()).forGetter(Stored::helpers),
+            Codec.INT.optionalFieldOf("version", 0).forGetter(Stored::version),
             Codec.STRING.optionalFieldOf("name").forGetter(Stored::oldName),
             Codec.INT.optionalFieldOf("color").forGetter(Stored::oldColor),
             Codec.INT.optionalFieldOf("xp").forGetter(Stored::oldXp),
             Codec.BOOL.optionalFieldOf("fetch").forGetter(Stored::oldFetch)
     ).apply(i, Stored::new));
 
-    public static final Codec<FairyData> CODEC = STORED.xmap(FairyData::fromStored, d -> new Stored(d.summoned, d.light, d.marks,
-            d.ignore, d.roster, d.leader, d.restTicks, d.errand, d.helpers, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
+    public static final Codec<FairyData> CODEC = STORED.xmap(FairyData::fromStored,
+            d -> new Stored(d.summoned, d.light, d.marks, d.ignore, d.roster, d.leader, d.helpers, d.version,
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
 
     /** 0.7.0 level thresholds (its defaults), only used to turn an old fairy's level into tree points once. */
     private static final int[] OLD_LEVEL_XP = {100, 350, 800, 1500, 2500, 4000, 6000, 9000, 13000};
 
+    /**
+     * No migration from 0.12.x: the trees changed, so an older fairy keeps her name,
+     * colour, trait, XP and happiness, but forgets her tree once and gets every point back to spend again.
+ */
     private static FairyData fromStored(Stored s) {
         List<FairyProfile> roster = s.roster();
         Optional<UUID> leader = s.leader();
         boolean old = s.oldName().isPresent() || s.oldColor().isPresent() || s.oldXp().isPresent();
         if (roster.isEmpty() && (old || s.summoned())) {
-            // migrate a 0.7.0 fairy: same name and colour; its old level becomes unspent points (choose in the new tree)
+            // kept from 0.8: a 0.7.0 fairy keeps name and colour; its old level becomes unspent points
             int oldXp = s.oldXp().orElse(0), level = 1;
             for (int t : OLD_LEVEL_XP) if (oldXp >= t) level++;
             UUID id = UUID.randomUUID();
             FairyProfile.Trait trait = FairyProfile.Trait.values()[Math.floorMod(id.hashCode(), FairyProfile.Trait.values().length)];
             List<String> disabled = s.oldFetch().orElse(true) ? List.of() : List.of(FairyTree.Ability.FETCH.key());
-            FairyProfile p = new FairyProfile(id, s.oldName().orElse(""), s.oldColor().orElse(DEFAULT_COLOR), trait.key(), 0,
-                    1 + (level - 1), Map.of(), -1F, FairyProfile.DEFAULT_HAPPINESS, disabled, 0L);
-            roster = List.of(p);
+            roster = List.of(new FairyProfile(id, s.oldName().orElse(""), s.oldColor().orElse(FairyProfile.DEFAULT_COLOR), trait.key(), 0,
+                    level, Map.of(), -1F, FairyProfile.DEFAULT_HAPPINESS, disabled, Map.of(), "", 0L, Map.of(), List.of()));
             leader = Optional.of(id);
         }
-        return new FairyData(s.summoned(), s.light(), s.marks(), s.ignore(), roster, leader, s.restTicks(), s.errand(), s.helpers());
+        if (s.version() < VERSION) roster = roster.stream().map(p -> p.forgetAll().withAway("", 0).withTimer("revive", 0)).toList();
+        return new FairyData(s.summoned(), s.light(), s.marks(), s.ignore(), roster, leader, s.helpers(), VERSION);
     }
 
     public FairyData {
         marks = Map.copyOf(marks);
         ignore = List.copyOf(ignore);
         roster = List.copyOf(roster.size() > MAX_ROSTER ? roster.subList(0, MAX_ROSTER) : roster);
-        restTicks = Math.max(0, restTicks);
-        helpers = List.copyOf(helpers.size() > MAX_HELPERS ? helpers.subList(0, MAX_HELPERS) : helpers);
+        helpers = List.copyOf(helpers.size() > MAX_OUT - 1 ? helpers.subList(0, MAX_OUT - 1) : helpers);
     }
 
-    // ---- the leading fairy
+    /** Fairies allowed out at once (config, 1 to 5). */
+    public static int maxOut() {
+        try { return Math.max(1, Math.min(MAX_OUT, Config.MAX_OUT.get())); } catch (IllegalStateException e) { return MAX_OUT; }
+    }
 
-    /** The fairy that comes out, or null if the player has none yet. */
+    // ---- the first fairy, or the one acting right now
+
+    /** The acting fairy if one is acting, else the first fairy out (or the first in the roster), or null if the player has none. */
     @Nullable
     public FairyProfile leaderProfile() {
+        if (roster.isEmpty()) return null;
+        UUID acting = Acting.current();
+        if (acting != null) for (FairyProfile p : roster) if (p.id().equals(acting)) return p;
+        return firstProfile();
+    }
+
+    /** The first fairy out (menu default, guide, light), ignoring who is acting. */
+    @Nullable
+    public FairyProfile firstProfile() {
         if (roster.isEmpty()) return null;
         if (leader.isPresent()) for (FairyProfile p : roster) if (p.id().equals(leader.get())) return p;
         return roster.get(0);
@@ -105,21 +127,17 @@ public record FairyData(boolean summoned, boolean light, Map<String, GlobalPos> 
 
     /** Makes sure the player has a fairy (a new one with a random trait if not). */
     public FairyData withFairy(RandomSource random) {
-        if (leaderProfile() != null) return this;
+        if (firstProfile() != null) return this;
         FairyProfile p = FairyProfile.create(random);
         List<FairyProfile> r = new ArrayList<>(roster);
         r.add(p);
-        return new FairyData(summoned, light, marks, ignore, r, Optional.of(p.id()), restTicks, errand, helpers);
+        return new FairyData(summoned, light, marks, ignore, r, Optional.of(p.id()), helpers, version);
     }
 
-    /** Changes the leading fairy (does nothing if there is none). */
+    /** Changes the acting fairy (or the first one when none acts). */
     public FairyData withLeader(UnaryOperator<FairyProfile> change) {
         FairyProfile cur = leaderProfile();
-        if (cur == null) return this;
-        FairyProfile next = change.apply(cur);
-        List<FairyProfile> r = new ArrayList<>(roster.size());
-        for (FairyProfile p : roster) r.add(p.id().equals(cur.id()) ? next : p);
-        return new FairyData(summoned, light, marks, ignore, r, Optional.of(cur.id()), restTicks, errand, helpers);
+        return cur == null ? this : withProfile(cur.id(), change);
     }
 
     /** A fairy from the roster by id, or null. */
@@ -129,90 +147,109 @@ public record FairyData(boolean summoned, boolean light, Map<String, GlobalPos> 
         return null;
     }
 
-    /** Changes one fairy of the roster (any, not only the leader). */
+    /** Changes one fairy of the roster. */
     public FairyData withProfile(UUID id, UnaryOperator<FairyProfile> change) {
         List<FairyProfile> r = new ArrayList<>(roster.size());
         for (FairyProfile p : roster) r.add(p.id().equals(id) ? change.apply(p) : p);
-        return new FairyData(summoned, light, marks, ignore, r, leader, restTicks, errand, helpers);
+        return new FairyData(summoned, light, marks, ignore, r, leader, helpers, version);
     }
 
-    /** Adds a newly befriended fairy; it leads if it is the first one. Returns this unchanged when the roster is full. */
+    /** Changes every fairy of the roster. */
+    public FairyData withEveryProfile(UnaryOperator<FairyProfile> change) {
+        return new FairyData(summoned, light, marks, ignore, roster.stream().map(change).toList(), leader, helpers, version);
+    }
+
+    /** Adds a newly befriended fairy; she is the first if she's the only one. Returns this unchanged when the roster is full. */
     public FairyData withNewFairy(FairyProfile p) {
         if (roster.size() >= MAX_ROSTER) return this;
         List<FairyProfile> r = new ArrayList<>(roster);
         r.add(p);
-        return new FairyData(summoned, light, marks, ignore, r, leaderProfile() == null ? Optional.of(p.id()) : leader, restTicks, errand, helpers);
+        return new FairyData(summoned, light, marks, ignore, r, firstProfile() == null ? Optional.of(p.id()) : leader, helpers, version);
     }
 
-    /** The helpers that are really in the roster (not the leader). */
-    public List<FairyProfile> helperProfiles() {
-        FairyProfile lead = leaderProfile();
-        List<FairyProfile> out = new ArrayList<>();
-        for (UUID id : helpers) {
-            FairyProfile p = profile(id);
-            if (p != null && (lead == null || !p.id().equals(lead.id()))) out.add(p);
-        }
-        return out;
-    }
-
-    /** Ids of every fairy out: the leader first, then the helpers. */
-    public List<UUID> outIds() {
+    /** The fairies chosen to be out, in order (first one first), whether or not they're away on a trip right now. */
+    public List<UUID> chosenIds() {
         List<UUID> out = new ArrayList<>();
-        FairyProfile lead = leaderProfile();
-        if (lead != null) out.add(lead.id());
-        for (FairyProfile h : helperProfiles()) out.add(h.id());
+        FairyProfile first = firstProfile();
+        if (first != null) out.add(first.id());
+        for (UUID id : helpers) if (profile(id) != null && !out.contains(id)) out.add(id);
+        return out.size() > maxOut() ? out.subList(0, maxOut()) : out;
+    }
+
+    /** Ids of every fairy out right now: chosen, and not away on a trip, resting or living at the fairy house. */
+    public List<UUID> outIds() {
+        if (!summoned) return List.of();
+        List<UUID> out = new ArrayList<>();
+        for (UUID id : chosenIds()) { FairyProfile p = profile(id); if (p != null && !p.isAway() && !p.isHome() && !"1".equals(p.extra("hiding"))) out.add(id); }
         return out;
+    }
+
+    public List<FairyProfile> outProfiles() { return outIds().stream().map(this::profile).toList(); }
+
+    /** The fairies out besides the first (kept for older call sites). */
+    public List<FairyProfile> helperProfiles() {
+        List<FairyProfile> l = new ArrayList<>(outProfiles());
+        if (!l.isEmpty()) l.remove(0);
+        return l;
     }
 
     /**
-     * Brings a fairy out or lets it rest. At most 1 + MAX_HELPERS are out; the most trained one (most points learned) leads,
-     * the rest help. The last fairy out can't be sent to rest here (use Stop or the bottle).
+     * Brings a fairy out or lets her rest. At most {@code general.maxOut} are chosen; the first one stays first unless she is
+     * the one sent to rest. The last fairy can't be sent to rest here (use Stop or the bottle).
  */
     public FairyData withOut(UUID id, boolean out) {
         if (profile(id) == null) return this;
-        List<UUID> ids = new ArrayList<>(outIds());
-        if (out && !ids.contains(id)) { if (ids.size() > MAX_HELPERS) return this; ids.add(id); }
-        if (!out) { if (ids.size() <= 1) return this; ids.remove(id); }
-        UUID lead = ids.get(0);
-        for (UUID u : ids) if (profile(u).spentPoints() > profile(lead).spentPoints()) lead = u;
-        List<UUID> help = new ArrayList<>(ids);
-        help.remove(lead);
-        return new FairyData(summoned, light, marks, ignore, roster, Optional.of(lead), restTicks, errand, help);
+        List<UUID> ids = new ArrayList<>(chosenIds());
+        if (out && !ids.contains(id)) { if (ids.size() >= maxOut()) return this; ids.add(id); }
+        if (!out) { if (ids.size() <= 1 || !ids.contains(id)) return this; ids.remove(id); }
+        UUID first = ids.get(0);
+        List<UUID> rest = new ArrayList<>(ids.subList(1, ids.size()));
+        return new FairyData(summoned, light, marks, ignore, roster, Optional.of(first), rest, version);
     }
+
+    /** Makes this fairy the first one (she opens the menu, guides and carries the light). */
+    public FairyData withFirst(UUID id) {
+        if (profile(id) == null) return this;
+        List<UUID> ids = new ArrayList<>(chosenIds());
+        ids.remove(id);
+        if (ids.size() >= maxOut()) ids = new ArrayList<>(ids.subList(0, maxOut() - 1));
+        return new FairyData(summoned, light, marks, ignore, roster, Optional.of(id), ids, version);
+    }
+
+    public boolean chosen(UUID id) { return chosenIds().contains(id); }
 
     public String name() { FairyProfile p = leaderProfile(); return p == null ? "" : p.name(); }
     public int color() { FairyProfile p = leaderProfile(); return p == null ? DEFAULT_COLOR : p.color(); }
 
     public boolean has(FairyTree.Ability a) { FairyProfile p = leaderProfile(); return p != null && p.has(a); }
     public int tier(FairyTree.Branch b) { FairyProfile p = leaderProfile(); return p == null ? 0 : p.tier(b); }
-    public boolean resting() { return restTicks > 0; }
+    /** Highest tier of this branch among the fairies out. */
+    public int bestTier(FairyTree.Branch b) { int t = 0; for (FairyProfile p : outProfiles()) t = Math.max(t, p.tier(b)); return t; }
+    /** The acting (or first) fairy is away: resting after a sacrifice or on a trip. */
+    public boolean resting() { FairyProfile p = leaderProfile(); return p != null && p.isAway(); }
 
     // ---- withers
 
-    public FairyData withSummoned(boolean v) { return new FairyData(v, light, marks, ignore, roster, leader, restTicks, errand, helpers); }
-    public FairyData withLight(boolean v) { return new FairyData(summoned, v, marks, ignore, roster, leader, restTicks, errand, helpers); }
-    public FairyData withRestTicks(long v) { return new FairyData(summoned, light, marks, ignore, roster, leader, v, errand, helpers); }
-    /** Sends the fairy on an errand for this many online ticks; it brings back {@code bundle} ("item=count"). */
-    public FairyData withErrand(long ticks, String bundle) { return new FairyData(false, light, marks, ignore, roster, leader, ticks, bundle, helpers); }
-    public boolean onErrand() { return restTicks > 0 && !errand.isEmpty(); }
+    public FairyData withSummoned(boolean v) { return new FairyData(v, light, marks, ignore, roster, leader, helpers, version); }
+    public FairyData withLight(boolean v) { return new FairyData(summoned, v, marks, ignore, roster, leader, helpers, version); }
     public FairyData withName(String v) { return withLeader(p -> p.withName(v)); }
     public FairyData withColor(int v) { return withLeader(p -> p.withColor(v)); }
 
     public FairyData withMark(String key, GlobalPos pos) {
         Map<String, GlobalPos> m = new TreeMap<>(marks);
         m.put(key, pos);
-        return new FairyData(summoned, light, m, ignore, roster, leader, restTicks, errand, helpers);
+        return new FairyData(summoned, light, m, ignore, roster, leader, helpers, version);
     }
 
     public FairyData withoutMark(String key) {
         Map<String, GlobalPos> m = new TreeMap<>(marks);
         m.remove(key);
-        return new FairyData(summoned, light, m, ignore, roster, leader, restTicks, errand, helpers);
+        return new FairyData(summoned, light, m, ignore, roster, leader, helpers, version);
     }
 
     public FairyData withIgnored(String id, boolean add) {
         java.util.TreeSet<String> set = new java.util.TreeSet<>(ignore);
         if (add) set.add(id); else set.remove(id);
-        return new FairyData(summoned, light, marks, List.copyOf(set), roster, leader, restTicks, errand, helpers);
+        return new FairyData(summoned, light, marks, List.copyOf(set), roster, leader, helpers, version);
     }
 }
