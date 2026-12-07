@@ -409,6 +409,13 @@ public final class Config {
     public static final ModConfigSpec.IntValue CAUGHT_MINUTES = B.comment("Caught red-handed (stop key mid-prank): minutes with no pranks afterwards.")
             .defineInRange("companion.caughtMinutes", 10, 0, 1440);
 
+    public enum Chattiness { OFF, IMPORTANT, CHATTY }
+    public static final ModConfigSpec.EnumValue<Chattiness> CHATTINESS = B.comment("How much the fairies talk: OFF (only warnings in the action bar),",
+                    "IMPORTANT (also apologies and cheering you up), CHATTY (also chatter and comments on the world).")
+            .defineEnum("personality.chattiness", Chattiness.CHATTY);
+    public static final ModConfigSpec.IntValue CHATTER_MINUTES = B.comment("Chatter: a fairy says something every this many to twice this many minutes.")
+            .defineInRange("personality.chatterMinutes", 5, 1, 120);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

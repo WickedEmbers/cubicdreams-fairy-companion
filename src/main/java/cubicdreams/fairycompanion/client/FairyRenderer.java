@@ -57,6 +57,16 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         }
 
         super.render(fairy, yaw, partialTick, pose, buffers, packedLight); // name tag
+        var say = ClientChatter.lines(fairy.getId());
+        if (!say.isEmpty()) { // chatter: a few short lines above her, the last one lowest
+            pose.pushPose();
+            pose.translate(0, 0.3F, 0);
+            for (int i = say.size() - 1; i >= 0; i--) {
+                renderNameTag(fairy, say.get(i), pose, buffers, packedLight, partialTick);
+                pose.translate(0, 0.25F, 0);
+            }
+            pose.popPose();
+        }
     }
 
     static final ResourceLocation SHEET = FairyCompanion.id("textures/entity/fairy.png");

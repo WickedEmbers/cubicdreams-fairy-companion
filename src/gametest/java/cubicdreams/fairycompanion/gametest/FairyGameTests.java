@@ -2337,4 +2337,63 @@ public final class FairyGameTests {
             done(h, p);
         });
     }
+
+    // ------------------------------------------------------------------ 0.18.0: chatter, comments, apologies, cheering up
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void chatterLinesLoadAndAFairySpeaks(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("idle") == 50 && cubicdreams.fairycompanion.entity.FairyChatter.size("joke") == 50
+                    && cubicdreams.fairycompanion.entity.FairyChatter.size("banter") == 15 && cubicdreams.fairycompanion.entity.FairyChatter.size("gibberish") == 20,
+                    "the server sees all the lines: idle " + cubicdreams.fairycompanion.entity.FairyChatter.size("idle"));
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("place_nether") == 1 && cubicdreams.fairycompanion.entity.FairyChatter.size("cheer") == 5, "and the small pools");
+            FairyEntity f = FairyManager.get(p);
+            long before = cubicdreams.fairycompanion.entity.FairyChatter.lastLine(p);
+            var none = net.minecraft.network.chat.Component.empty();
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.say(p, f, "idle", new net.minecraft.network.chat.Component[]{none, none, none, none, none, none}), "says a line");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.lastLine(p) > before, "and remembers when");
+            FairyManager.updateLeader(p, q -> q.withEnabled(FairyTree.Ability.CHATTER, false));
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.cheer(p) == false, "chatter switched off: no cheering either");
+            FairyManager.updateLeader(p, q -> q.withEnabled(FairyTree.Ability.CHATTER, true));
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.cheer(p), "switched on: she comes to cheer you up");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void apologiesFollowTheChattinessSetting(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            FairyEntity f = FairyManager.get(p);
+            long before = cubicdreams.fairycompanion.entity.FairyChatter.lastLine(p);
+            Config.CHATTINESS.set(Config.Chattiness.OFF);
+            cubicdreams.fairycompanion.entity.FairyChatter.sorry(p, f, true);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.lastLine(p) == before, "off: not a word");
+            Config.CHATTINESS.set(Config.Chattiness.IMPORTANT);
+            cubicdreams.fairycompanion.entity.FairyChatter.sorry(p, f, true);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.lastLine(p) > before, "important: she says sorry when caught");
+            Config.CHATTINESS.set(Config.Chattiness.CHATTY);
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void aHungryPlayerGetsFoodGifts(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            p.getFoodData().setFoodLevel(4);
+            int food = 0;
+            for (int i = 0; i < 40; i++)
+                if (cubicdreams.fairycompanion.entity.FairyLife.pickGift(p, FairyManager.get(p), fairy(p), p.getData(FairyCompanion.FAIRY_DATA)).is(cubicdreams.fairycompanion.entity.FairyLife.GIFTS_FOOD)) food++;
+            h.assertTrue(food >= 12, "mostly berries and apples when you're hungry: " + food + " of 40");
+            done(h, p);
+        });
+    }
 }

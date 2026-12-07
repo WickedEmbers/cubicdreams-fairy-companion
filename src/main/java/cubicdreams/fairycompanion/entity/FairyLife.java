@@ -34,6 +34,7 @@ import java.util.List;
 public final class FairyLife {
     public static final TagKey<Item> GIFTS = TagKey.create(Registries.ITEM, FairyCompanion.id("gifts"));
     public static final TagKey<Item> GIFTS_NICE = TagKey.create(Registries.ITEM, FairyCompanion.id("gifts_nice"));
+    public static final TagKey<Item> GIFTS_FOOD = TagKey.create(Registries.ITEM, FairyCompanion.id("gifts_food"));
     public static final TagKey<Block> IRON = TagKey.create(Registries.BLOCK, FairyCompanion.id("iron"));
 
     private FairyLife() {}
@@ -99,6 +100,10 @@ public final class FairyLife {
         double nice = 0.04 * prof.tier(FairyTree.Branch.COMPANION) + (prof.happiness() >= 90 ? 0.1 : 0);
         if (rnd.nextDouble() < nice) {
             ItemStack s = random(GIFTS_NICE, rnd);
+            if (!s.isEmpty()) return s;
+        }
+        if (p.getFoodData().getFoodLevel() < 14 && rnd.nextDouble() < 0.6) { // you're hungry: more likely a food morsel
+            ItemStack s = random(GIFTS_FOOD, rnd);
             if (!s.isEmpty()) return s;
         }
         if (rnd.nextBoolean()) { // something from here, like its snacks

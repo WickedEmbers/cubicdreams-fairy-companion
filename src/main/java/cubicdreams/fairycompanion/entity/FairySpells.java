@@ -84,6 +84,7 @@ public final class FairySpells {
         }
         FairyManager.spend(p, cost * 0.2F);
         f.fizzle();
+        FairyChatter.sorry(p, f, false);
         spellLog(p, branch, cost, "fizzled");
         return false;
     }

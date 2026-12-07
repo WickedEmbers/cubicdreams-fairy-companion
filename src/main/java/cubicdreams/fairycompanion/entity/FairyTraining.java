@@ -493,6 +493,7 @@ public final class FairyTraining {
         long now = p.server.overworld().getGameTime();
         FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("noprank", now + Config.CAUGHT_MINUTES.get() * 1200L));
         p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.caught", f.getDisplayName()), true);
+        FairyChatter.sorry(p, f, true);
         return true;
     }
 

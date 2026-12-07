@@ -54,6 +54,7 @@ public final class FairyTree {
         SHOO_PHANTOMS(null, 0),
         GRAVE_WATCH(null, 0),
         SNEEZES(null, 0),          // folklore: sneezes near iron
+        CHATTER(null, 0),          // chatter lines and comments on the world
         // Companion
         FETCH(Branch.COMPANION, 1),
         FOCUS(Branch.COMPANION, 2),
