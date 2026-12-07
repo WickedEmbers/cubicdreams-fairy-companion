@@ -1493,6 +1493,59 @@ public final class FairyGameTests {
         });
     }
 
+    // ------------------------------------------------------------------ stage 4a: Treasure hunter and Fetch
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void treasureHunterBringsBackAChainOfFinds(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.EXPLORER, 2);
+        summon(p);
+        var id = fairy(p).id();
+        FairyManager.updateLeader(p, q -> q.withHappiness(70));
+        for (int i = 0; i < 6; i++) h.setBlock(new BlockPos(2 + i, 0, 2), net.minecraft.world.level.block.Blocks.COAL_ORE);
+        h.runAfterDelay(2, () -> {
+            var err = cubicdreams.fairycompanion.entity.FairyTrips.start(p, id, "treasure");
+            h.assertTrue(err == null, "she should go: " + (err == null ? "" : err.getString()));
+            var q = p.getData(FairyCompanion.FAIRY_DATA).profile(id);
+            h.assertTrue(q.isAway() && "treasure".equals(q.away()) && q.happiness() == 67, "away treasure hunting, 3 happiness spent");
+            h.assertTrue(FairyManager.all(p).isEmpty(), "she's gone for now");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyTrips.start(p, id, "treasure") != null, "one trip at a time");
+            FairyManager.updateFairy(p, id, x -> x.withAway("treasure", 20));
+            FairyManager.tickSecond(p);
+            q = p.getData(FairyCompanion.FAIRY_DATA).profile(id);
+            h.assertTrue(!q.isAway() && !q.finds().isEmpty(), "back with finds: " + q.finds().size());
+            h.assertTrue(!q.ready("treasure", p.server.overworld().getGameTime()), "then a cooldown");
+            FairyManager.ensure(p);
+            int before = p.getInventory().items.stream().mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyTrips.giveFinds(p, FairyManager.get(p)), "right-click: she hands them over");
+            int after = p.getInventory().items.stream().mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+            h.assertTrue(after > before, "the finds are in your inventory");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void fetchRefusesCraftedThingsAndTakesOneLog(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.EXPLORER, 5);
+        summon(p);
+        var id = fairy(p).id();
+        FairyManager.updateLeader(p, q -> q.withHappiness(70));
+        h.runAfterDelay(2, () -> {
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE));
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyTrips.start(p, id, "fetch") != null, "a crafting table isn't found in the wild");
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 5));
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyTrips.start(p, id, "fetch") == null, "a log is fine");
+            h.assertTrue(p.getMainHandItem().getCount() == 4, "she takes one");
+            var q = p.getData(FairyCompanion.FAIRY_DATA).profile(id);
+            int n = q.finds().stream().mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+            h.assertTrue("fetch".equals(q.away()) && n <= 4 && n != 1 || n == 1, "0 (lost), 1 (none found), 2, 3 or 4: " + n);
+            done(h, p);
+        });
+    }
+
     // ------------------------------------------------------------------ stage 4: wild fairies, circles, house, grave watch
 
     private static cubicdreams.fairycompanion.entity.WildFairyEntity wild(GameTestHelper h, BlockPos rel) {

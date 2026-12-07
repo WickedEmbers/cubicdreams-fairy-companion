@@ -648,7 +648,7 @@ public final class FairyManager {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
             int t = sp.tickCount;
             if (t % 10 == 0) {
-                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); }
+                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); }
                 ensure(sp);
                 if (t % 20 == 0) checkWarnings(sp);
             }

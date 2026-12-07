@@ -399,6 +399,11 @@ public final class Config {
     public static final ModConfigSpec.IntValue RECOVERY_EVERY = B.comment("Grave watch: the welcome back comes at most once per this many minutes.")
             .defineInRange("grave.recoveryEveryMinutes", 30, 0, 1440);
 
+    // ---- Treasure hunter and Fetch
+    public static final ModConfigSpec.IntValue TREASURE_MINUTES = B.comment("Treasure hunter: minutes she's away (played time).").defineInRange("trips.treasureMinutes", 10, 1, 120);
+    public static final ModConfigSpec.IntValue FETCH_TRIP_MINUTES = B.comment("Fetch: minutes she's away.").defineInRange("trips.fetchMinutes", 15, 1, 120);
+    public static final ModConfigSpec.IntValue FETCH_COOLDOWN_MINUTES = B.comment("Fetch: minutes of cooldown after she's back.").defineInRange("trips.fetchCooldownMinutes", 30, 0, 1440);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

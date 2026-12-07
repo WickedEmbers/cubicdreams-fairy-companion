@@ -661,6 +661,15 @@ public class FairyScreen extends Screen {
         sp.active = explorer() >= 3 && s.out();
         if (explorer() < 3) sp.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.needs_explorer", 3)));
         addRenderableWidget(sp);
+        // trips for the fairy shown (Explorer 2: Treasure hunter; 5: Fetch the item in your hand)
+        Button th = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.treasure"), b -> send(FairyActionPayload.TRIP, "treasure"))
+                .bounds(x + 104, by, 90, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.treasure_tip"))).build();
+        th.active = s.known().contains("treasure_hunter");
+        addRenderableWidget(th);
+        Button fe = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.fetch_trip"), b -> send(FairyActionPayload.TRIP, "fetch"))
+                .bounds(x + 198, by, 90, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.fetch_trip_tip"))).build();
+        fe.active = s.known().contains("fetch_item");
+        addRenderableWidget(fe);
     }
 
     /** The Fairy ring button's tooltip: what tier it needs, or how long until it's ready. */

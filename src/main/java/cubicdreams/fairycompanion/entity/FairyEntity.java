@@ -358,7 +358,7 @@ public class FairyEntity extends PathfinderMob {
         if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND) {
             if (!level().isClientSide) {
                 if (player.isShiftKeyDown()) cubicdreams.fairycompanion.net.FairyMenuPayload.open((ServerPlayer) player, profileId != null ? profileId : player.getUUID());
-                else pet((ServerPlayer) player);
+                else if (!FairyTrips.giveFinds((ServerPlayer) player, this)) pet((ServerPlayer) player);
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
@@ -1333,6 +1333,7 @@ public class FairyEntity extends PathfinderMob {
     // ---- stage 3: item fetching
 
     public ItemStack getCarried() { return entityData.get(CARRIED); }
+    public void setCarried(ItemStack s) { entityData.set(CARRIED, s); }
 
     /**
      * An item lying still on the ground near the owner, out of their reach: not thrown by a player, not meant for someone else,
