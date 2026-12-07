@@ -90,6 +90,7 @@ public final class FairyPlaces {
             case "pet" -> "commands.cubicdreams_fairy_companion.pet_gone";
             default -> "commands.cubicdreams_fairy_companion.unknown_mark";
         }, label);
+        if (key.equals("biome") || key.equals("structure") || key.equals("block")) FairyWaypoints.found(p, target, label); // for map mods
         if (!target.dimension().equals(p.level().dimension()))
             return Component.translatable("message.cubicdreams_fairy_companion.guide_other_dimension", f.getDisplayName(), label);
         f.startGuide(target, label);
@@ -108,6 +109,7 @@ public final class FairyPlaces {
             return Component.translatable("commands.cubicdreams_fairy_companion.too_many_marks", FairyData.MAX_MARKS);
         BlockPos pos = p.blockPosition();
         p.setData(FairyCompanion.FAIRY_DATA, d.withMark(key, GlobalPos.of(p.level().dimension(), pos)));
+        FairyWaypoints.send(p);
         p.displayClientMessage(Component.translatable("commands.cubicdreams_fairy_companion.marked", key, pos.getX() + " " + pos.getY() + " " + pos.getZ()), true);
         return null;
     }

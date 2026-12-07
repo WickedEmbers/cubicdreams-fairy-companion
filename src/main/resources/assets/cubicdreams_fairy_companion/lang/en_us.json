@@ -764,5 +764,11 @@
   "message.cubicdreams_fairy_companion.prank.cookie_caught": "You caught %s! She hands it back, giggling.",
   "message.cubicdreams_fairy_companion.prank.button": "%s couldn't resist the button.",
   "message.cubicdreams_fairy_companion.prank.button_resist": "%s reaches for the button… and pulls back. So brave.",
-  "message.cubicdreams_fairy_companion.prank.wake": "%s pokes you awake. Grumpy fairy!"
+  "message.cubicdreams_fairy_companion.prank.wake": "%s pokes you awake. Grumpy fairy!",
+  "waypoint.cubicdreams_fairy_companion.grave": "Fairy grave watch",
+  "waypoint.cubicdreams_fairy_companion.find": "Fairy find: %s",
+  "jade.cubicdreams_fairy_companion.trait": "Trait: %s",
+  "jade.cubicdreams_fairy_companion.happiness": "Happiness: %s%%",
+  "jade.cubicdreams_fairy_companion.sparkle": "Sparkle: %s / %s",
+  "config.jade.plugin_cubicdreams_fairy_companion.fairy": "CubicDreams - Fairy Companion: fairy details"
 }

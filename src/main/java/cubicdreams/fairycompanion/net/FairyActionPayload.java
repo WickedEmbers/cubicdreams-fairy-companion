@@ -88,7 +88,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 Component err = cubicdreams.fairycompanion.entity.FairyPlaces.mark(p, a.arg);
                 if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
             }
-            case UNMARK -> p.setData(FairyCompanion.FAIRY_DATA, d.withoutMark(a.arg));
+            case UNMARK -> { p.setData(FairyCompanion.FAIRY_DATA, d.withoutMark(a.arg)); cubicdreams.fairycompanion.entity.FairyWaypoints.send(p); }
             case IGNORE_HELD -> {
                 var item = p.getMainHandItem().getItem();
                 if (item == net.minecraft.world.item.Items.AIR) {

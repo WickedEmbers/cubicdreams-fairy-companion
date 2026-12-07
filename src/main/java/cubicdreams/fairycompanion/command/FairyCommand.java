@@ -260,6 +260,7 @@ public final class FairyCommand {
         String key = raw.toLowerCase(Locale.ROOT);
         if (!p.getData(FairyCompanion.FAIRY_DATA).marks().containsKey(key)) throw UNKNOWN_MARK.create(key);
         update(p, x -> x.withoutMark(key));
+        cubicdreams.fairycompanion.entity.FairyWaypoints.send(p);
         return ok(c, "unmarked", key);
     }
 

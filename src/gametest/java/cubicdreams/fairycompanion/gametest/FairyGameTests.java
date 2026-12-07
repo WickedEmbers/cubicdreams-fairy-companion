@@ -2530,4 +2530,26 @@ public final class FairyGameTests {
             done(h, p);
         });
     }
+
+    // ------------------------------------------------------------------ 0.20.0: mod links
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void waypointsListPlacesTheGraveAndTheLastFind(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyPlaces.mark(p, "home") == null, "marked");
+            cubicdreams.fairycompanion.entity.FairyWaypoints.found(p, net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), p.blockPosition().offset(500, 0, 0)), net.minecraft.network.chat.Component.literal("Village"));
+            var e = cubicdreams.fairycompanion.entity.FairyWaypoints.entries(p);
+            h.assertTrue(e.size() == 2 && e.get(0).kind().equals("place") && e.get(0).name().getString().equals("home")
+                    && e.get(1).kind().equals("find"), "a place and the last find: " + e);
+            cubicdreams.fairycompanion.entity.FairyGrave.died(p, h.getLevel().damageSources().generic());
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyWaypoints.entries(p).stream().anyMatch(x -> x.kind().equals("grave")), "the grave-watch spot while they guard it");
+            cubicdreams.fairycompanion.entity.FairyGrave.end(p, false);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyWaypoints.entries(p).stream().noneMatch(x -> x.kind().equals("grave")), "and gone after");
+            cubicdreams.fairycompanion.entity.FairyWaypoints.forget(p);
+            done(h, p);
+        });
+    }
 }

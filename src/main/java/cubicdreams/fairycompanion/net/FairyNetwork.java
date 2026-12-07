@@ -10,7 +10,7 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("9");
+            var r = e.registrar("10");
             r.playToClient(HighlightPayload.TYPE, HighlightPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientHighlights.accept(p)));
             r.playToClient(FairyMenuPayload.TYPE, FairyMenuPayload.CODEC,
@@ -19,6 +19,8 @@ public final class FairyNetwork {
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.FairyScreen.acceptFind(p)));
             r.playToClient(ChatterPayload.TYPE, ChatterPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientChatter.accept(p)));
+            r.playToClient(WaypointsPayload.TYPE, WaypointsPayload.CODEC,
+                    (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientWaypoints.accept(p)));
             r.playToServer(FairyActionPayload.TYPE, FairyActionPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> { if (ctx.player() instanceof ServerPlayer sp) FairyActionPayload.handle(p, sp); }));
         });

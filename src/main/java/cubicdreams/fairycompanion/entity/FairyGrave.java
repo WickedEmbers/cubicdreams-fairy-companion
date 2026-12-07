@@ -73,16 +73,26 @@ public final class FairyGrave {
         FairyWorldData w = FairyWorldData.get(p.server);
         w.graves.put(p.getUUID(), GlobalPos.of(level.dimension(), at.immutable()));
         w.setDirty();
+        FairyWaypoints.send(p);
         TOLD.remove(p.getUUID());
     }
 
-    /** A Corail Tombstone grave block within 6 blocks (looked up by its namespace, so no hard dependency). */
+    /**
+     * The nearest Corail Tombstone player grave within 6 blocks, looked up by its block ids (checked against Tombstone 9.5.6:
+     * grave_cross, grave_normal, grave_original, grave_simple, subaraki_grave; decorative and abandoned graves don't count),
+     * so there's no hard dependency.
+ */
     @Nullable
-    private static BlockPos tombstoneNear(ServerLevel level, BlockPos at) {
-        for (BlockPos q : BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 3, 6)))
-            if ("tombstone".equals(BuiltInRegistries.BLOCK.getKey(level.getBlockState(q).getBlock()).getNamespace())
-                    && level.getBlockEntity(q) != null) return q.immutable();
-        return null;
+    static BlockPos tombstoneNear(ServerLevel level, BlockPos at) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 3, 6))) {
+            var id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(q).getBlock());
+            if (!"tombstone".equals(id.getNamespace()) || !(id.getPath().startsWith("grave_") || id.getPath().equals("subaraki_grave"))) continue;
+            double d = q.distSqr(at);
+            if (d < bestD && level.getBlockEntity(q) != null) { best = q.immutable(); bestD = d; }
+        }
+        return best;
     }
 
     /** Back from a real death: they're guarding your things (follow the sparkles), or they're just overjoyed. */
@@ -152,10 +162,11 @@ public final class FairyGrave {
     }
 
     /** Ends the watch. On a reunion they all pile onto you and the welcome back starts. */
-    static void end(ServerPlayer p, boolean reunion) {
+    public static void end(ServerPlayer p, boolean reunion) {
         GlobalPos g = grave(p);
         FairyWorldData w = FairyWorldData.get(p.server);
         w.graves.remove(p.getUUID());
+        FairyWaypoints.send(p);
         w.setDirty();
         removeGuards(p);
         if (g != null) {

@@ -27,12 +27,20 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // Add here additional repositories if required by some of the dependencies below.
+    // Optional mod links (compile only, never shipped): Jade from Modrinth's maven, pinned to the version in ATM10 8.6.
+    exclusiveContent {
+        forRepository { maven { name = "Modrinth"; url = "https://api.modrinth.com/maven" } }
+        filter { includeGroup "maven.modrinth" }
+    }
 }
 
 base {
     archivesName = "${mod_id}-${minecraft_version}"
 }
+
+// The JourneyMap link is compiled only when its API jar is in libs/ (see the dependencies block).
+if (file("libs/journeymap-api-neoforge-${journeymap_api_version}.jar").exists()) sourceSets.main.java.srcDir "src/compat/journeymap/java"
+else logger.warn("libs/journeymap-api-neoforge-${journeymap_api_version}.jar not found: building without the JourneyMap link")
 
 // Game tests live in their own source set so they are never shipped in the mod jar.
 sourceSets {
@@ -131,6 +139,13 @@ configurations {
 }
 
 dependencies {
+    // Jade 15.10.6 (ATM10 8.6): the tooltip link in src/main/java/cubicdreams/fairycompanion/compat/JadeLink.java
+    compileOnly "maven.modrinth:jade:${jade_version}"
+    // JourneyMap API 2.0.0-1.21.1 as bundled inside JourneyMap 6.0.9 (ATM10 8.6). Its licence doesn't allow sharing it, so it
+    // isn't in the source: copy it to libs/ (see README, Setup). Without it the mod builds without the JourneyMap link.
+    def jmApi = file("libs/journeymap-api-neoforge-${journeymap_api_version}.jar")
+    if (jmApi.exists()) compileOnly files(jmApi)
+
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
