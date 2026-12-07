@@ -22,7 +22,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
     public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
             GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
             FIND_QUERY = 14, FIND = 15, SPAWNER = 16, OUT = 18, REST = 19, VIEW = 20, BIG_JOB = 22, FOCUS = 23, RESET = 24, STYLE = 25,
-            RING = 26, FIRST = 27;
+            RING = 26, FIRST = 27, ENEMY = 28;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
@@ -132,6 +132,10 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 } catch (IllegalArgumentException ignored) { return; }
             }
             case FOCUS -> cubicdreams.fairycompanion.entity.FairyFocus.toggle(p, pid);
+            case ENEMY -> {
+                Component err = cubicdreams.fairycompanion.entity.FairyArch.change(p, pid);
+                if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
+            }
             case STYLE -> {
                 var styles = FairyProfile.Style.values();
                 FairyProfile.Style now = prof.style();

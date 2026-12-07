@@ -373,6 +373,23 @@ public final class Config {
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> MORSEL_SECONDS = ints("hazards.morselCooldown",
             List.of(300, 300, 300, 180, 120), "Seconds between morsels she brings when you're low on health or food, by Hazards tier (from 3).");
 
+    // ---- Combat rework
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEX_SECONDS = ints("combat.hexCooldown",
+            List.of(0, 0, 0, 6, 4), "Hex (Combat 4): seconds between two debuffs; each cast puts one debuff (slowness, weakness, brittle) on one monster.");
+    public static final ModConfigSpec.IntValue HEX_COST = B.comment("Sparkle per Hex debuff.").defineInRange("combat.hexSparkle", 4, 0, 1000);
+    public static final ModConfigSpec.IntValue HEX_TICKS = B.comment("How long a Hex debuff lasts, in ticks.").defineInRange("combat.hexTicks", 160, 20, 2400);
+    public static final ModConfigSpec.IntValue SWARM_SPIRITS = B.comment("Swarm (Combat 5 ultimate): how many spirit fairies burst in.").defineInRange("combat.swarmSpirits", 16, 1, 64);
+    public static final ModConfigSpec.IntValue SWARM_SECONDS = B.comment("Swarm: how long the spirits stay.").defineInRange("combat.swarmSeconds", 6, 1, 30);
+    public static final ModConfigSpec.IntValue SWARM_COOLDOWN = B.comment("Swarm: minutes of cooldown per fairy. No sparkle.").defineInRange("combat.swarmCooldownMinutes", 10, 0, 1440);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ARCH_SENSE = ints("combat.archEnemySense",
+            List.of(24, 32, 32, 48, 64), "Arch enemy: how far (blocks, through walls) she senses her arch enemy, by Combat tier.");
+    public static final ModConfigSpec.IntValue ARCH_JOY = B.comment("Arch enemy: happiness when it dies in a fight she or you took part in (at most once per archJoyMinutes).")
+            .defineInRange("combat.archJoy", 20, 0, 100);
+    public static final ModConfigSpec.IntValue ARCH_JOY_SMALL = B.comment("Arch enemy: happiness for kills in between.").defineInRange("combat.archJoySmall", 3, 0, 100);
+    public static final ModConfigSpec.IntValue ARCH_JOY_MINUTES = B.comment("Arch enemy: minutes between two full happiness boosts (so a mob farm can't pay for Focus).")
+            .defineInRange("combat.archJoyMinutes", 5, 0, 1440);
+    public static final ModConfigSpec.DoubleValue ARCH_DAMAGE = B.comment("Arch enemy: damage and attack-speed multiplier against it from Combat 4.").defineInRange("combat.archDamage", 1.5, 1.0, 10.0);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

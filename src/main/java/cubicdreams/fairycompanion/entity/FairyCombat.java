@@ -6,6 +6,7 @@ import cubicdreams.fairycompanion.Config;
 import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.data.FairyData;
 import cubicdreams.fairycompanion.data.FairyLights;
+import cubicdreams.fairycompanion.data.FairyProfile;
 import cubicdreams.fairycompanion.data.FairyTree;
 import cubicdreams.fairycompanion.net.HighlightPayload;
 import net.minecraft.core.BlockPos;
@@ -38,44 +39,46 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Combat branch (phase 2). Runs on the server every 10 ticks per player. The fairy is a meddler, not a fighter: it
- * pesters, marks, slows and confuses monsters so your weapon does the real work; Sting's spark shots live in FairySpells.
- * <ul>
- *   <li>1 Pester: hovers over the monster that matters most (a hissing creeper, then what hurt you, then what chases you,
- *       then the nearest one you can see), glowing red.</li>
- *   <li>2 Mark: hops between the monsters in range and outlines each; Thistledown lifts one and drops it.</li>
- *   <li>3 Meddle: pushes back a monster right next to you, fizzles hissing creepers, lures one away for a few seconds.
- *       Magelight and fairy dust: marked monsters give off light and are slowed.</li>
- *   <li>4 Sting: spectral vision (every monster in range outlined through walls), Weakness on marked monsters.</li>
- *   <li>5 Wild Magic: Glamour, Fairy ring, Whisked away or Swarm, picked by the situation and varied.</li>
- * </ul>
- * Never players, pets, golems or peaceful animals; neutral mobs only while they are angry at you; bosses are never lifted,
- * lured or whisked away.
+ * The Combat tree. Runs every 10 ticks for each fairy out (acting). Per monster she works through the
+ * routine as far as her tier allows: warn you (Pester), light it up and mark it (Mark, tier 2), put one debuff on it
+ * (Hex, tier 4), then attack it (Sting, tier 3) or hop to the next one. Meddle pushes (tier 2), Thistledown, lure and
+ * creeper fizzling come at tier 3. Tier 5 is Swarm ({@link FairySwarm}) and Wild Magic (Glamour, Whisked away, Bramble ring).
+ * <p>
+ * Teamwork grows with the Combat tier: untrained fairies may all chase the same monster; from tier 3 they split ordinary
+ * monsters one each; from tier 4 they all pile on big threats (a boss, a hissing creeper next to you, what is hurting you)
+ * and a spark hits harder on a monster another fairy marked. The fighting style tilts what she prefers. Her arch enemy
+ * ({@link FairyArch}) is her first target from tier 3.
+ * <p>
+ * Never players, pets, golems, peaceful animals or {@link #NEVER_TARGET}; neutral mobs only while angry at you; bosses
+ * are never lifted, lured or whisked away.
  */
 public final class FairyCombat {
     /** Entity types she never fights or targets with any spell (data pack tag). */
     public static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> NEVER_TARGET =
             net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, FairyCompanion.id("never_target"));
 
-    public enum Wild { GLAMOUR, RING, WHISK, SWARM }
+    public enum Wild { GLAMOUR, BRAMBLE, WHISK }
 
     private static final class Memory {
         final Map<UUID, Long> marked = new HashMap<>();
+        /** How far along the routine each monster is: 1 warned, 2 lit, 3 marked, 4 debuffed. */
+        final Map<UUID, Integer> steps = new HashMap<>();
+        final java.util.Set<UUID> lit = new java.util.HashSet<>();
+        long nextHex;
         @Nullable UUID current;
-        long hopAt, nextThistle, nextPush, nextFizzle, nextLure, nextDust, nextSpectral, nextWild, nextOutline, nextSting;
+        long hopAt, nextThistle, nextPush, nextFizzle, nextLure, nextWild, nextOutline, nextSting;
         @Nullable UUID lured; long lureUntil; Vec3 lureSpot = Vec3.ZERO;
         final Map<UUID, BlockPos> lights = new HashMap<>();
         @Nullable ResourceKey<Level> lightLevel;
         @Nullable Wild lastWild;
         long ringUntil; Vec3 ringCentre = Vec3.ZERO;
         @Nullable UUID glamourA, glamourB; long glamourUntil;
-        @Nullable UUID swarmTarget; int swarmHits;
     }
 
     private static final Map<UUID, Memory> MEMORY = new HashMap<>();
     /** Monsters that aren't after you are only pestered this close, and only when you can see them. */
     private static final int CALM_RANGE = 12;
-    private static final int MAX_MARKED = 6, MAX_LIGHTS = 4, MARK_TICKS = 200;
+    private static final int MAX_LIGHTS = 4, MARK_TICKS = 200;
 
     private FairyCombat() {}
 
@@ -91,55 +94,109 @@ public final class FairyCombat {
         Memory m = MEMORY.computeIfAbsent(FairyManager.key(p), k -> new Memory());
         FairyEntity f = FairyManager.get(p);
         FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+        FairyProfile prof = data.leaderProfile();
         int tier = data.tier(FairyTree.Branch.COMBAT);
-        if (f == null || f.isStopped() || !Config.COMBAT.get() || tier < 1 || !p.isAlive() || p.isCreative() || p.isSpectator()
+        if (f == null || prof == null || f.isStopped() || !Config.COMBAT.get() || tier < 1 || !p.isAlive() || p.isCreative() || p.isSpectator()
                 || p.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
             release(p, m);
             return;
         }
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
-        int r = (int) Math.round(radius(tier) * FairyTraits.combatRadius(data.leaderProfile().traitEnum()));
+        FairyProfile.Style style = prof.style();
+        int r = (int) Math.round(radius(tier) * FairyTraits.combatRadius(prof.traitEnum()));
         List<Mob> foes = foes(p, r);
 
         tickOngoing(p, f, m, level, now, data, tier);
 
-        // Mark: forget monsters that died, wandered off or were marked long ago
+        // forget monsters that died, wandered off or were marked long ago
         m.marked.entrySet().removeIf(e -> e.getValue() < now || !(level.getEntity(e.getKey()) instanceof Mob mob) || !mob.isAlive()
                 || mob.distanceToSqr(p) > (r + 8) * (r + 8));
+        m.steps.keySet().removeIf(id -> !(level.getEntity(id) instanceof Mob mob) || !mob.isAlive() || mob.distanceToSqr(p) > (r + 8) * (r + 8));
+        m.lit.removeIf(id -> !m.marked.containsKey(id));
 
-        Mob target = pick(p, m, foes, now, tier, data);
+        Mob target = pick(p, m, foes, now, tier, data, prof, style);
         if (target == null) {
             m.current = null;
             updateLights(p, m, level, data, tier);
-            if (tier >= 4 && data.has(FairyTree.Ability.HEX) && now >= m.nextSpectral) spectral(p, m, now, r);
             return;
         }
         if (FairyLog.on() && !target.getUUID().equals(m.current)) {
             Mob nearest = foes.stream().filter(e -> after(e, p)).min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(p))).orElse(null);
-            FairyLog.log(p, "target", "%s, after you: %s, %d monsters in reach, nearest after you: %s", FairyLog.at(target, p), after(target, p) ? "yes" : "no",
-                    foes.size(), nearest == null ? "none" : FairyLog.at(nearest, p));
+            FairyLog.log(p, "target", "%s, after you: %s, %d monsters in reach, nearest after you: %s, style %s", FairyLog.at(target, p), after(target, p) ? "yes" : "no",
+                    foes.size(), nearest == null ? "none" : FairyLog.at(nearest, p), style.key());
         }
         m.current = target.getUUID();
+        boolean fight = foes.stream().anyMatch(e -> after(e, p));
+
+        // the routine: one step per check on the monster she's on
+        int step = m.steps.getOrDefault(target.getUUID(), 0);
+        boolean marks = tier >= 2 && data.has(FairyTree.Ability.MARK);
         if (data.has(FairyTree.Ability.PESTER)) f.engage(target);
-        if (tier >= 2 && data.has(FairyTree.Ability.MARK) && m.marked.size() < MAX_MARKED)
-            m.marked.putIfAbsent(target.getUUID(), now + MARK_TICKS);
-        if (tier >= 2 && data.has(FairyTree.Ability.MARK) && now >= m.nextOutline && !m.marked.isEmpty()) {
+        if (step < 1) step = 1;                                                  // 1 warn (Pester, and the warnings)
+        else if (step < 2 && marks) { m.lit.add(target.getUUID()); step = 2; }   // 2 light it up (Magelight)
+        else if (step < 3 && marks) {                                            // 3 mark it: the outline builds up monster by monster
+            if (m.marked.size() < maxMarked(tier)) m.marked.put(target.getUUID(), now + MARK_TICKS);
+            step = 3;
+        } else if (step < 4 && tier >= 4 && data.has(FairyTree.Ability.HEX)) {    // 4 one debuff
+            if (now >= m.nextHex && hex(p, f, m, target, now, tier, style)) step = 4;
+        } else if (!after(target, p)) m.hopAt = Math.min(m.hopAt, now);           // 5 nothing more to do on a calm one: hop on
+        m.steps.put(target.getUUID(), Math.max(step, m.steps.getOrDefault(target.getUUID(), 0)));
+        if (m.marked.containsKey(target.getUUID())) m.marked.put(target.getUUID(), now + MARK_TICKS);
+        if (marks && now >= m.nextOutline && !m.marked.isEmpty()) {
             m.nextOutline = now + 40;
             HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, 50, markedMobs(level, m).stream().map(Mob::getId).toList());
         }
 
-        // it only starts real trouble with monsters that are after you; calm ones are just pestered, marked and dusted
-        boolean fight = foes.stream().anyMatch(e -> after(e, p));
         // Meddle first: a hissing creeper beside you is the most urgent thing there is
-        if (data.has(FairyTree.Ability.MEDDLE) && tier >= 2) meddle(p, f, m, foes, now, tier, data);
-        if (fight && tier >= 3 && data.has(FairyTree.Ability.STING) && now >= m.nextSting) sting(p, f, m, foes, target, now, tier);
-        if (fight && tier >= 5 && data.has(FairyTree.Ability.WILD_MAGIC) && now >= m.nextWild) wildMagic(p, f, m, foes, after(target, p) ? target
-                : foes.stream().filter(e -> after(e, p)).findFirst().get(), now);
-        if (after(target, p) && tier >= 3 && data.has(FairyTree.Ability.THISTLEDOWN) && now >= m.nextThistle) thistledown(p, f, m, target, now, tier);
-        if (tier >= 4 && data.has(FairyTree.Ability.HEX) && now >= m.nextDust) dust(p, f, m, level, now, tier);
+        if (data.has(FairyTree.Ability.MEDDLE) && tier >= 2) meddle(p, f, m, foes, now, tier, data, style);
+        if (fight && tier >= 3 && data.has(FairyTree.Ability.STING) && now >= m.nextSting) sting(p, f, m, foes, target, now, tier, prof, style);
+        if (fight && tier >= 5) {
+            if (data.has(FairyTree.Ability.SWARM) && swarmFits(p, foes)) FairySwarm.call(p, f, prof);
+            if (data.has(FairyTree.Ability.WILD_MAGIC) && now >= m.nextWild) wildMagic(p, f, m, foes, after(target, p) ? target
+                    : foes.stream().filter(e -> after(e, p)).findFirst().get(), now, style);
+        }
+        if (after(target, p) && tier >= 3 && data.has(FairyTree.Ability.THISTLEDOWN) && now >= m.nextThistle) thistledown(p, f, m, target, now, tier, style);
+        // Hex: with the one she's on done, a debuff for another marked monster that has none yet (still one per cast)
+        if (tier >= 4 && data.has(FairyTree.Ability.HEX) && now >= m.nextHex && step >= 4)
+            for (Mob other : markedMobs(level, m)) if (other != target && !fullyHexed(other) && hex(p, f, m, other, now, tier, style)) break;
         updateLights(p, m, level, data, tier);
-        if (tier >= 4 && data.has(FairyTree.Ability.HEX) && now >= m.nextSpectral) spectral(p, m, now, r);
+    }
+
+    private static int maxMarked(int tier) { return tier >= 4 ? 12 : 6; }
+
+    /** Swarm fits a big fight: a boss, three or more monsters after you, or you're low with one after you. */
+    private static boolean swarmFits(ServerPlayer p, List<Mob> foes) {
+        long after = foes.stream().filter(e -> after(e, p)).count();
+        return foes.stream().anyMatch(FairyCombat::isBoss) || after >= 3 || after >= 1 && p.getHealth() < p.getMaxHealth() * 0.5F;
+    }
+
+    /** Big threats get every fairy at once from Combat 4: a boss, a hissing creeper beside you, what is hurting you now. */
+    private static boolean bigThreat(Mob e, ServerPlayer p) {
+        return isBoss(e) || hissing(e, p, 7) || e == p.getLastHurtByMob() && p.tickCount - p.getLastHurtByMobTimestamp() < 100;
+    }
+
+    /** Monsters the other fairies out are on right now (for teamwork). */
+    private static java.util.Set<UUID> othersOn(ServerPlayer p) {
+        java.util.Set<UUID> s = new java.util.HashSet<>();
+        UUID me = FairyManager.key(p);
+        for (FairyEntity o : FairyManager.all(p)) {
+            if (o.getProfileId() == null || o.getProfileId().equals(me)) continue;
+            Memory om = MEMORY.get(o.getProfileId());
+            if (om != null && om.current != null) s.add(om.current);
+        }
+        return s;
+    }
+
+    /** Whether another fairy out has this monster marked (combo: her spark hits harder). */
+    private static boolean markedByAnother(ServerPlayer p, Mob mob) {
+        UUID me = FairyManager.key(p);
+        for (FairyEntity o : FairyManager.all(p)) {
+            if (o.getProfileId() == null || o.getProfileId().equals(me)) continue;
+            Memory om = MEMORY.get(o.getProfileId());
+            if (om != null && om.marked.containsKey(mob.getUUID())) return true;
+        }
+        return false;
     }
 
     /** Monsters within the radius that are after you, plus calm monsters you can see close by. */
@@ -163,32 +220,44 @@ public final class FairyCombat {
         return mob instanceof Creeper c && (c.getSwellDir() > 0 || c.getSwelling(1F) > 0) && c.distanceToSqr(p) < within * within;
     }
 
-    /** What the fairy goes for: a hissing creeper, what hurt you, what chases you, the nearest; at Mark it hops between them. */
+    /**
+     * What she goes for: a hissing creeper beside you, then her arch enemy (Combat 3), what hurt you, the nearest monster
+     * after you, then (Mark) a tour of the calm ones. From Combat 3 she leaves ordinary monsters another fairy is on to
+     * her; from Combat 4 big threats are shared by everyone.
+ */
     @Nullable
-    private static Mob pick(ServerPlayer p, Memory m, List<Mob> foes, long now, int tier, FairyData data) {
+    private static Mob pick(ServerPlayer p, Memory m, List<Mob> foes, long now, int tier, FairyData data, FairyProfile prof, FairyProfile.Style style) {
         if (foes.isEmpty()) return null;
         Comparator<Mob> near = Comparator.comparingDouble(e -> e.distanceToSqr(p));
         for (Mob e : foes) if (hissing(e, p, 7)) return e;
+        if (tier >= 3 && data.has(FairyTree.Ability.ARCH_ENEMY))
+            for (Mob e : foes) if (FairyArch.isEnemy(prof, e)) return e;
+        // teamwork: from tier 3 ordinary monsters another fairy is on are left to her (unless nothing else is left)
+        java.util.Set<UUID> taken = tier >= 3 ? othersOn(p) : java.util.Set.of();
+        List<Mob> free = foes.stream().filter(e -> !taken.contains(e.getUUID()) || tier >= 4 && bigThreat(e, p)).toList();
+        List<Mob> pool = free.isEmpty() ? foes : free;
         LivingEntity hurt = p.getLastHurtByMob();
-        if (hurt instanceof Mob hm && foes.contains(hm) && p.tickCount - p.getLastHurtByMobTimestamp() < 100) return hm;
-        Mob current = m.current == null ? null : foes.stream().filter(e -> e.getUUID().equals(m.current)).findFirst().orElse(null);
+        if (hurt instanceof Mob hm && pool.contains(hm) && p.tickCount - p.getLastHurtByMobTimestamp() < 100) return hm;
+        Mob current = m.current == null ? null : pool.stream().filter(e -> e.getUUID().equals(m.current)).findFirst().orElse(null);
         // a monster that is after you comes first, the nearest one; it only stays on its current one while that one is
         // also after you and not clearly further away (3 blocks of slack, so it doesn't flicker between two)
-        Mob chaser = foes.stream().filter(e -> after(e, p)).min(near).orElse(null);
+        Mob chaser = pool.stream().filter(e -> after(e, p)).min(near).orElse(null);
         if (chaser != null) {
-            if (current != null && current != chaser && after(current, p) && current.distanceTo(p) <= chaser.distanceTo(p) + 3) return current;
+            // a Guard always switches to the one closest to you
+            if (style != FairyProfile.Style.GUARD && current != null && current != chaser && after(current, p) && current.distanceTo(p) <= chaser.distanceTo(p) + 3) return current;
             return chaser;
         }
-        // nothing is after you: it tours the calm ones to mark them, nearest unmarked first
-        boolean hop = tier >= 2 && data.has(FairyTree.Ability.MARK) && foes.size() > 1 && now >= m.hopAt;
-        if (current != null && !hop) return current;
+        // nothing is after you: she tours the calm ones to mark them, nearest unmarked first
+        List<Mob> calm = pool;
+        boolean hop = tier >= 2 && data.has(FairyTree.Ability.MARK) && calm.size() > 1 && now >= m.hopAt;
+        if (current != null && calm.contains(current) && !hop) return current;
         if (hop) {
-            m.hopAt = now + 40;
-            Mob next = foes.stream().filter(e -> !m.marked.containsKey(e.getUUID())).min(near)
-                    .orElse(foes.stream().min(Comparator.comparingLong(e -> m.marked.getOrDefault(e.getUUID(), 0L))).orElse(null));
+            m.hopAt = now + (tier >= 4 ? 20 : 40);
+            Mob next = calm.stream().filter(e -> e != current && !m.marked.containsKey(e.getUUID())).min(near)
+                    .orElse(calm.stream().filter(e -> e != current).min(Comparator.comparingLong(e -> m.marked.getOrDefault(e.getUUID(), 0L))).orElse(null));
             if (next != null) return next;
         }
-        return foes.stream().min(near).orElse(null);
+        return calm.stream().min(near).orElse(null);
     }
 
     private static List<Mob> markedMobs(ServerLevel level, Memory m) {
@@ -201,7 +270,7 @@ public final class FairyCombat {
 
     // ------------------------------------------------------------------ Mark: Thistledown
 
-    private static void thistledown(ServerPlayer p, FairyEntity f, Memory m, Mob target, long now, int tier) {
+    private static void thistledown(ServerPlayer p, FairyEntity f, Memory m, Mob target, long now, int tier, FairyProfile.Style style) {
         if (isBoss(target) || !target.onGround() || target.hasEffect(MobEffects.LEVITATION) || hissing(target, p, 4)) return;
         if (FairyManager.sparkle(p) < Config.THISTLEDOWN_COST.get()) return;
         if (FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.THISTLEDOWN_COST.get())) {
@@ -209,13 +278,13 @@ public final class FairyCombat {
             int ticks = 20 + 10 * (tier - 2), amp = tier >= 5 ? 2 : tier >= 3 ? 1 : 0;
             target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, ticks, amp), f);
             f.castOn(target, FairyEntity.Spell.LIFT);
-            m.nextThistle = now + FairySpells.cooldown(p, Config.THISTLEDOWN_COOLDOWN.get(), tier);
+            m.nextThistle = now + Math.round(FairySpells.cooldown(p, Config.THISTLEDOWN_COOLDOWN.get(), tier) * styleMult(style, 1.2, 0.7));
         } else m.nextThistle = now + 100;
     }
 
     // ------------------------------------------------------------------ Meddle
 
-    private static void meddle(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, long now, int tier, FairyData data) {
+    private static void meddle(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, long now, int tier, FairyData data, FairyProfile.Style style) {
         // fizzle a creeper that is about to blow (tier 3)
         if (tier >= 3 && data.has(FairyTree.Ability.FIZZLE) && now >= m.nextFizzle) {
             Mob c = foes.stream().filter(e -> hissing(e, p, 6)).min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).orElse(null);
@@ -232,14 +301,15 @@ public final class FairyCombat {
         }
         // push back a monster right next to you
         if (now >= m.nextPush && FairyManager.sparkle(p) >= Config.PUSH_COST.get()) {
-            Mob close = foes.stream().filter(e -> e.distanceToSqr(p) < 2.5 * 2.5 && !isBoss(e) && after(e, p))
+            double reach = style == FairyProfile.Style.GUARD ? 3.5 : 2.5;
+            Mob close = foes.stream().filter(e -> e.distanceToSqr(p) < reach * reach && !isBoss(e) && after(e, p))
                     .min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).orElse(null);
             if (close != null) {
                 if (FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.PUSH_COST.get())) {
                     close.knockback(1.2 + 0.2 * (tier - 3), p.getX() - close.getX(), p.getZ() - close.getZ());
                     close.hurtMarked = true;
                     f.castOn(close, FairyEntity.Spell.LIFT);
-                    m.nextPush = now + FairySpells.cooldown(p, Config.PUSH_COOLDOWN.get(), tier);
+                    m.nextPush = now + Math.round(FairySpells.cooldown(p, Config.PUSH_COOLDOWN.get(), tier) * (style == FairyProfile.Style.GUARD ? 0.5 : 1.0));
                 } else m.nextPush = now + 60;
                 return;
             }
@@ -257,7 +327,7 @@ public final class FairyCombat {
                     m.lureUntil = now + 80 + 20L * (tier - 3);
                     f.castOn(lure, FairyEntity.Spell.LURE);
                     p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.lured", f.getDisplayName(), lure.getName()), true);
-                    m.nextLure = now + FairySpells.cooldown(p, Config.LURE_COOLDOWN.get(), tier);
+                    m.nextLure = now + Math.round(FairySpells.cooldown(p, Config.LURE_COOLDOWN.get(), tier) * (style == FairyProfile.Style.TRICKSTER ? 0.7 : 1.0));
                 } else m.nextLure = now + 100;
             }
         }
@@ -265,14 +335,20 @@ public final class FairyCombat {
 
     /**
      * Sting (tier 3): a spark at the monster she's on, while it's after you; from tier 4 it jumps to a second monster close
-     * to the first (stronger and farther at tier 5). Focus makes it stronger.
+     * to the first (stronger and farther at tier 5). Focus makes it stronger; so does a mark from another fairy (tier 4
+     * combo) and her arch enemy (tier 4: harder and faster). A Hunter shoots more often and farther, a Trickster less.
  */
-    private static void sting(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, Mob target, long now, int tier) {
-        m.nextSting = now + Config.ZAP_INTERVAL.get();
-        if (!after(target, p) || target.distanceToSqr(f) > 12 * 12) return;
+    private static void sting(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, Mob target, long now, int tier, FairyProfile prof, FairyProfile.Style style) {
+        boolean arch = tier >= 4 && FairyArch.isEnemy(prof, target);
+        double every = Config.ZAP_INTERVAL.get() * styleMult(style, 0.7, 1.3) * (style == FairyProfile.Style.GUARD ? 1.2 : 1.0) / (arch ? Config.ARCH_DAMAGE.get() : 1.0);
+        m.nextSting = now + Math.max(5, Math.round(every));
+        double reach = style == FairyProfile.Style.HUNTER ? 16 : 12;
+        if (!after(target, p) && !arch || target.distanceToSqr(f) > reach * reach) return;
         if (!FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.ZAP_COST.get())) return;
         ServerLevel level = p.serverLevel();
-        float dmg = (float) (Config.ZAP_DAMAGE.get() * FairyFocus.mult(p) * (tier >= 4 ? 1.25 : 1.0));
+        double mult = FairyFocus.mult(p) * (tier >= 4 ? 1.25 : 1.0) * (arch ? Config.ARCH_DAMAGE.get() : 1.0)
+                * (tier >= 4 && markedByAnother(p, target) ? 1.25 : 1.0);
+        float dmg = (float) (Config.ZAP_DAMAGE.get() * mult);
         f.castOn(target, FairyEntity.Spell.ZAP);
         target.hurt(level.damageSources().indirectMagic(f, p), dmg);
         if (tier < 4) return;
@@ -283,6 +359,39 @@ public final class FairyCombat {
                     second.hurt(level.damageSources().indirectMagic(f, p), dmg * 0.6F);
                 });
     }
+
+    /** A style's multiplier: Hunter gets {@code hunter}, Trickster {@code trickster}, Guard 1. */
+    private static double styleMult(FairyProfile.Style s, double hunter, double trickster) {
+        return s == FairyProfile.Style.HUNTER ? hunter : s == FairyProfile.Style.TRICKSTER ? trickster : 1.0;
+    }
+
+    /**
+     * Hex (tier 4): one debuff on one monster per cast, the first it doesn't have yet: slowness, weakness, then brittle
+     * (less armour). A Trickster casts it more often. Returns true if something was cast or the monster has them all.
+ */
+    private static boolean hex(ServerPlayer p, FairyEntity f, Memory m, Mob mob, long now, int tier, FairyProfile.Style style) {
+        var which = nextHex(mob);
+        if (which == null) return true;
+        if (FairyManager.sparkle(p) < Config.HEX_COST.get()) return false;
+        long cd = Math.round(Config.byTier(Config.HEX_SECONDS.get(), tier) * 20 * styleMult(style, 1.0, 0.6));
+        if (!FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.HEX_COST.get())) { m.nextHex = now + 20; return false; }
+        m.nextHex = now + Math.max(10, cd);
+        mob.addEffect(new MobEffectInstance(which, Config.HEX_TICKS.get(), 0), f);
+        f.castOn(mob, FairyEntity.Spell.CHARM);
+        p.serverLevel().sendParticles(ParticleTypes.GLOW, mob.getX(), mob.getY() + mob.getBbHeight() * 0.7, mob.getZ(), 6,
+                mob.getBbWidth() * 0.4, mob.getBbHeight() * 0.3, mob.getBbWidth() * 0.4, 0.01);
+        return true;
+    }
+
+    @Nullable
+    private static net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> nextHex(Mob mob) {
+        if (!mob.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) return MobEffects.MOVEMENT_SLOWDOWN;
+        if (!mob.hasEffect(MobEffects.WEAKNESS)) return MobEffects.WEAKNESS;
+        if (!mob.hasEffect(cubicdreams.fairycompanion.effect.FairyEffects.BRITTLE)) return cubicdreams.fairycompanion.effect.FairyEffects.BRITTLE;
+        return null;
+    }
+
+    private static boolean fullyHexed(Mob mob) { return nextHex(mob) == null; }
 
     /** Stops a creeper's fuse: resets its swell, sends it back a few blocks and makes it forget you for a moment. */
     static void fizzle(Creeper c, ServerPlayer p) {
@@ -300,26 +409,12 @@ public final class FairyCombat {
 
     // ------------------------------------------------------------------ Magelight and fairy dust
 
-    private static void dust(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, int tier) {
-        List<Mob> marked = markedMobs(level, m);
-        if (marked.isEmpty()) return;
-        m.nextDust = now + 60;
-        if (FairyManager.sparkle(p) < 1) return;
-        FairyManager.spend(p, 1);
-        for (Mob mob : marked) {
-            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 0), f);
-            if (tier >= 4) mob.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0), f);
-            level.sendParticles(ParticleTypes.GLOW, mob.getX(), mob.getY() + mob.getBbHeight() * 0.7, mob.getZ(), 6,
-                    mob.getBbWidth() * 0.4, mob.getBbHeight() * 0.3, mob.getBbWidth() * 0.4, 0.01);
-        }
-    }
-
-    /** Magelight: a light block at the head of up to four marked monsters, moved as they move, removed when they're unmarked. */
+    /** Magelight: a light block at the head of up to four lit monsters, moved as they move, removed when they're forgotten. */
     private static void updateLights(ServerPlayer p, Memory m, ServerLevel level, FairyData data, int tier) {
         boolean on = tier >= 2 && data.has(FairyTree.Ability.MARK) && Config.MAGELIGHT_LIGHT.get() && Config.LIGHT_ENABLED.get();
         if (m.lightLevel != null && m.lightLevel != level.dimension()) clearLights(p.server, m);
         Map<UUID, BlockPos> want = new HashMap<>();
-        if (on) for (Mob mob : markedMobs(level, m)) {
+        if (on) for (Mob mob : litMobs(level, m)) {
             if (want.size() >= MAX_LIGHTS) break;
             BlockPos at = BlockPos.containing(mob.getEyePosition());
             BlockPos had = m.lights.get(mob.getUUID());
@@ -342,29 +437,15 @@ public final class FairyCombat {
         m.lightLevel = null;
     }
 
-    // ------------------------------------------------------------------ Sting: spectral vision
-
-    private static void spectral(ServerPlayer p, Memory m, long now, int r) {
-        m.nextSpectral = now + 40;
-        List<Integer> ids = p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(r),
-                e -> e.isAlive() && e instanceof Enemy && e.distanceTo(p) <= r && FairySpells.isFoe(e, p, 64)).stream().map(Mob::getId).toList();
-        if (!ids.isEmpty()) HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, 50, ids);
+    private static List<Mob> litMobs(ServerLevel level, Memory m) {
+        List<Mob> l = new ArrayList<>();
+        for (UUID id : m.lit) if (level.getEntity(id) instanceof Mob mob && mob.isAlive()) l.add(mob);
+        return l;
     }
 
     // ------------------------------------------------------------------ Wild Magic
 
-    /** Set while Wild Magic itself is being paid for (so the reserve below doesn't block it). Server thread only. */
-    static boolean castingWild;
-
-    /** Wild Magic is learned, switched on, off cooldown and a fight is on: the other combat spells save sparkle for it. */
-    static boolean wildReady(ServerPlayer p) {
-        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
-        Memory m = MEMORY.get(FairyManager.key(p));
-        return m != null && m.current != null && data.tier(FairyTree.Branch.COMBAT) >= 5 && data.has(FairyTree.Ability.WILD_MAGIC)
-                && p.serverLevel().getGameTime() >= m.nextWild;
-    }
-
-    private static void wildMagic(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, Mob target, long now) {
+    private static void wildMagic(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, Mob target, long now, FairyProfile.Style style) {
         if (FairyManager.sparkle(p) < Config.WILD_MAGIC_COST.get()) return;
         List<Wild> fits = new ArrayList<>();
         Mob creeper = foes.stream().filter(e -> hissing(e, p, 5) || e instanceof Creeper && e.distanceToSqr(p) < 16).findFirst().orElse(null);
@@ -372,21 +453,18 @@ public final class FairyCombat {
                 : !isBoss(target) && target.distanceToSqr(p) < 9 && p.getHealth() < p.getMaxHealth() * 0.4F ? target : null;
         long near = foes.stream().filter(e -> e.distanceToSqr(p) < 8 * 8).count();
         if (whiskable != null) fits.add(Wild.WHISK);
-        if (near >= 3 && now >= m.ringUntil) fits.add(Wild.RING);
+        if (near >= 3 && now >= m.ringUntil) fits.add(Wild.BRAMBLE);
         if (foes.size() >= 2 && m.glamourA == null) fits.add(Wild.GLAMOUR);
-        if (m.swarmTarget == null) fits.add(Wild.SWARM);
         if (fits.isEmpty()) return;
         // the most fitting spell, unless it was the last one and something else also fits: it varies its moves
         Wild pick = fits.size() > 1 && fits.get(0) == m.lastWild && fits.get(0) != Wild.WHISK ? fits.get(1) : fits.get(0);
-        castingWild = true;
-        boolean ok;
-        try { ok = FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.WILD_MAGIC_COST.get()); } finally { castingWild = false; }
+        boolean ok = FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.WILD_MAGIC_COST.get());
         if (!ok) { m.nextWild = now + 100; return; }
         m.lastWild = pick;
-        m.nextWild = now + FairySpells.cooldown(p, Config.WILD_MAGIC_COOLDOWN.get(), 5);
+        m.nextWild = now + Math.round(FairySpells.cooldown(p, Config.WILD_MAGIC_COOLDOWN.get(), 5) * styleMult(style, 1.0, 0.7));
         switch (pick) {
             case WHISK -> whisk(p, f, whiskable);
-            case RING -> {
+            case BRAMBLE -> {
                 m.ringCentre = p.position();
                 m.ringUntil = now + 200;
                 f.castOn(p, FairyEntity.Spell.RING);
@@ -400,10 +478,6 @@ public final class FairyCombat {
                 f.castOn(a, FairyEntity.Spell.CHARM);
                 a.setTarget(b);
                 if (b.getTarget() == p) b.setTarget(a);
-            }
-            case SWARM -> {
-                m.swarmTarget = target.getUUID();
-                m.swarmHits = 4;
             }
         }
         p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wild." + pick.name().toLowerCase(java.util.Locale.ROOT), f.getDisplayName()), true);
@@ -427,7 +501,7 @@ public final class FairyCombat {
         return false;
     }
 
-    /** Spells that last a while: lure, fairy ring, glamour, swarm. */
+    /** Spells that last a while: lure, Bramble ring, Glamour. */
     private static void tickOngoing(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, FairyData data, int tier) {
         if (m.lured != null) {
             if (now < m.lureUntil && level.getEntity(m.lured) instanceof Mob mob && mob.isAlive()) {
@@ -465,15 +539,6 @@ public final class FairyCombat {
                 m.glamourA = m.glamourB = null;
             }
         }
-        if (m.swarmTarget != null) {
-            if (m.swarmHits > 0 && level.getEntity(m.swarmTarget) instanceof Mob mob && mob.isAlive()) {
-                m.swarmHits--;
-                f.castOn(mob, FairyEntity.Spell.ZAP);
-                level.sendParticles(new DustParticleOptions(rgb(f.getColor()), 0.9F), mob.getX(), mob.getY() + mob.getBbHeight() * 0.6, mob.getZ(),
-                        12, 0.6, 0.5, 0.6, 0);
-                mob.hurt(level.damageSources().indirectMagic(f, p), Config.ZAP_DAMAGE.get().floatValue() * 0.75F);
-            } else m.swarmTarget = null;
-        }
     }
 
     private static Vector3f rgb(int c) {
@@ -496,7 +561,8 @@ public final class FairyCombat {
         m.lured = null;
         m.ringUntil = 0;
         m.glamourA = m.glamourB = null;
-        m.swarmTarget = null;
+        m.steps.clear();
+        m.lit.clear();
     }
 
     public static void forget(ServerPlayer p) {

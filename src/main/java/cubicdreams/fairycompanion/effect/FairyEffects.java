@@ -28,6 +28,11 @@ public final class FairyEffects {
     public static final DeferredHolder<MobEffect, MobEffect> ETHEREAL = EFFECTS.register("ethereal",
             () -> new Plain(MobEffectCategory.BENEFICIAL, 0xE8F4FF));
 
+    /** Hex's armour break (Combat 4), put on monsters: a third less armour while it lasts. */
+    public static final DeferredHolder<MobEffect, MobEffect> BRITTLE = EFFECTS.register("brittle",
+            () -> new Plain(MobEffectCategory.HARMFUL, 0x8A8F99)
+                    .addAttributeModifier(Attributes.ARMOR, FairyCompanion.id("effect.brittle"), -0.33, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
     private FairyEffects() {}
 
     public static void register(IEventBus modBus) { EFFECTS.register(modBus); }

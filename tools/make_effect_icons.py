@@ -1,5 +1,6 @@
 """Generates the 18x18 status-effect icons: Fairy's Blessing (a four-point sparkle with wings), Steady (a petal shield)
-and Ethereal (a faint, hollow sparkle). Original pixel art, deterministic.
+Ethereal (a faint, hollow sparkle)
+and Brittle (a cracked grey shield). Original pixel art, deterministic.
 Usage: python3 -I tools/make_effect_icons.py src/main/resources/assets/cubicdreams_fairy_companion/textures/mob_effect"""
 import math, sys
 from PIL import Image
@@ -50,4 +51,19 @@ def ethereal():
     star(px, (200, 235, 255), alpha_scale=0.7, hollow=True)
     im.save(f"{out}/ethereal.png")
 
-blessing(); steady(); ethereal()
+def brittle():
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load()
+    for y in range(S):
+        for x in range(S):
+            # a grey shield with a jagged crack down it
+            nx, ny = (x - c) / 7.0, (y - 2) / 14.0
+            if 0 <= ny <= 1 and abs(nx) <= (1 - ny ** 2.2) ** 0.5:
+                rim = abs(nx) > (1 - ny ** 2.2) ** 0.5 - 0.22 or ny > 0.9 or ny < 0.07
+                px[x, y] = (90, 95, 105, 255) if rim else (150, 155, 165, 255)
+    crack = [(9, 3), (8, 5), (10, 7), (8, 9), (9, 11), (8, 13)]
+    for (x0, y0), (x1, y1) in zip(crack, crack[1:]):
+        for t in range(9):
+            px[round(x0 + (x1 - x0) * t / 8), round(y0 + (y1 - y0) * t / 8)] = (0, 0, 0, 0)
+    im.save(f"{out}/brittle.png")
+
+blessing(); steady(); ethereal(); brittle()

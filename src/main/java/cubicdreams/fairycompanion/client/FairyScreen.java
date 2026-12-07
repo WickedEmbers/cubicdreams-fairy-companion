@@ -145,6 +145,16 @@ public class FairyScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.style", Component.translatable("style.cubicdreams_fairy_companion." + s.style())),
                 b -> send(FairyActionPayload.STYLE, "")).bounds(left + W - 110, fy + 22, 100, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("style.cubicdreams_fairy_companion." + s.style() + ".desc"))).build());
+        // arch enemy: shown always; from Combat 4 she can change it to the monster you're looking at, once a day
+        if (!s.enemy().isEmpty()) {
+            Button enemy = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.enemy", Component.translatable(s.enemy())),
+                    b -> send(FairyActionPayload.ENEMY, "")).bounds(left + W - 110, fy + 44, 100, 18)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(s.enemyWait() < 0 ? Component.translatable("screen.cubicdreams_fairy_companion.enemy_tip")
+                            : s.enemyWait() > 0 ? Component.translatable("screen.cubicdreams_fairy_companion.enemy_wait", s.enemyWait())
+                            : Component.translatable("screen.cubicdreams_fairy_companion.enemy_change"))).build();
+            enemy.active = s.enemyWait() == 0;
+            addRenderableWidget(enemy);
+        }
     }
 
     private class Swatch extends Button {
@@ -186,7 +196,7 @@ public class FairyScreen extends Screen {
             g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.next_point", s.xpToNext()), x, y + 10, 0xFFA0A0A0, false);
         if (s.bigJobWait() >= 0)
             g.drawString(font, s.bigJobWait() == 0 ? Component.translatable("screen.cubicdreams_fairy_companion.big_job_ready")
-                    : Component.translatable("screen.cubicdreams_fairy_companion.big_job_wait", s.bigJobWait()), left + W - 110, top + 156, 0xFFA0A0A0, false);
+                    : Component.translatable("screen.cubicdreams_fairy_companion.big_job_wait", s.bigJobWait()), left + W - 110, top + 100, 0xFFA0A0A0, false);
         if (traitHover) g.renderTooltip(font, font.split(Component.translatable("trait.cubicdreams_fairy_companion." + s.trait() + ".desc"), 200), mx, my);
         // a preview dot in its colour
         int px = left + W - 40, py = top + 50;

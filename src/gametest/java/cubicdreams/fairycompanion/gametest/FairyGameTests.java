@@ -1296,7 +1296,7 @@ public final class FairyGameTests {
         summon(p);
         var z = hunter(h, new BlockPos(4, 0, 8), p);
         h.runAfterDelay(3, () -> {
-            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            for (int i = 0; i < 3; i++) cubicdreams.fairycompanion.entity.FairyCombat.check(p); // the routine: warn, light, mark
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.isMarked(p, z), "the zombie should be marked");
             h.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION), "Thistledown should lift it");
             h.assertTrue(!z.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "slowing comes with Hex at tier 4");
@@ -1326,7 +1326,7 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void meddlePushesAndMagelightSlowsAndLights(GameTestHelper h) {
+    public static void routineLightsMarksThenOneDebuffAtATime(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         teach(p, FairyTree.Branch.COMBAT, 4);
@@ -1335,11 +1335,118 @@ public final class FairyGameTests {
         h.runAfterDelay(3, () -> {
             cubicdreams.fairycompanion.entity.FairyCombat.check(p);
             h.assertTrue(z.getDeltaMovement().horizontalDistanceSqr() > 0.05, "the zombie right next to you should be pushed back");
-            h.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "Hex slows marked monsters");
-            h.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS), "at Hex, marked monsters are weakened");
-            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.lightCount(p) == 1, "Mark: the marked zombie gives off light");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyCombat.isMarked(p, z) && cubicdreams.fairycompanion.entity.FairyCombat.lightCount(p) == 0, "step 1 only warns");
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.lightCount(p) == 1, "step 2 lights it up");
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.isMarked(p, z), "step 3 marks it");
+            h.assertTrue(!z.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "no debuff before step 4");
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "step 4: Hex slows it");
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(!z.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS), "one debuff per cast: weakness waits for the next Hex");
             cubicdreams.fairycompanion.entity.FairyCombat.forget(p);
             h.assertTrue(countLights(h.getLevel(), z.blockPosition(), 3) <= 1, "forgetting removes the monster's light (the fairy's own may remain)");
+            finishMobs(h, p, z);
+        });
+    }
+
+    /** Teaches one fairy (by id) Combat up to this tier, with a fixed arch enemy so it can't steer the test. */
+    private static void teachCombat(ServerPlayer p, UUID id, int tier, String enemy) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        p.setData(FairyCompanion.FAIRY_DATA, d.withProfile(id, q -> {
+            while (q.tier(FairyTree.Branch.COMBAT) < tier) q = q.addBonusPoints(1).learn(FairyTree.Branch.COMBAT);
+            return q.withExtra("enemy", enemy).withTrait(FairyProfile.Trait.DILIGENT);
+        }));
+    }
+
+    private static UUID targetOf(ServerPlayer p, UUID fairy) {
+        return cubicdreams.fairycompanion.data.Acting.as(fairy, () -> cubicdreams.fairycompanion.entity.FairyCombat.currentTarget(p));
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void teamworkSplitsMonstersFromCombat3(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        FairyManager.befriend(p, 0x8AF0E6);
+        var ids = p.getData(FairyCompanion.FAIRY_DATA).outIds();
+        for (var id : ids) teachCombat(p, id, 1, "minecraft:enderman");
+        FairyManager.ensure(p);
+        var a = hunter(h, new BlockPos(6, 0, 8), p);
+        var b = hunter(h, new BlockPos(12, 0, 8), p);
+        h.runAfterDelay(3, () -> {
+            FairyManager.forEachOut(p, f -> cubicdreams.fairycompanion.entity.FairyCombat.check(p));
+            h.assertTrue(targetOf(p, ids.get(0)).equals(targetOf(p, ids.get(1))), "untrained, both chase the nearest one");
+            cubicdreams.fairycompanion.entity.FairyCombat.forget(p);
+            for (var id : ids) teachCombat(p, id, 3, "minecraft:enderman");
+            FairyManager.forEachOut(p, f -> cubicdreams.fairycompanion.entity.FairyCombat.check(p));
+            h.assertTrue(!targetOf(p, ids.get(0)).equals(targetOf(p, ids.get(1))), "from Combat 3 they take one each");
+            finishMobs(h, p, a, b);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void archEnemyComesFirstAndItsDefeatMakesHerHappy(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        var id = fairy(p).id();
+        teachCombat(p, id, 3, "minecraft:skeleton");
+        FairyManager.updateLeader(p, q -> q.withHappiness(40));
+        var z = hunter(h, new BlockPos(6, 0, 8), p);
+        var sk = h.spawnWithNoFreeWill(EntityType.SKELETON, new BlockPos(8, 0, 12));
+        var sk2 = h.spawnWithNoFreeWill(EntityType.SKELETON, new BlockPos(10, 0, 12));
+        h.runAfterDelay(3, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            UUID t = cubicdreams.fairycompanion.entity.FairyCombat.currentTarget(p);
+            h.assertTrue(sk.getUUID().equals(t) || sk2.getUUID().equals(t), "her arch enemy comes before the zombie after you");
+            sk.setTarget(p);
+            sk.kill();
+            h.assertTrue(fairy(p).happiness() == 40 + Config.ARCH_JOY.get(), "a defeated arch enemy: big joy, has " + fairy(p).happiness());
+            sk2.setTarget(p);
+            sk2.kill();
+            h.assertTrue(fairy(p).happiness() == 40 + Config.ARCH_JOY.get() + Config.ARCH_JOY_SMALL.get(), "the next one soon after: a little joy, has " + fairy(p).happiness());
+            finishMobs(h, p, z);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void swarmBurstsInForABigFightThenWaits(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        teachCombat(p, fairy(p).id(), 5, "minecraft:enderman");
+        var a = hunter(h, new BlockPos(4, 0, 8), p);
+        var b = hunter(h, new BlockPos(12, 0, 8), p);
+        var c = hunter(h, new BlockPos(8, 0, 13), p);
+        h.runAfterDelay(3, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairySwarm.active(p), "three monsters after you: a Swarm");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairySwarm.spirits(p) == Config.SWARM_SPIRITS.get(), "all the spirits came");
+            for (int i = 0; i < 10; i++) cubicdreams.fairycompanion.entity.FairySwarm.tick(p);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairySwarm.call(p, FairyManager.get(p), fairy(p)), "one Swarm at a time, then a cooldown");
+            cubicdreams.fairycompanion.entity.FairySwarm.forget(p);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairySwarm.call(p, FairyManager.get(p), fairy(p)), "still on cooldown");
+            finishMobs(h, p, a, b, c);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void aGuardPushesFromFurtherThanAHunter(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        teachCombat(p, fairy(p).id(), 2, "minecraft:enderman");
+        FairyManager.updateLeader(p, q -> q.withStyle(FairyProfile.Style.HUNTER));
+        var z = hunter(h, new BlockPos(11, 0, 8), p); // 3 blocks away
+        h.runAfterDelay(3, () -> {
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(z.getDeltaMovement().horizontalDistanceSqr() < 0.01, "a Hunter only pushes what is right next to you");
+            cubicdreams.fairycompanion.entity.FairyCombat.forget(p);
+            FairyManager.updateLeader(p, q -> q.withStyle(FairyProfile.Style.GUARD));
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(z.getDeltaMovement().horizontalDistanceSqr() > 0.05, "a Guard pushes it back from 3 blocks");
             finishMobs(h, p, z);
         });
     }
@@ -1372,7 +1479,7 @@ public final class FairyGameTests {
         var c = hunter(h, new BlockPos(8, 0, 13), p);
         h.runAfterDelay(3, () -> {
             cubicdreams.fairycompanion.entity.FairyCombat.check(p);
-            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p) == cubicdreams.fairycompanion.entity.FairyCombat.Wild.RING,
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p) == cubicdreams.fairycompanion.entity.FairyCombat.Wild.BRAMBLE,
                     "three monsters around you: a fairy ring, cast " + cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p));
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.ringActive(p), "the ring should last a while");
             c.discard();

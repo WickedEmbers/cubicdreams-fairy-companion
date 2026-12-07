@@ -161,7 +161,7 @@ public final class FairyManager {
             return;
         }
         boolean first = d.firstProfile() == null;
-        FairyProfile np = FairyProfile.create(p.getRandom()).withColor(color);
+        FairyProfile np = FairyProfile.create(p.getRandom()).withColor(color).withExtra("enemy", FairyArch.randomEnemy(p.getRandom()));
         d = d.withNewFairy(np);
         if (first) d = d.withSummoned(true);
         else if (d.chosenIds().size() < FairyData.maxOut()) d = d.withOut(np.id(), true);
@@ -640,6 +640,7 @@ public final class FairyManager {
 
     public static void registerEvents(IEventBus bus) {
         FairyTraining.registerEvents(bus);
+        FairyArch.registerEvents(bus);
         bus.addListener((PlayerTickEvent.Post e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
             int t = sp.tickCount;
@@ -656,13 +657,15 @@ public final class FairyManager {
             if (t % 10 == 6) forEachOut(sp, f -> FairySpells.check(sp));
             if (t % 10 == 8) forEachOut(sp, f -> FairyCombat.check(sp));
             if (t % 10 == 1) forEachOut(sp, f -> FairyTraining.check(sp));
+            if (t % 20 == 11) forEachOut(sp, f -> FairyArch.check(sp));
+            if (t % 2 == 0) FairySwarm.tick(sp);
         });
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
-            for (UUID k : keys) { JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
+            for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
@@ -683,7 +686,7 @@ public final class FairyManager {
             FAIRIES.values().forEach(m -> m.values().forEach(FairyEntity::vanish));
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

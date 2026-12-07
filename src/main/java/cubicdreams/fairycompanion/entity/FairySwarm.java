@@ -1,0 +1,165 @@
+package cubicdreams.fairycompanion.entity;
+
+import cubicdreams.fairycompanion.Config;
+import cubicdreams.fairycompanion.FairyCompanion;
+import cubicdreams.fairycompanion.data.FairyProfile;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Swarm, the Combat ultimate: about 16 spirit fairies burst in for a few seconds, each doing a random fairy
+ * action (zap, lift and drop, heal you, charm), then vanish. One Swarm per player at a time. No sparkle; a cooldown per fairy.
+ * <p>
+ * The spirits are not entities: they are points the server moves and draws with particles, so nothing can hurt them,
+ * nothing can target them, nothing is saved and nothing is left behind if the server stops mid-swarm.
+ */
+public final class FairySwarm {
+    public enum Act { ZAP, LIFT, HEAL, CHARM }
+
+    private static final class Spirit {
+        Vec3 pos;
+        @Nullable UUID target;
+        final Act act;
+        int wait;
+        final double phase;
+        Spirit(Vec3 pos, Act act, double phase, int wait) { this.pos = pos; this.act = act; this.phase = phase; this.wait = wait; }
+    }
+
+    private static final class Swarm {
+        final List<Spirit> spirits = new ArrayList<>();
+        final UUID fairy;
+        final int color;
+        long until;
+        boolean healed;
+        Swarm(UUID fairy, int color) { this.fairy = fairy; this.color = color; }
+    }
+
+    private static final Map<UUID, Swarm> SWARMS = new HashMap<>();
+
+    private FairySwarm() {}
+
+    public static boolean active(ServerPlayer p) { return SWARMS.containsKey(p.getUUID()); }
+
+    public static int spirits(ServerPlayer p) { Swarm s = SWARMS.get(p.getUUID()); return s == null ? 0 : s.spirits.size(); }
+
+    /** Calls a swarm for the acting fairy. False if one is already out for this player or she's on cooldown. */
+    public static boolean call(ServerPlayer p, FairyEntity f, FairyProfile prof) {
+        long now = p.server.overworld().getGameTime();
+        if (active(p) || !prof.ready("swarm", now)) return false;
+        FairyManager.updateFairy(p, prof.id(), q -> q.withTimer("swarm", now + Config.SWARM_COOLDOWN.get() * 1200L));
+        Swarm s = new Swarm(prof.id(), f.getColor());
+        s.until = p.level().getGameTime() + Config.SWARM_SECONDS.get() * 20L;
+        var rnd = p.getRandom();
+        int n = Config.SWARM_SPIRITS.get();
+        Act[] acts = Act.values();
+        for (int i = 0; i < n; i++) {
+            double a = i * Math.PI * 2 / n;
+            Vec3 at = f.position().add(Math.cos(a) * 1.5, 0.5 + rnd.nextDouble(), Math.sin(a) * 1.5);
+            s.spirits.add(new Spirit(at, acts[rnd.nextInt(acts.length)], rnd.nextDouble() * Math.PI * 2, 6 + rnd.nextInt(14)));
+        }
+        SWARMS.put(p.getUUID(), s);
+        ServerLevel level = p.serverLevel();
+        level.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.5, f.getZ(), 40, 0.8, 0.8, 0.8, 0.15);
+        level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.NEUTRAL, 1.0F, 1.6F);
+        level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.2F);
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wild.swarm", f.getDisplayName()), true);
+        return true;
+    }
+
+    /** Every 2 ticks for every player: moves and draws the spirits, and lets each act when she reaches her monster. */
+    public static void tick(ServerPlayer p) {
+        Swarm s = SWARMS.get(p.getUUID());
+        if (s == null) return;
+        ServerLevel level = p.serverLevel();
+        long now = level.getGameTime();
+        if (now >= s.until || !p.isAlive() || s.spirits.isEmpty()) { end(p, s); return; }
+        FairyProfile prof = p.getData(FairyCompanion.FAIRY_DATA).profile(s.fairy);
+        List<Mob> foes = FairyCombat.foes(p, 24);
+        Vector3f rgb = new Vector3f(((s.color >> 16) & 255) / 255F, ((s.color >> 8) & 255) / 255F, (s.color & 255) / 255F);
+        for (Spirit sp : s.spirits) {
+            Mob target = sp.target != null && level.getEntity(sp.target) instanceof Mob m && m.isAlive() && foes.contains(m) ? m : null;
+            if (target == null && sp.act != Act.HEAL) {
+                target = pickTarget(p, prof, foes, sp);
+                sp.target = target == null ? null : target.getUUID();
+            }
+            // fly: towards the monster (or you, for a heal), circling it a little
+            Vec3 goal = sp.act == Act.HEAL || target == null ? p.position().add(0, 1.2, 0) : target.position().add(0, target.getBbHeight() * 0.7, 0);
+            double ang = now * 0.4 + sp.phase;
+            goal = goal.add(Math.cos(ang) * 0.9, Math.sin(ang * 1.3) * 0.3, Math.sin(ang) * 0.9);
+            Vec3 step = goal.subtract(sp.pos);
+            double len = step.length();
+            sp.pos = len > 1.4 ? sp.pos.add(step.scale(1.4 / len)) : goal;
+            level.sendParticles(new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
+            if (now % 4 == 0) level.sendParticles(ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 1, 0, 0, 0, 0);
+            if (--sp.wait > 0 || len > 2.5) continue;
+            sp.wait = 10 + p.getRandom().nextInt(10);
+            act(p, s, sp, target, level);
+        }
+    }
+
+    /** Arch enemy first (Combat 5), then what's after you, spread out over the monsters. */
+    @Nullable
+    private static Mob pickTarget(ServerPlayer p, @Nullable FairyProfile prof, List<Mob> foes, Spirit sp) {
+        if (foes.isEmpty()) return null;
+        if (prof != null) for (Mob m : foes) if (FairyArch.isEnemy(prof, m)) return m;
+        List<Mob> after = foes.stream().filter(m -> m.getTarget() == p || m == p.getLastHurtByMob()).toList();
+        List<Mob> pool = after.isEmpty() ? foes : after;
+        return pool.get((int) (Math.abs(sp.phase * 1000) % pool.size()));
+    }
+
+    private static void act(ServerPlayer p, Swarm s, Spirit sp, @Nullable Mob target, ServerLevel level) {
+        FairyEntity f = FairyManager.entityOf(p, s.fairy);
+        net.minecraft.world.entity.Entity by = f != null ? f : p;
+        switch (sp.act) {
+            case HEAL -> {
+                if (s.healed && p.getHealth() >= p.getMaxHealth()) return;
+                p.heal(Math.max(1F, p.getMaxHealth() * 0.03F));
+                s.healed = true;
+                level.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.8, p.getZ(), 1, 0.3, 0.1, 0.3, 0);
+            }
+            case ZAP -> {
+                if (target == null) return;
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 6, 0.2, 0.3, 0.2, 0.05);
+                target.hurt(level.damageSources().indirectMagic(by, p), Config.ZAP_DAMAGE.get().floatValue() * 0.5F);
+            }
+            case LIFT -> {
+                if (target == null || target.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES) || target.hasEffect(MobEffects.LEVITATION)) return;
+                target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 20, 1), by);
+                level.sendParticles(ParticleTypes.WHITE_ASH, target.getX(), target.getY() + 0.1, target.getZ(), 12, 0.4, 0.1, 0.4, 0.02);
+            }
+            case CHARM -> {
+                if (target == null) return;
+                if (target.getTarget() == p) target.setTarget(null);
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1), by);
+                level.sendParticles(ParticleTypes.WITCH, target.getX(), target.getY() + target.getBbHeight() + 0.2, target.getZ(), 6, 0.2, 0.2, 0.2, 0.02);
+            }
+        }
+    }
+
+    private static void end(ServerPlayer p, Swarm s) {
+        SWARMS.remove(p.getUUID());
+        ServerLevel level = p.serverLevel();
+        for (Spirit sp : s.spirits) level.sendParticles(ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 3, 0.1, 0.1, 0.1, 0.05);
+    }
+
+    public static void forget(ServerPlayer p) { SWARMS.remove(p.getUUID()); }
+    public static void forgetAll() { SWARMS.clear(); }
+}
