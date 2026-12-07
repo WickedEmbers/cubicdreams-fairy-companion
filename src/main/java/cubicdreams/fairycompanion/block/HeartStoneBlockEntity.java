@@ -37,9 +37,11 @@ import java.util.Set;
 /**
  * A heart stone does all of a fairy circle's work, checked a few times a second while its area is loaded:
  * <ul>
- *   <li>Wild fairies move in, up to {@link #MAX_RESIDENTS}: new ones appear now and then (faster at natural circles),
- *       and free wild fairies within 32 blocks drift over and settle.</li>
- *   <li><b>Sanctuary</b>, growing with the residents (radius 4 + 1 per fairy): monsters near a player inside are pushed
+ *   <li>Wild fairies move in, up to {@link #MAX_NATURAL} at a natural circle and {@link #MAX_BUILT} at a built one: a natural
+ *       circle already has a small crowd the first time a player comes near, new ones appear now and then, and free wild
+ *       fairies within 32 blocks drift over and settle.</li>
+ *   <li><b>Sanctuary</b>, growing with the residents (radius 4 + 1 per fairy, at most 10): a line in the action bar as you
+ *       step in and out, faint sparkles along its edge while you're inside (only you see them); monsters near a player inside are pushed
  *       out (creepers lured off first), arrows from monsters are swatted, and no monster spawns inside.</li>
  *   <li>Your fairies refill sparkle and happiness faster while you rest inside (not while they work).</li>
  *   <li>Breaking the stone or a block next to it makes the circle angry for 5 minutes: no sanctuary, no wishes, more
@@ -47,11 +49,13 @@ import java.util.Set;
  * </ul>
  */
 public class HeartStoneBlockEntity extends BlockEntity {
-    public static final int MAX_RESIDENTS = 6, ANGER_TICKS = 6000;
+    public static final int MAX_NATURAL = 10, MAX_BUILT = 6, MAX_RADIUS = 10, ANGER_TICKS = 6000;
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE = new HashMap<>();
     private static final Map<BlockPos, Long> ANGRY = new HashMap<>();
+    /** Players inside each sanctuary at the last check, for the step-in and step-out lines. */
+    private final Set<java.util.UUID> inside = new HashSet<>();
 
-    private boolean natural;
+    private boolean natural, seeded;
     private long nextSpawn;
     private int residents;
 
@@ -59,14 +63,15 @@ public class HeartStoneBlockEntity extends BlockEntity {
 
     public void setNatural(boolean v) { natural = v; setChanged(); }
     public int residents() { return residents; }
-    public double radius() { return residents == 0 ? 0 : 4 + residents; }
+    public int maxResidents() { return natural ? MAX_NATURAL : MAX_BUILT; }
+    public double radius() { return residents == 0 ? 0 : Math.min(MAX_RADIUS, 4 + residents); }
     public boolean angry() { return level != null && ANGRY.getOrDefault(worldPosition, 0L) > level.getGameTime(); }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); tag.putBoolean("Natural", natural); }
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); tag.putBoolean("Natural", natural); tag.putBoolean("Seeded", seeded); }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); natural = tag.getBoolean("Natural"); }
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); natural = tag.getBoolean("Natural"); seeded = tag.getBoolean("Seeded"); }
 
     @Override
     public void setRemoved() {
@@ -81,6 +86,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         if (now % 5 != (pos.asLong() & 3)) return;
         if (now % 20 < 5) be.settle(level, now);
         if (be.residents > 0 && !be.angry()) be.sanctuary(level);
+        be.notice(level, now % 20 < 5);
         if (now % 20 < 5) be.restore(level);
         if (now % 10 < 5) level.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1, 0.3, 0.3, 0.3, 0.01);
     }
@@ -90,6 +96,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         nextSpawn = 1;
         settle(level, level.getGameTime());
         if (residents > 0 && !angry()) sanctuary(level);
+        notice(level, true);
         restore(level);
     }
 
@@ -99,26 +106,65 @@ public class HeartStoneBlockEntity extends BlockEntity {
         List<WildFairyEntity> here = level.getEntitiesOfClass(WildFairyEntity.class, new AABB(worldPosition).inflate(32),
                 w -> w.isAlive() && w.getRole() == WildFairyEntity.Role.CIRCLE && worldPosition.equals(w.getHome()));
         residents = here.size();
-        if (residents >= MAX_RESIDENTS || angry()) return;
+        if (angry()) return;
+        // a natural circle is found already busy: 4 to 6 fairies the first time a player comes near
+        if (natural && !seeded && level.getNearestPlayer(c.x, c.y, c.z, 64, false) != null) {
+            seeded = true;
+            setChanged();
+            for (int i = 4 + level.random.nextInt(3); i > 0 && residents < maxResidents(); i--) spawnOne(level, c, i == 1);
+        }
+        if (residents >= maxResidents()) return;
         for (WildFairyEntity w : level.getEntitiesOfClass(WildFairyEntity.class, new AABB(worldPosition).inflate(32),
                 w -> w.isAlive() && w.getRole() == WildFairyEntity.Role.WILD && w.getFriend() == null && !w.isLeaving())) {
             w.setRole(WildFairyEntity.Role.CIRCLE, worldPosition, null);
             w.dartTo(c.add(0, 1.5, 0));
-            if (++residents >= MAX_RESIDENTS) return;
+            if (++residents >= maxResidents()) return;
         }
         if (nextSpawn == 0) nextSpawn = now + (natural ? 400 : 2400);
         if (now < nextSpawn || level.getNearestPlayer(c.x, c.y, c.z, 64, false) == null) return;
         nextSpawn = now + (natural ? 2400 : 7200) + level.random.nextInt(2400); // natural: 2 to 4 min; built: 6 to 8 min
+        spawnOne(level, c, true);
+    }
+
+    /** A new resident appears at the stone (with a chime when {@code loud}). */
+    private void spawnOne(ServerLevel level, Vec3 c, boolean loud) {
         WildFairyEntity w = FairyCompanion.WILD_FAIRY.get().create(level);
         if (w == null) return;
-        w.moveTo(c.x, c.y + 1.2, c.z, 0, 0);
+        double a = level.random.nextDouble() * Math.PI * 2, d = level.random.nextDouble() * 2;
+        w.moveTo(c.x + Math.cos(a) * d, c.y + 1.2 + level.random.nextDouble(), c.z + Math.sin(a) * d, 0, 0);
         w.finalizeSpawn(level, level.getCurrentDifficultyAt(worldPosition), MobSpawnType.STRUCTURE, null);
         w.setRole(WildFairyEntity.Role.CIRCLE, worldPosition, null);
         level.addFreshEntity(w);
-        level.sendParticles(ParticleTypes.END_ROD, c.x, c.y + 1.2, c.z, 12, 0.3, 0.3, 0.3, 0.05);
-        level.playSound(null, worldPosition, FairyCompanion.SOUND_CHIME.get(), SoundSource.AMBIENT, 0.6F, 1.6F);
+        level.sendParticles(ParticleTypes.END_ROD, w.getX(), w.getY(), w.getZ(), 12, 0.3, 0.3, 0.3, 0.05);
+        if (loud) level.playSound(null, worldPosition, FairyCompanion.SOUND_CHIME.get(), SoundSource.AMBIENT, 0.6F, 1.6F);
         residents++;
     }
+
+    /** Step-in and step-out lines, and (once a second) faint sparkles along the edge that only the players inside see. */
+    private void notice(ServerLevel level, boolean edge) {
+        double r = residents > 0 && !angry() ? radius() : 0;
+        Vec3 c = Vec3.atCenterOf(worldPosition);
+        Set<java.util.UUID> now = new HashSet<>();
+        for (ServerPlayer p : level.players()) {
+            if (r <= 0 || p.isSpectator() || p.position().distanceToSqr(c) >= r * r) continue;
+            now.add(p.getUUID());
+            if (!inside.contains(p.getUUID()))
+                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.sanctuary_in"), true);
+            if (edge) for (int i = 0; i < 24; i++) {
+                double a = i * Math.PI / 12 + level.random.nextDouble() * 0.2;
+                level.sendParticles(p, ParticleTypes.END_ROD, false, c.x + Math.cos(a) * r, p.getY() + 0.2 + level.random.nextDouble() * 0.6,
+                        c.z + Math.sin(a) * r, 1, 0, 0.05, 0, 0.002);
+            }
+        }
+        for (java.util.UUID id : inside)
+            if (!now.contains(id) && level.getPlayerByUUID(id) instanceof ServerPlayer p)
+                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.sanctuary_out"), true);
+        inside.clear();
+        inside.addAll(now);
+    }
+
+    /** Whether a player is inside this sanctuary (as of the last check). */
+    public boolean isInside(Player p) { return inside.contains(p.getUUID()); }
 
     /** Pushes monsters out (only while a player is inside), lures creepers off, swats arrows. */
     private void sanctuary(ServerLevel level) {
@@ -136,6 +182,9 @@ public class HeartStoneBlockEntity extends BlockEntity {
             m.knockback(strength, c.x - m.getX(), c.z - m.getZ());
             m.hurtMarked = true;
             level.sendParticles(ParticleTypes.END_ROD, m.getX(), m.getY() + m.getBbHeight() * 0.6, m.getZ(), 4, 0.2, 0.2, 0.2, 0.02);
+            level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY() + 0.3, m.getZ(), 3, 0.2, 0.1, 0.2, 0.01);
+            if (level.random.nextInt(4) == 0) // a soft chime now and then, not on every push
+                level.playSound(null, m.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.AMBIENT, 0.4F, 1.9F);
         }
         for (AbstractArrow a : level.getEntitiesOfClass(AbstractArrow.class, box, a -> a.isAlive() && a.getOwner() instanceof Enemy
                 && a.getDeltaMovement().lengthSqr() > 0.05 && a.position().distanceToSqr(c) < r * r)) {
@@ -171,7 +220,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         Set<BlockPos> s = ACTIVE.get(level.dimension());
         if (s == null) return null;
         for (BlockPos q : s) {
-            if (q.distSqr(at) > 11 * 11 || !level.isLoaded(q) || !(level.getBlockEntity(q) instanceof HeartStoneBlockEntity be)) continue;
+            if (q.distSqr(at) > (MAX_RADIUS + 1) * (MAX_RADIUS + 1) || !level.isLoaded(q) || !(level.getBlockEntity(q) instanceof HeartStoneBlockEntity be)) continue;
             double r = be.radius();
             if (r > 0 && Vec3.atCenterOf(q).distanceToSqr(Vec3.atCenterOf(at)) < r * r) return be;
         }

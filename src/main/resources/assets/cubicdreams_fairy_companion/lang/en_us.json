@@ -770,5 +770,7 @@
   "jade.cubicdreams_fairy_companion.trait": "Trait: %s",
   "jade.cubicdreams_fairy_companion.happiness": "Happiness: %s%%",
   "jade.cubicdreams_fairy_companion.sparkle": "Sparkle: %s / %s",
-  "config.jade.plugin_cubicdreams_fairy_companion.fairy": "CubicDreams - Fairy Companion: fairy details"
+  "config.jade.plugin_cubicdreams_fairy_companion.fairy": "CubicDreams - Fairy Companion: fairy details",
+  "message.cubicdreams_fairy_companion.sanctuary_in": "The fairies keep you safe here",
+  "message.cubicdreams_fairy_companion.sanctuary_out": "You leave the fairies' sanctuary"
 }

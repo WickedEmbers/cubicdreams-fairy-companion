@@ -101,7 +101,7 @@ public class WildFairyEntity extends PathfinderMob {
         if (!Config.WILD_FAIRIES.get() || !level.getBlockState(pos).isAir()) return false;
         boolean underground = !level.canSeeSky(pos);
         boolean night = level instanceof ServerLevel sl ? sl.isNight() : level.getSkyDarken() >= 4;
-        return (night || underground) && random.nextInt(3) == 0;
+        return (night || underground) && random.nextDouble() < Config.WILD_SPAWN_CHANCE.get();
     }
 
     @Override
@@ -161,7 +161,33 @@ public class WildFairyEntity extends PathfinderMob {
     public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(ServerLevelAccessor level, net.minecraft.world.DifficultyInstance difficulty,
                                                                    MobSpawnType reason, @Nullable net.minecraft.world.entity.SpawnGroupData data) {
         setColor(biomeColor(level, blockPosition()));
+        if ((reason == MobSpawnType.NATURAL || reason == MobSpawnType.CHUNK_GENERATION) && !SPAWNING_GROUP.get()) spawnGroup(level);
         return super.finalizeSpawn(level, difficulty, reason, data);
+    }
+
+    /** Per thread: chunk generation spawns on worker threads. */
+    private static final ThreadLocal<Boolean> SPAWNING_GROUP = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * Fairies are communal: a natural spawn brings friends along (wild.groupMin to groupMax, now and then one alone).
+     * The biome modifiers spawn one at a time, so the whole group comes from here and the spawn chance is rolled once per group.
+ */
+    private void spawnGroup(ServerLevelAccessor level) {
+        RandomSource r = getRandom();
+        int min = Config.WILD_GROUP_MIN.get(), max = Math.max(min, Config.WILD_GROUP_MAX.get());
+        int n = r.nextDouble() < Config.WILD_ALONE_CHANCE.get() ? 1 : min + r.nextInt(max - min + 1);
+        SPAWNING_GROUP.set(true);
+        try {
+            for (int i = 1; i < n; i++) {
+                BlockPos at = BlockPos.containing(getX() + r.nextInt(7) - 3, getY() + r.nextInt(3) - 1, getZ() + r.nextInt(7) - 3);
+                if (!level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir()) continue;
+                WildFairyEntity w = cubicdreams.fairycompanion.FairyCompanion.WILD_FAIRY.get().create(level.getLevel());
+                if (w == null) continue;
+                w.moveTo(at.getX() + 0.5, at.getY() + 0.3, at.getZ() + 0.5, r.nextFloat() * 360F, 0);
+                w.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.NATURAL, null);
+                level.addFreshEntityWithPassengers(w);
+            }
+        } finally { SPAWNING_GROUP.set(false); }
     }
 
     @Override public boolean isInvulnerableTo(DamageSource source) { return !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY); }

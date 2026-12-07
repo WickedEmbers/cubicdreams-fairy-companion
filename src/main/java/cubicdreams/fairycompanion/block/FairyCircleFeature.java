@@ -54,6 +54,10 @@ public class FairyCircleFeature extends Feature<FairyCircleFeature.Config> {
             if (spot == null) continue;
             BlockState s = cfg.ring().getState(rnd, spot);
             if (cfg.water() && level.getFluidState(spot.below()).is(Fluids.WATER)) s = Blocks.LILY_PAD.defaultBlockState();
+            // mushrooms only live on grass in the shade: give each one a patch of podzol so the ring survives daylight
+            if (s.getBlock() instanceof net.minecraft.world.level.block.MushroomBlock && level.getBlockState(spot.below()).is(net.minecraft.tags.BlockTags.DIRT))
+                level.setBlock(spot.below(), Blocks.PODZOL.defaultBlockState(), 2);
+            if (cfg.height() == 1 && !s.canSurvive(level, spot)) continue; // never a piece that would pop off
             for (int h = 0; h < cfg.height(); h++) {
                 if (!level.getBlockState(spot.above(h)).canBeReplaced()) break;
                 level.setBlock(spot.above(h), s, 2);

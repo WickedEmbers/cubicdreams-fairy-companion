@@ -2579,4 +2579,68 @@ public final class FairyGameTests {
         h.assertTrue(missing.isEmpty(), "missing language keys: " + missing);
         h.succeed();
     }
+
+    /** 0.22.0: mushroom rings get podzol under each mushroom, so they live in daylight; no piece is left that would pop off. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void mushroomCircleSurvivesDaylight(GameTestHelper h) {
+        clearArena(h);
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(1, -1, 1), new BlockPos(15, -1, 15))) h.setBlock(q, Blocks.GRASS_BLOCK);
+        var reg = h.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE);
+        BlockPos c = h.absolutePos(new BlockPos(8, 0, 8));
+        reg.get(FairyCompanion.id("fairy_circle_mushroom")).place(h.getLevel(), h.getLevel().getChunkSource().getGenerator(), h.getLevel().random, c);
+        int ring = 0, bad = 0;
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-5, 0, -5), c.offset(5, 0, 5))) {
+            var st = h.getLevel().getBlockState(q);
+            if (!(st.getBlock() instanceof net.minecraft.world.level.block.MushroomBlock)) continue;
+            ring++;
+            if (!h.getLevel().getBlockState(q.below()).is(Blocks.PODZOL) || !st.canSurvive(h.getLevel(), q)) bad++;
+        }
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(1, -1, 1), new BlockPos(15, -1, 15))) h.setBlock(q, Blocks.STONE);
+        clearArena(h);
+        h.assertTrue(ring >= 12, "a full ring of mushrooms: " + ring);
+        h.assertTrue(bad == 0, "every mushroom on podzol and able to live there: " + bad + " not");
+        h.succeed();
+    }
+
+    /** 0.22.0: a natural circle already has a crowd the first time a player comes near; its sanctuary notices the player. */
+    @GameTest(template = ARENA, timeoutTicks = 30)
+    public static void naturalCircleStartsWithACrowd(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 9, 0, 8);
+        BlockPos at = new BlockPos(8, 0, 8);
+        h.setBlock(at, cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get());
+        var be = (cubicdreams.fairycompanion.block.HeartStoneBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at));
+        be.setNatural(true);
+        be.runOnce(h.getLevel());
+        int first = be.residents();
+        be.runOnce(h.getLevel());
+        int second = be.residents();
+        boolean in = be.isInside(p);
+        double r = be.radius();
+        for (var w : h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(40))) w.discard();
+        clearArena(h);
+        h.assertTrue(first >= 4 && first <= 7, "4 to 6 fairies at once (plus the usual newcomer): " + first);
+        h.assertTrue(second <= first + 1, "the crowd only comes once: " + first + " then " + second);
+        h.assertTrue(in, "the player beside the stone is inside the sanctuary");
+        h.assertTrue(r <= cubicdreams.fairycompanion.block.HeartStoneBlockEntity.MAX_RADIUS, "the sanctuary never grows past 10: " + r);
+        done(h, p);
+    }
+
+    /** 0.22.0: fairies are communal: a natural spawn brings a group along. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void wildFairiesSpawnInGroups(GameTestHelper h) {
+        clearArena(h);
+        Config.WILD_ALONE_CHANCE.set(0.0);
+        var w = FairyCompanion.WILD_FAIRY.get().create(h.getLevel());
+        BlockPos at = h.absolutePos(new BlockPos(8, 3, 8));
+        w.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        w.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(at), net.minecraft.world.entity.MobSpawnType.NATURAL, null);
+        h.getLevel().addFreshEntity(w);
+        var all = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(at).inflate(6));
+        int n = all.size();
+        all.forEach(net.minecraft.world.entity.Entity::discard);
+        Config.WILD_ALONE_CHANCE.set(0.15);
+        h.assertTrue(n >= 2 && n <= 5, "a group of 2 to 5: " + n);
+        h.succeed();
+    }
 }

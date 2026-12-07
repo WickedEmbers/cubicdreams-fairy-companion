@@ -10,7 +10,7 @@
   "spawners": {
     "type": "cubicdreams_fairy_companion:wild_fairy",
     "weight": 8,
-    "minCount": 2,
-    "maxCount": 4
+    "minCount": 1,
+    "maxCount": 1
   }
 }
