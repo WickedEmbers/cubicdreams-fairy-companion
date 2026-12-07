@@ -755,5 +755,14 @@
   "chatter.cubicdreams_fairy_companion.cheer.2": "That was scary. Have a sparkle. It helps.",
   "chatter.cubicdreams_fairy_companion.cheer.3": "Deep breaths. Fairy breaths. Tiny ones.",
   "chatter.cubicdreams_fairy_companion.cheer.4": "Ouch! Want me to kiss it better? I'm very small but very good at it.",
-  "chatter.cubicdreams_fairy_companion.cheer.5": "You're tougher than a dragon. A small dragon. Still!"
+  "chatter.cubicdreams_fairy_companion.cheer.5": "You're tougher than a dragon. A small dragon. Still!",
+  "message.cubicdreams_fairy_companion.prank.candle": "%s blew out the %s! Pfff!",
+  "message.cubicdreams_fairy_companion.prank.tickle": "%s tickles your nose. Achoo!",
+  "message.cubicdreams_fairy_companion.prank.bell": "Ding! %s rang the bell.",
+  "message.cubicdreams_fairy_companion.prank.note": "%s plays your note block. Plink!",
+  "message.cubicdreams_fairy_companion.prank.cookie": "%s stole your %s! Catch her!",
+  "message.cubicdreams_fairy_companion.prank.cookie_caught": "You caught %s! She hands it back, giggling.",
+  "message.cubicdreams_fairy_companion.prank.button": "%s couldn't resist the button.",
+  "message.cubicdreams_fairy_companion.prank.button_resist": "%s reaches for the button… and pulls back. So brave.",
+  "message.cubicdreams_fairy_companion.prank.wake": "%s pokes you awake. Grumpy fairy!"
 }

@@ -27,6 +27,7 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
 
     @Override
     public void render(FairyEntity fairy, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        if (fairy.isInvisible()) return; // inside the fairy house for a nap or a visit
         float t = fairy.tickCount + partialTick;
         FairyEntity.Mood mood = fairy.getMood();
         float speed = switch (mood) { case SLEEPY, SAD -> 0.06F; case JITTERY -> 0.5F; case HAPPY, DANCING -> 0.3F; default -> 0.15F; };

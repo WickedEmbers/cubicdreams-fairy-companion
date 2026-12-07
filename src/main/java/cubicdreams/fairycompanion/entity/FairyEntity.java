@@ -71,7 +71,7 @@ import java.util.UUID;
  * and cannot be hurt. All behaviour runs in {@link #customServerAiStep()} as a small state machine.
  */
 public class FairyEntity extends PathfinderMob {
-    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, ALERT, HAZARD, DARK, FETCH, MONSTER, HARVEST, WORK }
+    public enum State { FOLLOW, CURIOUS, PERCH_SHOULDER, PERCH_BLOCK, STAY, CELEBRATE, GUIDE, POINT, ALERT, HAZARD, DARK, FETCH, MONSTER, HARVEST, WORK, PLAY }
     public enum Mood { NORMAL, HAPPY, SLEEPY, JITTERY, DANCING, SAD }
 
     /** Alert colours: red for monsters, yellow for hazards and warnings, blue-green for loot and finds. */
@@ -560,7 +560,7 @@ public class FairyEntity extends PathfinderMob {
                 owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.returned", getDisplayName()), true);
                 teleportToOwner(owner);
             } else tickStay();
-        } else if (dist > Config.TELEPORT_DISTANCE.get() || (state != State.PERCH_SHOULDER && isStuck(owner, dist))) {
+        } else if (state == State.PLAY ? dist > playLeash() : dist > Config.TELEPORT_DISTANCE.get() || (state != State.PERCH_SHOULDER && isStuck(owner, dist))) {
             if (state != State.FOLLOW && state != State.GUIDE && state != State.FETCH && state != State.DARK) setState(State.FOLLOW);
             teleportToOwner(owner);
         } else {
@@ -580,6 +580,7 @@ public class FairyEntity extends PathfinderMob {
                 case MONSTER -> tickMonster(owner);
                 case HARVEST -> tickHarvest(owner);
                 case WORK -> tickWork();
+                case PLAY -> tickPlay();
                 default -> setState(State.FOLLOW);
             }
         }
@@ -605,6 +606,7 @@ public class FairyEntity extends PathfinderMob {
         if (state != s && cubicdreams.fairycompanion.FairyLog.on() && getOwner() instanceof ServerPlayer op)
             cubicdreams.fairycompanion.FairyLog.log(op, "state", "%s -> %s", state, s);
         if (state == State.CURIOUS) closeChestIfOpened();
+        if (state == State.PLAY && s != State.PLAY) { Routine r = routine; routine = null; setInvisible(false); if (r != null) r.end(); }
         state = s;
         stateTicks = 0;
         boolean perched = s == State.PERCH_SHOULDER || s == State.PERCH_BLOCK;
@@ -1550,6 +1552,57 @@ public class FairyEntity extends PathfinderMob {
     }
 
     public boolean isWorking() { return state == State.WORK; }
+
+    // ------------------------------------------------------------------ play: idle behaviours, playdates, visits, bedtime
+
+    /**
+     * A little scripted behaviour. {@link #at} gives where she wants to be on each tick (null = done);
+     * {@link #tick} may add sounds and particles; {@link #end} runs however it ends (done, danger, the stop key).
+ */
+    public interface Routine {
+        @Nullable Vec3 at(int t);
+        default void tick(int t) {}
+        default void end() {}
+        /** How fast she flies to {@link #at} (1 = her normal pace). */
+        default double speed() { return 1.2; }
+        /** How far from you she may be before she's called back (0 = the usual teleport distance). */
+        default double leash() { return 0; }
+    }
+
+    @Nullable private Routine routine;
+    private int routineMax;
+
+    /** Starts a routine if she's free (following or perched); danger, jobs and the stop key end it. */
+    public boolean play(Routine r, int maxTicks) {
+        if (state != State.PLAY && !canWork()) return false;
+        if (state == State.PLAY) setState(State.FOLLOW);
+        routine = r;
+        routineMax = maxTicks;
+        setState(State.PLAY);
+        return true;
+    }
+
+    public boolean isPlaying() { return state == State.PLAY; }
+    public int ownerStillTicks() { return ownerStillTicks; }
+
+    public void endPlay() { if (state == State.PLAY) setState(State.FOLLOW); }
+
+    private double playLeash() { return routine != null && routine.leash() > 0 ? routine.leash() : Config.TELEPORT_DISTANCE.get(); }
+
+    private int playStuck;
+    private Vec3 playLast = Vec3.ZERO;
+
+    private void tickPlay() {
+        Vec3 t = routine == null || stateTicks > routineMax ? null : routine.at(stateTicks);
+        if (t == null) { setState(State.FOLLOW); return; }
+        // can't get there (a wall, a roof): after 3 s she just pops over, she's magic
+        playStuck = position().distanceToSqr(playLast) < 0.0025 && position().distanceToSqr(t) > 1 ? playStuck + 1 : 0;
+        playLast = position();
+        if (playStuck > 60) { setPos(t.x, t.y, t.z); playStuck = 0; }
+        getMoveControl().setWantedPosition(t.x, t.y, t.z, routine.speed() * baseSpeed());
+        if (position().distanceToSqr(t) < 1.5) { setPos(position().lerp(t, 0.35)); setDeltaMovement(getDeltaMovement().scale(0.5)); } // settle exactly on the spot
+        if (routine != null) routine.tick(stateTicks);
+    }
 
     private void tickWork() {
         Vec3 t = workSpot == null ? null : workSpot.get();

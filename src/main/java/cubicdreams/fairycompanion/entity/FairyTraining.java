@@ -83,7 +83,10 @@ public final class FairyTraining {
     public static final TagKey<Item> NIBBLES = TagKey.create(Registries.ITEM, FairyCompanion.id("nibbles"));
 
     public enum Prank {
-        DOOR(false), POKE(false), RUMMAGE(true), NIBBLE(true);
+        // mean pranks (a grumpy fairy)
+        DOOR(true), RUMMAGE(true), NIBBLE(true), CANDLE(true),
+        // happy pranks (a happy fairy wants your attention)
+        POKE(false), HIDE(false), TICKLE(false), BELL(false), NOTE(false), COOKIE(false), BUTTON(false);
         public final boolean mean;
         Prank(boolean mean) { this.mean = mean; }
     }
@@ -659,22 +662,25 @@ public final class FairyTraining {
         double minutes = prankMinutes(me, tier);
         if (minutes <= 0 || !me.ready("noprank", p.server.overworld().getGameTime()) || level.random.nextDouble() >= 10.0 / (minutes * 1200)) return;
         m.nextPrankCheck = now + 200; // at least 10 s between pranks, whatever the dice say
-        prank(p, f, m, level, null, meanAllowed(me, tier));
+        // happiness decides the kind: a happy fairy mostly plays happy pranks, a grumpy one mostly mean ones
+        double happy = me.happiness() >= 60 ? 0.8 : me.happiness() <= 40 ? 0.2 : 0.5;
+        prank(p, f, m, level, null, meanAllowed(me, tier), level.random.nextDouble() < happy);
     }
 
     /** Plays one prank (a random one that fits here, or the one asked for). @return the prank played, or null. */
     @Nullable
     public static Prank prank(ServerPlayer p, FairyEntity f, @Nullable Prank want) {
-        return prank(p, f, mem(p), p.serverLevel(), want, true);
+        return prank(p, f, mem(p), p.serverLevel(), want, true, true);
     }
 
     @Nullable
-    private static Prank prank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want, boolean mean) {
+    private static Prank prank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want, boolean mean, boolean happyFirst) {
         boolean home = atHome(p);
         List<Prank> order = new ArrayList<>(List.of(Prank.values()));
         java.util.Collections.shuffle(order, new java.util.Random(level.random.nextLong()));
         if (m.lastPrank != null && order.size() > 1) { order.remove(m.lastPrank); order.add(m.lastPrank); } // vary it
         if (!mean) order.removeIf(pr -> pr.mean);
+        order.sort(java.util.Comparator.comparing(pr -> pr.mean == happyFirst)); // the wanted kind first, the other if none fits
         if (want != null) order = List.of(want);
         for (Prank pr : order) {
             boolean ok = switch (pr) {
@@ -682,6 +688,13 @@ public final class FairyTraining {
                 case RUMMAGE -> home && rummage(p, f, m, level);
                 case NIBBLE -> nibble(p, f);
                 case POKE -> poke(p, f);
+                case CANDLE -> home && candle(p, f, level);
+                case HIDE -> hide(p, f);
+                case TICKLE -> tickle(p, f);
+                case BELL -> home && bell(p, f, level);
+                case NOTE -> home && note(p, f, level);
+                case COOKIE -> cookie(p, f);
+                case BUTTON -> home && button(p, f, level, me(p, f));
             };
             if (ok) { m.lastPrank = pr; m.prankUntil = level.getGameTime() + 160; return pr; }
         }
@@ -822,6 +835,160 @@ public final class FairyTraining {
             f.jingle();
             p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.poke", f.getDisplayName()), true);
         });
+    }
+
+    private static FairyProfile me(ServerPlayer p, FairyEntity f) {
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        return q == null ? p.getData(FairyCompanion.FAIRY_DATA).leaderProfile() : q;
+    }
+
+    /** Mean: blows out a candle or campfire; it relights it with a sparkle 40 to 60 s later (or at once if caught). */
+    private static boolean candle(ServerPlayer p, FairyEntity f, ServerLevel level) {
+        BlockPos pos = nearest(level, p.blockPosition(), 8, (q, s) -> !s.is(NEVER_TOUCH) && s.hasProperty(BlockStateProperties.LIT) && s.getValue(BlockStateProperties.LIT)
+                && (s.getBlock() instanceof net.minecraft.world.level.block.AbstractCandleBlock || s.getBlock() instanceof net.minecraft.world.level.block.CampfireBlock));
+        if (pos == null) return false;
+        return f.startWork(() -> Vec3.atCenterOf(pos).add(0, 0.6, 0), 120, () -> {
+            BlockState s = level.getBlockState(pos);
+            if (!s.hasProperty(BlockStateProperties.LIT) || !s.getValue(BlockStateProperties.LIT)) return;
+            level.setBlock(pos, s.setValue(BlockStateProperties.LIT, false), Block.UPDATE_ALL);
+            level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, 8, 0.1, 0.1, 0.1, 0.01);
+            level.playSound(null, pos, SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 1.0F);
+            f.jingle();
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.candle", f.getDisplayName(), s.getBlock().getName()), true);
+            later(p, level, pos, 800 + level.random.nextInt(400), () -> {
+                BlockState now = level.getBlockState(pos);
+                if (now.getBlock() != s.getBlock() || now.getValue(BlockStateProperties.LIT)) return;
+                level.setBlock(pos, now.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
+                level.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, 4, 0.05, 0.05, 0.05, 0.005);
+                level.playSound(null, pos, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
+            });
+        });
+    }
+
+    /** Happy: hides behind you, turning as you turn, until you spot her or she gives up and giggles. */
+    private static boolean hide(ServerPlayer p, FairyEntity f) {
+        return f.play(FairyPersonality.routine(t -> {
+            Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+            if (look.lengthSqr() < 1.0E-4) look = new Vec3(0, 0, 1);
+            Vec3 to = f.position().subtract(p.getEyePosition()).normalize();
+            if (t > 30 && p.getLookAngle().dot(to) > 0.85) { // spotted!
+                f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.6F);
+                return null;
+            }
+            return p.getEyePosition().subtract(look.normalize().scale(0.9)).add(0, 0.1, 0);
+        }, t -> { if (t == 199) f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.4F); }, 2.2), 200);
+    }
+
+    /** Happy: tickles you until you sneeze (a tiny hop). */
+    private static boolean tickle(ServerPlayer p, FairyEntity f) {
+        return f.startWork(() -> p.getEyePosition().add(p.getLookAngle().scale(0.5)), 100, () -> {
+            p.setDeltaMovement(p.getDeltaMovement().add(0, 0.3, 0));
+            p.hurtMarked = true;
+            ((ServerLevel) p.level()).sendParticles(ParticleTypes.SNEEZE, p.getX(), p.getEyeY(), p.getZ(), 6, 0.1, 0.05, 0.1, 0.03);
+            p.level().playSound(null, p.blockPosition(), SoundEvents.PANDA_SNEEZE, SoundSource.PLAYERS, 0.6F, 1.2F);
+            f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.5F);
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.tickle", f.getDisplayName()), true);
+        });
+    }
+
+    /** Happy: rings a bell nearby. */
+    private static boolean bell(ServerPlayer p, FairyEntity f, ServerLevel level) {
+        BlockPos pos = nearest(level, p.blockPosition(), 8, (q, s) -> s.getBlock() instanceof net.minecraft.world.level.block.BellBlock && !s.is(NEVER_TOUCH));
+        if (pos == null) return false;
+        return f.startWork(() -> Vec3.atCenterOf(pos).add(0, 0.2, 0.6), 120, () -> {
+            if (level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.BellBlock b) b.attemptToRing(f, level, pos, null);
+            f.jingle();
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.bell", f.getDisplayName()), true);
+        });
+    }
+
+    /** Happy: plays a note block (the note stays as you tuned it). */
+    private static boolean note(ServerPlayer p, FairyEntity f, ServerLevel level) {
+        BlockPos pos = nearest(level, p.blockPosition(), 8, (q, s) -> s.is(net.minecraft.world.level.block.Blocks.NOTE_BLOCK) && !s.is(NEVER_TOUCH) && level.getBlockState(q.above()).isAir());
+        if (pos == null) return false;
+        return f.startWork(() -> Vec3.atCenterOf(pos).add(0, 0.9, 0), 120, () -> {
+            if (!level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.NOTE_BLOCK)) return;
+            level.blockEvent(pos, net.minecraft.world.level.block.Blocks.NOTE_BLOCK, 0, 0);
+            level.gameEvent(f, GameEvent.NOTE_BLOCK_PLAY, pos);
+            f.jingle();
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.note", f.getDisplayName()), true);
+        });
+    }
+
+    /** Happy: steals a cookie or an apple and flies off with it; catch her to get it back (she gives it back anyway after 30 s). */
+    private static boolean cookie(ServerPlayer p, FairyEntity f) {
+        if (p.isCreative() || !f.getCarried().isEmpty()) return false;
+        var inv = p.getInventory();
+        int slot = -1;
+        for (int i = 0; i < inv.getContainerSize() && slot < 0; i++) if (inv.getItem(i).is(Items.COOKIE) || inv.getItem(i).is(Items.APPLE)) slot = i;
+        if (slot < 0) return false;
+        int s = slot;
+        return f.startWork(() -> p.getEyePosition().add(p.getLookAngle().scale(0.6)), 100, () -> {
+            ItemStack it = inv.getItem(s);
+            if (!(it.is(Items.COOKIE) || it.is(Items.APPLE))) return;
+            f.setCarried(it.split(1));
+            f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.7F, 1.6F);
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.cookie", f.getDisplayName(), f.getCarried().getHoverName()), true);
+            f.play(new FairyEntity.Routine() {
+                @Override public Vec3 at(int t) {
+                    if (f.getCarried().isEmpty()) return null;
+                    if (t > 20 && p.distanceToSqr(f) < 2.2 * 2.2) { // caught!
+                        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.cookie_caught", f.getDisplayName()), true);
+                        return null;
+                    }
+                    Vec3 away = f.position().subtract(p.position()).multiply(1, 0, 1);
+                    away = away.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : away.normalize();
+                    return p.position().add(away.scale(4.5)).add(0, 1.6 + 0.3 * Math.sin(t * 0.2), 0);
+                }
+                @Override public void end() {
+                    ItemStack back = f.takeCarried();
+                    if (back.isEmpty()) return;
+                    if (!p.getInventory().add(back)) p.drop(back, false);
+                    f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.4F);
+                }
+                @Override public double speed() { return 1.6; }
+            }, 600);
+        });
+    }
+
+    /** Happy: buttons are almost irresistible. An untrained fairy presses one; a Tidy one reaches out, hesitates and pulls back. */
+    private static boolean button(ServerPlayer p, FairyEntity f, ServerLevel level, @Nullable FairyProfile me) {
+        BlockPos pos = nearest(level, p.blockPosition(), 8, (q, s) -> s.getBlock() instanceof net.minecraft.world.level.block.ButtonBlock && !s.is(NEVER_TOUCH)
+                && !s.getValue(BlockStateProperties.POWERED));
+        if (pos == null) return false;
+        boolean resists = me != null && me.tier(FairyTree.Branch.COMPANION) >= 4;
+        return f.startWork(() -> Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(level.getBlockState(pos).getValue(net.minecraft.world.level.block.ButtonBlock.FACING).getNormal()).scale(0.4)), 120, () -> {
+            BlockState s = level.getBlockState(pos);
+            if (!(s.getBlock() instanceof net.minecraft.world.level.block.ButtonBlock b)) return;
+            if (resists) {
+                f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.4F, 1.2F);
+                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.button_resist", f.getDisplayName()), true);
+                return;
+            }
+            if (!s.getValue(BlockStateProperties.POWERED)) b.press(s, level, pos, null);
+            level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.3F, 0.6F);
+            f.jingle();
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.button", f.getDisplayName()), true);
+        });
+    }
+
+    /**
+     * Mean (bedtime): an unhappy, untrained fairy may poke you awake as you lie down, at most once every 10 minutes.
+     * Pressing the stop key right after catches her.
+ */
+    public static boolean pokeAwake(ServerPlayer p, FairyEntity f) {
+        FairyProfile me = me(p, f);
+        long now = p.server.overworld().getGameTime();
+        if (me == null || !Config.PRANKS.get() || me.happiness() >= 25 || !meanAllowed(me, me.tier(FairyTree.Branch.COMPANION))
+                || FairyFocus.on(me) || !me.ready("noprank", now) || !me.ready("wake", now) || p.getRandom().nextInt(3) != 0) return false;
+        FairyManager.updateFairy(p, me.id(), x -> x.withTimer("wake", now + 12000));
+        Memory m = MEMORY.computeIfAbsent(f.getProfileId(), k -> new Memory());
+        m.prankUntil = p.serverLevel().getGameTime() + 160;
+        p.stopSleepInBed(true, true);
+        f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.8F, 1.6F);
+        f.jingle();
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.wake", f.getDisplayName()), true);
+        return true;
     }
 
     // ------------------------------------------------------------------ putting things back

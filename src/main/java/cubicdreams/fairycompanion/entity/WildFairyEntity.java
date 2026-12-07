@@ -194,7 +194,20 @@ public class WildFairyEntity extends PathfinderMob {
             if (leaveIn-- == 0) { poof(); discard(); }
             return;
         }
-        if (--wanderIn <= 0) wander();
+        if (playLeft > 0 && playCentre != null) { // a playdate: dancing in the ring
+            int t = playTicks - playLeft--;
+            Vec3 d = FairyPersonality.dance(playCentre, playPhase, t);
+            getMoveControl().setWantedPosition(d.x, d.y, d.z, 1.6);
+            if (t % 50 == 25 && level() instanceof ServerLevel sl) { sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, getX(), getY() + 0.3, getZ(), 1, 0.1, 0.1, 0.1, 0); playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.5F + random.nextFloat() * 0.4F); }
+            if (playLeft == 0) { playCentre = null; goal = null; }
+            return;
+        }
+        if (followLeft > 0 && followFairy != null) { // tags along after her new friend for a while
+            followLeft--;
+            if (!followFairy.isAlive() || followFairy.distanceToSqr(this) > 32 * 32) followLeft = 0;
+            else if (tickCount % 10 == 0) goTo(followFairy.position().add(random.nextGaussian() * 0.8, 0.4 + random.nextDouble() * 0.5, random.nextGaussian() * 0.8), 1.0);
+            if (followLeft == 0) { followFairy = null; home = blockPosition(); } // it stays where the friendship ended
+        } else if (--wanderIn <= 0) wander();
         // the move control only pushes for one tick per wish, so keep asking until it gets there
         if (goal != null) {
             if (position().distanceToSqr(goal) < 0.25) goal = null;
@@ -257,6 +270,18 @@ public class WildFairyEntity extends PathfinderMob {
     }
 
     @Nullable private Vec3 goal;
+    @Nullable private Vec3 playCentre;
+    private double playPhase;
+    private int playTicks, playLeft, followLeft;
+    @Nullable private net.minecraft.world.entity.Entity followFairy;
+
+    public boolean isPlaying() { return playLeft > 0; }
+
+    /** Joins a playdate around {@code centre}; afterwards, if {@code friend} is given, follows that fairy for a minute. */
+    public void playdate(Vec3 centre, double phase, int ticks, @Nullable net.minecraft.world.entity.Entity friend) {
+        playCentre = centre; playPhase = phase; playTicks = ticks; playLeft = ticks;
+        if (friend != null && isFree() && this.friend == null) { followFairy = friend; followLeft = 1200; }
+    }
     private double goalSpeed;
 
     private void goTo(Vec3 t, double speed) { goal = t; goalSpeed = speed; }

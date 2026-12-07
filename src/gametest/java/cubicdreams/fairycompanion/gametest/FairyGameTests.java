@@ -1748,10 +1748,12 @@ public final class FairyGameTests {
         h.setBlock(door, Blocks.OAK_DOOR.defaultBlockState());
         h.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.HALF,
                 net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
-        h.runAfterDelay(2, () -> {
-            var pr = cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.DOOR);
-            h.assertTrue(pr == cubicdreams.fairycompanion.entity.FairyTraining.Prank.DOOR, "a door prank should start, got " + pr);
+        boolean[] started = {false};
+        h.onEachTick(() -> { // she may be off being curious for a moment (another test can raise curiosity): try until she's free
+            if (!started[0] && h.getTick() >= 2 && h.getTick() < 60)
+                started[0] = cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.DOOR) != null;
         });
+        h.runAfterDelay(60, () -> h.assertTrue(started[0], "a door prank should start"));
         boolean[] opened = {false};
         h.onEachTick(() -> { if (h.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)) opened[0] = true; });
         keepTraining(h, p);
@@ -2393,6 +2395,138 @@ public final class FairyGameTests {
             for (int i = 0; i < 40; i++)
                 if (cubicdreams.fairycompanion.entity.FairyLife.pickGift(p, FairyManager.get(p), fairy(p), p.getData(FairyCompanion.FAIRY_DATA)).is(cubicdreams.fairycompanion.entity.FairyLife.GIFTS_FOOD)) food++;
             h.assertTrue(food >= 12, "mostly berries and apples when you're hungry: " + food + " of 40");
+            done(h, p);
+        });
+    }
+
+    // ------------------------------------------------------------------ 0.19.0: personality
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void idleBehavioursFitWhatIsAround(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.setBlock(new BlockPos(10, 0, 8), Blocks.POPPY);
+        var sheep = h.spawnWithNoFreeWill(EntityType.SHEEP, new BlockPos(6, 0, 8));
+        h.runAfterDelay(2, () -> {
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.BEE), "no bee, no bee chase");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.HUM), "humming needs a second fairy");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.SNIFF) && f.isPlaying(), "she sniffs the poppy");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.RIDE), "she rides the sheep");
+        });
+        h.runAfterDelay(50, () -> {
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(f.position().subtract(sheep.position()).horizontalDistance() < 0.5 && Math.abs(f.getY() - sheep.getY() - sheep.getBbHeight()) < 0.8, "on its back: " + f.position() + " sheep " + sheep.position());
+            f.stop(p);
+            h.assertTrue(!f.isPlaying(), "the stop key ends it");
+            finishMobs(h, p, sheep);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void aPlaydateWithAWildFairy(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        var w = wild(h, new BlockPos(11, 1, 8));
+        h.runAfterDelay(2, () -> {
+            FairyEntity f = FairyManager.get(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.playdate(h.getLevel(), f, h.getLevel().getGameTime(), e -> false), "a playdate starts");
+            h.assertTrue(f.isPlaying() && w.isPlaying(), "both dance");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.playdate(h.getLevel(), f, h.getLevel().getGameTime(), e -> false), "not again right away");
+            w.discard();
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void aFairyVisitsTheHouseAndComesOutSparkling(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        BlockPos at = new BlockPos(5, 0, 8);
+        h.setBlock(at, cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE.get());
+        ((cubicdreams.fairycompanion.block.FairyHouseBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at))).setOwner(p.getUUID());
+        cubicdreams.fairycompanion.entity.FairyHouse.placed(p, h.getLevel(), h.absolutePos(at));
+        boolean[] inside = {false};
+        float[] before = {0};
+        h.runAfterDelay(2, () -> {
+            setSparkle(p, 10);
+            before[0] = fairy(p).currentSparkle();
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.visitHouse(p, FairyManager.get(p), fairy(p)), "she flies over");
+        });
+        h.onEachTick(() -> { var f = FairyManager.get(p); if (f != null && f.isInvisible()) inside[0] = true; });
+        h.runAfterDelay(480, () -> {
+            h.assertTrue(inside[0], "she popped inside for a while");
+            h.assertTrue(!FairyManager.get(p).isInvisible() && fairy(p).currentSparkle() > before[0] + 1, "and came out with more sparkle: " + fairy(p).currentSparkle());
+            h.setBlock(at, Blocks.AIR);
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void bedtimeTheySleepWhenYouSleep(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            p.startSleeping(p.blockPosition());
+            cubicdreams.fairycompanion.entity.FairyPersonality.bedtime(p);
+            h.assertTrue(FairyManager.get(p).isPlaying(), "she settles down for the night");
+            p.stopSleeping();
+        });
+        h.runAfterDelay(8, () -> {
+            h.assertTrue(!FairyManager.get(p).isPlaying(), "you wake up, she comes back");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void aGrumpyFairyPokesYouAwake(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            FairyManager.updateLeader(p, q -> q.withHappiness(10));
+            boolean woke = false;
+            for (int i = 0; i < 40 && !woke; i++) {
+                p.startSleeping(p.blockPosition());
+                woke = cubicdreams.fairycompanion.entity.FairyTraining.pokeAwake(p, FairyManager.get(p));
+            }
+            h.assertTrue(woke && !p.isSleeping(), "an unhappy fairy pokes you awake");
+            p.startSleeping(p.blockPosition());
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyTraining.pokeAwake(p, FairyManager.get(p)), "not twice in a row");
+            p.stopSleeping();
+            FairyManager.updateLeader(p, q -> q.withHappiness(90));
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 260)
+    public static void pranksBlowOutACandleAndPressAButton(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        markHome(p);
+        BlockPos candle = new BlockPos(10, 0, 8), button = new BlockPos(8, 1, 6);
+        h.setBlock(candle, Blocks.CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.LIT, true));
+        h.setBlock(new BlockPos(8, 1, 5), Blocks.STONE);
+        h.setBlock(button, Blocks.STONE_BUTTON.defaultBlockState().setValue(net.minecraft.world.level.block.ButtonBlock.FACING, Direction.SOUTH));
+        boolean[] pressed = {false};
+        h.onEachTick(() -> { if (h.getBlockState(button).getBlock() instanceof net.minecraft.world.level.block.ButtonBlock && h.getBlockState(button).getValue(net.minecraft.world.level.block.ButtonBlock.POWERED)) pressed[0] = true; });
+        h.runAfterDelay(2, () -> h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.BUTTON)
+                == cubicdreams.fairycompanion.entity.FairyTraining.Prank.BUTTON, "she can't resist the button"));
+        h.runAfterDelay(80, () -> {
+            h.assertTrue(pressed[0], "the button was pressed");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.CANDLE)
+                    == cubicdreams.fairycompanion.entity.FairyTraining.Prank.CANDLE, "she sets off for the candle");
+        });
+        h.runAfterDelay(160, () -> {
+            h.assertTrue(!h.getBlockState(candle).getValue(net.minecraft.world.level.block.CandleBlock.LIT), "blown out");
+            for (FairyEntity e : FairyManager.all(p)) e.stop(p);
+            cubicdreams.fairycompanion.entity.FairyTraining.stop(p);
+            h.assertTrue(h.getBlockState(candle).getValue(net.minecraft.world.level.block.CandleBlock.LIT), "caught: lit again at once");
             done(h, p);
         });
     }
