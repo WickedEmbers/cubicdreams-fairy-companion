@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:small_flowers",
+    {
+      "id": "#minecraft:tall_flowers",
+      "required": false
+    },
+    "minecraft:spore_blossom",
+    "minecraft:pink_petals",
+    "minecraft:flowering_azalea"
+  ]
+}

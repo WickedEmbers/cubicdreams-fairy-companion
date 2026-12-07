@@ -1,6 +1,7 @@
 """Generates the 18x18 status-effect icons: Fairy's Blessing (a four-point sparkle with wings), Steady (a petal shield)
 Ethereal (a faint, hollow sparkle)
-and Brittle (a cracked grey shield). Original pixel art, deterministic.
+and Brittle (a cracked grey shield); 0.24.0: the fairy frame for each fairy mark (the game draws the vanilla icon inside
+it at run time). Original pixel art, deterministic.
 Usage: python3 -I tools/make_effect_icons.py src/main/resources/assets/cubicdreams_fairy_companion/textures/mob_effect"""
 import math, sys
 from PIL import Image
@@ -66,4 +67,20 @@ def brittle():
             px[round(x0 + (x1 - x0) * t / 8), round(y0 + (y1 - y0) * t / 8)] = (0, 0, 0, 0)
     im.save(f"{out}/brittle.png")
 
+def frame(name, rgb):
+    """A soft ring in the mark's colour along the edge, with a little four-point sparkle in each corner; the middle stays clear."""
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load()
+    for y in range(S):
+        for x in range(S):
+            edge = min(x, y, S - 1 - x, S - 1 - y)
+            if edge == 0 and 3 <= x <= S - 4 or edge == 0 and 3 <= y <= S - 4: px[x, y] = (*rgb, 150)
+    for cx, cy in ((1, 1), (S - 2, 1), (1, S - 2), (S - 2, S - 2)):
+        for dx, dy, a in ((0, 0, 255), (1, 0, 200), (-1, 0, 200), (0, 1, 200), (0, -1, 200)):
+            x, y = cx + dx, cy + dy
+            if 0 <= x < S and 0 <= y < S: px[x, y] = (255, 240, 250, a) if (dx, dy) == (0, 0) else (*rgb, a)
+    im.save(f"{out}/{name}.png")
+
 blessing(); steady(); ethereal(); brittle()
+for name, rgb in (("fairy_night_vision", (184, 200, 255)), ("fairy_featherfall", (247, 240, 224)), ("fairy_fire_ward", (255, 176, 112)),
+                  ("fairy_air", (159, 224, 255)), ("fairy_ward", (249, 200, 216)), ("fairy_hearts", (255, 216, 107)), ("fairy_bloom", (247, 160, 200))):
+    frame(name, rgb)

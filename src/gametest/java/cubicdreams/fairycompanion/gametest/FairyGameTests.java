@@ -909,7 +909,7 @@ public final class FairyGameTests {
         return z;
     }
 
-    @GameTest(template = ARENA, timeoutTicks = 80)
+    @GameTest(template = ARENA, timeoutTicks = 140)
     public static void warnsAboutMonsterBehindOnce(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
@@ -923,11 +923,17 @@ public final class FairyGameTests {
             FairyEntity f = FairyManager.get(p);
             h.assertTrue(f.getState() == FairyEntity.State.MONSTER && f.getMonster() == z, "fairy should warn about the zombie behind, is " + f.getState());
             h.runAfterDelay(60, () -> {
-                FairyManager.checkMonsters(p);
-                h.assertTrue(f.getState() != FairyEntity.State.MONSTER, "the same zombie must not be announced again right away");
-                z.discard();
-                done(h, p);
+                // 0.24.0: she holds on until you look (at most 8 s), then lets go and doesn't announce it again
+                h.assertTrue(f.getState() == FairyEntity.State.MONSTER, "still showing it while you haven't looked");
+                p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, z.getEyePosition());
+                h.runAfterDelay(30, () -> {
+                    FairyManager.checkMonsters(p);
+                    h.assertTrue(f.getState() != FairyEntity.State.MONSTER, "you looked: she lets go, and the same zombie isn't announced again");
+                    z.discard();
+                    done(h, p);
+                });
             });
+
         });
     }
 
@@ -1035,8 +1041,8 @@ public final class FairyGameTests {
             h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "a failed Balm does nothing");
             float left = fairy(p).currentSparkle();
             h.assertTrue(left < before && left > before - Config.BALM_SPARKLE.get(), "a fizzle costs a little, has " + left);
-            h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "Rekindle can fizzle, but she saves you anyway");
-            h.assertTrue(FairyManager.restingMinutes(p) > 0, "by giving herself: she rests in her bottle");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "Rekindle never fails, even when everything else does");
+            h.assertTrue(fairy(p).currentSparkle() == 0 && FairyManager.get(p) != null, "she's exhausted, but stays out");
         } finally {
             Config.RELIABILITY.set(java.util.List.of(1.0, 1.0, 1.0, 1.0, 1.0));
         }
@@ -1110,7 +1116,7 @@ public final class FairyGameTests {
     // ------------------------------------------------------------------ stage 6
 
     @GameTest(template = ARENA, timeoutTicks = 100)
-    public static void rekindleCastsThenSacrificesOnASecondDeath(GameTestHelper h) {
+    public static void rekindleRevivesThenSheIsExhausted(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 0, 8);
         teach(p, FairyTree.Branch.HEALING, 5);
         summon(p);
@@ -1121,31 +1127,29 @@ public final class FairyGameTests {
         h.assertTrue(!p.isDeadOrDying() && p.getHealth() == p.getMaxHealth() / 2, "should be back at half health, has " + p.getHealth());
         h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION), "should get regeneration");
         h.assertTrue(p.hasEffect(cubicdreams.fairycompanion.effect.FairyEffects.ETHEREAL), "and be ethereal for a while");
-        h.assertTrue(p.hasEffect(cubicdreams.fairycompanion.effect.FairyEffects.BLESSING), "shown as one Fairy's Blessing");
-        h.assertTrue(FairyManager.get(p) != null, "Rekindle costs no sparkle and she stays out");
-        h.assertTrue(!fairy(p).ready("revive", p.server.overworld().getGameTime()), "Rekindle is on its 30-minute cooldown");
+        h.assertTrue(p.hasEffect(cubicdreams.fairycompanion.effect.FairyEffects.FAIRY_BLOOM), "shown as Fairy Bloom");
+        // 0.24.0: she stays out, exhausted: no sparkle, no refill, no second Rekindle
+        h.assertTrue(FairyManager.get(p) != null, "she stays out with you");
+        h.assertTrue(fairy(p).currentSparkle() == 0, "all her sparkle is gone");
+        FairyManager.tickSecond(p);
+        h.assertTrue(fairy(p).currentSparkle() == 0, "and it doesn't refill while she's exhausted");
         h.runAfterDelay(5, () -> {
-            // Rekindle is on cooldown: she sacrifices herself to save you anyway
-            h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, src), "a second death soon after is saved by the sacrifice");
-            h.assertTrue(FairyManager.restingMinutes(p) == Config.SACRIFICE_MINUTES.get(), "and she rests in her bottle");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, src), "no second Rekindle while she's exhausted");
             done(h, p);
         });
     }
 
+    /** 0.24.0: once her exhaustion is over, her sparkle refills and Rekindle is ready again. */
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void rekindleOnCooldownMeansASacrifice(GameTestHelper h) {
+    public static void anExhaustedFairyRecovers(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 0, 8);
         teach(p, FairyTree.Branch.HEALING, 5);
         summon(p);
-        FairyManager.updateLeader(p, q -> q.withTimer("revive", p.server.overworld().getGameTime() + 36000));
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "the sacrifice always works");
-        h.assertTrue(FairyManager.get(p) == null && FairyManager.restingMinutes(p) == Config.SACRIFICE_MINUTES.get(), "she rests in her bottle, " + FairyManager.restingMinutes(p));
-        command(p, "fairy summon");
-        h.assertTrue(FairyManager.get(p) == null, "a resting fairy can't be summoned");
-        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withEveryProfile(x -> x.isAway() ? x.withAway(x.away(), 20) : x));
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "Rekindle never fails");
+        FairyManager.updateLeader(p, q -> q.withTimer("revive", p.server.overworld().getGameTime() - 1));
         FairyManager.tickSecond(p);
-        FairyManager.ensure(p);
-        h.assertTrue(FairyManager.get(p) != null, "after resting she comes back by herself");
+        h.assertTrue(fairy(p).currentSparkle() > 0, "recovered: her sparkle refills");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.tryRevive(p, h.getLevel().damageSources().generic()), "and she can Rekindle again");
         done(h, p);
     }
 
@@ -2031,35 +2035,90 @@ public final class FairyGameTests {
         done(h, p);
     }
 
-    /** 0.23.0: one to five wishes, the last always a treat. */
-    @GameTest(template = ARENA, timeoutTicks = 60)
-    public static void grantedWishesMakeAFriend(GameTestHelper h) {
+    /** 0.24.0: she asks for a group at a time; what you give from it she ponders and likes; each group once; then a friend. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void guessingWhatSheLikesMakesAFriend(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
+        Config.WILD_LIKE_CHANCE.set(1.0);
+        Config.WILD_WISHES_MIN.set(3);
+        Config.WILD_WISHES_MAX.set(3); // the test run's config file may still hold 0.23.0's 1 and 5
         var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
         wild.setColor(0xFFB3E6);
+
         wild.befriendBy(p);
-        h.assertTrue(!wild.getWish().isEmpty(), "it should wish for something");
         int n = wild.getWishes();
-        h.assertTrue(n >= 1 && n <= 5, "one to five wishes: " + n);
-        // a wrong item: a pout, and the item is kept
+        h.assertTrue(n == 3 && wild.getGroup() != null && !wild.getWish().isEmpty(), "three things, a group, and an example in her bubble");
+        // something fairies don't like at all: refused, you keep it, and it's a wrong guess
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIRT, 1));
         wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
-        h.assertTrue(wild.getGranted() == 0 && p.getMainHandItem().getCount() == 1, "dirt is not a flower");
-        java.util.Set<net.minecraft.world.item.Item> seen = new java.util.HashSet<>();
-        for (int i = 1; i <= n; i++) {
-            ItemStack w = wild.getWish();
-            h.assertTrue(seen.add(w.getItem()), "no wish repeats: " + w);
-            if (i == n) h.assertTrue(w.is(cubicdreams.fairycompanion.entity.WildFairyEntity.WISH_TREATS), "the last wish is a treat: " + w);
-            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, w.copyWithCount(1));
+        h.assertTrue(wild.getGranted() == 0 && p.getMainHandItem().getCount() == 1 && wild.getStrikes() == 1, "dirt is refused, one wrong guess");
+        java.util.Set<cubicdreams.fairycompanion.entity.FairyWishes.Group> seen = new java.util.HashSet<>();
+        int[] round = {0};
+        Runnable[] give = new Runnable[1];
+        give[0] = () -> {
+            var g = wild.getGroup();
+            h.assertTrue(seen.add(g), "no group twice: " + g);
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, g.example(h.getLevel().random));
             wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
-            // the last wish puts a Fairy Bottle in the now empty hand, so check for the wished item
-            h.assertTrue(!p.getMainHandItem().is(w.getItem()), "the wished item is taken (wish " + i + ")");
+            h.assertTrue(wild.isPondering() && p.getMainHandItem().isEmpty(), "she takes it and ponders");
+            h.runAfterDelay(35, () -> {
+                if (++round[0] < n) {
+                    h.assertTrue(wild.getGranted() == round[0], "she liked it: " + wild.getGranted());
+                    give[0].run();
+                    return;
+                }
+                Config.WILD_LIKE_CHANCE.set(0.85);
+                h.assertTrue(wild.isRemoved(), "after the last one the wild fairy is gone...");
+                h.assertTrue(fairy(p) != null && fairy(p).color() == 0xFFB3E6 && FairyManager.get(p) != null, "...and it's your companion, in its colour");
+                done(h, p);
+            });
+        };
+        give[0].run();
+    }
+
+    /** 0.24.0: iron, and she sneezes and flies off at once; three wrong guesses, and she flies off too. */
+    @GameTest(template = ARENA, timeoutTicks = 120)
+    public static void ironOrThreeWrongGuessesAndSheLeaves(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        var a = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
+        a.befriendBy(p);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_NUGGET));
+        a.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(a.getFriend() == null && a.isLeaving(), "iron: she flies off at once");
+        h.assertTrue(p.getMainHandItem().is(Items.IRON_NUGGET), "and doesn't take it");
+        var b = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(7, 1, 8));
+        b.befriendBy(p);
+        for (int i = 0; i < 3; i++) {
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.COBBLESTONE));
+            b.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
         }
-        h.assertTrue(wild.isRemoved(), "after the last wish the wild fairy is gone...");
-        h.assertTrue(fairy(p) != null && fairy(p).color() == 0xFFB3E6 && FairyManager.get(p) != null, "...and it's your companion, in its colour");
-        h.assertTrue(p.getInventory().hasAnyMatching(st -> st.is(FairyCompanion.FAIRY_BOTTLE.get())), "with a Fairy Bottle to call it");
-        done(h, p);
+        h.assertTrue(b.getFriend() == null && b.isLeaving(), "three wrong guesses: she flies off");
+        h.runAfterDelay(60, () -> done(h, p));
+    }
+
+    /** 0.24.0: a Fairy Treat always works while taming; your own fairy gets much happier and full of sparkle. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aFairyTreatAlwaysWorks(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.WILD_LIKE_CHANCE.set(0.0);
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
+        wild.befriendBy(p);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(FairyCompanion.FAIRY_TREAT.get()));
+        wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.runAfterDelay(35, () -> {
+            Config.WILD_LIKE_CHANCE.set(0.85);
+            h.assertTrue(wild.getGranted() == 1 && wild.getStrikes() == 0, "the treat counts, even when she'd turn down anything else");
+            wild.discard();
+            summon(p);
+            FairyManager.updateLeader(p, q -> q.withSparkle(0).withHappiness(40));
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(FairyCompanion.FAIRY_TREAT.get()));
+            FairyManager.get(p).interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+            h.assertTrue(fairy(p).happiness() == 70 && fairy(p).sparkleFraction() >= 0.999F, "your fairy: +30 happiness and full sparkle, " + fairy(p).happiness());
+            done(h, p);
+        });
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
@@ -2210,15 +2269,19 @@ public final class FairyGameTests {
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void blessingHidesItsEffectsBehindOneIcon(GameTestHelper h) {
+    public static void eachFairyEffectShowsItsOwnMark(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
         cubicdreams.fairycompanion.effect.FairyBlessing.give(p, net.minecraft.world.effect.MobEffects.NIGHT_VISION, 200, 0, FairyManager.get(p));
         var nv = p.getEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
         h.assertTrue(nv != null && !nv.showIcon() && !nv.isVisible(), "the effect itself has no icon or particles");
-        var b = p.getEffect(cubicdreams.fairycompanion.effect.FairyEffects.BLESSING);
-        h.assertTrue(b != null && b.showIcon(), "one Fairy's Blessing icon shows instead");
+        var m = p.getEffect(cubicdreams.fairycompanion.effect.FairyEffects.FAIRY_NIGHT_VISION);
+        h.assertTrue(m != null && m.showIcon() && m.getDuration() == nv.getDuration(), "its own Fairy Night Vision mark shows, as long");
+        h.assertTrue(!p.hasEffect(cubicdreams.fairycompanion.effect.FairyEffects.BLESSING), "no bundled Blessing any more");
+        cubicdreams.fairycompanion.effect.FairyBlessing.give(p, cubicdreams.fairycompanion.effect.FairyEffects.STEADY, 200, 0, FairyManager.get(p));
+        h.assertTrue(p.getEffect(cubicdreams.fairycompanion.effect.FairyEffects.STEADY).showIcon(), "Steady shows itself");
+
         done(h, p);
     }
 
@@ -2475,8 +2538,32 @@ public final class FairyGameTests {
         });
     }
 
+    /** 0.24.0: a fairy house draws a wild fairy over; she circles it and slips inside now and then. */
+    @GameTest(template = ARENA, timeoutTicks = 900)
+    public static void aFairyHouseDrawsWildFairies(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 14, 0, 14);
+        BlockPos at = new BlockPos(3, 0, 8);
+        h.setBlock(at, cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE.get());
+        ((cubicdreams.fairycompanion.block.FairyHouseBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at))).setOwner(p.getUUID());
+        cubicdreams.fairycompanion.entity.FairyHouse.placed(p, h.getLevel(), h.absolutePos(at));
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(13, 2, 8));
+        boolean[] near = {false};
+        h.onEachTick(() -> {
+            if (near[0]) return;
+            if (wild.isInvisible() || wild.position().distanceToSqr(Vec3.atCenterOf(h.absolutePos(at))) < 4 * 4) {
+                near[0] = true;
+                wild.discard();
+                h.setBlock(at, Blocks.AIR);
+                cubicdreams.fairycompanion.entity.FairyHouse.removed(h.getLevel(), p.getUUID(), h.absolutePos(at));
+                done(h, p);
+            }
+        });
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void bedtimeTheySleepWhenYouSleep(GameTestHelper h) {
+
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
@@ -2577,7 +2664,13 @@ public final class FairyGameTests {
         for (var st : cubicdreams.fairycompanion.data.FairyProfile.Style.values()) { keys.add("style.cubicdreams_fairy_companion." + st.key()); keys.add("style.cubicdreams_fairy_companion." + st.key() + ".desc"); }
         for (var w : cubicdreams.fairycompanion.entity.FairyCombat.Wild.values()) keys.add("message.cubicdreams_fairy_companion.wild." + w.name().toLowerCase(java.util.Locale.ROOT));
         for (String g : cubicdreams.fairycompanion.entity.FairyExplorer.GROUPS.keySet()) keys.add("screen.cubicdreams_fairy_companion.group." + g);
-        for (String d : new String[]{"above", "below", "ahead", "behind"}) keys.add("message.cubicdreams_fairy_companion.dir." + d);
+        for (String d : new String[]{"above", "below", "ahead", "behind", "left", "right", "near"}) keys.add("message.cubicdreams_fairy_companion.dir." + d);
+        for (var hue : cubicdreams.fairycompanion.data.FairyColors.HUES) for (var sw : hue) keys.add("color.cubicdreams_fairy_companion." + sw.id());
+        keys.add("color.cubicdreams_fairy_companion.white"); keys.add("color.cubicdreams_fairy_companion.black");
+        for (var g : cubicdreams.fairycompanion.entity.FairyWishes.Group.values()) { keys.add("wish.cubicdreams_fairy_companion.group." + g.key()); keys.add("wish.cubicdreams_fairy_companion.like." + g.key()); }
+
+        for (var m : cubicdreams.fairycompanion.effect.FairyEffects.MARKS.values()) keys.add(m.get().getDescriptionId());
+
         for (int i = 0; i < 6; i++) keys.add("message.cubicdreams_fairy_companion.reunion." + i);
         for (int i = 0; i < 2; i++) keys.add("message.cubicdreams_fairy_companion.fetch_refused." + i);
         for (int i = 0; i < 3; i++) keys.add("message.cubicdreams_fairy_companion.fetch_back.lost." + i);
@@ -2655,7 +2748,67 @@ public final class FairyGameTests {
         h.succeed();
     }
 
+    /** 0.24.0: Combat 1 pokes a monster after you for free, a little, and never below a quarter of its health. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void pokesAreFreeAndNeverKill(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 1);
+        summon(p);
+        var z = hunter(h, new BlockPos(6, 0, 8), p);
+        p.setLastHurtByMob(z);
+        float before = fairy(p).currentSparkle();
+        cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+        h.assertTrue(z.getHealth() < z.getMaxHealth(), "a poke hurts the zombie a little: " + z.getHealth());
+        h.assertTrue(fairy(p).currentSparkle() >= before, "pokes are free");
+        z.setHealth(z.getMaxHealth() * 0.25F + 0.2F);
+        z.invulnerableTime = 0;
+        cubicdreams.fairycompanion.entity.FairyCombat.forget(p); // the poke wait starts over
+        cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+        h.assertTrue(z.getHealth() >= z.getMaxHealth() * 0.25F - 0.01F, "never below a quarter: " + z.getHealth());
+        z.discard();
+        done(h, p);
+
+    }
+
+    /** 0.24.0: the lava warning outlines the whole pool, and warnings say where: ahead, behind, left, right. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void hazardsOutlineThePoolAndSayWhere(GameTestHelper h) {
+        clearArena(h);
+        for (int x = 3; x <= 5; x++) for (int z = 3; z <= 5; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.LAVA);
+        var pool = cubicdreams.fairycompanion.entity.FairyManager.lavaPool(h.getLevel(), h.absolutePos(new BlockPos(4, 0, 4)), 16);
+        for (int x = 3; x <= 5; x++) for (int z = 3; z <= 5; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.AIR);
+        h.assertTrue(pool.size() == 9, "the whole 3x3 pool: " + pool.size());
+        ServerPlayer p = player(h, 8, 0, 8);
+        p.setYRot(0); p.setXRot(0); p.setYHeadRot(0); // facing south (+z)
+        var eye = p.getEyePosition();
+        java.util.function.Function<net.minecraft.world.phys.Vec3, String> say = v -> cubicdreams.fairycompanion.entity.FairyTrails.where(p, eye.add(v)).getString();
+        h.assertTrue(say.apply(new net.minecraft.world.phys.Vec3(0, 0, 5)).equals("ahead"), "ahead: " + say.apply(new net.minecraft.world.phys.Vec3(0, 0, 5)));
+        h.assertTrue(say.apply(new net.minecraft.world.phys.Vec3(0, 0, -5)).equals("behind you"), "behind");
+        h.assertTrue(say.apply(new net.minecraft.world.phys.Vec3(-5, 0, 0)).equals("to your right"), "west is right when facing south: " + say.apply(new net.minecraft.world.phys.Vec3(-5, 0, 0)));
+        h.assertTrue(say.apply(new net.minecraft.world.phys.Vec3(5, 0, 0)).equals("to your left"), "east is left");
+        h.assertTrue(say.apply(new net.minecraft.world.phys.Vec3(0, -6, 1)).equals("below you"), "below");
+        done(h, p);
+    }
+
+    /** 0.24.0: in the dark her own glow no longer hides the darkness; lights go 6 to 10 blocks out, beyond her glow. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void lightsInTheDarkFindSpotsBeyondHerGlow(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        BlockPos glow = h.absolutePos(new BlockPos(8, 2, 8));
+        var spots = cubicdreams.fairycompanion.entity.FairyGuard.lightSpots(p, glow);
+        h.assertTrue(!spots.isEmpty(), "somewhere in the dark arena to put a light");
+        for (BlockPos q : spots) {
+            double d = Math.sqrt(q.distSqr(p.blockPosition()));
+            h.assertTrue(d >= 6 && d <= 10, "6 to 10 blocks out: " + d);
+            h.assertTrue(q.distManhattan(glow) >= Config.LIGHT_LEVEL.get() - 4, "beyond her glow");
+        }
+        done(h, p);
+    }
+
     /** 0.23.0: a fairy bottled mid-taming keeps her progress and wish; released again by the same player she carries on. */
+
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void bottlingKeepsTamingProgress(GameTestHelper h) {
         clearArena(h);
@@ -2666,7 +2819,7 @@ public final class FairyGameTests {
         t.putInt("Wishes", 3);
         t.putInt("Granted", 1);
         t.putInt("OutTicks", 6000);
-        t.put("Wish", new ItemStack(Items.APPLE).save(h.getLevel().registryAccess()));
+        t.putString("Group", "shiny");
         h.assertTrue(wild.resumeTaming(p, t), "the same player carries on");
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.GLASS_BOTTLE));
         wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
@@ -2679,8 +2832,8 @@ public final class FairyGameTests {
         var freed = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4), w -> w.getFriend() != null);
         h.assertTrue(freed.size() == 1, "released again: " + freed.size());
         var f = freed.get(0);
-        h.assertTrue(f.getGranted() == 1 && f.getWishes() == 3 && f.getWish().is(Items.APPLE) && f.getOutTicks() == 6000,
-                "progress, wish and time kept: " + f.getGranted() + "/" + f.getWishes() + " " + f.getWish() + " " + f.getOutTicks());
+        h.assertTrue(f.getGranted() == 1 && f.getWishes() == 3 && f.getGroup() == cubicdreams.fairycompanion.entity.FairyWishes.Group.SHINY && f.getOutTicks() == 6000,
+                "progress, group and time kept: " + f.getGranted() + "/" + f.getWishes() + " " + f.getGroup() + " " + f.getOutTicks());
         f.discard();
         done(h, p);
     }
@@ -2701,31 +2854,6 @@ public final class FairyGameTests {
             if (!wild.isRemoved()) wild.discard();
             done(h, p);
         });
-    }
-
-    /** 0.23.0: a released fairy wishes for what grows nearby, and asks for something new each time when she can. */
-
-    @GameTest(template = ARENA, timeoutTicks = 20)
-    public static void wishesComeFromNearbyPlants(GameTestHelper h) {
-        // the arena has a ceiling, so the plants go on its roof, where the ground surface is
-        int top = h.getLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                h.absolutePos(new BlockPos(4, 0, 4)).getX(), h.absolutePos(new BlockPos(4, 0, 4)).getZ()) - h.absolutePos(BlockPos.ZERO).getY();
-        BlockPos soil1 = new BlockPos(4, top, 4), soil2 = new BlockPos(12, top, 12);
-        h.setBlock(soil1, Blocks.GRASS_BLOCK);
-        h.setBlock(soil1.above(), Blocks.SWEET_BERRY_BUSH);
-        h.setBlock(soil2, Blocks.PODZOL);
-        h.setBlock(soil2.above(), Blocks.RED_MUSHROOM);
-        BlockPos c = h.absolutePos(new BlockPos(8, 2, 8));
-        var near = cubicdreams.fairycompanion.entity.FairyWishes.nearby(h.getLevel(), c);
-        var items = near.stream().map(ItemStack::getItem).toList();
-        var first = cubicdreams.fairycompanion.entity.FairyWishes.pick(h.getLevel(), c, new java.util.ArrayList<>(), h.getLevel().random);
-        var next = cubicdreams.fairycompanion.entity.FairyWishes.pick(h.getLevel(), c, new java.util.ArrayList<>(java.util.List.of(first.getItem())), h.getLevel().random);
-        for (BlockPos q : new BlockPos[]{soil1.above(), soil1, soil2.above(), soil2}) h.setBlock(q, Blocks.AIR);
-        h.assertTrue(items.contains(Items.SWEET_BERRIES), "a young berry bush means sweet berries: " + items);
-        h.assertTrue(items.contains(Items.RED_MUSHROOM), "a mushroom counts: " + items);
-        h.assertTrue(items.contains(first.getItem()), "the wish is something from nearby: " + first);
-        h.assertTrue(near.size() < 2 || next.getItem() != first.getItem(), "a different one next time: " + first + " then " + next);
-        h.succeed();
     }
 
     /** 0.23.0: with a farm helper out, half the saplings are left a while for planting and the other half brought at once. */

@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:gold_nugget",
+    "minecraft:gold_ingot",
+    "minecraft:amethyst_shard",
+    "minecraft:emerald",
+    "minecraft:diamond",
+    "minecraft:lapis_lazuli",
+    "minecraft:quartz",
+    "minecraft:glowstone_dust",
+    "minecraft:prismarine_crystals",
+    "minecraft:copper_ingot",
+    {
+      "id": "#c:gems",
+      "required": false
+    },
+    {
+      "id": "#c:nuggets/gold",
+      "required": false
+    }
+  ]
+}

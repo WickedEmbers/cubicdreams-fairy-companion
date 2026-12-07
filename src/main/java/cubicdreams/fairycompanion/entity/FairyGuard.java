@@ -192,25 +192,63 @@ public final class FairyGuard {
         m.nextLight = now + 20; // looked at once a second
         BlockPos at = p.blockPosition();
         var level = p.serverLevel();
-        boolean dark = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) <= 4
-                && (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at) - level.getSkyDarken() <= 4);
+        // 0.24.0: her own glow (light.level, 14) always lit the spot you stand on, so this never found it dark and she never
+        // made a light. Now only daylight counts here; the block light is checked where a light would go, out of her glow's reach.
+        BlockPos glow = f.getLightPos();
+        boolean dark = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at) - level.getSkyDarken() <= 4
+                && (glow != null || level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) <= 4);
         if (!dark || !Config.LIGHT_ENABLED.get()) return;
         long mine = GLIMMERS.stream().filter(g -> g.owner.equals(p.getUUID())).count();
         if (mine >= Config.LIGHTS_MAX.get()) return;
         // about N per 10 minutes, more when she's happy (up to twice as often)
         double perSecond = Config.byTier(Config.LIGHTS_PER_10_MINUTES.get(), tier) / 600.0 * (0.5 + me.happiness() / 100.0);
         if (f.getRandom().nextDouble() >= perSecond) return;
-        for (int tries = 0; tries < 12; tries++) {
-            BlockPos q = at.offset(f.getRandom().nextInt(11) - 5, f.getRandom().nextInt(4), f.getRandom().nextInt(11) - 5);
-            if (!level.getBlockState(q).isAir() || level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, q) > 6) continue;
+        java.util.List<BlockPos> spots = lightSpots(p, glow);
+        java.util.Collections.shuffle(spots, new java.util.Random(f.getRandom().nextLong()));
+        for (BlockPos q : spots.subList(0, Math.min(8, spots.size()))) {
+            if (!inSight(p, q)) continue; // one you can see, not some pocket behind rock
             if (!cubicdreams.fairycompanion.data.FairyLights.place(level, q, 11)) continue;
-            GLIMMERS.add(new Glimmer(level.dimension(), q.immutable(), now + 1200, p.getUUID(), f.getColor()));
+            GLIMMERS.add(new Glimmer(level.dimension(), q, now + 1200, p.getUUID(), f.getColor()));
             f.castOnBlock(q);
             return;
         }
     }
 
+    /**
+     * Where a light could go (0.24.0): air 6 to 10 blocks from you, on a cave wall, floor or ceiling, block light 4 or less, out
+     * of reach of her own glow ({@code glow}, light.level − 4 blocks or more away, so a dark reading there is really dark), and
+     * not within 6 blocks of another light. Every spot is looked at (a narrow tunnel has only a few). Visibility is checked later.
+ */
+    public static java.util.List<BlockPos> lightSpots(ServerPlayer p, @javax.annotation.Nullable BlockPos glow) {
+        var level = p.serverLevel();
+        BlockPos at = p.blockPosition();
+        int reach = Config.LIGHT_LEVEL.get() - 4;
+        java.util.List<BlockPos> spots = new java.util.ArrayList<>();
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-10, -2, -10), at.offset(10, 3, 10))) {
+            double d2 = q.distSqr(at);
+            if (d2 < 6 * 6 || d2 > 10 * 10 || glow != null && q.distManhattan(glow) < reach) continue;
+            if (!level.getBlockState(q).isAir() || level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, q) > 4) continue;
+            if (!besideSolid(level, q)) continue;
+            BlockPos fixed = q.immutable();
+            if (GLIMMERS.stream().anyMatch(g -> g.pos.distSqr(fixed) < 6 * 6)) continue;
+            spots.add(fixed);
+        }
+        return spots;
+    }
+
+    private static boolean besideSolid(ServerLevel level, BlockPos q) {
+        for (var d : net.minecraft.core.Direction.values()) if (level.getBlockState(q.relative(d)).isSolidRender(level, q.relative(d))) return true;
+        return false;
+    }
+
+    private static boolean inSight(ServerPlayer p, BlockPos q) {
+        var hit = p.level().clip(new net.minecraft.world.level.ClipContext(p.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(q),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getBlockPos().equals(q);
+    }
+
     /** Once a second: lights sparkle, and fade after their minute. */
+
     public static void tickGlimmers(net.minecraft.server.MinecraftServer server) {
         if (GLIMMERS.isEmpty()) return;
         long now = server.overworld().getGameTime();

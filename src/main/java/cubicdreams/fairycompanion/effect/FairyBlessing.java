@@ -18,26 +18,31 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import javax.annotation.Nullable;
 
 /**
- * Fairy's Blessing ("no unexplained or permanent effects"). Everything a fairy gives you is cast
- * visibly by her and added here as a hidden effect (no icon, no particles); one Blessing icon shows that something is
- * active and its tooltip in the inventory lists what (client: FairyBlessingClient). Every effect runs out.
+ * Fairy effects ("no unexplained or permanent effects"). Everything a fairy gives you is cast visibly by
+ * her and runs out. 0.24.0: no longer one Blessing bundle; each vanilla effect is hidden (no icon, no particles) and
+ * shown by its own fairy mark, see {@link FairyEffects}.
  *
  * <p>Vanilla 1.21.1 hides effects without an icon from the corner of the screen but still lists them in the inventory; the
- * client mixin {@code EffectListMixin} hides them there too (build check).
+ * client mixin {@code EffectListMixin} hides them there too, so only the marks show.
  */
 public final class FairyBlessing {
     private FairyBlessing() {}
 
-    /** Gives a hidden effect for {@code ticks} (never shorter than one already running) and keeps the Blessing icon up as long. */
+    /**
+     * Gives an effect for {@code ticks} (never shorter than one already running). 0.24.0: a vanilla effect is added hidden
+     * with its own visible fairy mark ("Fairy Night Vision") of the same length and level; the mod's own effects (Steady,
+     * Ethereal) show themselves.
+ */
     public static void give(LivingEntity target, Holder<MobEffect> effect, int ticks, int amplifier, @Nullable net.minecraft.world.entity.Entity source) {
         if (ticks <= 0) return;
         MobEffectInstance had = target.getEffect(effect);
         if (had != null && had.getAmplifier() > amplifier && had.getDuration() > 20) return; // a stronger one is running
-        target.addEffect(new MobEffectInstance(effect, ticks, amplifier, false, false, false), source);
-        MobEffectInstance b = target.getEffect(FairyEffects.BLESSING);
-        if (b == null || b.getDuration() < ticks)
-            target.addEffect(new MobEffectInstance(FairyEffects.BLESSING, ticks, 0, false, false, true), source);
+        Holder<MobEffect> mark = FairyEffects.markFor(effect);
+        boolean own = effect.is(FairyEffects.STEADY) || effect.is(FairyEffects.ETHEREAL);
+        target.addEffect(new MobEffectInstance(effect, ticks, amplifier, false, false, own), source);
+        if (mark != null) target.addEffect(new MobEffectInstance(mark, ticks, amplifier, false, false, true), source);
     }
+
 
     /** Whether this player has the hidden effect from a fairy right now. */
     public static boolean has(LivingEntity e, Holder<MobEffect> effect) { return e.hasEffect(effect); }

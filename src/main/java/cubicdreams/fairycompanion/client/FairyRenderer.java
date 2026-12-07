@@ -79,7 +79,11 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
     static void drawFairy(PoseStack pose, MultiBufferSource buffers, float r, float g, float b, float scale, float glow, float flap) {
         // a faint halo for the glow (additive)
         VertexConsumer halo = buffers.getBuffer(RenderType.eyes(TEXTURE));
-        quad(halo, pose, 0.75F * scale, r * glow * 0.55F, g * glow * 0.55F, b * glow * 0.55F);
+        // a very dark fairy (0.24.0: black) gets a faint pale-violet halo instead, so she can still be seen at night
+        float lum = 0.3F * r + 0.59F * g + 0.11F * b, hr = r, hg = g, hb = b;
+        if (lum < 0.25F) { hr = Math.max(r, 0.5F); hg = Math.max(g, 0.42F); hb = Math.max(b, 0.62F); }
+        quad(halo, pose, 0.75F * scale, hr * glow * 0.55F, hg * glow * 0.55F, hb * glow * 0.55F);
+
 
         VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(SHEET));
         PoseStack.Pose p = pose.last();

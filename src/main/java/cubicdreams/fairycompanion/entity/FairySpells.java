@@ -39,7 +39,7 @@ import java.util.UUID;
  *   <li>Heartsong: a group heal for every non-hostile creature nearby; Balm cures more, Ward steadies you.</li>
  *   <li>Bloom: every heal keeps healing; Balm cures every harmful effect; Balm and Ward reach allies; Ward adds explosion
  *       protection and Petal hearts.</li>
- *   <li>Rekindle: revive, then ethereal for 30 s. If it's on cooldown she sacrifices herself instead and rests in her bottle.</li>
+ *   <li>Rekindle: revive, then ethereal for 30 s; she is exhausted afterwards (no sparkle for 30 minutes).</li>
  * </ol>
  * What she casts: first what fits the moment (burning or poisoned, several hurt, a fight starting, you hurt), then the
  * highest tier among those; one spell per check, so every cast is seen. Everything she gives you is part of Fairy's Blessing.
@@ -266,8 +266,9 @@ public final class FairySpells {
     /**
      * Rekindle (Healing tier 5), death protection of last resort. Runs at the lowest priority and only if no one
      * cancelled the death already, so a Totem of Undying (vanilla checks it before any death event) and other mods' charms go
-     * first. A fairy whose Rekindle is ready casts it (no sparkle); if it fizzles, or every Rekindle is on cooldown, one of
-     * them sacrifices herself instead, which never fails, and rests in her bottle.
+     * first. 0.24.0: it never fails, and it always costs her: she is <b>exhausted</b>, her sparkle at 0 and not
+     * refilling for healing.exhaustedMinutes (fewer with a fairy house), so she can't cast anything, including another
+     * Rekindle. She stays out with you (so she can still guard a grave). Replaces "free revive, then a sacrifice in the bottle".
      * @return true if a fairy saved the player
  */
     public static boolean tryRevive(ServerPlayer p, net.minecraft.world.damagesource.DamageSource source) {
@@ -276,34 +277,21 @@ public final class FairySpells {
         if (p.getY() < p.level().getMinBuildHeight()) return false;
         FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
         long now = p.server.overworld().getGameTime();
-        FairyEntity ready = null, sacrifice = null;
+        FairyEntity ready = null;
         for (FairyEntity f : FairyManager.all(p)) {
             FairyProfile q = data.profile(f.getProfileId());
-            if (q == null || !q.has(FairyTree.Ability.REKINDLE)) continue;
-            if (ready == null && q.ready("revive", now)) ready = f;
-            else if (sacrifice == null) sacrifice = f;
+            if (q != null && q.has(FairyTree.Ability.REKINDLE) && q.ready("revive", now)) { ready = f; break; }
         }
-        if (ready == null && sacrifice == null) return false;
-        if (ready != null) {
-            FairyEntity r = ready;
-            boolean cast = Acting.as(r.getProfileId(), () -> attempt(p, r, FairyTree.Branch.HEALING, 0));
-            long cd = cooldown(p, Config.REKINDLE_COOLDOWN.get() * 60.0);
-            FairyManager.updateFairy(p, r.getProfileId(), x -> x.withReviveReadyAt(now + Math.max(40, cd)));
-            if (cast) {
-                revive(p, r);
-                p.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.revived", r.getDisplayName()));
-                return true;
-            }
-            if (sacrifice == null) sacrifice = r; // it fizzled: she gives herself instead, so you're still saved
-        }
-        FairyEntity s = sacrifice;
-        revive(p, s);
-        int minutes = FairyHouse.hasHouse(p) ? Config.SACRIFICE_HOUSE_MINUTES.get() : Config.SACRIFICE_MINUTES.get();
-        FairyManager.updateFairy(p, s.getProfileId(), x -> x.withSparkle(0).withAway("rest", minutes * 1200L));
-        p.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.sacrificed", s.getDisplayName(), minutes));
-        FairyManager.ensure(p);
+        if (ready == null) return false;
+        revive(p, ready);
+        int minutes = FairyHouse.hasHouse(p) ? Config.EXHAUSTED_HOUSE_MINUTES.get() : Config.EXHAUSTED_MINUTES.get();
+        FairyManager.updateFairy(p, ready.getProfileId(), x -> x.withSparkle(0).withReviveReadyAt(now + minutes * 1200L));
+        p.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.revived", ready.getDisplayName(), minutes));
         return true;
     }
+
+    /** Exhausted after a Rekindle: no sparkle refill until then (FairyManager). */
+    public static boolean exhausted(FairyProfile q, long now) { return q.has(FairyTree.Ability.REKINDLE) && !q.ready("revive", now); }
 
     private static void revive(ServerPlayer p, FairyEntity f) {
         p.setHealth(p.getMaxHealth() * 0.5F);

@@ -17,6 +17,7 @@ public class WildFairyRenderer extends EntityRenderer<WildFairyEntity> {
 
     @Override
     public void render(WildFairyEntity fairy, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        if (fairy.isInvisible()) return; // inside a fairy house for a while (0.24.0)
         float t = fairy.tickCount + partialTick;
         float pulse = Mth.sin(t * 0.25F + fairy.getId());
         int c = fairy.getColor();

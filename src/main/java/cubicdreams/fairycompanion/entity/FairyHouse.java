@@ -16,7 +16,7 @@ import java.util.UUID;
 
 /**
  * The fairy house: one per player (config {@code house.perPlayer}). Parked fairies (not out, not away) live
- * there: sparkle refills twice as fast and happiness rises (FairyManager), the rest after Rekindle's sacrifice is
+ * there: sparkle refills twice as fast and happiness rises (FairyManager), exhaustion after Rekindle is
  * shorter (FairySpells), and they are shown and guard the house while its area is loaded ({@link FairyHouseBlockEntity}).
  * Helps, never required.
  */

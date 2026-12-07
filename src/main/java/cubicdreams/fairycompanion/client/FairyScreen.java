@@ -10,7 +10,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -106,13 +105,13 @@ public class FairyScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.save"), b -> send(FairyActionPayload.RENAME, nameBox.getValue()))
                 .bounds(x + 154, y, 50, 18).build());
 
-        // colour: the 16 dye colours, plus a hex box
+        // colour (0.24.0): ten hues in columns, light, medium and deep in rows, then white over black; plus a hex box
         int sy = y + 36;
-        for (int i = 0; i < 16; i++) {
-            DyeColor dye = DyeColor.byId(i);
-            int c = dye.getTextureDiffuseColor() & 0xFFFFFF;
-            addRenderableWidget(new Swatch(x + (i % 8) * 18, sy + (i / 8) * 18, c, dye.getName()));
-        }
+        var hues = cubicdreams.fairycompanion.data.FairyColors.HUES;
+        for (int i = 0; i < hues.length; i++)
+            for (int j = 0; j < 3; j++) addRenderableWidget(new Swatch(x + i * 12, sy + j * 12, hues[i][j].rgb(), hues[i][j].id()));
+        addRenderableWidget(new Swatch(x + hues.length * 12 + 2, sy, cubicdreams.fairycompanion.data.FairyColors.WHITE.rgb(), "white"));
+        addRenderableWidget(new Swatch(x + hues.length * 12 + 2, sy + 24, cubicdreams.fairycompanion.data.FairyColors.BLACK.rgb(), "black"));
         hexBox = new EditBox(font, x + 150, sy, 54, 16, Component.translatable("screen.cubicdreams_fairy_companion.hex"));
         hexBox.setMaxLength(7);
         hexBox.setValue(String.format(Locale.ROOT, "#%06X", s.color()));
@@ -160,16 +159,17 @@ public class FairyScreen extends Screen {
     private class Swatch extends Button {
         final int color;
         Swatch(int x, int y, int color, String name) {
-            super(x, y, 16, 16, Component.empty(), b -> send(FairyActionPayload.COLOR, String.format(Locale.ROOT, "%06X", color)), DEFAULT_NARRATION);
+            super(x, y, 11, 11, Component.empty(), b -> send(FairyActionPayload.COLOR, String.format(Locale.ROOT, "%06X", color)), DEFAULT_NARRATION);
             this.color = color;
-            setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("color.minecraft." + name)));
+            setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("color.cubicdreams_fairy_companion." + name)));
         }
 
         @Override
         protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
             boolean sel = (s.color() & 0xFFFFFF) == color;
-            g.fill(getX(), getY(), getX() + 16, getY() + 16, sel || isHovered() ? 0xFFFFFFFF : 0xFF202020);
-            g.fill(getX() + 1, getY() + 1, getX() + 15, getY() + 15, 0xFF000000 | color);
+            g.fill(getX(), getY(), getX() + 11, getY() + 11, sel || isHovered() ? 0xFFFFFFFF : 0xFF202020);
+            g.fill(getX() + 1, getY() + 1, getX() + 10, getY() + 10, 0xFF000000 | color);
+
         }
     }
 

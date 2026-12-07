@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "tag": "cubicdreams_fairy_companion:treat_sweet" },
+    { "tag": "minecraft:small_flowers" },
+    { "tag": "cubicdreams_fairy_companion:treat_fruit" }
+  ],
+  "result": { "id": "cubicdreams_fairy_companion:fairy_treat", "count": 1 }
+}

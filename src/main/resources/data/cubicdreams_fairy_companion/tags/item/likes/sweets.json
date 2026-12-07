@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:sugar",
+    "minecraft:honey_bottle",
+    "minecraft:honeycomb",
+    "minecraft:cookie",
+    "minecraft:cake",
+    "minecraft:pumpkin_pie",
+    {
+      "id": "#c:foods/candy",
+      "required": false
+    }
+  ]
+}

@@ -58,7 +58,7 @@ public final class FairyGrave {
         return until != null && p.server.overworld().getGameTime() < until;
     }
 
-    /** Nothing saved the player (no totem, no Rekindle, no sacrifice): the fairies out stay to guard the spot. */
+    /** Nothing saved the player (no totem, no Rekindle): the fairies out stay to guard the spot. */
     public static void died(ServerPlayer p, DamageSource source) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (watching(p) || d.outIds().isEmpty() || !d.summoned()) return; // a second death: they stay at the first spot

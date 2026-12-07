@@ -66,7 +66,7 @@ public final class FairyCombat {
         final java.util.Set<UUID> lit = new java.util.HashSet<>();
         long nextHex;
         @Nullable UUID current;
-        long hopAt, nextThistle, nextPush, nextFizzle, nextLure, nextWild, nextOutline, nextSting;
+        long hopAt, nextThistle, nextPush, nextFizzle, nextLure, nextWild, nextOutline, nextSting, nextPoke;
         @Nullable UUID lured; long lureUntil; Vec3 lureSpot = Vec3.ZERO;
         final Map<UUID, BlockPos> lights = new HashMap<>();
         @Nullable ResourceKey<Level> lightLevel;
@@ -132,7 +132,20 @@ public final class FairyCombat {
         // the routine: one step per check on the monster she's on
         int step = m.steps.getOrDefault(target.getUUID(), 0);
         boolean marks = tier >= 2 && data.has(FairyTree.Ability.MARK);
-        if (data.has(FairyTree.Ability.PESTER)) f.engage(target);
+        if (data.has(FairyTree.Ability.PESTER)) {
+            f.engage(target);
+            // Pokes (0.24.0, "pokes for tiny damage"): free, from Combat 1, never the killing blow
+            if (fight && after(target, p) && now >= m.nextPoke && target.getHealth() > target.getMaxHealth() * 0.25F && f.distanceToSqr(target) < 4 * 4) {
+                float dmg = Math.min(Config.POKE_DAMAGE.get().floatValue() * (1 + 0.25F * (tier - 1)), target.getHealth() - target.getMaxHealth() * 0.25F);
+                var keep = target.getDeltaMovement(); // a poke doesn't shove it (that's Meddle's push)
+                if (dmg > 0 && target.hurt(level.damageSources().indirectMagic(f, p), dmg)) {
+                    target.setDeltaMovement(keep);
+                    f.castOn(target, FairyEntity.Spell.POKE);
+                }
+
+                m.nextPoke = now + Config.POKE_SECONDS.get() * 20L;
+            }
+        }
         if (step < 1) step = 1;                                                  // 1 warn (Pester, and the warnings)
         else if (step < 2 && marks) { m.lit.add(target.getUUID()); step = 2; }   // 2 light it up (Magelight)
         else if (step < 3 && marks) {                                            // 3 mark it: the outline builds up monster by monster
@@ -306,9 +319,10 @@ public final class FairyCombat {
                     .min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).orElse(null);
             if (close != null) {
                 if (FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.PUSH_COST.get())) {
-                    close.knockback(1.2 + 0.2 * (tier - 3), p.getX() - close.getX(), p.getZ() - close.getZ());
+                    close.knockback(1.6 + 0.2 * (tier - 2), p.getX() - close.getX(), p.getZ() - close.getZ()); // 0.24.0: stronger, so you notice
                     close.hurtMarked = true;
-                    f.castOn(close, FairyEntity.Spell.LIFT);
+                    f.castOn(close, FairyEntity.Spell.PUSH);
+
                     m.nextPush = now + Math.round(FairySpells.cooldown(p, Config.PUSH_COOLDOWN.get(), tier) * (style == FairyProfile.Style.GUARD ? 0.5 : 1.0));
                 } else m.nextPush = now + 60;
                 return;

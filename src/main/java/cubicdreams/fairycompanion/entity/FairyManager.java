@@ -308,6 +308,7 @@ public final class FairyManager {
             double refill = cubicdreams.fairycompanion.Config.SPARKLE_REFILL.get() * FairyTraits.refill(prof.traitEnum(), p.serverLevel());
             if (f != null) refill *= (f.isPerched() ? 2 : 1) * moon;
             else if (home) refill *= 2;   // the fairy house
+            if (FairySpells.exhausted(prof, p.server.overworld().getGameTime())) refill = 0; // 0.24.0: after a Rekindle
             FairyProfile next = prof.withSparkle(prof.currentSparkle() + (float) refill);
             next = FairyFocus.checkHide(p, FairyFocus.tickSecond(p, next));
             if (minute && f != null) {
@@ -405,6 +406,7 @@ public final class FairyManager {
         Vec3 lastPos = Vec3.ZERO;
         long quietUntil;
         @Nullable net.minecraft.core.BlockPos active;
+        java.util.List<net.minecraft.core.BlockPos> outline = java.util.List.of();
         boolean activeLava;
         long lastOutline;
         final java.util.Set<net.minecraft.core.BlockPos> explosivesSeen = new java.util.HashSet<>();
@@ -434,7 +436,9 @@ public final class FairyManager {
                 .min(java.util.Comparator.comparingDouble(q -> q.distSqr(feet))).orElse(null);
         h.explosivesSeen.addAll(found);
         if (fresh == null || h.active != null) return;
-        f.warnHazard(p, fresh, Component.translatable("message.cubicdreams_fairy_companion.warn_explosive", p.level().getBlockState(fresh).getBlock().getName()));
+        f.warnHazard(p, fresh, Component.translatable("message.cubicdreams_fairy_companion.warn_explosive", p.level().getBlockState(fresh).getBlock().getName(),
+                FairyTrails.where(p, net.minecraft.world.phys.Vec3.atCenterOf(fresh))));
+        FairyTrails.toBlock(p, fresh, FairyEntity.ALERT_HAZARD, 100);
         jobXp(p, 1);
     }
 
@@ -462,10 +466,12 @@ public final class FairyManager {
                 f.holdHazard(h.active, d);
                 if (now - h.lastOutline >= 10) {
                     h.lastOutline = now;
-                    cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_HAZARD, 15, java.util.List.of(h.active));
+                    cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_HAZARD, 15, h.outline);
+                    FairyTrails.toBlock(p, h.active, FairyEntity.ALERT_HAZARD, 15);
                 }
                 return;
             }
+            FairyTrails.stop(p, h.active);
             h.active = null;
             h.quietUntil = now + 40; // a moment's pause, so it doesn't flicker at the edge of the range
         }
@@ -481,8 +487,12 @@ public final class FairyManager {
         h.active = spot;
         h.activeLava = lava != null;
         h.lastOutline = now;
-        f.warnHazard(p, spot, Component.translatable(lava != null ? "message.cubicdreams_fairy_companion.warn_lava" : "message.cubicdreams_fairy_companion.warn_drop"));
-        cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_HAZARD, 15, java.util.List.of(spot));
+        // the whole pool or the whole edge, not just one block (0.24.0)
+        h.outline = lava != null ? lavaPool(p.level(), spot, 16) : dropEdge(p.level(), spot, 8);
+        f.warnHazard(p, spot, Component.translatable(lava != null ? "message.cubicdreams_fairy_companion.warn_lava" : "message.cubicdreams_fairy_companion.warn_drop",
+                FairyTrails.where(p, net.minecraft.world.phys.Vec3.atCenterOf(spot))));
+        cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_HAZARD, 15, h.outline);
+        FairyTrails.toBlock(p, spot, FairyEntity.ALERT_HAZARD, 15);
         jobXp(p, 1);
     }
 
@@ -563,7 +573,51 @@ public final class FairyManager {
         return best;
     }
 
+    /** The lava touching this block (same level or one up or down), nearest first, up to {@code max}: the whole pool to outline. */
+    public static java.util.List<net.minecraft.core.BlockPos> lavaPool(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos start, int max) {
+        return flood(start, max, 1, q -> level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA));
+    }
+
+    /** The open drop spots along the same edge as this one (same level, each a drop of hazardDropHeight or more), up to {@code max}. */
+    public static java.util.List<net.minecraft.core.BlockPos> dropEdge(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos start, int max) {
+        int need = cubicdreams.fairycompanion.Config.HAZARD_DROP_HEIGHT.get();
+        return flood(start, max, 0, q -> {
+            // an edge spot: open at feet level with solid ground beside it, so the outline follows the rim rather than filling the chasm
+            if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) return false;
+            boolean rim = false;
+            for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                var n = q.relative(dir);
+                if (!level.getBlockState(n.below()).getCollisionShape(level, n.below()).isEmpty()) { rim = true; break; }
+            }
+            if (!rim) return false;
+            int fall = 0;
+            var c = q;
+            while (fall <= need && level.isInWorldBounds(c) && level.getBlockState(c).getCollisionShape(level, c).isEmpty() && level.getFluidState(c).isEmpty()) { fall++; c = c.below(); }
+            return fall > need || !level.isInWorldBounds(c);
+        });
+    }
+
+    /** Breadth-first from {@code start} through horizontal neighbours (and up to {@code dy} up or down), nearest first. */
+    private static java.util.List<net.minecraft.core.BlockPos> flood(net.minecraft.core.BlockPos start, int max, int dy, java.util.function.Predicate<net.minecraft.core.BlockPos> ok) {
+        java.util.List<net.minecraft.core.BlockPos> out = new java.util.ArrayList<>(java.util.List.of(start));
+        java.util.ArrayDeque<net.minecraft.core.BlockPos> queue = new java.util.ArrayDeque<>(out);
+        java.util.Set<net.minecraft.core.BlockPos> seen = new java.util.HashSet<>(out);
+        while (!queue.isEmpty() && out.size() < max) {
+            var q = queue.poll();
+            for (int y = -dy; y <= dy; y++)
+                for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    var n = q.relative(dir).above(y);
+                    if (n.distManhattan(start) > max || !seen.add(n) || !ok.test(n)) continue;
+                    out.add(n);
+                    queue.add(n);
+                    if (out.size() >= max) return out;
+                }
+        }
+        return out;
+    }
+
     /** Standing at the edge of a dangerous drop (for Forethought: featherfall ready), even without moving. */
+
     static boolean dropNear(ServerPlayer p) {
         var level = p.level();
         int need = cubicdreams.fairycompanion.Config.HAZARD_DROP_HEIGHT.get();
@@ -608,9 +662,12 @@ public final class FairyManager {
         }
         if (pick == null) return;
         warned.put(pick.getId(), now);
-        Component msg = pickUrgent ? Component.translatable("message.cubicdreams_fairy_companion.warn_creeper", pick.getName())
-                : Component.translatable(behind(p, pick) ? "message.cubicdreams_fairy_companion.warn_monster_behind" : "message.cubicdreams_fairy_companion.warn_monster_hidden", pick.getName());
+        Component dir = FairyTrails.where(p, pick.position().add(0, pick.getBbHeight() * 0.5, 0));
+        Component msg = pickUrgent ? Component.translatable("message.cubicdreams_fairy_companion.warn_creeper", pick.getName(), dir)
+                : behind(p, pick) ? Component.translatable("message.cubicdreams_fairy_companion.warn_monster_behind", pick.getName())
+                : Component.translatable("message.cubicdreams_fairy_companion.warn_monster_hidden", pick.getName(), dir);
         f.warnMonster(p, pick, msg, pickUrgent);
+        FairyTrails.toEntity(p, pick, FairyEntity.ALERT_MONSTER, 160);
         jobXp(p, 1);
         if (data.has(FairyTree.Ability.MARK))
             cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, 100, after.stream().map(net.minecraft.world.entity.Entity::getId).toList());
@@ -650,6 +707,7 @@ public final class FairyManager {
             int t = sp.tickCount;
             FairyHelpers.tick(sp);
             if (t % 10 == 0) {
+                FairyTrails.tick(sp);
                 if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyPersonality.tickSecond(sp); }
                 ensure(sp);
                 if (t % 20 == 0) checkWarnings(sp);
@@ -670,7 +728,7 @@ public final class FairyManager {
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
             for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
@@ -694,7 +752,8 @@ public final class FairyManager {
             FAIRIES.values().forEach(m -> m.values().forEach(FairyEntity::vanish));
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyTrails.forgetAll();
+ FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

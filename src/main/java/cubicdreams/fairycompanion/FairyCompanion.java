@@ -59,6 +59,8 @@ public final class FairyCompanion {
 
     public static final DeferredItem<FairyBottleItem> FAIRY_BOTTLE = ITEMS.registerItem("fairy_bottle",
             FairyBottleItem::new, new Item.Properties().stacksTo(1));
+    /** 0.24.0: a wild fairy always accepts it while you tame her; your own fairies get much happier and full of sparkle. */
+    public static final DeferredItem<Item> FAIRY_TREAT = ITEMS.registerSimpleItem("fairy_treat", new Item.Properties().stacksTo(64));
 
     public static final Supplier<AttachmentType<FairyData>> FAIRY_DATA = ATTACHMENTS.register("fairy_data",
             () -> AttachmentType.builder(() -> FairyData.DEFAULT).serialize(FairyData.CODEC).copyOnDeath().build());
@@ -92,7 +94,8 @@ public final class FairyCompanion {
         SOUNDS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
-            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(FAIRY_BOTTLE.get()); e.accept(FAIRY_JAR.get()); }
+            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(FAIRY_BOTTLE.get()); e.accept(FAIRY_JAR.get()); e.accept(FAIRY_TREAT.get()); }
+
             if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) { e.accept(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE_ITEM.get()); e.accept(cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE_ITEM.get()); }
             if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(WILD_FAIRY_SPAWN_EGG.get());
         });

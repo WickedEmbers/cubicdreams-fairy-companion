@@ -132,8 +132,9 @@ public final class Config {
             .comment("Whether treasure sense outlines what it found through walls (only the fairy's owner sees it).")
             .define("abilities.highlight", true);
     public static final ModConfigSpec.IntValue HIGHLIGHT_SECONDS = B
-            .comment("How long highlights stay visible (seconds).")
-            .defineInRange("abilities.highlightSeconds", 10, 2, 60);
+            .comment("How long highlights (and the fairy-dust trail to a find) stay visible (seconds).")
+            .defineInRange("abilities.highlightSeconds", 30, 2, 120);
+
 
     public static final ModConfigSpec.BooleanValue MONSTER_WARNINGS = B
             .comment("Whether the fairy warns you about monsters that are after you from behind or out of sight, and about creepers about to explode.")
@@ -187,7 +188,11 @@ public final class Config {
     public static final ModConfigSpec.IntValue THISTLEDOWN_COST = B.comment("Sparkle per Thistledown (lift and drop, Combat tier 3+).").defineInRange("combat.thistledownSparkle", 8, 0, 1000);
     public static final ModConfigSpec.IntValue THISTLEDOWN_COOLDOWN = B.comment("Seconds between Thistledowns.").defineInRange("combat.thistledownCooldown", 18, 1, 600);
     public static final ModConfigSpec.IntValue PUSH_COST = B.comment("Sparkle per push (Meddle, Combat tier 2+: a monster right next to you is pushed back).").defineInRange("combat.pushSparkle", 4, 0, 1000);
-    public static final ModConfigSpec.IntValue PUSH_COOLDOWN = B.comment("Seconds between pushes.").defineInRange("combat.pushCooldown", 8, 1, 600);
+    public static final ModConfigSpec.DoubleValue POKE_DAMAGE = B.comment("Damage of a poke (Combat tier 1+, free; +25% per tier above 1). Pokes never take a monster below a quarter of its health.")
+            .defineInRange("combat.pokeDamage", 1.0, 0.0, 20.0);
+    public static final ModConfigSpec.IntValue POKE_SECONDS = B.comment("Seconds between pokes.").defineInRange("combat.pokeSeconds", 2, 1, 60);
+    public static final ModConfigSpec.IntValue PUSH_COOLDOWN
+ = B.comment("Seconds between pushes.").defineInRange("combat.pushCooldown", 8, 1, 600);
     public static final ModConfigSpec.IntValue FIZZLE_COST = B.comment("Sparkle to fizzle a hissing creeper (Meddle).").defineInRange("combat.fizzleSparkle", 12, 0, 1000);
     public static final ModConfigSpec.IntValue FIZZLE_COOLDOWN = B.comment("Seconds between creeper fizzles.").defineInRange("combat.fizzleCooldown", 15, 1, 600);
     public static final ModConfigSpec.IntValue LURE_COST = B.comment("Sparkle to lure a monster away for a few seconds (Meddle).").defineInRange("combat.lureSparkle", 10, 0, 1000);
@@ -202,7 +207,6 @@ public final class Config {
             .comment("Whether the fairy can bring you back when you would die (Rekindle, Healing tier 5). A Totem of Undying and other",
                      "mods' death protection (for example Charm of Undying) always go first; the fairy only steps in when nothing else did.")
             .define("spells.revive", true);
-    public static final ModConfigSpec.IntValue SACRIFICE_MINUTES = B.comment("Minutes of online play the fairy rests after sacrificing itself.").defineInRange("spells.sacrificeMinutes", 60, 1, 1440);
 
     // ---- wild fairies
     public static final ModConfigSpec.BooleanValue WILD_FAIRIES = B
@@ -228,8 +232,15 @@ public final class Config {
                      "below half happiness, none. 0 = no gifts.")
             .defineInRange("personality.giftMinutes", 10, 0, 600);
     public static final ModConfigSpec.BooleanValue WILD_CATCHING = B.comment("Whether wild fairies can be caught with a glass bottle.").define("wild.catching", true);
-    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest wishes a released fairy makes before she becomes your friend. The last is always a treat.").defineInRange("wild.wishesMin", 1, 1, 10);
-    public static final ModConfigSpec.IntValue WILD_WISHES_MAX = B.comment("Most wishes a released fairy makes (picked at random between min and max for each fairy).").defineInRange("wild.wishesMax", 5, 1, 10);
+    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest things a released fairy asks for (one group each: a flower, something sweet, fruit, shiny, seeds).").defineInRange("wild.wishesMin", 3, 1, 5);
+    public static final ModConfigSpec.IntValue WILD_WISHES_MAX = B.comment("Most things a released fairy asks for (picked at random between min and max for each fairy).").defineInRange("wild.wishesMax", 3, 1, 5);
+    public static final ModConfigSpec.BooleanValue WILD_HOUSE_LURE = B.comment("Whether a fairy house draws wild fairies within 32 blocks: they circle it and slip inside now and then.").define("wild.houseLure", true);
+    public static final ModConfigSpec.DoubleValue WILD_HOUSE_BOOST = B.comment("Wild fairies spawn this many times as often within 48 blocks of a fairy house.").defineInRange("wild.houseSpawnBoost", 2.0, 1.0, 10.0);
+    public static final ModConfigSpec.IntValue WILD_STRIKES
+ = B.comment("Wrong guesses before a fairy being tamed gives up and flies off (iron: at once).").defineInRange("wild.wrongGuesses", 3, 1, 20);
+    public static final ModConfigSpec.DoubleValue WILD_LIKE_CHANCE = B.comment("Chance she likes something from the group she asked for.").defineInRange("wild.likeChance", 0.85, 0.0, 1.0);
+    public static final ModConfigSpec.DoubleValue WILD_SURPRISE_CHANCE = B.comment("Chance she takes something from another group she likes instead (\"Hm... shiny. Fine.\").").defineInRange("wild.surpriseChance", 0.15, 0.0, 1.0);
+
     public static final ModConfigSpec.IntValue WILD_TAMING_MINUTES = B
             .comment("Minutes a released fairy waits, out of her jar, for all her wishes; then she flies off wild. Jar time doesn't count.",
                      "A warning comes one minute before. 0 = no limit.")
@@ -293,12 +304,13 @@ public final class Config {
             List.of(15.0, 15.0, 15.0, 20.0, 25.0), "Heartsong heal in percent of each creature's max health, by Healing tier.");
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> BLOOM_SECONDS = ints("healing.bloomSeconds",
             List.of(0, 0, 0, 5, 8), "Bloom: seconds every heal keeps healing (Regeneration), by Healing tier (from 4).");
-    public static final ModConfigSpec.IntValue REKINDLE_COOLDOWN = B.comment("Minutes between two Rekindles of the same fairy. Rekindle costs no sparkle.")
-            .defineInRange("healing.rekindleCooldownMinutes", 30, 1, 1440);
+    public static final ModConfigSpec.IntValue EXHAUSTED_MINUTES = B.comment("Minutes a fairy is exhausted after Rekindle: sparkle at 0 and not refilling, so no spells",
+                    "and no second Rekindle. She stays out with you.")
+            .defineInRange("healing.exhaustedMinutes", 30, 1, 1440);
     public static final ModConfigSpec.IntValue ETHEREAL_SECONDS = B.comment("Seconds of the ethereal state after Rekindle: monsters can't see or hurt you; acting ends it.")
             .defineInRange("healing.etherealSeconds", 30, 0, 600);
-    public static final ModConfigSpec.IntValue SACRIFICE_HOUSE_MINUTES = B.comment("Minutes a fairy rests after a sacrifice when you have a fairy house (instead of spells.sacrificeMinutes).")
-            .defineInRange("healing.sacrificeMinutesAtHouse", 20, 1, 1440);
+    public static final ModConfigSpec.IntValue EXHAUSTED_HOUSE_MINUTES = B.comment("Minutes of exhaustion after Rekindle when you have a fairy house (instead of healing.exhaustedMinutes).")
+            .defineInRange("healing.exhaustedMinutesAtHouse", 15, 1, 1440);
 
     // ---- Companion: Focus
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FOCUS_SECONDS = ints("companion.focusSeconds",

@@ -38,27 +38,29 @@ import javax.annotation.Nullable;
 /**
  * A wild fairy: a small glowing orb that drifts about at night or underground in most overworld biomes (more often in
  * flowery ones), tinted by its biome. It heals a hurt player who comes close, once, and then flutters off; with a glass
- * bottle you can catch it in a Fairy Jar. Released from a jar it stays and makes one to five wishes (Config), shown in a
- * thought bubble: things that grow nearby, and a treat last. Grant them all and it becomes your companion. You can bottle
- * it again mid-taming and it keeps its progress; out of the jar it gives you wild.tamingMinutes in total, then flies off.
+ * bottle you can catch it in a Fairy Jar. Released from a jar it stays and asks for things from groups it likes, one group at
+ * a time (0.24.0, {@link FairyWishes}): a flower, something sweet, fruit, something shiny, seeds. It ponders what you give
+ * it; three wrong guesses (or any iron) and it flies off. Grant them all and it becomes your companion. You can bottle it
+ * again mid-taming and it keeps its progress; out of the jar it gives you wild.tamingMinutes in total, then flies off.
  * It gives no block light and it can't be hurt.
  */
 public class WildFairyEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(WildFairyEntity.class, EntityDataSerializers.INT);
     /** The flower it wishes for (empty: no wish showing). */
     private static final EntityDataAccessor<ItemStack> WISH = SynchedEntityData.defineId(WildFairyEntity.class, EntityDataSerializers.ITEM_STACK);
-    public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> WISH_FLOWERS =
-            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, FairyCompanion.id("wish_flowers"));
-    public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> WISH_TREATS =
-            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, FairyCompanion.id("wish_treats"));
 
     /** Who released it (only they can befriend it), how many wishes it makes and how many they've granted. */
     @Nullable private java.util.UUID friend;
     private int granted, wishes = 1;
     /** Ticks spent out of the jar while being tamed (the jar doesn't count). */
     private int outTicks;
-    /** What it has wished for so far in this taming, so no wish repeats. */
-    private final java.util.List<net.minecraft.world.item.Item> asked = new java.util.ArrayList<>();
+    /** The groups asked so far in this taming (no group twice), the one asked now, and wrong guesses. */
+    private final java.util.List<String> asked = new java.util.ArrayList<>();
+    @Nullable private FairyWishes.Group group;
+    private int strikes;
+    /** What you gave her, while she ponders it (saved, also in the jar, so it's never lost). */
+    private ItemStack pondering = ItemStack.EMPTY;
+    private int ponderTicks;
     /** Soft pastel colours, picked at random when one appears. */
     public static final int[] PALETTE = {0xFFB3E6, 0xB3F0FF, 0xFFF2B3, 0xC9FFB3, 0xD9C2FF, 0xFFD1B3};
 
@@ -108,7 +110,8 @@ public class WildFairyEntity extends PathfinderMob {
         if (!Config.WILD_FAIRIES.get() || !level.getBlockState(pos).isAir()) return false;
         boolean underground = !level.canSeeSky(pos);
         boolean night = level instanceof ServerLevel sl ? sl.isNight() : level.getSkyDarken() >= 4;
-        double chance = Config.WILD_SPAWN_CHANCE.get() * (fullMoonNight(level) ? Config.WILD_FULL_MOON.get() : 1.0);
+        double chance = Config.WILD_SPAWN_CHANCE.get() * (fullMoonNight(level) ? Config.WILD_FULL_MOON.get() : 1.0)
+                * (Config.WILD_HOUSE_LURE.get() && level instanceof ServerLevelAccessor a && houseWithin(a.getLevel(), pos, 48) ? Config.WILD_HOUSE_BOOST.get() : 1.0);
         return (night || underground) && random.nextDouble() < chance;
     }
 
@@ -145,21 +148,28 @@ public class WildFairyEntity extends PathfinderMob {
         friend = p.getUUID();
         granted = 0;
         outTicks = 0;
+        strikes = 0;
         asked.clear();
         int lo = Config.WILD_WISHES_MIN.get(), hi = Math.max(lo, Config.WILD_WISHES_MAX.get());
         wishes = lo + random.nextInt(hi - lo + 1);
         setPersistenceRequired();
-        entityData.set(WISH, ItemStack.EMPTY);
-        nextWish();
+        nextGroup();
     }
 
-    /** The next wish: something that grows nearby ({@link FairyWishes}), and a treat for the last one or when nothing does. */
-    private void nextWish() {
-        if (!(level() instanceof ServerLevel sl)) return;
-        if (!getWish().isEmpty() && !asked.contains(getWish().getItem())) asked.add(getWish().getItem());
-        boolean last = granted >= wishes - 1;
-        ItemStack w = last ? ItemStack.EMPTY : FairyWishes.pick(sl, blockPosition(), asked, random);
-        entityData.set(WISH, w.isEmpty() ? FairyWishes.treat(asked, random) : w);
+    @Nullable public FairyWishes.Group getGroup() { return group; }
+    public int getStrikes() { return strikes; }
+    public boolean isPondering() { return ponderTicks > 0; }
+
+    /** What she wants, for messages: "a flower", "something sweet". */
+    public net.minecraft.network.chat.Component groupName() {
+        return net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.group." + (group == null ? "flowers" : group.key()));
+    }
+
+    /** The next group she asks for: one she hasn't asked yet. */
+    private void nextGroup() {
+        group = FairyWishes.pick(asked, random);
+        asked.add(group.key());
+        entityData.set(WISH, group.example(random));
     }
 
     /** Bottling a fairy mid-taming: what the jar keeps, so releasing it again carries on (empty when not being tamed). */
@@ -170,10 +180,12 @@ public class WildFairyEntity extends PathfinderMob {
         t.putInt("Granted", granted);
         t.putInt("Wishes", wishes);
         t.putInt("OutTicks", outTicks);
-        if (!getWish().isEmpty()) t.put("Wish", getWish().save(registryAccess()));
+        t.putInt("Strikes", strikes);
+        if (group != null) t.putString("Group", group.key());
+        if (!pondering.isEmpty()) t.put("Pondering", pondering.save(registryAccess()));
         var list = new net.minecraft.nbt.ListTag();
-        for (var i : asked) list.add(net.minecraft.nbt.StringTag.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).toString()));
-        t.put("Asked", list);
+        for (String g : asked) list.add(net.minecraft.nbt.StringTag.valueOf(g));
+        t.put("Groups", list);
         return t;
     }
 
@@ -190,29 +202,45 @@ public class WildFairyEntity extends PathfinderMob {
         granted = t.getInt("Granted");
         wishes = Math.max(1, t.contains("Wishes") ? t.getInt("Wishes") : 5); // fairies tamed before 0.23 made five wishes
         outTicks = t.getInt("OutTicks");
+        strikes = t.getInt("Strikes");
         asked.clear();
-        for (var e : t.getList("Asked", net.minecraft.nbt.Tag.TAG_STRING)) {
-            var id = net.minecraft.resources.ResourceLocation.tryParse(e.getAsString());
-            if (id != null) net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).ifPresent(asked::add);
-        }
-        ItemStack w = t.contains("Wish") ? ItemStack.parseOptional(registryAccess(), t.getCompound("Wish")) : ItemStack.EMPTY;
-        if (w.isEmpty()) nextWish(); else entityData.set(WISH, w);
+        for (var e : t.getList("Groups", net.minecraft.nbt.Tag.TAG_STRING)) asked.add(e.getAsString());
+        group = FairyWishes.Group.byKey(t.getString("Group")); // missing before 0.24: she picks a group now
+        if (group == null) nextGroup(); else entityData.set(WISH, group.example(random));
+        pondering = t.contains("Pondering") ? ItemStack.parseOptional(registryAccess(), t.getCompound("Pondering")) : ItemStack.EMPTY;
+        ponderTicks = pondering.isEmpty() ? 0 : 10;
+        if (!pondering.isEmpty()) entityData.set(WISH, pondering.copy());
     }
 
-    /** Taming time while out: a warning a minute before the end, then it gives up and flies off wild. */
+    private void say(Player p, String key, Object... args) {
+        p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion." + key, args), false);
+    }
+
+    /** Taming time while out: a warning a minute before the end, then it gives up and flies off wild. Also the pondering. */
     private void tickTaming(ServerLevel sl) {
+        Player f = sl.getPlayerByUUID(friend);
+        if (ponderTicks > 0) {
+            if (ponderTicks % 10 == 0) sl.sendParticles(ParticleTypes.ENCHANT, getX(), getY() + 0.4, getZ(), 3, 0.15, 0.15, 0.15, 0.2);
+            if (--ponderTicks == 0) { if (f == null) ponderTicks = 20; else decide(sl, f); } // waits for you to come back online
+            return;
+        }
+        if (group != null && tickCount % 40 == 0) entityData.set(WISH, group.example(random)); // the thought bubble shows the group
         int limit = Config.WILD_TAMING_MINUTES.get() * 1200;
         if (limit <= 0) return;
         outTicks++;
-        Player f = sl.getPlayerByUUID(friend);
-        if (outTicks == limit - 1200 && f != null)
-            f.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_hurry", getWish().getHoverName()), false);
+        if (outTicks == limit - 1200 && f != null) say(f, "wish_hurry", groupName());
         if (outTicks < limit) return;
-        if (f != null) f.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_gave_up"), false);
+        if (f != null) say(f, "wish_gave_up");
+        flyOff();
+    }
+
+    /** She stops wishing and flies off wild. */
+    private void flyOff() {
         level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
         friend = null;
+        group = null;
+        ponderTicks = 0;
         entityData.set(WISH, ItemStack.EMPTY);
-        setPersistenceRequired();
         leaveIn = 40;
     }
 
@@ -304,6 +332,10 @@ public class WildFairyEntity extends PathfinderMob {
             if (playLeft == 0) { playCentre = null; goal = null; }
             return;
         }
+        if (insideTicks > 0) { // inside a fairy house for a while (0.24.0), then out again with a puff
+            if (--insideTicks == 0) { setInvisible(false); poof(); playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.4F, 1.6F); }
+            return;
+        }
         if (followLeft > 0 && followFairy != null) { // tags along after her new friend for a while
             followLeft--;
             if (!followFairy.isAlive() || followFairy.distanceToSqr(this) > 32 * 32) followLeft = 0;
@@ -338,6 +370,56 @@ public class WildFairyEntity extends PathfinderMob {
      * within 24 blocks of where it appeared; others nearby join it and dance around it, so groups move together. A fairy
      * that is wishing for a friend's flowers stays close to where it was released.
  */
+    /** The fairy house this wild fairy is drawn to (0.24.0), looked for again every few wanders. */
+    @Nullable private BlockPos lure;
+    private int lureCheck, insideTicks;
+
+    /**
+     * Fairy houses draw wild fairies (0.24.0): one within 32 blocks makes her drift over, circle it, and now and then
+     * slip inside for 5 to 10 s and come out again. Nothing else changes: catch her with a bottle if you like.
+ */
+    private boolean lured() {
+        if (--lureCheck <= 0) {
+            lureCheck = 6;
+            lure = houseNear(32);
+        }
+        if (lure == null || !(level().getBlockEntity(lure) instanceof cubicdreams.fairycompanion.block.FairyHouseBlockEntity)) { lure = null; return false; }
+        home = lure; // she roams around it from now on
+        wanderIn = 30 + random.nextInt(50);
+        Vec3 door = Vec3.atCenterOf(lure);
+        if (position().distanceToSqr(door) < 2.5 * 2.5 && random.nextInt(5) == 0) { // in she goes
+            moveTo(door.x, door.y, door.z);
+            setInvisible(true);
+            insideTicks = 100 + random.nextInt(100);
+            playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.4F, 1.8F);
+            return true;
+        }
+        flyNear(door, 2.2, 0.3, 2.0, 0.8);
+        return true;
+    }
+
+    /** The nearest fairy house in this dimension within {@code r} blocks, or null. */
+    @Nullable
+    private BlockPos houseNear(int r) {
+        if (!(level() instanceof ServerLevel sl)) return null;
+        BlockPos best = null;
+        double bestD = (double) r * r;
+        for (var l : cubicdreams.fairycompanion.data.FairyWorldData.get(sl.getServer()).houses.values())
+            for (var g : l) {
+                if (g.dimension() != sl.dimension()) continue;
+                double d = g.pos().distSqr(blockPosition());
+                if (d < bestD) { bestD = d; best = g.pos(); }
+            }
+        return best;
+    }
+
+    /** Whether a fairy house is within {@code r} blocks of this spot (spawning: more wild fairies near one). */
+    public static boolean houseWithin(ServerLevel sl, BlockPos pos, int r) {
+        for (var l : cubicdreams.fairycompanion.data.FairyWorldData.get(sl.getServer()).houses.values())
+            for (var g : l) if (g.dimension() == sl.dimension() && g.pos().distSqr(pos) <= (double) r * r) return true;
+        return false;
+    }
+
     private void wander() {
         if (!isFree()) { // a stand-in flutters around its house or hovers over the grave
             wanderIn = 20 + random.nextInt(40);
@@ -354,6 +436,7 @@ public class WildFairyEntity extends PathfinderMob {
             Player hurt = level().getNearestPlayer(getX(), getY(), getZ(), 6, e -> e instanceof Player pl && !pl.isSpectator() && pl.getHealth() < pl.getMaxHealth());
             if (hurt != null) { wanderIn = 10; goTo(hurt.position().add(0, 1, 0), 0.9); return; }
         }
+        if (role == Role.WILD && Config.WILD_HOUSE_LURE.get() && lured()) return;
         WildFairyEntity lead = leader();
         if (lead != null) { // in a group: stay close to the leader, swirling around it
             wanderIn = 15 + random.nextInt(25);
@@ -451,33 +534,90 @@ public class WildFairyEntity extends PathfinderMob {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
-    /** Offering an item: the wished flower is taken (one wish granted); anything else gets a pout and is kept. */
+    /**
+     * Offering an item (0.24.0, a guessing game): iron, and she sneezes and flies off; something she doesn't like at all, she
+     * refuses (you keep it) and that's a wrong guess; anything she likes, or a Fairy Treat, she takes and ponders for a
+     * moment ({@link #decide}). Three wrong guesses and she flies off.
+ */
     private void grant(net.minecraft.server.level.ServerPlayer p, ItemStack held) {
         ServerLevel sl = (ServerLevel) level();
+        if (ponderTicks > 0) return; // still thinking
         if (cubicdreams.fairycompanion.block.HeartStoneBlockEntity.angryNear(sl, blockPosition())) { // a broken circle: no wishes for a while
             sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 3, 0.15, 0.1, 0.15, 0);
             p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.circle_angry"), true);
             return;
         }
-        if (!ItemStack.isSameItem(held, getWish())) {
-            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 2, 0.15, 0.1, 0.15, 0);
-            level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
-            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_wrong", getWish().getHoverName()), true);
+        if (FairyWishes.isIron(held)) { // fairies can't stand iron
+            sl.sendParticles(ParticleTypes.SNEEZE, getX(), getY() + 0.15, getZ(), 6, 0.05, 0.05, 0.05, 0.03);
+            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 3, 0.15, 0.1, 0.15, 0);
+            level().playSound(null, blockPosition(), SoundEvents.PANDA_SNEEZE, SoundSource.NEUTRAL, 0.6F, 1.9F);
+            say(p, "wish_iron");
+            flyOff();
             return;
         }
+        boolean treat = held.is(FairyCompanion.FAIRY_TREAT.get());
+        if (!treat && FairyWishes.groupOf(held) == null) { // not something fairies like at all: she won't even take it
+            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 2, 0.15, 0.1, 0.15, 0);
+            level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
+            say(p, "wish_refuse", groupName(), strikes + 1, Config.WILD_STRIKES.get());
+            strike(p);
+            return;
+        }
+        pondering = held.copyWithCount(1);
+        if (held.is(Items.HONEY_BOTTLE) && !p.getAbilities().instabuild) p.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
         held.consume(1, p);
+        entityData.set(WISH, pondering.copy()); // she holds it up in her thought bubble while she thinks
+        ponderTicks = 30;
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.5F, 0.9F);
+    }
+
+    /** After pondering: her group, most of the time; another group she likes, now and then; a Fairy Treat, always. */
+    private void decide(ServerLevel sl, @Nullable Player p) {
+        ItemStack it = pondering;
+        pondering = ItemStack.EMPTY;
+        if (friend == null || group == null) return;
+        boolean treat = it.is(FairyCompanion.FAIRY_TREAT.get());
+        FairyWishes.Group g = FairyWishes.groupOf(it);
+        boolean right = group.has(it);
+
+        boolean likes = treat || random.nextDouble() < (right ? Config.WILD_LIKE_CHANCE.get() : Config.WILD_SURPRISE_CHANCE.get());
+        if (!likes) { // she tosses it aside
+            var drop = new net.minecraft.world.entity.item.ItemEntity(sl, getX(), getY(), getZ(), it);
+            drop.setDeltaMovement((random.nextDouble() - 0.5) * 0.3, 0.2, (random.nextDouble() - 0.5) * 0.3);
+            drop.setPickUpDelay(20);
+            sl.addFreshEntity(drop);
+            sl.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 4, 0.1, 0.1, 0.1, 0.01);
+            level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.2F);
+            if (p != null) say(p, "wish_tossed", groupName(), strikes + 1, Config.WILD_STRIKES.get());
+            entityData.set(WISH, group.example(random));
+            strike(p);
+            return;
+        }
         granted++;
         sl.sendParticles(ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), 3, 0.2, 0.2, 0.2, 0);
         level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, 1.2F + granted * 0.1F);
+        if (p != null) {
+            if (treat) say(p, "wish_treat");
+            else if (!right) say(p, "wish_surprise", net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.like." + g.key()));
+        }
         if (granted < wishes) {
-            nextWish();
-            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_granted", granted, wishes, getWish().getHoverName()), true);
+            nextGroup();
+            if (p != null) say(p, "wish_next", groupName(), granted, wishes);
             return;
         }
         // the last wish: it becomes a companion
-        FairyManager.befriend(p, getColor());
-        poof();
-        discard();
+        if (p instanceof net.minecraft.server.level.ServerPlayer sp) {
+            FairyManager.befriend(sp, getColor());
+            poof();
+            discard();
+        }
+    }
+
+    /** A wrong guess; the last one and she flies off. */
+    private void strike(@Nullable Player p) {
+        if (++strikes < Config.WILD_STRIKES.get()) return;
+        if (p != null) say(p, "wish_struck_out");
+        flyOff();
     }
 
     @Override
@@ -504,12 +644,12 @@ public class WildFairyEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide && tickCount % 6 == 0 && !getWish().isEmpty()) { // the thought bubble's little dots
+        if (level().isClientSide && tickCount % 6 == 0 && !getWish().isEmpty() && !isInvisible()) { // the thought bubble's little dots
             double a = tickCount * 0.4;
             level().addParticle(new DustParticleOptions(new Vector3f(1F, 1F, 1F), 0.4F),
                     getX() + Math.cos(a) * 0.3, getY() + getBbHeight() + 0.55, getZ() + Math.sin(a) * 0.3, 0, 0, 0);
         }
-        if (level().isClientSide && tickCount % 4 == 0) {
+        if (level().isClientSide && tickCount % 4 == 0 && !isInvisible()) {
             int c = getColor();
             level().addParticle(new DustParticleOptions(new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 0.5F),
                     getX() + (random.nextDouble() - 0.5) * 0.25, getY() + 0.1, getZ() + (random.nextDouble() - 0.5) * 0.25, 0, -0.01, 0);
