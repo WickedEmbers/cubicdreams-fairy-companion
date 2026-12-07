@@ -1,0 +1,9 @@
+{
+  "values": [
+    "minecraft:desert",
+    {
+      "id": "#minecraft:is_badlands",
+      "required": false
+    }
+  ]
+}

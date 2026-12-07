@@ -56,6 +56,32 @@ public class WildFairyEntity extends PathfinderMob {
     public static final int[] PALETTE = {0xFFB3E6, 0xB3F0FF, 0xFFF2B3, 0xC9FFB3, 0xD9C2FF, 0xFFD1B3};
 
     @Nullable private BlockPos home;
+
+    /**
+     * What this fairy is: a free WILD one; a CIRCLE one living at a heart stone (saved, never despawns); or a
+     * stand-in shown at your fairy HOUSE or guarding your GRAVE (never saved: the real fairies stay stored on the player).
+ */
+    public enum Role { WILD, CIRCLE, HOUSE, GRAVE }
+    private Role role = Role.WILD;
+    @Nullable private java.util.UUID owner;
+
+    public Role getRole() { return role; }
+    @Nullable public BlockPos getHome() { return home; }
+    @Nullable public java.util.UUID getOwnerId() { return owner; }
+    public boolean isFree() { return role == Role.WILD || role == Role.CIRCLE; }
+
+    /** Makes this fairy a circle resident, a house stand-in or a grave guard around {@code at}. */
+    public void setRole(Role r, BlockPos at, @Nullable java.util.UUID ownerId) {
+        role = r;
+        home = at.immutable();
+        owner = ownerId;
+        if (r == Role.CIRCLE) setPersistenceRequired();
+        wanderIn = 0;
+    }
+
+    private double roam() { return switch (role) { case WILD -> 24; case CIRCLE -> 8; case HOUSE -> 8; case GRAVE -> 2.5; }; }
+
+    @Override public boolean shouldBeSaved() { return isFree() && super.shouldBeSaved(); }
     private int leaveIn = -1;
     private int wanderIn;
 
@@ -144,7 +170,7 @@ public class WildFairyEntity extends PathfinderMob {
     @Override public boolean causeFallDamage(float d, float m, DamageSource s) { return false; }
     @Override protected void checkFallDamage(double y, boolean onGround, net.minecraft.world.level.block.state.BlockState s, BlockPos p) {}
     @Override public boolean isFlapping() { return false; }
-    @Override public boolean removeWhenFarAway(double distSqr) { return !isPersistenceRequired(); }
+    @Override public boolean removeWhenFarAway(double distSqr) { return role == Role.WILD && !isPersistenceRequired(); }
 
     /**
      * Flies like the companion: the vanilla air movement of a mob without wings is tiny (0.02 a tick), which kept wild fairies
@@ -174,6 +200,8 @@ public class WildFairyEntity extends PathfinderMob {
             if (position().distanceToSqr(goal) < 0.25) goal = null;
             else getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, goalSpeed);
         }
+        if (tickCount % 10 == 0) FairyMischief.tick(this);
+        if (!isFree()) return;
         if (friend != null) { // a released fairy waits for its friend, wishing, and heals no one
             if (tickCount % 30 == 0 && level() instanceof ServerLevel sl) {
                 Player f = sl.getPlayerByUUID(friend);
@@ -195,6 +223,12 @@ public class WildFairyEntity extends PathfinderMob {
      * that is wishing for a friend's flowers stays close to where it was released.
  */
     private void wander() {
+        if (!isFree()) { // a stand-in flutters around its house or hovers over the grave
+            wanderIn = 20 + random.nextInt(40);
+            flyNear(Vec3.atCenterOf(home), roam() * 0.6, role == Role.GRAVE ? 0.8 : 0.5, role == Role.GRAVE ? 2.0 : 3.0, 0.7);
+            return;
+        }
+        if (FairyMischief.busy(this)) { wanderIn = 10; return; }
         if (friend != null) { // waiting for its friend: small hops around the release spot
             wanderIn = 40 + random.nextInt(60);
             flyNear(Vec3.atCenterOf(home), 3, 0.5, 2.5, 0.6);
@@ -215,7 +249,7 @@ public class WildFairyEntity extends PathfinderMob {
         for (int i = 0; i < 8; i++) {
             double a = random.nextDouble() * Math.PI * 2, d = 4 + random.nextDouble() * 6;
             Vec3 t = new Vec3(from.x + Math.cos(a) * d, home.getY() + 0.8 + random.nextDouble() * 3, from.z + Math.sin(a) * d);
-            if (t.distanceToSqr(Vec3.atCenterOf(home)) > 24 * 24) continue; // it keeps to its own patch
+            if (t.distanceToSqr(Vec3.atCenterOf(home)) > roam() * roam()) continue; // it keeps to its own patch
             if (!level().noCollision(this, getBoundingBox().move(t.subtract(position())))) continue;
             goTo(t, 0.8);
             return;
@@ -226,6 +260,9 @@ public class WildFairyEntity extends PathfinderMob {
     private double goalSpeed;
 
     private void goTo(Vec3 t, double speed) { goal = t; goalSpeed = speed; }
+
+    /** A quick dart somewhere (mischief, menace). */
+    public void dartTo(Vec3 t) { goTo(t, 1.2); }
 
     private void flyNear(Vec3 c, double spread, double minUp, double maxUp, double speed) {
         for (int i = 0; i < 6; i++) {
@@ -242,7 +279,7 @@ public class WildFairyEntity extends PathfinderMob {
             return w;
         flock = null;
         WildFairyEntity best = null;
-        for (WildFairyEntity w : sl.getEntitiesOfClass(WildFairyEntity.class, getBoundingBox().inflate(12), w -> w != this && w.friend == null && !w.isLeaving()))
+        for (WildFairyEntity w : sl.getEntitiesOfClass(WildFairyEntity.class, getBoundingBox().inflate(12), w -> w != this && w.friend == null && !w.isLeaving() && w.isFree()))
             if (w.getId() < getId() && (best == null || w.getId() < best.getId())) best = w;
         if (best != null) flock = best.getUUID();
         return best;
@@ -268,6 +305,7 @@ public class WildFairyEntity extends PathfinderMob {
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
+        if (!isFree()) return InteractionResult.PASS;
         if (friend != null && player.getUUID().equals(friend) && !held.isEmpty() && !held.is(Items.GLASS_BOTTLE) && !isLeaving()) {
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) grant(sp, held);
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -287,6 +325,11 @@ public class WildFairyEntity extends PathfinderMob {
     /** Offering an item: the wished flower is taken (one wish granted); anything else gets a pout and is kept. */
     private void grant(net.minecraft.server.level.ServerPlayer p, ItemStack held) {
         ServerLevel sl = (ServerLevel) level();
+        if (cubicdreams.fairycompanion.block.HeartStoneBlockEntity.angryNear(sl, blockPosition())) { // a broken circle: no wishes for a while
+            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 3, 0.15, 0.1, 0.15, 0);
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.circle_angry"), true);
+            return;
+        }
         if (!ItemStack.isSameItem(held, getWish())) {
             sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 2, 0.15, 0.1, 0.15, 0);
             level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
@@ -312,6 +355,8 @@ public class WildFairyEntity extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Color", getColor());
+        tag.putString("Role", role.name());
+        if (home != null && role == Role.CIRCLE) tag.putLong("Home", home.asLong());
         if (friend != null) {
             tag.putUUID("Friend", friend);
             tag.putInt("Granted", granted);
@@ -323,6 +368,7 @@ public class WildFairyEntity extends PathfinderMob {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Color")) setColor(tag.getInt("Color"));
+        if ("CIRCLE".equals(tag.getString("Role")) && tag.contains("Home")) { role = Role.CIRCLE; home = BlockPos.of(tag.getLong("Home")); }
         if (tag.hasUUID("Friend")) {
             friend = tag.getUUID("Friend");
             granted = tag.getInt("Granted");

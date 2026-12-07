@@ -1,0 +1,42 @@
+package cubicdreams.fairycompanion.block;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+import javax.annotation.Nullable;
+
+/** The fairy heart stone: the centre of a fairy circle. All the work is done by {@link HeartStoneBlockEntity}. */
+public class HeartStoneBlock extends BaseEntityBlock {
+    public static final MapCodec<HeartStoneBlock> CODEC = simpleCodec(HeartStoneBlock::new);
+    private static final VoxelShape SHAPE = box(4, 0, 4, 12, 10, 12);
+
+    public HeartStoneBlock(Properties p) { super(p); }
+
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
+    @Override protected RenderShape getRenderShape(BlockState s) { return RenderShape.MODEL; }
+    @Override protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) { return SHAPE; }
+
+    @Nullable @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new HeartStoneBlockEntity(pos, state); }
+
+    @Nullable @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return level.isClientSide ? null : createTickerHelper(type, FairyBlocks.HEART_STONE_BE.get(), HeartStoneBlockEntity::serverTick);
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource r) {
+        if (r.nextInt(3) == 0) level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                pos.getX() + 0.5 + (r.nextDouble() - 0.5) * 0.6, pos.getY() + 0.7, pos.getZ() + 0.5 + (r.nextDouble() - 0.5) * 0.6, 0, 0.02, 0);
+    }
+}

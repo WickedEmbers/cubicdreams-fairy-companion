@@ -1,0 +1,10 @@
+{
+  "values": [
+    {
+      "id": "#minecraft:is_forest",
+      "required": false
+    },
+    "minecraft:plains",
+    "minecraft:mushroom_fields"
+  ]
+}

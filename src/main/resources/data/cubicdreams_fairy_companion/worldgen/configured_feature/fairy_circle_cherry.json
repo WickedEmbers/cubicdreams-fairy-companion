@@ -1,0 +1,18 @@
+{
+  "type": "cubicdreams_fairy_companion:fairy_circle",
+  "config": {
+    "ring": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "minecraft:pink_petals",
+        "Properties": {
+          "facing": "north",
+          "flower_amount": "4"
+        }
+      }
+    },
+    "radius": 3,
+    "height": 1,
+    "water": false
+  }
+}

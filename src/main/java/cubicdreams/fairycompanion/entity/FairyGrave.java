@@ -1,27 +1,192 @@
 package cubicdreams.fairycompanion.entity;
 
+import cubicdreams.fairycompanion.Config;
 import cubicdreams.fairycompanion.FairyCompanion;
+import cubicdreams.fairycompanion.data.FairyData;
+import cubicdreams.fairycompanion.data.FairyLights;
+import cubicdreams.fairycompanion.data.FairyProfile;
+import cubicdreams.fairycompanion.data.FairyWorldData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
-/** Grave watch and death recovery. Built in stage 4; for now only the happy greeting after respawning. */
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Grave watch. When nothing saved you, every fairy you had out stays where you died (over a Corail Tombstone
+ * grave if there is one nearby) and guards your things: she zaps monsters that come near, keeps dropped items from
+ * despawning and pushes monsters off them, and her light stops monsters appearing there. You walk back alone, following
+ * a sparkle trail. When you arrive they all pile onto you, overjoyed, and for a while every ability is free and cooldowns
+ * are halved ("welcome back", at most once per 30 minutes).
+ * <ul>
+ *   <li>The spot is saved with the world, so a restart doesn't lose it; the guards themselves are stand-ins shown only
+ *       while the spot is loaded and you're online.</li>
+ *   <li>Dying again before you get back keeps the first spot. In the void nothing is left to guard, so they come with you.
+ *       In lava they wait at the nearest safe spot.</li>
+ * </ul>
+ */
 public final class FairyGrave {
+    private static final Map<UUID, List<UUID>> GUARDS = new HashMap<>();
+    private static final Map<UUID, Long> RECOVERY_UNTIL = new HashMap<>(), LAST_RECOVERY = new HashMap<>();
+    private static final Map<UUID, Long> TOLD = new HashMap<>();
+    private static final int REUNION = 6;
+
     private FairyGrave() {}
 
+    @Nullable
+    public static GlobalPos grave(ServerPlayer p) { return FairyWorldData.get(p.server).graves.get(p.getUUID()); }
+
+    public static boolean watching(ServerPlayer p) { return grave(p) != null; }
+
     /** Death recovery: every ability free and cooldowns halved for a while after the reunion. */
-    public static boolean recoveryActive(ServerPlayer p) { return false; }
+    public static boolean recoveryActive(ServerPlayer p) {
+        Long until = RECOVERY_UNTIL.get(p.getUUID());
+        return until != null && p.server.overworld().getGameTime() < until;
+    }
 
-    /** Nothing saved the player (no totem, no Rekindle, no sacrifice). */
-    static void died(ServerPlayer p, DamageSource source) {}
+    /** Nothing saved the player (no totem, no Rekindle, no sacrifice): the fairies out stay to guard the spot. */
+    public static void died(ServerPlayer p, DamageSource source) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (watching(p) || d.outIds().isEmpty() || !d.summoned()) return; // a second death: they stay at the first spot
+        ServerLevel level = p.serverLevel();
+        if (p.getY() < level.getMinBuildHeight()) return; // the void: nothing to guard, they come with you
+        BlockPos at = p.blockPosition();
+        if (p.isInLava() || level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA)) at = FairyExplorer.safeLanding(level, at, 0);
+        if (at == null) return;
+        BlockPos grave = tombstoneNear(level, at);
+        if (grave != null) at = grave.above();
+        FairyWorldData w = FairyWorldData.get(p.server);
+        w.graves.put(p.getUUID(), GlobalPos.of(level.dimension(), at.immutable()));
+        w.setDirty();
+        TOLD.remove(p.getUUID());
+    }
 
-    /** Back from a real death: they zoom over, overjoyed. */
+    /** A Corail Tombstone grave block within 6 blocks (looked up by its namespace, so no hard dependency). */
+    @Nullable
+    private static BlockPos tombstoneNear(ServerLevel level, BlockPos at) {
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 3, 6)))
+            if ("tombstone".equals(BuiltInRegistries.BLOCK.getKey(level.getBlockState(q).getBlock()).getNamespace())
+                    && level.getBlockEntity(q) != null) return q.immutable();
+        return null;
+    }
+
+    /** Back from a real death: they're guarding your things (follow the sparkles), or they're just overjoyed. */
     static void respawned(ServerPlayer sp) {
+        GlobalPos g = grave(sp);
+        if (g != null) {
+            boolean here = g.dimension() == sp.level().dimension();
+            sp.displayClientMessage(here ? Component.translatable("message.cubicdreams_fairy_companion.grave_watch")
+                    : Component.translatable("message.cubicdreams_fairy_companion.grave_watch_far", dimensionName(g)), false);
+            return;
+        }
         FairyEntity f = FairyManager.get(sp);
         if (f == null) return;
         for (FairyEntity e : FairyManager.all(sp)) e.react(FairyEntity.Reaction.LEVEL_UP);
-        boolean way = sp.getData(FairyCompanion.FAIRY_DATA).bestTier(cubicdreams.fairycompanion.data.FairyTree.Branch.EXPLORER) >= 1 && sp.getLastDeathLocation().isPresent();
-        sp.displayClientMessage(Component.translatable(way ? "message.cubicdreams_fairy_companion.respawn_joy_guide" : "message.cubicdreams_fairy_companion.respawn_joy",
-                f.getDisplayName()), false);
+        sp.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.respawn_joy", f.getDisplayName()), false);
     }
+
+    private static Component dimensionName(GlobalPos g) {
+        String path = g.dimension().location().getPath();
+        return Component.translatableWithFallback("message.cubicdreams_fairy_companion.dim." + path, path.replace('_', ' '));
+    }
+
+    /** Once a second per online player. */
+    public static void tickSecond(ServerPlayer p) {
+        GlobalPos g = grave(p);
+        if (g == null) return;
+        ServerLevel level = p.server.getLevel(g.dimension());
+        if (level == null) { end(p, false); return; }
+        BlockPos at = g.pos();
+        boolean loaded = level.isLoaded(at);
+        List<UUID> guards = GUARDS.computeIfAbsent(p.getUUID(), k -> new ArrayList<>());
+        guards.removeIf(id -> !(level.getEntity(id) instanceof WildFairyEntity w) || !w.isAlive());
+        if (loaded) {
+            FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+            if (guards.isEmpty()) for (UUID id : d.outIds()) {
+                FairyProfile q = d.profile(id);
+                WildFairyEntity w = FairyCompanion.WILD_FAIRY.get().create(level);
+                if (w == null || q == null) continue;
+                w.moveTo(at.getX() + 0.5, at.getY() + 1.2, at.getZ() + 0.5, 0, 0);
+                w.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.MOB_SUMMONED, null);
+                w.setRole(WildFairyEntity.Role.GRAVE, at, p.getUUID());
+                w.setColor(q.color());
+                level.addFreshEntity(w);
+                guards.add(w.getUUID());
+            }
+            if (!FairyLights.isTracked(level, at.above())) FairyLights.place(level, at.above(), 12);
+            FairyMischief.guardItems(level, at);
+        }
+        if (p.level() != level) {
+            long now = p.server.overworld().getGameTime();
+            Long told = TOLD.get(p.getUUID());
+            if (told == null || now - told > 1200) {
+                TOLD.put(p.getUUID(), now);
+                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.grave_watch_far", dimensionName(g)), true);
+            }
+            return;
+        }
+        Vec3 to = Vec3.atCenterOf(at);
+        double dist = p.position().distanceTo(to);
+        if (dist < REUNION && p.isAlive()) { end(p, true); return; }
+        // the sparkle trail: a line of sparkles from you towards your things, only you see it
+        Vec3 dir = to.subtract(p.position()).normalize();
+        for (int i = 2; i <= Math.min(14, (int) dist); i++) {
+            Vec3 q = p.position().add(dir.scale(i)).add(0, 0.6 + Math.sin((p.tickCount + i) * 0.4) * 0.15, 0);
+            level.sendParticles(p, new DustParticleOptions(new Vector3f(1F, 0.85F, 0.95F), 0.9F), true, q.x, q.y, q.z, 1, 0.05, 0.05, 0.05, 0);
+        }
+    }
+
+    /** Ends the watch. On a reunion they all pile onto you and the welcome back starts. */
+    static void end(ServerPlayer p, boolean reunion) {
+        GlobalPos g = grave(p);
+        FairyWorldData w = FairyWorldData.get(p.server);
+        w.graves.remove(p.getUUID());
+        w.setDirty();
+        removeGuards(p);
+        if (g != null) {
+            ServerLevel level = p.server.getLevel(g.dimension());
+            if (level != null && level.isLoaded(g.pos()) && FairyLights.isTracked(level, g.pos().above())) FairyLights.remove(level, g.pos().above());
+        }
+        FairyManager.ensure(p);
+        if (!reunion) return;
+        for (FairyEntity f : FairyManager.all(p)) {
+            f.react(FairyEntity.Reaction.LEVEL_UP);
+            f.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.9F, 1.1F + p.getRandom().nextFloat() * 0.5F);
+        }
+        p.level().playSound(null, p.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.NEUTRAL, 1.0F, 1.6F);
+        FairyEntity first = FairyManager.get(p);
+        if (first != null) for (int i = 0; i < 3; i++)
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.reunion." + p.getRandom().nextInt(6), first.getDisplayName()), false);
+        long now = p.server.overworld().getGameTime();
+        Long last = LAST_RECOVERY.get(p.getUUID());
+        if (Config.RECOVERY_MINUTES.get() > 0 && (last == null || now - last >= Config.RECOVERY_EVERY.get() * 1200L)) {
+            LAST_RECOVERY.put(p.getUUID(), now);
+            RECOVERY_UNTIL.put(p.getUUID(), now + Config.RECOVERY_MINUTES.get() * 1200L);
+            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.welcome_back", Config.RECOVERY_MINUTES.get()), true);
+        }
+    }
+
+    private static void removeGuards(ServerPlayer p) {
+        List<UUID> l = GUARDS.remove(p.getUUID());
+        if (l == null) return;
+        for (ServerLevel lv : p.server.getAllLevels()) for (UUID id : l) { var e = lv.getEntity(id); if (e != null) e.discard(); }
+    }
+
+    static void loggedOut(ServerPlayer p) { removeGuards(p); }
+
+    public static void forgetAll() { GUARDS.clear(); RECOVERY_UNTIL.clear(); LAST_RECOVERY.clear(); TOLD.clear(); }
 }

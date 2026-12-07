@@ -47,6 +47,7 @@ public final class FairyGameTests {
         h.getLevel().addNewPlayer(p);
         Config.RELIABILITY.set(java.util.List.of(1.0, 1.0, 1.0, 1.0, 1.0)); // spells always work, except in the "fizzle" batch
         Config.REVIVE_CHANCE.set(1.0);
+        Config.WILD_FAIRIES.set(false); // naturally spawned wild fairies would meddle with the monsters of other tests
         return p;
     }
 
@@ -1489,6 +1490,126 @@ public final class FairyGameTests {
                     "two monsters: Glamour, cast " + cubicdreams.fairycompanion.entity.FairyCombat.lastWild(p));
             h.assertTrue(a.getTarget() == b || b.getTarget() == a, "glamoured, they should turn on each other");
             finishMobs(h, p, a, b);
+        });
+    }
+
+    // ------------------------------------------------------------------ stage 4: wild fairies, circles, house, grave watch
+
+    private static cubicdreams.fairycompanion.entity.WildFairyEntity wild(GameTestHelper h, BlockPos rel) {
+        var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), rel);
+        w.setColor(0xFFB3E6);
+        return w;
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void wildFairiesPesterAMonsterButNeverKillIt(GameTestHelper h) {
+        clearArena(h);
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        var z = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(8, 0, 8));
+        z.setHealth(z.getMaxHealth() * 0.3F);
+        var w = wild(h, new BlockPos(8, 1, 8));
+        h.runAfterDelay(2, () -> {
+            for (int i = 0; i < 80; i++) cubicdreams.fairycompanion.entity.FairyMischief.tick(w);
+            h.assertTrue(z.isAlive() && z.getHealth() >= z.getMaxHealth() * 0.25F - 0.01F, "wild fairies never take a monster below a quarter: " + z.getHealth());
+            h.assertTrue(z.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING), "they make it glow");
+            z.discard(); w.discard();
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void heartStoneDrawsFairiesInAndKeepsMonstersOut(GameTestHelper h) {
+        clearArena(h);
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        BlockPos stone = new BlockPos(8, 0, 8);
+        h.setBlock(stone, cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get());
+        var w = wild(h, new BlockPos(12, 1, 8));
+        ServerPlayer p = player(h, 8, 0, 10);
+        var z = hunter(h, new BlockPos(8, 0, 12), p);
+        h.runAfterDelay(2, () -> {
+            var be = (cubicdreams.fairycompanion.block.HeartStoneBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(stone));
+            be.runOnce(h.getLevel());
+            h.assertTrue(w.getRole() == cubicdreams.fairycompanion.entity.WildFairyEntity.Role.CIRCLE, "a wild fairy nearby moves in");
+            h.assertTrue(be.residents() >= 2, "and a new one appears: " + be.residents());
+            h.assertTrue(cubicdreams.fairycompanion.block.HeartStoneBlockEntity.circleAt(h.getLevel(), h.absolutePos(new BlockPos(8, 0, 10))) == be, "you're inside its sanctuary");
+            Vec3 before = z.position();
+            for (int i = 0; i < 10; i++) be.runOnce(h.getLevel());
+            h.assertTrue(z.getDeltaMovement().horizontalDistanceSqr() > 0.01 || z.position().distanceToSqr(before) > 0.01, "the monster is pushed out");
+            h.assertTrue(z.getTarget() != p, "and stops chasing you");
+            h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(stone)).inflate(40)).forEach(e -> e.discard());
+            finishMobs(h, p, z);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void naturalFairyCirclesPlaceAStoneAndARing(GameTestHelper h) {
+        clearArena(h);
+        var reg = h.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE);
+        for (String kind : new String[]{"mushroom", "flower", "frost", "dripstone", "lush", "amethyst", "cherry", "lily", "stones", "bamboo", "desert"}) {
+            var f = reg.get(FairyCompanion.id("fairy_circle_" + kind));
+            h.assertTrue(f != null, "circle kind " + kind + " should load");
+        }
+        BlockPos c = h.absolutePos(new BlockPos(8, 0, 8));
+        reg.get(FairyCompanion.id("fairy_circle_stones")).place(h.getLevel(), h.getLevel().getChunkSource().getGenerator(), h.getLevel().random, c);
+        h.assertTrue(h.getLevel().getBlockState(c).is(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get()), "a heart stone in the middle");
+        h.assertTrue(((cubicdreams.fairycompanion.block.HeartStoneBlockEntity) h.getLevel().getBlockEntity(c)) != null, "with its block entity");
+        int ring = 0;
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-5, 0, -5), c.offset(5, 1, 5)))
+            if (h.getLevel().getBlockState(q).is(net.minecraft.world.level.block.Blocks.MOSSY_COBBLESTONE) || h.getLevel().getBlockState(q).is(net.minecraft.world.level.block.Blocks.COBBLESTONE)) ring++;
+        h.assertTrue(ring >= 8, "and standing stones around it: " + ring);
+        clearArena(h);
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void fairyHouseShowsParkedFairiesOnePerPlayer(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        FairyManager.befriend(p, 0x8AF0E6);
+        var d = p.getData(FairyCompanion.FAIRY_DATA);
+        var second = d.outIds().get(1);
+        p.setData(FairyCompanion.FAIRY_DATA, d.withOut(second, false));
+        FairyManager.ensure(p);
+        BlockPos at = new BlockPos(4, 0, 4);
+        h.setBlock(at, cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE.get());
+        var be = (cubicdreams.fairycompanion.block.FairyHouseBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at));
+        be.setOwner(p.getUUID());
+        cubicdreams.fairycompanion.entity.FairyHouse.placed(p, h.getLevel(), h.absolutePos(at));
+        h.runAfterDelay(2, () -> {
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyHouse.hasHouse(p), "the house is recorded");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHouse.mayPlace(p), "one house per player");
+            be.refresh(h.getLevel());
+            h.assertTrue(be.shownCount() == 1, "the parked fairy flies around the house: " + be.shownCount());
+            h.setBlock(at, net.minecraft.world.level.block.Blocks.AIR);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHouse.hasHouse(p), "picking it up clears the record");
+            h.assertTrue(h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(16),
+                    e -> e.getRole() == cubicdreams.fairycompanion.entity.WildFairyEntity.Role.HOUSE).isEmpty(), "and the stand-ins go");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void graveWatchGuardsYourThingsThenAJoyfulReunion(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            cubicdreams.fairycompanion.entity.FairyGrave.died(p, h.getLevel().damageSources().generic());
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyGrave.watching(p), "they stay to guard the spot");
+            FairyManager.ensure(p);
+            h.assertTrue(FairyManager.all(p).isEmpty(), "none follow you while they guard");
+            Vec3 spot = p.position();
+            p.moveTo(spot.x + 20, spot.y, spot.z, 0, 0);
+            cubicdreams.fairycompanion.entity.FairyGrave.tickSecond(p);
+            h.assertTrue(!h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(BlockPos.containing(spot)).inflate(4),
+                    e -> e.getRole() == cubicdreams.fairycompanion.entity.WildFairyEntity.Role.GRAVE).isEmpty(), "a guard hovers over the spot");
+            p.moveTo(spot.x + 1, spot.y, spot.z, 0, 0);
+            cubicdreams.fairycompanion.entity.FairyGrave.tickSecond(p);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyGrave.watching(p), "back at the spot: the reunion");
+            h.assertTrue(FairyManager.all(p).size() == 1, "she's back with you");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyGrave.recoveryActive(p), "welcome back: free magic for a while");
+            done(h, p);
         });
     }
 

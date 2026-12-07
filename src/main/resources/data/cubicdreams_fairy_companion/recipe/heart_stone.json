@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GAG",
+    "AJA",
+    "GAG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "J": {
+      "item": "cubicdreams_fairy_companion:fairy_jar"
+    }
+  },
+  "result": {
+    "id": "cubicdreams_fairy_companion:heart_stone",
+    "count": 1
+  }
+}

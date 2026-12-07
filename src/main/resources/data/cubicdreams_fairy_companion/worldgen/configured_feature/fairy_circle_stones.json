@@ -1,0 +1,25 @@
+{
+  "type": "cubicdreams_fairy_companion:fairy_circle",
+  "config": {
+    "ring": {
+      "type": "minecraft:weighted_state_provider",
+      "entries": [
+        {
+          "weight": 3,
+          "data": {
+            "Name": "minecraft:mossy_cobblestone"
+          }
+        },
+        {
+          "weight": 1,
+          "data": {
+            "Name": "minecraft:cobblestone"
+          }
+        }
+      ]
+    },
+    "radius": 4,
+    "height": 2,
+    "water": false
+  }
+}

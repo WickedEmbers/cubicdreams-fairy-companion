@@ -1037,6 +1037,9 @@ public class FairyEntity extends PathfinderMob {
 
     // ---- stage 3: hazard warnings (called by FairyManager)
 
+    /** Resting: following, perched or staying, not working on anything (fairy circles restore her faster). */
+    public boolean isResting() { return !isStopped() && (state == State.FOLLOW || state == State.PERCH_SHOULDER || state == State.PERCH_BLOCK || state == State.STAY); }
+
     public boolean isBusyForHazard() { return state == State.STAY || state == State.GUIDE; }
 
     private long hazardHoldUntil;

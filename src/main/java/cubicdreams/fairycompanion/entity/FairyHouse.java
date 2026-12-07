@@ -1,11 +1,67 @@
 package cubicdreams.fairycompanion.entity;
 
+import cubicdreams.fairycompanion.Config;
+import cubicdreams.fairycompanion.block.FairyHouseBlockEntity;
+import cubicdreams.fairycompanion.data.FairyWorldData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 
-/** The fairy house. Built in stage 4. */
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * The fairy house: one per player (config {@code house.perPlayer}). Parked fairies (not out, not away) live
+ * there: sparkle refills twice as fast and happiness rises (FairyManager), the rest after Rekindle's sacrifice is
+ * shorter (FairySpells), and they are shown and guard the house while its area is loaded ({@link FairyHouseBlockEntity}).
+ * Helps, never required.
+ */
 public final class FairyHouse {
     private FairyHouse() {}
 
-    /** Whether this player has a fairy house placed. */
-    public static boolean hasHouse(ServerPlayer p) { return false; }
+    /** Whether this player has a fairy house placed (as far as the mod knows; a vanished one is cleared on the next placing). */
+    public static boolean hasHouse(ServerPlayer p) {
+        List<GlobalPos> l = FairyWorldData.get(p.server).houses.get(p.getUUID());
+        return l != null && !l.isEmpty();
+    }
+
+    public static List<GlobalPos> houses(ServerPlayer p) {
+        return FairyWorldData.get(p.server).houses.getOrDefault(p.getUUID(), List.of());
+    }
+
+    /** Placing another house: allowed below the limit. Records of houses that are gone are cleared first. */
+    public static boolean mayPlace(ServerPlayer p) {
+        FairyWorldData w = FairyWorldData.get(p.server);
+        List<GlobalPos> l = new ArrayList<>(w.houses.getOrDefault(p.getUUID(), List.of()));
+        l.removeIf(g -> {
+            ServerLevel lv = p.server.getLevel(g.dimension());
+            return lv == null || lv.isLoaded(g.pos()) && !(lv.getBlockEntity(g.pos()) instanceof FairyHouseBlockEntity);
+        });
+        w.houses.put(p.getUUID(), l);
+        w.setDirty();
+        if (l.size() < Config.HOUSES_PER_PLAYER.get()) return true;
+        GlobalPos g = l.get(0);
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.house_one", g.pos().getX(), g.pos().getY(), g.pos().getZ(),
+                g.dimension().location().getPath()), true);
+        return false;
+    }
+
+    public static void placed(ServerPlayer p, Level level, BlockPos pos) {
+        FairyWorldData w = FairyWorldData.get(p.server);
+        List<GlobalPos> l = new ArrayList<>(w.houses.getOrDefault(p.getUUID(), List.of()));
+        l.add(GlobalPos.of(level.dimension(), pos.immutable()));
+        w.houses.put(p.getUUID(), l);
+        w.setDirty();
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.house_placed"), true);
+    }
+
+    public static void removed(ServerLevel level, UUID owner, BlockPos pos) {
+        FairyWorldData w = FairyWorldData.get(level.getServer());
+        List<GlobalPos> l = new ArrayList<>(w.houses.getOrDefault(owner, List.of()));
+        if (l.removeIf(g -> g.dimension() == level.dimension() && g.pos().equals(pos))) { w.houses.put(owner, l); w.setDirty(); }
+    }
 }

@@ -1,0 +1,31 @@
+{
+  "type": "cubicdreams_fairy_companion:fairy_circle",
+  "config": {
+    "ring": {
+      "type": "minecraft:weighted_state_provider",
+      "entries": [
+        {
+          "weight": 2,
+          "data": {
+            "Name": "minecraft:packed_ice"
+          }
+        },
+        {
+          "weight": 1,
+          "data": {
+            "Name": "minecraft:ice"
+          }
+        },
+        {
+          "weight": 2,
+          "data": {
+            "Name": "minecraft:snow_block"
+          }
+        }
+      ]
+    },
+    "radius": 3,
+    "height": 1,
+    "water": false
+  }
+}

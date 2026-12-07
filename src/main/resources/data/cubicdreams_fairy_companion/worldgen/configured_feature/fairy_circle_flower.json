@@ -1,0 +1,37 @@
+{
+  "type": "cubicdreams_fairy_companion:fairy_circle",
+  "config": {
+    "ring": {
+      "type": "minecraft:weighted_state_provider",
+      "entries": [
+        {
+          "weight": 2,
+          "data": {
+            "Name": "minecraft:allium"
+          }
+        },
+        {
+          "weight": 2,
+          "data": {
+            "Name": "minecraft:azure_bluet"
+          }
+        },
+        {
+          "weight": 2,
+          "data": {
+            "Name": "minecraft:oxeye_daisy"
+          }
+        },
+        {
+          "weight": 1,
+          "data": {
+            "Name": "minecraft:lily_of_the_valley"
+          }
+        }
+      ]
+    },
+    "radius": 3,
+    "height": 1,
+    "water": false
+  }
+}

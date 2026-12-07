@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cubicdreams_fairy_companion:fairy_circle_lily",
+  "features": "cubicdreams_fairy_companion:fairy_circle_lily",
+  "step": "vegetal_decoration"
+}

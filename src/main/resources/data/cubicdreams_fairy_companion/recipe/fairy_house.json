@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " M ",
+    "PHP",
+    "PDP"
+  ],
+  "key": {
+    "M": {
+      "item": "minecraft:red_mushroom"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "H": {
+      "item": "cubicdreams_fairy_companion:heart_stone"
+    },
+    "D": {
+      "tag": "minecraft:wooden_doors"
+    }
+  },
+  "result": {
+    "id": "cubicdreams_fairy_companion:fairy_house",
+    "count": 1
+  }
+}

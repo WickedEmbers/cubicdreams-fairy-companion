@@ -116,7 +116,7 @@ public final class FairyManager {
     public static void ensure(ServerPlayer player) {
         FairyData data = player.getData(FairyCompanion.FAIRY_DATA);
         var have = FAIRIES.computeIfAbsent(player.getUUID(), k -> new java.util.LinkedHashMap<>());
-        boolean alive = player.isAlive() && !player.isSpectator() && !player.isRemoved();
+        boolean alive = player.isAlive() && !player.isSpectator() && !player.isRemoved() && !FairyGrave.watching(player); // grave watch: they stay at the spot
         java.util.List<UUID> want = alive ? data.outIds() : java.util.List.of();
         have.entrySet().removeIf(e -> {
             FairyEntity f = e.getValue();
@@ -301,11 +301,13 @@ public final class FairyManager {
         int bestSpent = 0;
         for (FairyProfile q : d.outProfiles()) bestSpent = Math.max(bestSpent, q.spentPoints());
         java.util.List<UUID> out = d.outIds();
+        boolean house = FairyHouse.hasHouse(p);
         for (FairyProfile prof : d.roster()) {
+            boolean home = house && !out.contains(prof.id()) && !prof.isAway(); // parked at the fairy house
             FairyEntity f = entityOf(p, prof.id());
             double refill = cubicdreams.fairycompanion.Config.SPARKLE_REFILL.get() * FairyTraits.refill(prof.traitEnum(), p.serverLevel());
             if (f != null) refill *= (f.isPerched() ? 2 : 1) * moon;
-            else if (prof.isHome()) refill *= 2;   // the fairy house
+            else if (home) refill *= 2;   // the fairy house
             FairyProfile next = prof.withSparkle(prof.currentSparkle() + (float) refill);
             next = FairyFocus.checkHide(p, FairyFocus.tickSecond(p, next));
             if (minute && f != null) {
@@ -316,7 +318,7 @@ public final class FairyManager {
                 if (f.isRainedOn()) h -= 2;
                 if (f.isInDarkness()) h -= 1;
                 next = next.withHappiness(h);
-            } else if (minute && prof.isHome()) next = next.withHappiness(next.happiness() + 2);
+            } else if (minute && home) next = next.withHappiness(next.happiness() + 2);
             FairyProfile n = next;
             d = d.withProfile(prof.id(), x -> n);
             if (f != null) f.syncProfile(n);
@@ -641,11 +643,12 @@ public final class FairyManager {
     public static void registerEvents(IEventBus bus) {
         FairyTraining.registerEvents(bus);
         FairyArch.registerEvents(bus);
+        cubicdreams.fairycompanion.block.HeartStoneBlockEntity.registerEvents(bus);
         bus.addListener((PlayerTickEvent.Post e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
             int t = sp.tickCount;
             if (t % 10 == 0) {
-                if (t % 20 == 0) tickSecond(sp);
+                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); }
                 ensure(sp);
                 if (t % 20 == 0) checkWarnings(sp);
             }
@@ -665,10 +668,11 @@ public final class FairyManager {
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
             for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
+            FairyMischief.serverTick(e.getServer());
         });
         // no mob ever targets a fairy (build check: the Nightmare Stalker would buff itself by hitting one)
         bus.addListener((net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent e) -> {
@@ -682,11 +686,12 @@ public final class FairyManager {
         });
         bus.addListener((ServerStoppingEvent e) -> {
             FairyCombat.forgetAll(e.getServer());
+            FairyMischief.undoAll();
             FairyTraining.forgetAll(e.getServer());
             FAIRIES.values().forEach(m -> m.values().forEach(FairyEntity::vanish));
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

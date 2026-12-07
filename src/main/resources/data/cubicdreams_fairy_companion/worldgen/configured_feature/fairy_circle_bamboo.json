@@ -1,0 +1,14 @@
+{
+  "type": "cubicdreams_fairy_companion:fairy_circle",
+  "config": {
+    "ring": {
+      "type": "minecraft:simple_state_provider",
+      "state": {
+        "Name": "minecraft:bamboo"
+      }
+    },
+    "radius": 3,
+    "height": 1,
+    "water": false
+  }
+}

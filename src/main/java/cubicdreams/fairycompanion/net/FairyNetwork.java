@@ -10,7 +10,7 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("5");
+            var r = e.registrar("6");
             r.playToClient(HighlightPayload.TYPE, HighlightPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientHighlights.accept(p)));
             r.playToClient(FairyMenuPayload.TYPE, FairyMenuPayload.CODEC,

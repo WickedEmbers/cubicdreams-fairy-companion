@@ -93,10 +93,12 @@ public final class FairyCompanion {
         ITEMS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
             if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(FAIRY_BOTTLE.get()); e.accept(FAIRY_JAR.get()); }
+            if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) { e.accept(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE_ITEM.get()); e.accept(cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE_ITEM.get()); }
             if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(WILD_FAIRY_SPAWN_EGG.get());
         });
         ATTACHMENTS.register(modBus);
         cubicdreams.fairycompanion.effect.FairyEffects.register(modBus);
+        cubicdreams.fairycompanion.block.FairyBlocks.register(modBus);
         cubicdreams.fairycompanion.net.FairyNetwork.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
         modBus.addListener((EntityAttributeCreationEvent e) -> {

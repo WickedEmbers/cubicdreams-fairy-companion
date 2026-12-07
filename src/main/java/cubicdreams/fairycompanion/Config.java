@@ -390,6 +390,15 @@ public final class Config {
             .defineInRange("combat.archJoyMinutes", 5, 0, 1440);
     public static final ModConfigSpec.DoubleValue ARCH_DAMAGE = B.comment("Arch enemy: damage and attack-speed multiplier against it from Combat 4.").defineInRange("combat.archDamage", 1.5, 1.0, 10.0);
 
+    // ---- Fairy house, circles, grave watch
+    public static final ModConfigSpec.IntValue HOUSES_PER_PLAYER = B.comment("Fairy houses each player may have.").defineInRange("house.perPlayer", 1, 0, 16);
+    public static final ModConfigSpec.IntValue HOUSE_CAPACITY = B.comment("Parked fairies shown flying around a house (the rest are still kept, just not shown).")
+            .defineInRange("house.capacity", 16, 0, 64);
+    public static final ModConfigSpec.IntValue RECOVERY_MINUTES = B.comment("Grave watch: minutes of 'welcome back' after the reunion (no sparkle cost, cooldowns halved). 0 = off.")
+            .defineInRange("grave.recoveryMinutes", 5, 0, 60);
+    public static final ModConfigSpec.IntValue RECOVERY_EVERY = B.comment("Grave watch: the welcome back comes at most once per this many minutes.")
+            .defineInRange("grave.recoveryEveryMinutes", 30, 0, 1440);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

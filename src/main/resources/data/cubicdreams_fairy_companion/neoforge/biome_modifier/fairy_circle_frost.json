@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#cubicdreams_fairy_companion:fairy_circle_frost",
+  "features": "cubicdreams_fairy_companion:fairy_circle_frost",
+  "step": "vegetal_decoration"
+}
