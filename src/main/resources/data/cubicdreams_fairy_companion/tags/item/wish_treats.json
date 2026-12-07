@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:sugar",
+    "minecraft:apple",
+    "minecraft:bread",
+    "minecraft:gold_nugget"
+  ]
+}

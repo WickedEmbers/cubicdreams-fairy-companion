@@ -216,7 +216,8 @@ public final class FairyTraining {
     private static boolean sapling(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, int r) {
         m.nextSapling = now + 100;
         for (ItemEntity it : level.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(r),
-                e -> e.isAlive() && e.onGround() && e.getAge() > 100 && e.getItem().is(ItemTags.SAPLINGS) && e.getItem().getItem() instanceof BlockItem)) {
+                e -> e.isAlive() && e.onGround() && e.getAge() > 100 && e.getItem().is(ItemTags.SAPLINGS) && e.getItem().getItem() instanceof BlockItem
+                        && FairyEntity.leftForPlanting(e))) { // the other half are brought to you
             BlockPos at = it.blockPosition();
             BlockState plant = ((BlockItem) it.getItem().getItem()).getBlock().defaultBlockState();
             if (!plantable(level, at, plant)) continue;
@@ -596,6 +597,29 @@ public final class FairyTraining {
             FairyManager.jobXp(p, 1);
         }
         f.putDown(rest);
+    }
+
+    /**
+     * From Tidy (0.23.0): where something she fetched goes: a chest or barrel within 8 blocks of where it lay that already
+     * holds it, or null to bring it to you. On a server only near your bed or marked places ({@link #atHome}), since Minecraft
+     * doesn't know whose chest is whose.
+ */
+    @Nullable
+    static BlockPos chestFor(ServerPlayer p, @Nullable FairyProfile me, ServerLevel level, BlockPos near, ItemStack stack) {
+        if (me == null || !me.has(FairyTree.Ability.TIDY) || !atHome(p)) return null;
+        return containerHolding(level, near, stack, 8);
+    }
+
+    /** Puts what she carries into the chest; returns what didn't fit (she brings that to you). */
+    static ItemStack storeFetched(ServerPlayer p, ServerLevel level, BlockPos box, ItemStack stack) {
+        IItemHandler h = allowedContainer(level, box) ? level.getCapability(Capabilities.ItemHandler.BLOCK, box, null) : null;
+        ItemStack rest = h == null ? stack : ItemHandlerHelper.insertItemStacked(h, stack, false);
+        if (rest.getCount() < stack.getCount()) {
+            lid(level, box, true);
+            later(p, level, box, 20, () -> lid(level, box, false));
+            FairyManager.jobXp(p, 1);
+        }
+        return rest;
     }
 
     private static boolean cleanMess(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level) {

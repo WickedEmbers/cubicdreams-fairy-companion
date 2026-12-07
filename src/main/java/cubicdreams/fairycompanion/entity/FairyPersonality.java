@@ -93,20 +93,21 @@ public final class FairyPersonality {
                 if (fl == null) yield false;
                 Vec3 at = Vec3.atBottomCenterOf(fl).add(0, 0.7, 0);
                 boolean sneeze = rnd.nextInt(3) == 0 && profileHas(p, f, FairyTree.Ability.SNEEZES);
-                yield f.play(routine(t -> at.add(0, 0.08 * Math.sin(t * 0.3), 0), t -> {
-                    if (t == 40) f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.3F, 1.8F);
-                    if (t == 70 && sneeze) {
+                yield f.play(routine(t -> at.add(0.25 * Math.sin(t * 0.03), 0.08 * Math.sin(t * 0.3), 0.25 * Math.cos(t * 0.03)), t -> {
+                    if (t % 80 == 40) f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.3F, 1.8F);
+                    if (t % 80 == 70) f.playSound(rnd.nextBoolean() ? FairyCompanion.SOUND_GIGGLE.get() : FairyCompanion.SOUND_HAPPY.get(), 0.3F, 1.5F + rnd.nextFloat() * 0.3F);
+                    if (t == 110 && sneeze) {
                         level.sendParticles(ParticleTypes.SNEEZE, f.getX(), f.getY() + 0.15, f.getZ(), 4, 0.05, 0.05, 0.05, 0.02);
                         f.playSound(SoundEvents.PANDA_SNEEZE, 0.4F, 2.0F);
                     }
-                }, 1.0), 90);
+                }, 1.0), span(rnd));
             }
             case BEE -> {
                 List<Bee> bees = level.getEntitiesOfClass(Bee.class, p.getBoundingBox().inflate(10), Entity::isAlive);
                 if (bees.isEmpty()) yield false;
                 Bee b = bees.get(rnd.nextInt(bees.size()));
                 yield f.play(routine(t -> b.isAlive() ? b.position().add(Math.cos(t * 0.2) * 0.6, 0.4, Math.sin(t * 0.2) * 0.6) : null,
-                        t -> { if (t % 30 == 0) f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.3F, 1.6F); }, 1.6), 120);
+                        t -> { if (t % 40 == 0) f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.3F, 1.6F); }, 1.6), span(rnd));
             }
             case RIDE -> {
                 List<net.minecraft.world.entity.animal.Animal> mounts = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
@@ -114,17 +115,19 @@ public final class FairyPersonality {
                 if (mounts.isEmpty()) yield false;
                 var m = mounts.get(rnd.nextInt(mounts.size()));
                 yield f.play(routine(t -> m.isAlive() ? m.position().add(0, m.getBbHeight() + 0.15, 0) : null, t -> {
-                    if (t == 30) f.playSound(FairyCompanion.SOUND_WEE.get(), 0.35F, 1.5F);
-                }, 1.8), 160 + rnd.nextInt(80));
+                    if (t % 120 == 30) f.playSound(FairyCompanion.SOUND_WEE.get(), 0.35F, 1.5F);
+                }, 1.8), span(rnd));
             }
             case SPLASH -> {
                 BlockPos w = nearest(level, p.blockPosition(), 6, q -> level.getFluidState(q).is(FluidTags.WATER) && level.getFluidState(q).isSource() && level.getBlockState(q.above()).isAir());
                 if (w == null) yield false;
                 Vec3 at = Vec3.atBottomCenterOf(w).add(0, 0.95, 0);
-                yield f.play(routine(t -> t < 50 ? at.add(0, -0.25 * Math.abs(Math.sin(t * 0.25)), 0) : at.add(0, 0.6, 0), t -> {
-                    if (t < 50 && t % 12 == 6) { level.sendParticles(ParticleTypes.SPLASH, at.x, at.y - 0.2, at.z, 8, 0.2, 0.05, 0.2, 0.1); f.playSound(SoundEvents.GENERIC_SPLASH, 0.15F, 1.9F); }
-                    if (t == 65) { level.sendParticles(ParticleTypes.FALLING_WATER, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.25, 0.1, 0.25, 0); f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.7F); }
-                }, 1.0), 80);
+                // splash, shake dry, and again: rounds of 80 ticks, 8 to 28 s
+                yield f.play(routine(t -> t % 80 < 50 ? at.add(0, -0.25 * Math.abs(Math.sin(t * 0.25)), 0) : at.add(0, 0.6, 0), t -> {
+                    int u = t % 80;
+                    if (u < 50 && u % 12 == 6) { level.sendParticles(ParticleTypes.SPLASH, at.x, at.y - 0.2, at.z, 8, 0.2, 0.05, 0.2, 0.1); f.playSound(SoundEvents.GENERIC_SPLASH, 0.15F, 1.9F); }
+                    if (u == 65) { level.sendParticles(ParticleTypes.FALLING_WATER, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.25, 0.1, 0.25, 0); f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.7F); }
+                }, 1.0), rounds(rnd, 80));
             }
             case SNOWFLAKES -> {
                 BlockPos at = p.blockPosition();
@@ -132,7 +135,7 @@ public final class FairyPersonality {
                 Vec3 c = p.getEyePosition();
                 yield f.play(routine(t -> c.add(Math.sin(t * 0.15) * 1.5, 0.5 + 0.6 * Math.sin(t * 0.4), Math.cos(t * 0.11) * 1.5), t -> {
                     if (t % 15 == 0) { level.sendParticles(ParticleTypes.SNOWFLAKE, f.getX(), f.getY() + 0.3, f.getZ(), 3, 0.1, 0.1, 0.1, 0); f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.25F, 2.0F); }
-                }, 1.3), 120);
+                }, 1.3), span(rnd));
             }
             case NAP -> {
                 if (f.ownerStillTicks() < 200 || !(f.getMood() == FairyEntity.Mood.SLEEPY || rnd.nextInt(3) == 0)) yield false;
@@ -145,10 +148,12 @@ public final class FairyPersonality {
                         p.getBoundingBox().inflate(10), a -> a.isAlive() && (a instanceof Cat || a instanceof Ocelot));
                 if (cats.isEmpty()) yield false;
                 var cat = cats.get(rnd.nextInt(cats.size()));
-                yield f.play(routine(t -> !cat.isAlive() ? null : t < 50 ? cat.getEyePosition().add(0, 0.4 + 0.1 * Math.sin(t * 0.5), 0) : p.getEyePosition().add(0, 0.6, 0), t -> {
-                    if (t == 50) { cat.playSound(SoundEvents.CAT_HISS, 0.6F, 1.0F); cat.getLookControl().setLookAt(f); f.playSound(FairyCompanion.SOUND_STARTLE.get(), 0.5F, 1.6F); }
-                    if (t == 75) f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.5F);
-                }, 1.4), 90);
+                // tease, get hissed at, dart back to you, giggle, and try again: rounds of 100 ticks, 10 to 30 s
+                yield f.play(routine(t -> !cat.isAlive() ? null : t % 100 < 50 ? cat.getEyePosition().add(0, 0.4 + 0.1 * Math.sin(t * 0.5), 0) : p.getEyePosition().add(0, 0.6, 0), t -> {
+                    int u = t % 100;
+                    if (u == 50) { cat.playSound(SoundEvents.CAT_HISS, 0.6F, 1.0F); cat.getLookControl().setLookAt(f); f.playSound(FairyCompanion.SOUND_STARTLE.get(), 0.5F, 1.6F); }
+                    if (u == 75) f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.5F);
+                }, 1.4), rounds(rnd, 100));
             }
             case HUM -> {
                 FairyEntity other = null;
@@ -156,12 +161,13 @@ public final class FairyPersonality {
                 if (other == null) yield false;
                 FairyEntity o = other;
                 Vec3 c = p.getEyePosition().add(0, 0.6, 0);
+                int hum = span(rnd);
                 boolean started = f.play(routine(t -> c.add(Math.cos(t * 0.1) * 0.7, 0.1 * Math.sin(t * 0.3), Math.sin(t * 0.1) * 0.7), t -> {
-                    if (t % 20 == 0 && t <= 80) f.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.3F, 1.2F + (t / 20 % 3) * 0.2F);
-                }, 1.0), 100);
+                    if (t % 20 == 0) f.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.3F, 1.2F + (t / 20 % 3) * 0.2F);
+                }, 1.0), hum);
                 if (started) o.play(routine(t -> c.add(Math.cos(t * 0.1 + Math.PI) * 0.7, 0.1 * Math.sin(t * 0.3 + 1), Math.sin(t * 0.1 + Math.PI) * 0.7), t -> {
-                    if (t % 20 == 10 && t <= 90) o.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.3F, 1.3F + (t / 20 % 3) * 0.2F);
-                }, 1.0), 100);
+                    if (t % 20 == 10) o.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.3F, 1.3F + (t / 20 % 3) * 0.2F);
+                }, 1.0), hum);
                 yield started;
             }
         };
@@ -171,6 +177,12 @@ public final class FairyPersonality {
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         return q != null && q.has(a);
     }
+
+    /** How long one idle activity lasts: 6 to 30 seconds . */
+    static int span(net.minecraft.util.RandomSource rnd) { return 120 + rnd.nextInt(481); }
+
+    /** A span rounded to whole rounds of a repeating routine, at least two rounds. */
+    static int rounds(net.minecraft.util.RandomSource rnd, int round) { return Math.max(2, span(rnd) / round) * round; }
 
     static FairyEntity.Routine routine(java.util.function.IntFunction<Vec3> at, java.util.function.IntConsumer tick, double speed) {
         return new FairyEntity.Routine() {

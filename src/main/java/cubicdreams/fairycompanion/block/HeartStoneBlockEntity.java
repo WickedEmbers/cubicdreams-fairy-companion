@@ -122,7 +122,9 @@ public class HeartStoneBlockEntity extends BlockEntity {
         }
         if (nextSpawn == 0) nextSpawn = now + (natural ? 400 : 2400);
         if (now < nextSpawn || level.getNearestPlayer(c.x, c.y, c.z, 64, false) == null) return;
-        nextSpawn = now + (natural ? 2400 : 7200) + level.random.nextInt(2400); // natural: 2 to 4 min; built: 6 to 8 min
+        long wait = (natural ? 2400 : 7200) + level.random.nextInt(2400); // natural: 2 to 4 min; built: 6 to 8 min
+        if (WildFairyEntity.fullMoonNight(level)) wait = Math.round(wait / Config.WILD_FULL_MOON.get()); // faster under a full moon
+        nextSpawn = now + wait;
         spawnOne(level, c, true);
     }
 

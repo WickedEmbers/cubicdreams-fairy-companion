@@ -212,19 +212,29 @@ public final class Config {
             .comment("Chance that a natural wild-fairy spawn try succeeds. Each success brings a group (wild.groupMin to wild.groupMax).",
                      "Lower = rarer. 0.125 is about five times rarer than 0.21.0.")
             .defineInRange("wild.spawnChance", 0.125, 0.0, 1.0);
+    public static final ModConfigSpec.DoubleValue WILD_FULL_MOON = B
+            .comment("On full-moon nights wild fairies spawn this many times as often, and fairy circles fill this many times faster. 1 = no boost.")
+            .defineInRange("wild.fullMoonBoost", 3.0, 1.0, 10.0);
     public static final ModConfigSpec.IntValue WILD_GROUP_MIN = B.comment("Smallest group of wild fairies that spawns together (1 = some fly alone).").defineInRange("wild.groupMin", 2, 1, 8);
     public static final ModConfigSpec.IntValue WILD_GROUP_MAX = B.comment("Largest group of wild fairies that spawns together.").defineInRange("wild.groupMax", 5, 1, 8);
     public static final ModConfigSpec.DoubleValue WILD_ALONE_CHANCE = B.comment("Chance that a spawn is a single fairy instead of a group.").defineInRange("wild.aloneChance", 0.15, 0.0, 1.0);
     public static final ModConfigSpec.BooleanValue WILD_HEAL = B.comment("Whether a wild fairy heals a hurt player who comes close (once, then it flies away).").define("wild.healOnTouch", true);
     public static final ModConfigSpec.BooleanValue BOTTLE_STARTS_FAIRY = B
             .comment("Whether an empty Fairy Bottle gives a player with no fairy a brand-new one (the 0.8 way). Off: fairies are befriended:",
-                     "catch a wild fairy in a glass bottle, release it (sneak + use the jar) and grant its five flower wishes.")
+                     "catch a wild fairy in a glass bottle, release it (sneak + use the jar) and grant its wishes.")
             .define("wild.bottleStartsFairy", false);
     public static final ModConfigSpec.IntValue GIFT_MINUTES = B
             .comment("Average minutes between gifts from a very happy fairy (happiness 100). Less happy fairies bring them less often;",
                      "below half happiness, none. 0 = no gifts.")
             .defineInRange("personality.giftMinutes", 10, 0, 600);
     public static final ModConfigSpec.BooleanValue WILD_CATCHING = B.comment("Whether wild fairies can be caught with a glass bottle.").define("wild.catching", true);
+    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest wishes a released fairy makes before she becomes your friend. The last is always a treat.").defineInRange("wild.wishesMin", 1, 1, 10);
+    public static final ModConfigSpec.IntValue WILD_WISHES_MAX = B.comment("Most wishes a released fairy makes (picked at random between min and max for each fairy).").defineInRange("wild.wishesMax", 5, 1, 10);
+    public static final ModConfigSpec.IntValue WILD_TAMING_MINUTES = B
+            .comment("Minutes a released fairy waits, out of her jar, for all her wishes; then she flies off wild. Jar time doesn't count.",
+                     "A warning comes one minute before. 0 = no limit.")
+            .defineInRange("wild.tamingMinutes", 15, 0, 600);
+
 
     public static final ModConfigSpec.BooleanValue NO_GRIEF = B
             .comment("No-grief mode: when true, fairies follow the mobGriefing game rule and protection mods that use it, so harvesting,",

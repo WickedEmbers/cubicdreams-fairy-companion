@@ -38,8 +38,10 @@ import javax.annotation.Nullable;
 /**
  * A wild fairy: a small glowing orb that drifts about at night or underground in most overworld biomes (more often in
  * flowery ones), tinted by its biome. It heals a hurt player who comes close, once, and then flutters off; with a glass
- * bottle you can catch it in a Fairy Jar. Released from a jar it stays and makes five flower wishes, shown in a thought
- * bubble: grant them all and it becomes your companion. It gives no block light and it can't be hurt.
+ * bottle you can catch it in a Fairy Jar. Released from a jar it stays and makes one to five wishes (Config), shown in a
+ * thought bubble: things that grow nearby, and a treat last. Grant them all and it becomes your companion. You can bottle
+ * it again mid-taming and it keeps its progress; out of the jar it gives you wild.tamingMinutes in total, then flies off.
+ * It gives no block light and it can't be hurt.
  */
 public class WildFairyEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(WildFairyEntity.class, EntityDataSerializers.INT);
@@ -47,11 +49,16 @@ public class WildFairyEntity extends PathfinderMob {
     private static final EntityDataAccessor<ItemStack> WISH = SynchedEntityData.defineId(WildFairyEntity.class, EntityDataSerializers.ITEM_STACK);
     public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> WISH_FLOWERS =
             net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, FairyCompanion.id("wish_flowers"));
-    public static final int WISHES = 5;
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> WISH_TREATS =
+            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, FairyCompanion.id("wish_treats"));
 
-    /** Who released it (only they can befriend it), and how many wishes they've granted. */
+    /** Who released it (only they can befriend it), how many wishes it makes and how many they've granted. */
     @Nullable private java.util.UUID friend;
-    private int granted;
+    private int granted, wishes = 1;
+    /** Ticks spent out of the jar while being tamed (the jar doesn't count). */
+    private int outTicks;
+    /** What it has wished for so far in this taming, so no wish repeats. */
+    private final java.util.List<net.minecraft.world.item.Item> asked = new java.util.ArrayList<>();
     /** Soft pastel colours, picked at random when one appears. */
     public static final int[] PALETTE = {0xFFB3E6, 0xB3F0FF, 0xFFF2B3, 0xC9FFB3, 0xD9C2FF, 0xFFD1B3};
 
@@ -101,7 +108,15 @@ public class WildFairyEntity extends PathfinderMob {
         if (!Config.WILD_FAIRIES.get() || !level.getBlockState(pos).isAir()) return false;
         boolean underground = !level.canSeeSky(pos);
         boolean night = level instanceof ServerLevel sl ? sl.isNight() : level.getSkyDarken() >= 4;
-        return (night || underground) && random.nextDouble() < Config.WILD_SPAWN_CHANCE.get();
+        double chance = Config.WILD_SPAWN_CHANCE.get() * (fullMoonNight(level) ? Config.WILD_FULL_MOON.get() : 1.0);
+        return (night || underground) && random.nextDouble() < chance;
+    }
+
+    /** A full moon and night in the Overworld (moon phase 0): wild fairies are out in force. */
+    public static boolean fullMoonNight(net.minecraft.world.level.LevelAccessor level) {
+        if (!(level instanceof ServerLevelAccessor a)) return false;
+        ServerLevel l = a.getLevel();
+        return l.dimension() == Level.OVERWORLD && l.isNight() && l.getMoonPhase() == 0;
     }
 
     @Override
@@ -121,23 +136,84 @@ public class WildFairyEntity extends PathfinderMob {
     public int getColor() { return entityData.get(COLOR); }
     public ItemStack getWish() { return entityData.get(WISH); }
     public int getGranted() { return granted; }
+    public int getWishes() { return wishes; }
+    public int getOutTicks() { return outTicks; }
     @Nullable public java.util.UUID getFriend() { return friend; }
 
-    /** Released from a jar by this player: it stays, and wishes for flowers. */
+    /** Released from a jar by this player: it stays, and wishes for things that grow nearby. */
     public void befriendBy(Player p) {
         friend = p.getUUID();
         granted = 0;
+        outTicks = 0;
+        asked.clear();
+        int lo = Config.WILD_WISHES_MIN.get(), hi = Math.max(lo, Config.WILD_WISHES_MAX.get());
+        wishes = lo + random.nextInt(hi - lo + 1);
         setPersistenceRequired();
+        entityData.set(WISH, ItemStack.EMPTY);
         nextWish();
     }
 
+    /** The next wish: something that grows nearby ({@link FairyWishes}), and a treat for the last one or when nothing does. */
     private void nextWish() {
-        var flowers = net.minecraft.core.registries.BuiltInRegistries.ITEM.getTag(WISH_FLOWERS).map(t -> t.stream().map(ItemStack::new).toList()).orElse(java.util.List.of());
-        if (flowers.isEmpty()) { entityData.set(WISH, new ItemStack(Items.POPPY)); return; }
-        ItemStack last = getWish(), next;
-        int tries = 0;
-        do next = flowers.get(random.nextInt(flowers.size())); while (flowers.size() > 1 && ItemStack.isSameItem(next, last) && ++tries < 8);
-        entityData.set(WISH, next);
+        if (!(level() instanceof ServerLevel sl)) return;
+        if (!getWish().isEmpty() && !asked.contains(getWish().getItem())) asked.add(getWish().getItem());
+        boolean last = granted >= wishes - 1;
+        ItemStack w = last ? ItemStack.EMPTY : FairyWishes.pick(sl, blockPosition(), asked, random);
+        entityData.set(WISH, w.isEmpty() ? FairyWishes.treat(asked, random) : w);
+    }
+
+    /** Bottling a fairy mid-taming: what the jar keeps, so releasing it again carries on (empty when not being tamed). */
+    public CompoundTag tamingData() {
+        CompoundTag t = new CompoundTag();
+        if (friend == null) return t;
+        t.putUUID("Friend", friend);
+        t.putInt("Granted", granted);
+        t.putInt("Wishes", wishes);
+        t.putInt("OutTicks", outTicks);
+        if (!getWish().isEmpty()) t.put("Wish", getWish().save(registryAccess()));
+        var list = new net.minecraft.nbt.ListTag();
+        for (var i : asked) list.add(net.minecraft.nbt.StringTag.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).toString()));
+        t.put("Asked", list);
+        return t;
+    }
+
+    /** Released again by the same player: carry on where the taming left off. False when there's nothing to carry on. */
+    public boolean resumeTaming(Player p, CompoundTag t) {
+        if (!t.hasUUID("Friend") || !t.getUUID("Friend").equals(p.getUUID())) return false;
+        friend = p.getUUID();
+        loadTaming(t);
+        setPersistenceRequired();
+        return true;
+    }
+
+    private void loadTaming(CompoundTag t) {
+        granted = t.getInt("Granted");
+        wishes = Math.max(1, t.contains("Wishes") ? t.getInt("Wishes") : 5); // fairies tamed before 0.23 made five wishes
+        outTicks = t.getInt("OutTicks");
+        asked.clear();
+        for (var e : t.getList("Asked", net.minecraft.nbt.Tag.TAG_STRING)) {
+            var id = net.minecraft.resources.ResourceLocation.tryParse(e.getAsString());
+            if (id != null) net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).ifPresent(asked::add);
+        }
+        ItemStack w = t.contains("Wish") ? ItemStack.parseOptional(registryAccess(), t.getCompound("Wish")) : ItemStack.EMPTY;
+        if (w.isEmpty()) nextWish(); else entityData.set(WISH, w);
+    }
+
+    /** Taming time while out: a warning a minute before the end, then it gives up and flies off wild. */
+    private void tickTaming(ServerLevel sl) {
+        int limit = Config.WILD_TAMING_MINUTES.get() * 1200;
+        if (limit <= 0) return;
+        outTicks++;
+        Player f = sl.getPlayerByUUID(friend);
+        if (outTicks == limit - 1200 && f != null)
+            f.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_hurry", getWish().getHoverName()), false);
+        if (outTicks < limit) return;
+        if (f != null) f.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_gave_up"), false);
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
+        friend = null;
+        entityData.set(WISH, ItemStack.EMPTY);
+        setPersistenceRequired();
+        leaveIn = 40;
     }
 
     /** Biome colours: green jungles, icy snow, aqua water, sandy deserts, mossy swamps, pink flowers, lavender peaks. */
@@ -242,7 +318,8 @@ public class WildFairyEntity extends PathfinderMob {
         if (tickCount % 10 == 0) FairyMischief.tick(this);
         if (!isFree()) return;
         if (friend != null) { // a released fairy waits for its friend, wishing, and heals no one
-            if (tickCount % 30 == 0 && level() instanceof ServerLevel sl) {
+            if (level() instanceof ServerLevel sl0 && !isLeaving()) tickTaming(sl0);
+            if (friend != null && tickCount % 30 == 0 && level() instanceof ServerLevel sl) {
                 Player f = sl.getPlayerByUUID(friend);
                 if (f != null && f.distanceToSqr(this) < 10 * 10) getLookControl().setLookAt(f);
             }
@@ -365,6 +442,7 @@ public class WildFairyEntity extends PathfinderMob {
         if (!level().isClientSide) {
             ItemStack jar = new ItemStack(FairyCompanion.FAIRY_JAR.get());
             cubicdreams.fairycompanion.item.FairyJarItem.setColor(jar, getColor());
+            cubicdreams.fairycompanion.item.FairyJarItem.setTaming(jar, tamingData());
             if (!player.getAbilities().instabuild) held.shrink(1);
             if (!player.getInventory().add(jar)) player.drop(jar, false);
             level().playSound(null, blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 0.8F, 1.6F);
@@ -391,12 +469,12 @@ public class WildFairyEntity extends PathfinderMob {
         granted++;
         sl.sendParticles(ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), 3, 0.2, 0.2, 0.2, 0);
         level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, 1.2F + granted * 0.1F);
-        if (granted < WISHES) {
+        if (granted < wishes) {
             nextWish();
-            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_granted", granted, WISHES, getWish().getHoverName()), true);
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.wish_granted", granted, wishes, getWish().getHoverName()), true);
             return;
         }
-        // the fifth wish: it becomes a companion
+        // the last wish: it becomes a companion
         FairyManager.befriend(p, getColor());
         poof();
         discard();
@@ -408,11 +486,7 @@ public class WildFairyEntity extends PathfinderMob {
         tag.putInt("Color", getColor());
         tag.putString("Role", role.name());
         if (home != null && role == Role.CIRCLE) tag.putLong("Home", home.asLong());
-        if (friend != null) {
-            tag.putUUID("Friend", friend);
-            tag.putInt("Granted", granted);
-            if (!getWish().isEmpty()) tag.put("Wish", getWish().save(registryAccess()));
-        }
+        if (friend != null) tag.merge(tamingData());
     }
 
     @Override
@@ -422,10 +496,9 @@ public class WildFairyEntity extends PathfinderMob {
         if ("CIRCLE".equals(tag.getString("Role")) && tag.contains("Home")) { role = Role.CIRCLE; home = BlockPos.of(tag.getLong("Home")); }
         if (tag.hasUUID("Friend")) {
             friend = tag.getUUID("Friend");
-            granted = tag.getInt("Granted");
-            ItemStack w = tag.contains("Wish") ? ItemStack.parseOptional(registryAccess(), tag.getCompound("Wish")) : ItemStack.EMPTY;
-            if (w.isEmpty()) nextWish(); else entityData.set(WISH, w);
+            loadTaming(tag);
         }
+
     }
 
     @Override

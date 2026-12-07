@@ -895,7 +895,7 @@ public class FairyEntity extends PathfinderMob {
         }
         if (tickCount % 20 == 0 && fetchCooldown <= 0 && Config.FETCH.get() && data.has(FairyTree.Ability.FETCH)) {
             var item = findFetchable(owner);
-            if (item != null) { fetchTarget = item; setState(State.FETCH); return; }
+            if (item != null) { fetchTarget = item; fetchChest = null; setState(State.FETCH); return; }
             fetchCooldown = 20;
         }
     }
@@ -1358,14 +1358,17 @@ public class FairyEntity extends PathfinderMob {
      * (a pond, a swamp) count as lying still.
  */
     @Nullable
-    private net.minecraft.world.entity.item.ItemEntity findFetchable(ServerPlayer owner) {
+    public net.minecraft.world.entity.item.ItemEntity findFetchable(ServerPlayer owner) {
         int r = (int) Config.byTier(Config.FETCH_RADIUS.get(), tier(FairyTree.Branch.COMPANION));
         List<String> ignore = owner.getData(FairyCompanion.FAIRY_DATA).ignore();
+        // saplings are left a while for a fairy with farm help to plant them (she only brings them if none can)
+        boolean planter = planterOut(owner);
         List<net.minecraft.world.entity.item.ItemEntity> items = level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                 owner.getBoundingBox().inflate(r), it -> it.isAlive() && !it.hasPickUpDelay() && resting(it)
                         && it.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4 && it.getAge() > 20
                         && it.getOwner() == null && (it.getTarget() == null || it.getTarget().equals(owner.getUUID()))
                         && it.distanceToSqr(owner) > 3 * 3
+                        && !(planter && it.getAge() < SAPLING_WAIT && it.getItem().is(net.minecraft.tags.ItemTags.SAPLINGS) && leftForPlanting(it))
                         && !ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())
                         && level().getBlockState(it.blockPosition()).getBlock() != Blocks.HOPPER
                         && level().getBlockState(it.blockPosition().below()).getBlock() != Blocks.HOPPER);
@@ -1379,12 +1382,31 @@ public class FairyEntity extends PathfinderMob {
         return best;
     }
 
+    /** Ticks a sapling is left on the ground for planting before a fetching fairy brings it to you. */
+    public static final int SAPLING_WAIT = 300;
+
+    /**
+     * A coin flip per dropped sapling (not every sapling is planted): half are left for a fairy with farm help to plant,
+     * the other half are brought to you. Fixed by the item's id, so every fairy agrees and it doesn't change from tick to tick.
+ */
+    public static boolean leftForPlanting(net.minecraft.world.entity.item.ItemEntity it) { return (it.getUUID().getLeastSignificantBits() & 1) == 0; }
+
+    private static boolean planterOut(ServerPlayer owner) {
+        var data = owner.getData(FairyCompanion.FAIRY_DATA);
+        for (FairyEntity f : FairyManager.all(owner)) {
+            var q = data.profile(f.getProfileId());
+            if (q != null && q.has(FairyTree.Ability.FARM_HELP)) return true;
+        }
+        return false;
+    }
+
     private String whyNotFetch(ServerPlayer owner, net.minecraft.world.entity.item.ItemEntity it, int r, List<String> ignore) {
         if (it.distanceTo(owner) > r) return "further than fetchRadius " + r;
         if (it.distanceToSqr(owner) <= 3 * 3) return "within 3 blocks of you";
         if (it.hasPickUpDelay()) return "pickup delay";
         if (it.getAge() <= 20) return "just dropped";
         if (it.getOwner() != null) return "thrown by a player";
+        if (it.getAge() < SAPLING_WAIT && it.getItem().is(net.minecraft.tags.ItemTags.SAPLINGS) && leftForPlanting(it) && planterOut(owner)) return "a sapling left for planting";
         if (it.getTarget() != null && !it.getTarget().equals(owner.getUUID())) return "meant for someone else";
         if (ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())) return "on the ignore list";
         if (it.isInWater() && !resting(it)) return "in running water";
@@ -1402,6 +1424,9 @@ public class FairyEntity extends PathfinderMob {
         return fluid.isSource() && fluid.getFlow(level(), at).lengthSqr() < 1.0E-6;
     }
 
+    /** Tidy: the chest the item she carries goes into, or null for you. */
+    @Nullable private BlockPos fetchChest;
+
     private void tickFetch(ServerPlayer owner) {
         ItemStack carried = getCarried();
         if (carried.isEmpty()) {
@@ -1411,10 +1436,23 @@ public class FairyEntity extends PathfinderMob {
             flyTo(t, 2.0 * baseSpeed());
             if (position().distanceToSqr(t) < 0.9) {
                 entityData.set(CARRIED, it.getItem().copy());
+                fetchChest = level() instanceof ServerLevel sl ? FairyTraining.chestFor(owner, myProfile(), sl, it.blockPosition(), it.getItem()) : null;
                 it.discard();
                 fetchTarget = null;
                 playSound(FairyCompanion.SOUND_BOOP.get(), 0.5F, 1.8F);
                 stateTicks = 0;
+            }
+            return;
+        }
+        if (fetchChest != null && level() instanceof ServerLevel sl) { // Tidy: into the chest that already holds it
+            Vec3 c = Vec3.atCenterOf(fetchChest).add(0, 0.9, 0);
+            flyTo(c, 2.0 * baseSpeed());
+            if (position().distanceToSqr(c) < 1.2 || stateTicks > 160) {
+                ItemStack rest = FairyTraining.storeFetched(owner, sl, fetchChest, takeCarried());
+                fetchChest = null;
+                stateTicks = 0;
+                if (rest.isEmpty()) { fetchCooldown = Math.max(10, fetchPause()); setState(State.FOLLOW); }
+                else entityData.set(CARRIED, rest); // what didn't fit comes to you
             }
             return;
         }
@@ -1445,6 +1483,7 @@ public class FairyEntity extends PathfinderMob {
         ServerPlayer owner = getOwner();
         if (owner != null && !getCarried().isEmpty()) deliver(owner);
         fetchTarget = null;
+        fetchChest = null;
         if (state == State.FETCH) setState(State.FOLLOW);
     }
 

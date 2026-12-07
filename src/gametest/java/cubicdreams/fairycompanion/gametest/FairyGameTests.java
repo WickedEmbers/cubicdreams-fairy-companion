@@ -2031,25 +2031,32 @@ public final class FairyGameTests {
         done(h, p);
     }
 
+    /** 0.23.0: one to five wishes, the last always a treat. */
     @GameTest(template = ARENA, timeoutTicks = 60)
-    public static void fiveFlowerWishesMakeAFriend(GameTestHelper h) {
+    public static void grantedWishesMakeAFriend(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
         wild.setColor(0xFFB3E6);
         wild.befriendBy(p);
-        h.assertTrue(!wild.getWish().isEmpty(), "it should wish for a flower");
+        h.assertTrue(!wild.getWish().isEmpty(), "it should wish for something");
+        int n = wild.getWishes();
+        h.assertTrue(n >= 1 && n <= 5, "one to five wishes: " + n);
         // a wrong item: a pout, and the item is kept
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIRT, 1));
         wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
         h.assertTrue(wild.getGranted() == 0 && p.getMainHandItem().getCount() == 1, "dirt is not a flower");
-        for (int i = 1; i <= cubicdreams.fairycompanion.entity.WildFairyEntity.WISHES; i++) {
-            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wild.getWish().copyWithCount(1));
+        java.util.Set<net.minecraft.world.item.Item> seen = new java.util.HashSet<>();
+        for (int i = 1; i <= n; i++) {
+            ItemStack w = wild.getWish();
+            h.assertTrue(seen.add(w.getItem()), "no wish repeats: " + w);
+            if (i == n) h.assertTrue(w.is(cubicdreams.fairycompanion.entity.WildFairyEntity.WISH_TREATS), "the last wish is a treat: " + w);
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, w.copyWithCount(1));
             wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
-            // the fifth wish puts a Fairy Bottle in the now empty hand, so check for the flower
-            h.assertTrue(!p.getMainHandItem().is(net.minecraft.tags.ItemTags.SMALL_FLOWERS), "the wished flower is taken (wish " + i + ")");
+            // the last wish puts a Fairy Bottle in the now empty hand, so check for the wished item
+            h.assertTrue(!p.getMainHandItem().is(w.getItem()), "the wished item is taken (wish " + i + ")");
         }
-        h.assertTrue(wild.isRemoved(), "after five wishes the wild fairy is gone...");
+        h.assertTrue(wild.isRemoved(), "after the last wish the wild fairy is gone...");
         h.assertTrue(fairy(p) != null && fairy(p).color() == 0xFFB3E6 && FairyManager.get(p) != null, "...and it's your companion, in its colour");
         h.assertTrue(p.getInventory().hasAnyMatching(st -> st.is(FairyCompanion.FAIRY_BOTTLE.get())), "with a Fairy Bottle to call it");
         done(h, p);
@@ -2400,27 +2407,31 @@ public final class FairyGameTests {
 
     // ------------------------------------------------------------------ 0.19.0: personality
 
-    @GameTest(template = ARENA, timeoutTicks = 60)
+    @GameTest(template = ARENA, timeoutTicks = 200)
     public static void idleBehavioursFitWhatIsAround(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
         h.setBlock(new BlockPos(10, 0, 8), Blocks.POPPY);
         var sheep = h.spawnWithNoFreeWill(EntityType.SHEEP, new BlockPos(6, 0, 8));
-        h.runAfterDelay(2, () -> {
+        // she may be busy for a moment (a warning about a neighbouring test's monster): wait until she's free
+        Runnable[] start = new Runnable[1];
+        int[] tries = {0};
+        start[0] = () -> {
             FairyEntity f = FairyManager.get(p);
+            if (!f.canWork() && ++tries[0] < 60) { h.runAfterDelay(2, start[0]); return; }
             h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.BEE), "no bee, no bee chase");
             h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.HUM), "humming needs a second fairy");
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.SNIFF) && f.isPlaying(), "she sniffs the poppy");
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.RIDE), "she rides the sheep");
-        });
-        h.runAfterDelay(50, () -> {
-            FairyEntity f = FairyManager.get(p);
-            h.assertTrue(f.position().subtract(sheep.position()).horizontalDistance() < 0.5 && Math.abs(f.getY() - sheep.getY() - sheep.getBbHeight()) < 0.8, "on its back: " + f.position() + " sheep " + sheep.position());
-            f.stop(p);
-            h.assertTrue(!f.isPlaying(), "the stop key ends it");
-            finishMobs(h, p, sheep);
-        });
+            h.runAfterDelay(48, () -> {
+                h.assertTrue(f.position().subtract(sheep.position()).horizontalDistance() < 0.5 && Math.abs(f.getY() - sheep.getY() - sheep.getBbHeight()) < 0.8, "on its back: " + f.position() + " sheep " + sheep.position());
+                f.stop(p);
+                h.assertTrue(!f.isPlaying(), "the stop key ends it");
+                finishMobs(h, p, sheep);
+            });
+        };
+        h.runAfterDelay(2, start[0]);
     }
 
     @GameTest(template = ARENA, timeoutTicks = 40)
@@ -2642,5 +2653,110 @@ public final class FairyGameTests {
         Config.WILD_ALONE_CHANCE.set(0.15);
         h.assertTrue(n >= 2 && n <= 5, "a group of 2 to 5: " + n);
         h.succeed();
+    }
+
+    /** 0.23.0: a fairy bottled mid-taming keeps her progress and wish; released again by the same player she carries on. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void bottlingKeepsTamingProgress(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(10, 2, 8));
+        wild.befriendBy(p);
+        var t = wild.tamingData();
+        t.putInt("Wishes", 3);
+        t.putInt("Granted", 1);
+        t.putInt("OutTicks", 6000);
+        t.put("Wish", new ItemStack(Items.APPLE).save(h.getLevel().registryAccess()));
+        h.assertTrue(wild.resumeTaming(p, t), "the same player carries on");
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.GLASS_BOTTLE));
+        wild.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(wild.isRemoved(), "the fairy is bottled");
+        ItemStack jar = p.getInventory().items.stream().filter(st -> st.is(FairyCompanion.FAIRY_JAR.get())).findFirst().orElse(ItemStack.EMPTY);
+        p.getInventory().clearContent();
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, jar);
+        p.setShiftKeyDown(true);
+        FairyCompanion.FAIRY_JAR.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        var freed = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4), w -> w.getFriend() != null);
+        h.assertTrue(freed.size() == 1, "released again: " + freed.size());
+        var f = freed.get(0);
+        h.assertTrue(f.getGranted() == 1 && f.getWishes() == 3 && f.getWish().is(Items.APPLE) && f.getOutTicks() == 6000,
+                "progress, wish and time kept: " + f.getGranted() + "/" + f.getWishes() + " " + f.getWish() + " " + f.getOutTicks());
+        f.discard();
+        done(h, p);
+    }
+
+    /** 0.23.0: out of the jar too long, a fairy being tamed gives up and flies off wild. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void tamingRunsOutOfTime(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(10, 2, 8));
+        wild.befriendBy(p);
+        var t = wild.tamingData();
+        t.putInt("OutTicks", cubicdreams.fairycompanion.Config.WILD_TAMING_MINUTES.get() * 1200 - 5);
+        wild.resumeTaming(p, t);
+        h.runAfterDelay(20, () -> {
+            h.assertTrue(wild.getFriend() == null && wild.getWish().isEmpty(), "she stopped wishing");
+            h.assertTrue(wild.isLeaving() || wild.isRemoved(), "and flies off");
+            if (!wild.isRemoved()) wild.discard();
+            done(h, p);
+        });
+    }
+
+    /** 0.23.0: a released fairy wishes for what grows nearby, and asks for something new each time when she can. */
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void wishesComeFromNearbyPlants(GameTestHelper h) {
+        // the arena has a ceiling, so the plants go on its roof, where the ground surface is
+        int top = h.getLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                h.absolutePos(new BlockPos(4, 0, 4)).getX(), h.absolutePos(new BlockPos(4, 0, 4)).getZ()) - h.absolutePos(BlockPos.ZERO).getY();
+        BlockPos soil1 = new BlockPos(4, top, 4), soil2 = new BlockPos(12, top, 12);
+        h.setBlock(soil1, Blocks.GRASS_BLOCK);
+        h.setBlock(soil1.above(), Blocks.SWEET_BERRY_BUSH);
+        h.setBlock(soil2, Blocks.PODZOL);
+        h.setBlock(soil2.above(), Blocks.RED_MUSHROOM);
+        BlockPos c = h.absolutePos(new BlockPos(8, 2, 8));
+        var near = cubicdreams.fairycompanion.entity.FairyWishes.nearby(h.getLevel(), c);
+        var items = near.stream().map(ItemStack::getItem).toList();
+        var first = cubicdreams.fairycompanion.entity.FairyWishes.pick(h.getLevel(), c, new java.util.ArrayList<>(), h.getLevel().random);
+        var next = cubicdreams.fairycompanion.entity.FairyWishes.pick(h.getLevel(), c, new java.util.ArrayList<>(java.util.List.of(first.getItem())), h.getLevel().random);
+        for (BlockPos q : new BlockPos[]{soil1.above(), soil1, soil2.above(), soil2}) h.setBlock(q, Blocks.AIR);
+        h.assertTrue(items.contains(Items.SWEET_BERRIES), "a young berry bush means sweet berries: " + items);
+        h.assertTrue(items.contains(Items.RED_MUSHROOM), "a mushroom counts: " + items);
+        h.assertTrue(items.contains(first.getItem()), "the wish is something from nearby: " + first);
+        h.assertTrue(near.size() < 2 || next.getItem() != first.getItem(), "a different one next time: " + first + " then " + next);
+        h.succeed();
+    }
+
+    /** 0.23.0: with a farm helper out, half the saplings are left a while for planting and the other half brought at once. */
+    @GameTest(template = ARENA, timeoutTicks = 360)
+    public static void fetchLeavesSaplingsForThePlanter(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        teach(p, FairyTree.Branch.COMPANION, 3);
+        var sap = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), h.absolutePos(new BlockPos(3, 0, 8)).getX() + 0.5,
+                h.absolutePos(new BlockPos(3, 0, 8)).getY(), h.absolutePos(new BlockPos(3, 0, 8)).getZ() + 0.5, new ItemStack(Items.OAK_SAPLING));
+        sap.setDeltaMovement(0, 0, 0);
+        sap.setUUID(new UUID(0x5A, 0x10)); // even: this one is left for planting
+        h.getLevel().addFreshEntity(sap);
+        var brought = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), sap.getX(), sap.getY(), sap.getZ() + 4, new ItemStack(Items.BIRCH_SAPLING));
+        brought.setDeltaMovement(0, 0, 0);
+        brought.setUUID(new UUID(0x5A, 0x11)); // odd: this one is brought to you
+        h.getLevel().addFreshEntity(brought);
+        h.assertTrue(FairyEntity.leftForPlanting(sap) && !FairyEntity.leftForPlanting(brought), "one of each");
+        h.runAfterDelay(30, () -> {
+            var f = FairyManager.get(p).findFetchable(p);
+            h.assertTrue(sap.isAlive() && f != sap, "a fresh sapling on the planting side is left for planting");
+            h.assertTrue(!brought.isAlive() || f == brought, "the other one is brought right away");
+        });
+        h.runAfterDelay(FairyEntity.SAPLING_WAIT - 20, () -> h.assertTrue(sap.isAlive(), "still left alone just before the wait is over"));
+        h.runAfterDelay(FairyEntity.SAPLING_WAIT + 30, () -> {
+            boolean taken = !sap.isAlive() || FairyManager.get(p).findFetchable(p) == sap;
+            sap.discard();
+            brought.discard();
+            h.assertTrue(taken, "after a while she brings it if nobody planted it");
+            done(h, p);
+        });
     }
 }

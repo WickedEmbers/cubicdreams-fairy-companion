@@ -36,6 +36,19 @@ public class FairyJarItem extends Item {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(t));
     }
 
+    /** A fairy bottled mid-taming keeps her progress here (see {@link WildFairyEntity#tamingData}). */
+    public static void setTaming(ItemStack stack, CompoundTag taming) {
+        if (taming.isEmpty()) return;
+        CompoundTag t = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        t.put("Taming", taming);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(t));
+    }
+
+    public static CompoundTag getTaming(ItemStack stack) {
+        CustomData d = stack.get(DataComponents.CUSTOM_DATA);
+        return d != null && d.contains("Taming") ? d.copyTag().getCompound("Taming") : new CompoundTag();
+    }
+
     public static int getColor(ItemStack stack) {
         CustomData d = stack.get(DataComponents.CUSTOM_DATA);
         return d != null && d.contains("Color") ? d.copyTag().getInt("Color") : WildFairyEntity.PALETTE[0];
@@ -56,10 +69,18 @@ public class FairyJarItem extends Item {
                     Vec3 at = player.getEyePosition().add(player.getLookAngle());
                     f.moveTo(at.x, at.y, at.z, 0, 0);
                     f.setColor(getColor(stack));
-                    f.befriendBy(player); // a released fairy stays where you let it go, and makes five flower wishes
+                    // a released fairy stays where you let it go and makes her wishes; one you bottled mid-taming carries on
+                    boolean resumed = f.resumeTaming(player, getTaming(stack));
+                    if (!resumed) f.befriendBy(player);
                     sl.addFreshEntity(f);
-                    player.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wish_first", f.getWish().getHoverName(),
-                            WildFairyEntity.WISHES), false);
+                    player.displayClientMessage(resumed
+                            ? Component.translatable("message.cubicdreams_fairy_companion.wish_resume", f.getWish().getHoverName(), f.getGranted(), f.getWishes())
+                            : Component.translatable("message.cubicdreams_fairy_companion.wish_first", f.getWish().getHoverName(), f.getWishes()), false);
+                    int left = (cubicdreams.fairycompanion.Config.WILD_TAMING_MINUTES.get() * 1200 - f.getOutTicks() + 1199) / 1200;
+                    if (cubicdreams.fairycompanion.Config.WILD_TAMING_MINUTES.get() > 0)
+                        player.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wish_timer", Math.max(1, left)), false);
+
+
                 }
                 sl.playSound(null, player.blockPosition(), SoundEvents.BOTTLE_EMPTY, SoundSource.PLAYERS, 0.8F, 1.6F);
             } else {
