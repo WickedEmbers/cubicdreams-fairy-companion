@@ -121,6 +121,8 @@ public class FairyEntity extends PathfinderMob {
     private int ambientCooldown = 300;
     private int happyTicks;
     private int jitteryTicks;
+    /** Caught red-handed: droops and sulks for a few seconds. */
+    private int sulkTicks;
     private int startleCooldown;
     private boolean musicNearby;
 
@@ -440,6 +442,17 @@ public class FairyEntity extends PathfinderMob {
         jitteryTicks = Math.max(jitteryTicks, 40);
     }
 
+    /** Caught red-handed: freezes, droops with a guilty sound and sulks (sad mood) for a few seconds. */
+    public void sulk(int ticks) {
+        sulkTicks = Math.max(sulkTicks, ticks);
+        happyTicks = 0;
+        setDeltaMovement(Vec3.ZERO);
+        if (level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.FALLING_WATER, getX(), getY() + 0.2, getZ(), 4, 0.1, 0.05, 0.1, 0);
+        playSound(FairyCompanion.SOUND_SAD.get(), 0.7F, 0.85F);
+    }
+
+    public boolean isSulking() { return sulkTicks > 0; }
+
     public void toggleStay(ServerPlayer owner) {
         if (state == State.STAY) {
             setState(State.FOLLOW);
@@ -526,6 +539,7 @@ public class FairyEntity extends PathfinderMob {
         if (owner == null) return; // FairyManager removes orphaned fairies
         stateTicks++;
         if (happyTicks > 0) happyTicks--;
+        if (sulkTicks > 0) sulkTicks--;
         if (treasureCooldown > 0) treasureCooldown--;
         if (fetchCooldown > 0) fetchCooldown--;
         if (jitteryTicks > 0) jitteryTicks--;
@@ -612,7 +626,8 @@ public class FairyEntity extends PathfinderMob {
     private void updateMood(ServerPlayer owner) {
         Mood m = Mood.NORMAL;
         if (Config.MOODS.get()) {
-            if (happyTicks > 0) m = Mood.HAPPY;
+            if (sulkTicks > 0) m = Mood.SAD;
+            else if (happyTicks > 0) m = Mood.HAPPY;
             else if (musicNearby) m = Mood.DANCING;
             else if (happiness < 25) m = Mood.SAD;
             else if (jitteryTicks > 0 || level().dimension() == Level.NETHER) m = Mood.JITTERY;

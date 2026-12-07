@@ -297,6 +297,8 @@ public class FairyScreen extends Screen {
     private final List<FairyTree.Ability> shownAbilities = new ArrayList<>();
     /** The branch whose switches are shown (one branch at a time, so a fully trained fairy still fits). */
     @javax.annotation.Nullable private static FairyTree.Branch behaviourBranch;
+    /** Showing the always-on helpers (hop, fish bite, phantoms, grave watch, sneezes) instead of a branch. */
+    private static boolean behaviourAlways;
 
     private boolean knowsAny(FairyTree.Branch b) {
         for (FairyTree.Ability a : FairyTree.Ability.values()) if (a.branch == b && s.known().contains(a.key())) return true;
@@ -304,20 +306,27 @@ public class FairyScreen extends Screen {
     }
 
     private void initBehaviour() {
-        if (behaviourBranch == null || !knowsAny(behaviourBranch))
-            for (FairyTree.Branch b : FairyTree.Branch.values()) if (knowsAny(b)) { behaviourBranch = b; break; }
-        int bw = (W - 20) / 5;
+        if (!behaviourAlways && (behaviourBranch == null || !knowsAny(behaviourBranch))) {
+            behaviourAlways = true;
+            for (FairyTree.Branch b : FairyTree.Branch.values()) if (knowsAny(b)) { behaviourBranch = b; behaviourAlways = false; break; }
+        }
+        int bw = (W - 20) / 6;
+        Button always = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.always"), x -> { behaviourAlways = true; rebuildWidgets(); })
+                .bounds(left + 10 + 5 * bw, top + 28, bw - 2, 16)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.always.tip"))).build();
+        always.active = !behaviourAlways;
+        addRenderableWidget(always);
         for (FairyTree.Branch b : FairyTree.Branch.values()) {
-            Button tabB = Button.builder(b.shortName(), x -> { behaviourBranch = b; rebuildWidgets(); })
+            Button tabB = Button.builder(b.shortName(), x -> { behaviourBranch = b; behaviourAlways = false; rebuildWidgets(); })
                     .bounds(left + 10 + b.ordinal() * bw, top + 28, bw - 2, 16)
                     .tooltip(net.minecraft.client.gui.components.Tooltip.create(knowsAny(b) ? b.displayName()
                             : Component.translatable("screen.cubicdreams_fairy_companion.branch_unlearned", b.displayName()))).build();
-            tabB.active = knowsAny(b) && b != behaviourBranch;
+            tabB.active = knowsAny(b) && (behaviourAlways || b != behaviourBranch);
             addRenderableWidget(tabB);
         }
         shownAbilities.clear();
         for (FairyTree.Ability a : FairyTree.Ability.values())
-            if (a.branch == behaviourBranch && s.known().contains(a.key())) shownAbilities.add(a);
+            if (a.branch == (behaviourAlways ? null : behaviourBranch) && s.known().contains(a.key())) shownAbilities.add(a);
         for (int i = 0; i < shownAbilities.size(); i++) {
             FairyTree.Ability a = shownAbilities.get(i);
             boolean on = !s.disabled().contains(a.key());

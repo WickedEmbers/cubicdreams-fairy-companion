@@ -137,7 +137,7 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
         List<Integer> tiers = new ArrayList<>();
         for (FairyTree.Branch b : FairyTree.Branch.values()) tiers.add(f.tier(b));
         List<String> known = new ArrayList<>();
-        for (FairyTree.Ability a : FairyTree.Ability.values()) if (a.branch != null && f.knows(a)) known.add(a.key());
+        for (FairyTree.Ability a : FairyTree.Ability.values()) if (f.knows(a)) known.add(a.key());
         FairyEntity e = FairyManager.get(p);
         PacketDistributor.sendToPlayer(p, new FairyMenuPayload(open, f.name(), f.color(), f.trait(), tiers, f.availablePoints(),
                 f.earnedPoints(), f.xp(), FairyTree.xpToNextPoint(f.xp()), f.currentSparkle(), f.maxSparkle(), f.happiness(),

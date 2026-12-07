@@ -103,6 +103,8 @@ public final class FairyTraining {
         @Nullable Prank lastPrank;
         @Nullable BlockPos breaking;
         long breakDeadline;
+        /** Until when she counts as mid-prank (the stop key then catches her red-handed). */
+        long prankUntil;
     }
 
     private static final Map<UUID, Memory> MEMORY = new HashMap<>();
@@ -465,7 +467,34 @@ public final class FairyTraining {
     }
 
     /** The stop key also stops a Big job. */
-    public static void stop(ServerPlayer p) { if (JOBS.containsKey(p.getUUID())) finishJob(p, true); }
+    public static void stop(ServerPlayer p) {
+        if (JOBS.containsKey(p.getUUID())) finishJob(p, true);
+        FairyManager.forEachOut(p, f -> caught(p, f));
+    }
+
+    /**
+     * Caught red-handed: the stop key while she's mid-prank. She freezes, puts everything back at once (doors,
+     * lids, tossed junk back into its container), sulks a few seconds and leaves you alone for {@code companion.caughtMinutes}.
+ */
+    public static boolean caught(ServerPlayer p, FairyEntity f) {
+        Memory m = mem(p);
+        ServerLevel level = p.serverLevel();
+        if (level.getGameTime() >= m.prankUntil) return false;
+        m.prankUntil = 0;
+        runUndo(m, 0, true);
+        for (Mess ms : m.mess) {
+            if (!(level.getEntity(ms.item()) instanceof ItemEntity it) || !it.isAlive()) continue;
+            IItemHandler h = allowedContainer(level, ms.container()) ? level.getCapability(Capabilities.ItemHandler.BLOCK, ms.container(), null) : null;
+            ItemStack rest = h == null ? it.getItem() : ItemHandlerHelper.insertItemStacked(h, it.getItem().copy(), false);
+            if (rest.isEmpty()) it.discard(); else it.setItem(rest);
+        }
+        m.mess.clear();
+        f.sulk(80);
+        long now = p.server.overworld().getGameTime();
+        FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("noprank", now + Config.CAUGHT_MINUTES.get() * 1200L));
+        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.caught", f.getDisplayName()), true);
+        return true;
+    }
 
     // ------------------------------------------------------------------ Helping hand (tiers 3 to 5)
 
@@ -627,7 +656,7 @@ public final class FairyTraining {
 
     private static void maybePrank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, FairyProfile me, int tier, long now) {
         double minutes = prankMinutes(me, tier);
-        if (minutes <= 0 || level.random.nextDouble() >= 10.0 / (minutes * 1200)) return;
+        if (minutes <= 0 || !me.ready("noprank", p.server.overworld().getGameTime()) || level.random.nextDouble() >= 10.0 / (minutes * 1200)) return;
         m.nextPrankCheck = now + 200; // at least 10 s between pranks, whatever the dice say
         prank(p, f, m, level, null, meanAllowed(me, tier));
     }
@@ -653,7 +682,7 @@ public final class FairyTraining {
                 case NIBBLE -> nibble(p, f);
                 case POKE -> poke(p, f);
             };
-            if (ok) { m.lastPrank = pr; return pr; }
+            if (ok) { m.lastPrank = pr; m.prankUntil = level.getGameTime() + 160; return pr; }
         }
         return null;
     }

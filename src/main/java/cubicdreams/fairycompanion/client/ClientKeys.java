@@ -45,6 +45,22 @@ public final class ClientKeys {
             while (STOP.consumeClick()) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.STOP, ""));
             while (BIG_JOB.consumeClick()) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.BIG_JOB, ""));
             while (MENU.consumeClick()) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.OPEN, ""));
+            hop(Minecraft.getInstance());
+        }
+
+        private static boolean jumpWasDown;
+        private static int airTicks;
+
+        /** Fairy hop: a fresh press of jump in mid-air asks the server for a boost (it checks fairies, hops left and sparkle). */
+        private static void hop(Minecraft mc) {
+            var pl = mc.player;
+            boolean down = mc.options.keyJump.isDown();
+            boolean air = !pl.onGround() && !pl.isInWater() && !pl.isInLava() && !pl.isFallFlying() && !pl.getAbilities().flying
+                    && !pl.isPassenger() && !pl.onClimbable() && !pl.isSpectator();
+            airTicks = air ? airTicks + 1 : 0;
+            if (down && !jumpWasDown && air && airTicks > 2 && mc.screen == null)
+                PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.HOP, ""));
+            jumpWasDown = down;
         }
     }
 }

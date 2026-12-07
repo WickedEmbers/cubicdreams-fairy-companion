@@ -404,6 +404,11 @@ public final class Config {
     public static final ModConfigSpec.IntValue FETCH_TRIP_MINUTES = B.comment("Fetch: minutes she's away.").defineInRange("trips.fetchMinutes", 15, 1, 120);
     public static final ModConfigSpec.IntValue FETCH_COOLDOWN_MINUTES = B.comment("Fetch: minutes of cooldown after she's back.").defineInRange("trips.fetchCooldownMinutes", 30, 0, 1440);
 
+    public static final ModConfigSpec.DoubleValue HOP_SPARKLE = B.comment("Fairy hop: sparkle each mid-air hop costs the fairy giving it.")
+            .defineInRange("helpers.hopSparkle", 2.0, 0.0, 100.0);
+    public static final ModConfigSpec.IntValue CAUGHT_MINUTES = B.comment("Caught red-handed (stop key mid-prank): minutes with no pranks afterwards.")
+            .defineInRange("companion.caughtMinutes", 10, 0, 1440);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

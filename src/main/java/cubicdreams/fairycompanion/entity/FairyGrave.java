@@ -62,6 +62,7 @@ public final class FairyGrave {
     public static void died(ServerPlayer p, DamageSource source) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (watching(p) || d.outIds().isEmpty() || !d.summoned()) return; // a second death: they stay at the first spot
+        if (d.outProfiles().stream().noneMatch(q -> q.has(cubicdreams.fairycompanion.data.FairyTree.Ability.GRAVE_WATCH))) return; // switched off on every fairy out
         ServerLevel level = p.serverLevel();
         if (p.getY() < level.getMinBuildHeight()) return; // the void: nothing to guard, they come with you
         BlockPos at = p.blockPosition();

@@ -4,7 +4,8 @@
   "package": "cubicdreams.fairycompanion.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "EntityGlowColorMixin"
+    "EntityGlowColorMixin",
+    "FishingHookAccessor"
   ],
   "client": [
     "MinecraftGlowMixin",

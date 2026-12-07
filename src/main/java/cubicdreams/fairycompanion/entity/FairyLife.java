@@ -47,7 +47,7 @@ public final class FairyLife {
         for (FairyEntity f : out) {
             FairyProfile prof = d.profile(f.getProfileId());
             if (prof == null) continue;
-            sneeze(f);
+            if (prof.has(FairyTree.Ability.SNEEZES)) sneeze(f);
             maybeGift(p, f, prof, d);
         }
     }
@@ -55,14 +55,19 @@ public final class FairyLife {
     // ------------------------------------------------------------------ iron
 
     /** Iron close by makes it sneeze now and then. */
-    private static void sneeze(FairyEntity f) {
-        if (f.getRandom().nextInt(12) != 0 || !(f.level() instanceof ServerLevel sl)) return;
+    /** Per fairy: game time of her next possible sneeze (at most about one a minute). */
+    private static final java.util.Map<java.util.UUID, Long> NEXT_SNEEZE = new java.util.HashMap<>();
+
+    public static boolean sneeze(FairyEntity f) {
+        if (!(f.level() instanceof ServerLevel sl) || sl.getGameTime() < NEXT_SNEEZE.getOrDefault(f.getProfileId(), 0L)) return false;
         boolean iron = !sl.getEntitiesOfClass(IronGolem.class, f.getBoundingBox().inflate(3)).isEmpty();
         if (!iron) for (BlockPos q : BlockPos.betweenClosed(f.blockPosition().offset(-2, -2, -2), f.blockPosition().offset(2, 2, 2)))
             if (sl.getBlockState(q).is(IRON)) { iron = true; break; }
-        if (!iron) return;
+        if (!iron) return false;
+        NEXT_SNEEZE.put(f.getProfileId(), sl.getGameTime() + 900 + f.getRandom().nextInt(600)); // 45 to 75 s
         sl.sendParticles(ParticleTypes.SNEEZE, f.getX(), f.getY() + 0.15, f.getZ(), 4, 0.05, 0.05, 0.05, 0.02);
         f.playSound(SoundEvents.PANDA_SNEEZE, 0.4F, 1.9F + f.getRandom().nextFloat() * 0.2F);
+        return true;
     }
 
     public static boolean isIron(net.minecraft.world.level.block.state.BlockState s) { return s.is(IRON); }

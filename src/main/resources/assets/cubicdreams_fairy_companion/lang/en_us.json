@@ -468,5 +468,9 @@
   "message.cubicdreams_fairy_companion.fetch_back.3": "%s is back with 3 %s, very proud! Right-click her to take them.",
   "message.cubicdreams_fairy_companion.fetch_back.4": "%s is back with 4 %s and won't stop bragging about it! Right-click her to take them.",
   "message.cubicdreams_fairy_companion.treasure_back": "%s is back from treasure hunting with %s finds! Right-click her to take them.",
-  "message.cubicdreams_fairy_companion.treasure_back_big": "%s is back with a huge haul: %s finds! Right-click her to take them."
+  "message.cubicdreams_fairy_companion.treasure_back_big": "%s is back with a huge haul: %s finds! Right-click her to take them.",
+  "ability.cubicdreams_fairy_companion.sneezes": "Sneezes near iron",
+  "screen.cubicdreams_fairy_companion.always": "Always",
+  "screen.cubicdreams_fairy_companion.always.tip": "Helpers every fairy has, outside the trees",
+  "message.cubicdreams_fairy_companion.caught": "%s was caught red-handed! She puts everything back and sulks."
 }

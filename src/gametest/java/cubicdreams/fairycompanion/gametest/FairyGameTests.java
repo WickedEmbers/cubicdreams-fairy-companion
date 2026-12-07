@@ -1589,6 +1589,7 @@ public final class FairyGameTests {
             for (int i = 0; i < 10; i++) be.runOnce(h.getLevel());
             h.assertTrue(z.getDeltaMovement().horizontalDistanceSqr() > 0.01 || z.position().distanceToSqr(before) > 0.01, "the monster is pushed out");
             h.assertTrue(z.getTarget() != p, "and stops chasing you");
+            h.setBlock(stone, Blocks.AIR); // a stone left behind keeps spawning residents that meddle with other tests
             h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(stone)).inflate(40)).forEach(e -> e.discard());
             finishMobs(h, p, z);
         });
@@ -2211,5 +2212,129 @@ public final class FairyGameTests {
         var b = p.getEffect(cubicdreams.fairycompanion.effect.FairyEffects.BLESSING);
         h.assertTrue(b != null && b.showIcon(), "one Fairy's Blessing icon shows instead");
         done(h, p);
+    }
+
+    // ------------------------------------------------------------------ 0.17.0: small helpers, hop, caught red-handed, sneezes
+
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void caughtRedHandedPutsItAllBackAndStopsPranks(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        markHome(p);
+        BlockPos chest = new BlockPos(10, 0, 8);
+        h.setBlock(chest, Blocks.CHEST);
+        var be = (net.minecraft.world.level.block.entity.ChestBlockEntity) h.getBlockEntity(chest);
+        be.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ROTTEN_FLESH, 3));
+        h.runAfterDelay(2, () -> cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.RUMMAGE));
+        keepTraining(h, p);
+        h.runAfterDelay(90, () -> {
+            h.assertTrue(countIn(be, net.minecraft.world.item.Items.ROTTEN_FLESH) == 2, "one rotten flesh tossed first");
+            for (FairyEntity e : FairyManager.all(p)) e.stop(p); // what the stop key does
+            cubicdreams.fairycompanion.entity.FairyTraining.stop(p);
+            h.assertTrue(countIn(be, net.minecraft.world.item.Items.ROTTEN_FLESH) == 3, "caught: she puts it back at once");
+            var tossed = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(chest)).inflate(4));
+            h.assertTrue(tossed.isEmpty(), "nothing left lying around");
+            h.assertTrue(FairyManager.get(p).isSulking(), "she sulks");
+            h.assertTrue(!fairy(p).ready("noprank", p.server.overworld().getGameTime()), "and leaves you alone for a while");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyTraining.caught(p, FairyManager.get(p)), "the stop key later is not a catch");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void fishBiteIsSignalledOncePerBite(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            var hook = new net.minecraft.world.entity.projectile.FishingHook(p, h.getLevel(), 0, 0); // sets p.fishing, never added to the world
+            cubicdreams.fairycompanion.entity.FairyHelpers.fishBite(p);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHelpers.signalled(p), "no bite, no signal");
+            ((cubicdreams.fairycompanion.mixin.FishingHookAccessor) hook).cubicdreams_fairy_companion$setNibble(30);
+            cubicdreams.fairycompanion.entity.FairyHelpers.fishBite(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyHelpers.signalled(p), "a bite is signalled");
+            ((cubicdreams.fairycompanion.mixin.FishingHookAccessor) hook).cubicdreams_fairy_companion$setNibble(0);
+            cubicdreams.fairycompanion.entity.FairyHelpers.fishBite(p);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHelpers.signalled(p), "ready for the next bite");
+            p.fishing = null;
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void phantomsAreShooedNotHurt(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        var ph = h.spawnWithNoFreeWill(EntityType.PHANTOM, new BlockPos(8, 4, 13));
+        h.runAfterDelay(2, () -> {
+            float hp = ph.getHealth();
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyHelpers.shooPhantoms(p) == 1, "the phantom is pushed");
+            h.assertTrue(ph.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING), "and glows");
+            h.assertTrue(ph.getDeltaMovement().z > 0.5 && ph.getHealth() == hp, "pushed away from you, not hurt: " + ph.getDeltaMovement());
+            finishMobs(h, p, ph);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void guardFairySwatsArrowsHunterDoesNot(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        teachCombat(p, fairy(p).id(), 3, "minecraft:enderman");
+        var sk = h.spawnWithNoFreeWill(EntityType.SKELETON, new BlockPos(8, 0, 14));
+        h.runAfterDelay(2, () -> {
+            var arrow = new net.minecraft.world.entity.projectile.Arrow(h.getLevel(), sk, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+            FairyManager.updateLeader(p, q -> q.withStyle(FairyProfile.Style.HUNTER));
+            arrow.setDeltaMovement(0, 0, -2);
+            boolean any = false;
+            for (int i = 0; i < 40 && !any; i++) any = cubicdreams.fairycompanion.entity.FairyHelpers.swat(p, arrow);
+            h.assertTrue(!any, "a Hunter never swats");
+            FairyManager.updateLeader(p, q -> q.withStyle(FairyProfile.Style.GUARD));
+            for (int i = 0; i < 80 && !any; i++) any = cubicdreams.fairycompanion.entity.FairyHelpers.swat(p, arrow);
+            h.assertTrue(any, "a Guard swats now and then");
+            h.assertTrue(Math.abs(arrow.getDeltaMovement().z) < 0.01, "knocked aside: " + arrow.getDeltaMovement());
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHelpers.swat(p, arrow), "then a short wait");
+            arrow.discard();
+            finishMobs(h, p, sk);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void fairyHopGivesOneHopPerFairy(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 4, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            setSparkle(p, 50);
+            p.setOnGround(false);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyHelpers.hop(p), "one fairy: a double jump");
+            h.assertTrue(Math.abs(p.getDeltaMovement().y - 0.42) < 0.001, "about one block up: " + p.getDeltaMovement().y);
+            h.assertTrue(Math.abs(fairy(p).currentSparkle() - (50 - Config.HOP_SPARKLE.get())) < 0.01, "a little sparkle: " + fairy(p).currentSparkle());
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHelpers.hop(p), "no second hop with one fairy");
+            p.setOnGround(true);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHelpers.hop(p), "no hop from the ground");
+            cubicdreams.fairycompanion.entity.FairyHelpers.forget(p); // landing resets the hops (the player tick does this)
+            p.setOnGround(false);
+            setSparkle(p, 0);
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHelpers.hop(p), "no sparkle, no hop");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void ironSneezesAtMostOnceAMinute(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            FairyEntity f = FairyManager.get(p);
+            BlockPos at = f.blockPosition().east();
+            h.getLevel().setBlockAndUpdate(at, Blocks.IRON_BLOCK.defaultBlockState());
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyLife.sneeze(f), "iron next to her: a sneeze; fairy " + f.blockPosition() + " block " + h.getLevel().getBlockState(at));
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyLife.sneeze(f), "but not again right away");
+            done(h, p);
+        });
     }
 }

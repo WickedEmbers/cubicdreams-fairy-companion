@@ -64,7 +64,9 @@ public final class FairySpells {
     static double chance(ServerPlayer p, FairyTree.Branch branch) {
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).leaderProfile();
         if (q == null) return 0;
-        return Math.min(0.99, FairyTree.reliability(q.tier(branch)) + FairyFocus.bonus(q));
+        double base = FairyTree.reliability(q.tier(branch));
+        if (base >= 1.0) return 1.0; // only when the config says 100%; otherwise there's always a small chance to fizzle
+        return Math.min(0.99, base + FairyFocus.bonus(q));
     }
 
     /**
