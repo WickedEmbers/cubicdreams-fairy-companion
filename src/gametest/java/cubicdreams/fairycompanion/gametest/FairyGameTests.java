@@ -46,7 +46,6 @@ public final class FairyGameTests {
         move(h, p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(x, y, z))));
         h.getLevel().addNewPlayer(p);
         Config.RELIABILITY.set(java.util.List.of(1.0, 1.0, 1.0, 1.0, 1.0)); // spells always work, except in the "fizzle" batch
-        Config.REVIVE_CHANCE.set(1.0);
         Config.WILD_FAIRIES.set(false); // naturally spawned wild fairies would meddle with the monsters of other tests
         return p;
     }
@@ -2551,5 +2550,33 @@ public final class FairyGameTests {
             cubicdreams.fairycompanion.entity.FairyWaypoints.forget(p);
             done(h, p);
         });
+    }
+
+    /** Stage 7: every key the code builds from a name exists in the language file the server loads. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void languageFileHasEveryBuiltKey(GameTestHelper h) {
+        var lang = net.minecraft.locale.Language.getInstance();
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (var b : cubicdreams.fairycompanion.data.FairyTree.Branch.values()) {
+            keys.add("branch.cubicdreams_fairy_companion." + b.key());
+            for (int t = 1; t <= cubicdreams.fairycompanion.data.FairyTree.TIERS; t++) { keys.add("node.cubicdreams_fairy_companion." + b.key() + "." + t); keys.add("node.cubicdreams_fairy_companion." + b.key() + "." + t + ".desc"); }
+        }
+        for (var a : cubicdreams.fairycompanion.data.FairyTree.Ability.values()) keys.add("ability.cubicdreams_fairy_companion." + a.key());
+        for (var t : cubicdreams.fairycompanion.data.FairyProfile.Trait.values()) { keys.add("trait.cubicdreams_fairy_companion." + t.key()); keys.add("trait.cubicdreams_fairy_companion." + t.key() + ".desc"); }
+        for (var st : cubicdreams.fairycompanion.data.FairyProfile.Style.values()) { keys.add("style.cubicdreams_fairy_companion." + st.key()); keys.add("style.cubicdreams_fairy_companion." + st.key() + ".desc"); }
+        for (var w : cubicdreams.fairycompanion.entity.FairyCombat.Wild.values()) keys.add("message.cubicdreams_fairy_companion.wild." + w.name().toLowerCase(java.util.Locale.ROOT));
+        for (String g : cubicdreams.fairycompanion.entity.FairyExplorer.GROUPS.keySet()) keys.add("screen.cubicdreams_fairy_companion.group." + g);
+        for (String d : new String[]{"above", "below", "ahead", "behind"}) keys.add("message.cubicdreams_fairy_companion.dir." + d);
+        for (int i = 0; i < 6; i++) keys.add("message.cubicdreams_fairy_companion.reunion." + i);
+        for (int i = 0; i < 2; i++) keys.add("message.cubicdreams_fairy_companion.fetch_refused." + i);
+        for (int i = 0; i < 3; i++) keys.add("message.cubicdreams_fairy_companion.fetch_back.lost." + i);
+        for (int i = 1; i <= 4; i++) keys.add("message.cubicdreams_fairy_companion.fetch_back." + i);
+        for (String k : new String[]{"treasure", "fetch"}) keys.add("message.cubicdreams_fairy_companion.trip_off." + k);
+        for (String k : new String[]{"ability_off", "ability_on", "color", "dismiss", "fetch_off", "fetch_on", "forgot", "guide_stop", "ignore", "ignored",
+                "ignored_none", "light_off", "light_on", "name", "name_cleared", "no_marks", "points_added", "summon", "unignore", "unmarked"})
+            keys.add("commands.cubicdreams_fairy_companion." + k);
+        java.util.List<String> missing = keys.stream().filter(k -> !lang.has(k)).toList();
+        h.assertTrue(missing.isEmpty(), "missing language keys: " + missing);
+        h.succeed();
     }
 }

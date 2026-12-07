@@ -107,7 +107,9 @@ public final class FairyGrave {
         FairyEntity f = FairyManager.get(sp);
         if (f == null) return;
         for (FairyEntity e : FairyManager.all(sp)) e.react(FairyEntity.Reaction.LEVEL_UP);
-        sp.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.respawn_joy", f.getDisplayName()), false);
+        boolean way = sp.getData(FairyCompanion.FAIRY_DATA).bestTier(cubicdreams.fairycompanion.data.FairyTree.Branch.EXPLORER) >= 1 && sp.getLastDeathLocation().isPresent();
+        sp.displayClientMessage(Component.translatable(way ? "message.cubicdreams_fairy_companion.respawn_joy_guide" : "message.cubicdreams_fairy_companion.respawn_joy",
+                f.getDisplayName()), false);
     }
 
     private static Component dimensionName(GlobalPos g) {

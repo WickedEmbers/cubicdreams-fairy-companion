@@ -143,47 +143,23 @@ public final class Config {
             .defineInRange("abilities.monsterRadius", 16, 4, 64);
 
     // ---- spells: they cost the fairy's own sparkle, never your XP. Healing tier 1 is free.
-    public static final ModConfigSpec.BooleanValue HEAL = B.comment("Whether the fairy heals you when your health is low.").define("spells.heal", true);
-    public static final ModConfigSpec.DoubleValue HEAL_BELOW = B.comment("Heal when your health is at or below this share of your maximum (0.4 = 40%). Tier 1 waits until 30%.").defineInRange("spells.healBelow", 0.4, 0.1, 0.9);
-    public static final ModConfigSpec.DoubleValue HEAL_SMALL = B.comment("Tier 1 (Dewdrop, free): health restored (2 = one heart).").defineInRange("spells.healSmall", 2.0, 0.5, 40.0);
-    public static final ModConfigSpec.DoubleValue HEAL_SHARE = B.comment("Tier 2 and up (Petal Balm): share of your maximum health restored.").defineInRange("spells.healShare", 0.25, 0.01, 1.0);
-    public static final ModConfigSpec.IntValue HEAL_COST = B.comment("Sparkle one Petal Balm heal costs.").defineInRange("spells.healSparkle", 15, 0, 10000);
-    public static final ModConfigSpec.IntValue HEAL_COOLDOWN = B.comment("Seconds between heals (each higher Healing tier shortens it a little).").defineInRange("spells.healCooldown", 45, 1, 3600);
-    public static final ModConfigSpec.BooleanValue PET_CARE = B.comment("Whether the fairy heals your hurt tamed pets nearby.").define("spells.petCare", true);
-    public static final ModConfigSpec.IntValue PET_HEAL_COST = B.comment("Sparkle one pet heal costs.").defineInRange("spells.petHealSparkle", 10, 0, 10000);
-    public static final ModConfigSpec.BooleanValue SHIELD = B.comment("Whether the fairy shields you (Resistance I for 8 s) when monsters hurt you and your health is below 70%.").define("spells.shield", true);
-    public static final ModConfigSpec.IntValue SHIELD_COST = B.comment("Sparkle one shield costs.").defineInRange("spells.shieldSparkle", 20, 0, 10000);
-    public static final ModConfigSpec.IntValue SHIELD_COOLDOWN = B.comment("Seconds between shields.").defineInRange("spells.shieldCooldown", 40, 1, 3600);
-    public static final ModConfigSpec.BooleanValue ZAP = B.comment("Whether the fairy zaps monsters that attack you. Never players, pets, peaceful animals or iron and snow golems.").define("spells.zap", true);
-    public static final ModConfigSpec.DoubleValue ZAP_DAMAGE = B.comment("Damage per zap (magic damage; 2 = one heart).").defineInRange("spells.zapDamage", 3.0, 0.5, 40.0);
-    public static final ModConfigSpec.IntValue ZAP_COST = B.comment("Sparkle per zap.").defineInRange("spells.zapSparkle", 5, 0, 1000);
-    public static final ModConfigSpec.IntValue ZAP_INTERVAL = B.comment("Ticks between zaps (20 = one second).").defineInRange("spells.zapInterval", 30, 5, 400);
-    public static final ModConfigSpec.IntValue ZAP_MEMORY = B.comment("Seconds the fairy keeps zapping a monster that is still after you, after it last hit you or you hit it.").defineInRange("spells.zapMemorySeconds", 30, 5, 600);
-    public static final ModConfigSpec.BooleanValue PETAL_HEARTS = B.comment("Whether the fairy gives you absorption hearts when a fight starts (Healing tier 3).").define("spells.petalHearts", true);
-    public static final ModConfigSpec.IntValue PETAL_HEARTS_COST = B.comment("Sparkle per Petal hearts.").defineInRange("spells.petalHeartsSparkle", 12, 0, 10000);
-    public static final ModConfigSpec.IntValue PETAL_HEARTS_COOLDOWN = B.comment("Seconds between Petal hearts.").defineInRange("spells.petalHeartsCooldown", 60, 1, 3600);
-    public static final ModConfigSpec.IntValue HEARTSONG_SECONDS = B.comment("Heartsong (Healing tier 4): seconds of Regeneration I after each Petal Balm. 0 = off.").defineInRange("spells.heartsongSeconds", 5, 0, 60);
+    public static final ModConfigSpec.BooleanValue HEAL = B.comment("Server-wide switch for healing (the Healing tree: Dewdrop, Petal Balm, Heartsong, Bloom). Rekindle has its own switch.").define("spells.heal", true);
+    public static final ModConfigSpec.DoubleValue ZAP_DAMAGE = B.comment("Spark shots (Sting, Combat tier 3): damage per shot before fighting-style and arch-enemy bonuses (magic damage; 2 = one heart). Wild fairies and Swarm spirits do half.").defineInRange("spells.zapDamage", 3.0, 0.5, 40.0);
+    public static final ModConfigSpec.IntValue ZAP_COST = B.comment("Sparkle per spark shot.").defineInRange("spells.zapSparkle", 5, 0, 1000);
+    public static final ModConfigSpec.IntValue ZAP_INTERVAL = B.comment("Ticks between spark shots (20 = one second), before fighting-style changes.").defineInRange("spells.zapInterval", 30, 5, 400);
     public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Server-wide switch for farm help (Companion tier 3): harvesting, shearing, milking, planting saplings, growth dust.").define("spells.harvestAllowed", true);
 
     // ---- hazards and explorer (phase 4)
-    public static final ModConfigSpec.IntValue FEATHERFALL_COST = B.comment("Sparkle per Featherfall (Slow Falling once you've fallen 3+ blocks, Hazards tier 2).").defineInRange("hazards.featherfallSparkle", 6, 0, 1000);
-    public static final ModConfigSpec.IntValue SNACK_COST = B.comment("Sparkle per foraged snack (Hazards tier 2, when your hunger is at 3 drumsticks or less).").defineInRange("hazards.snackSparkle", 10, 0, 1000);
-    public static final ModConfigSpec.IntValue SNACK_SECONDS = B.comment("Seconds between snacks.").defineInRange("hazards.snackSeconds", 300, 10, 36000);
+    public static final ModConfigSpec.IntValue FEATHERFALL_COST = B.comment("Sparkle per Featherfall (Slow Falling once you've fallen 3+ blocks, 2+ from tier 3; Hazards tier 2).").defineInRange("hazards.featherfallSparkle", 6, 0, 1000);
+    public static final ModConfigSpec.IntValue SNACK_COST = B.comment("Sparkle per morsel (Watchful, Hazards tier 3: when your food is at 3 drumsticks or less or your health below 40%; how often is hazards.morselCooldown).").defineInRange("hazards.snackSparkle", 10, 0, 1000);
     public static final ModConfigSpec.ConfigValue<List<? extends String>> SNACKS = B
-            .comment("The snack the fairy forages, by biome: \"#biome_tag=item\" or \"biome_id=item\"; the first match wins, \"*\" is for everywhere else.")
+            .comment("The morsel the fairy forages, by biome: \"#biome_tag=item\" or \"biome_id=item\"; the first match wins, \"*\" is for everywhere else.")
             .defineListAllowEmpty("hazards.snacks", List.of("minecraft:lush_caves=minecraft:glow_berries", "#minecraft:is_jungle=minecraft:melon_slice",
                     "#minecraft:is_taiga=minecraft:sweet_berries", "#c:is_snowy=minecraft:sweet_berries", "#minecraft:is_ocean=minecraft:dried_kelp",
                     "#minecraft:is_beach=minecraft:dried_kelp", "#minecraft:is_river=minecraft:dried_kelp", "minecraft:cherry_grove=minecraft:honey_bottle",
                     "#minecraft:is_savanna=minecraft:carrot", "#c:is_desert=minecraft:baked_potato", "#minecraft:is_nether=minecraft:baked_potato",
                     "*=minecraft:apple"), () -> "*=minecraft:apple", o -> o instanceof String s && s.contains("="));
-    public static final ModConfigSpec.IntValue EMBER_VEIL_COST = B.comment("Sparkle per Ember veil (puts you out, brief Fire Resistance; Hazards tier 3).").defineInRange("hazards.emberVeilSparkle", 12, 0, 1000);
-    public static final ModConfigSpec.IntValue EMBER_VEIL_COOLDOWN = B.comment("Seconds between Ember veils.").defineInRange("hazards.emberVeilCooldown", 30, 1, 3600);
-    public static final ModConfigSpec.IntValue AIR_BUBBLE_COST = B.comment("Sparkle per Air bubble (refills your air under water; Hazards tier 3).").defineInRange("hazards.airBubbleSparkle", 10, 0, 1000);
-    public static final ModConfigSpec.IntValue AIR_BUBBLE_COOLDOWN = B.comment("Seconds between Air bubbles.").defineInRange("hazards.airBubbleCooldown", 20, 1, 3600);
-    public static final ModConfigSpec.IntValue ANTIDOTE_COST = B.comment("Sparkle per Antidote (clears poison, wither, blindness, nausea, darkness; Hazards tier 4).").defineInRange("hazards.antidoteSparkle", 10, 0, 1000);
-    public static final ModConfigSpec.IntValue ANTIDOTE_COOLDOWN = B.comment("Seconds between Antidotes.").defineInRange("hazards.antidoteCooldown", 20, 1, 3600);
-    public static final ModConfigSpec.IntValue SAFE_HAVEN_COST = B.comment("Sparkle per Safe haven (back to safe ground from lava, drowning or the void; Hazards tier 5).").defineInRange("hazards.safeHavenSparkle", 30, 0, 1000);
-    public static final ModConfigSpec.IntValue SAFE_HAVEN_COOLDOWN = B.comment("Seconds between Safe havens.").defineInRange("hazards.safeHavenCooldown", 60, 1, 3600);
+    public static final ModConfigSpec.IntValue AIR_BUBBLE_COST = B.comment("Sparkle per Air bubble (refills your air under water; Hazards tier 2).").defineInRange("hazards.airBubbleSparkle", 10, 0, 1000);
 
     public static final ModConfigSpec.IntValue FIND_COST = B.comment("Sparkle per search in the Find tab (buildings cost double).").defineInRange("explorer.findSparkle", 10, 0, 1000);
 
@@ -201,23 +177,23 @@ public final class Config {
 
     // ---- combat (phase 2): the fairy meddles; your weapon still does the real work
     public static final ModConfigSpec.BooleanValue COMBAT = B
-            .comment("Whether the fairy joins fights at all (pestering, marking, meddling, Wild Magic). Each part can also be switched off",
-                     "per fairy in its menu. Spark shots have their own switch (spells.zap).")
+            .comment("Whether the fairy joins fights at all (pestering, marking, meddling, spark shots, Hex, Swarm, Wild Magic).",
+                     "Each part can also be switched off per fairy in its menu.")
             .define("combat.enabled", true);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> COMBAT_RADIUS = B
             .comment("How far (blocks) from you the fairy takes on monsters, by Combat tier 1 to 5. Monsters that aren't after you",
                      "are only pestered when you can see them and they are within 12 blocks.")
             .defineList("combat.radiusByTier", List.of(4, 8, 12, 16, 24), () -> 8, o -> o instanceof Integer i && i >= 2 && i <= 64);
-    public static final ModConfigSpec.IntValue THISTLEDOWN_COST = B.comment("Sparkle per Thistledown (lift and drop, Combat tier 2+).").defineInRange("combat.thistledownSparkle", 8, 0, 1000);
+    public static final ModConfigSpec.IntValue THISTLEDOWN_COST = B.comment("Sparkle per Thistledown (lift and drop, Combat tier 3+).").defineInRange("combat.thistledownSparkle", 8, 0, 1000);
     public static final ModConfigSpec.IntValue THISTLEDOWN_COOLDOWN = B.comment("Seconds between Thistledowns.").defineInRange("combat.thistledownCooldown", 18, 1, 600);
-    public static final ModConfigSpec.IntValue PUSH_COST = B.comment("Sparkle per push (Meddle, Combat tier 3+: a monster right next to you is pushed back).").defineInRange("combat.pushSparkle", 4, 0, 1000);
+    public static final ModConfigSpec.IntValue PUSH_COST = B.comment("Sparkle per push (Meddle, Combat tier 2+: a monster right next to you is pushed back).").defineInRange("combat.pushSparkle", 4, 0, 1000);
     public static final ModConfigSpec.IntValue PUSH_COOLDOWN = B.comment("Seconds between pushes.").defineInRange("combat.pushCooldown", 8, 1, 600);
     public static final ModConfigSpec.IntValue FIZZLE_COST = B.comment("Sparkle to fizzle a hissing creeper (Meddle).").defineInRange("combat.fizzleSparkle", 12, 0, 1000);
     public static final ModConfigSpec.IntValue FIZZLE_COOLDOWN = B.comment("Seconds between creeper fizzles.").defineInRange("combat.fizzleCooldown", 15, 1, 600);
     public static final ModConfigSpec.IntValue LURE_COST = B.comment("Sparkle to lure a monster away for a few seconds (Meddle).").defineInRange("combat.lureSparkle", 10, 0, 1000);
     public static final ModConfigSpec.IntValue LURE_COOLDOWN = B.comment("Seconds between lures.").defineInRange("combat.lureCooldown", 25, 1, 600);
     public static final ModConfigSpec.BooleanValue MAGELIGHT_LIGHT = B
-            .comment("Whether marked monsters give off light (Magelight, Combat tier 3+), with the same invisible light blocks as the fairy's own light.")
+            .comment("Whether marked monsters give off light (Magelight, Combat tier 2+), with the same invisible light blocks as the fairy's own light.")
             .define("combat.magelightLight", true);
     public static final ModConfigSpec.IntValue WILD_MAGIC_COST = B.comment("Sparkle per Wild Magic spell (Combat tier 5).").defineInRange("combat.wildMagicSparkle", 25, 0, 1000);
     public static final ModConfigSpec.IntValue WILD_MAGIC_COOLDOWN = B.comment("Seconds between Wild Magic spells.").defineInRange("combat.wildMagicCooldown", 30, 1, 600);
@@ -226,12 +202,6 @@ public final class Config {
             .comment("Whether the fairy can bring you back when you would die (Rekindle, Healing tier 5). A Totem of Undying and other",
                      "mods' death protection (for example Charm of Undying) always go first; the fairy only steps in when nothing else did.")
             .define("spells.revive", true);
-    public static final ModConfigSpec.IntValue REVIVE_SPARKLE = B
-            .comment("Sparkle needed to cast Rekindle (it then uses all of it). With less, the fairy sacrifices itself instead:",
-                     "it always saves you, then rests in its jar for 'sacrificeMinutes'.")
-            .defineInRange("spells.reviveSparkle", 50, 0, 100000);
-    public static final ModConfigSpec.DoubleValue REVIVE_CHANCE = B.comment("Chance that a Rekindle cast works (a sacrifice always works).").defineInRange("spells.reviveChance", 0.95, 0.0, 1.0);
-    public static final ModConfigSpec.IntValue REVIVE_COOLDOWN = B.comment("Extra seconds before Rekindle can be cast again. 0 by default: casting drains all sparkle, so a second death soon after makes it sacrifice itself instead.").defineInRange("spells.reviveCooldownSeconds", 0, 0, 86400);
     public static final ModConfigSpec.IntValue SACRIFICE_MINUTES = B.comment("Minutes of online play the fairy rests after sacrificing itself.").defineInRange("spells.sacrificeMinutes", 60, 1, 1440);
 
     // ---- wild fairies
@@ -310,7 +280,7 @@ public final class Config {
             .defineInRange("healing.rekindleCooldownMinutes", 30, 1, 1440);
     public static final ModConfigSpec.IntValue ETHEREAL_SECONDS = B.comment("Seconds of the ethereal state after Rekindle: monsters can't see or hurt you; acting ends it.")
             .defineInRange("healing.etherealSeconds", 30, 0, 600);
-    public static final ModConfigSpec.IntValue SACRIFICE_HOUSE_MINUTES = B.comment("Minutes a fairy rests after a sacrifice when you have a fairy house (instead of healing.sacrificeMinutes).")
+    public static final ModConfigSpec.IntValue SACRIFICE_HOUSE_MINUTES = B.comment("Minutes a fairy rests after a sacrifice when you have a fairy house (instead of spells.sacrificeMinutes).")
             .defineInRange("healing.sacrificeMinutesAtHouse", 20, 1, 1440);
 
     // ---- Companion: Focus
