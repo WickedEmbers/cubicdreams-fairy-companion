@@ -84,9 +84,10 @@ public final class FairyTraining {
 
     public enum Prank {
         // mean pranks (a grumpy fairy)
-        DOOR(true), RUMMAGE(true), NIBBLE(true), CANDLE(true),
+        DOOR(true), RUMMAGE(true), NIBBLE(true), CANDLE(true), SHUFFLE(true), CHEST(true),
         // happy pranks (a happy fairy wants your attention)
-        POKE(false), HIDE(false), TICKLE(false), BELL(false), NOTE(false), COOKIE(false), BUTTON(false);
+        POKE(false), HIDE(false), TICKLE(false), BELL(false), NOTE(false), COOKIE(false), BUTTON(false),
+        POT(false), SEEK(false), COPYCAT(false), DYE(false);
         public final boolean mean;
         Prank(boolean mean) { this.mean = mean; }
     }
@@ -99,7 +100,9 @@ public final class FairyTraining {
     private record Opened(net.minecraft.resources.ResourceKey<Level> dim, BlockPos pos, long at) {}
 
     /** Per fairy. */
-    private static final class Memory {
+    static final class Memory {
+        /** 0.30.0: what to put back if she's caught (hotbar, sheep). */
+        final List<FairyPranks.Takeback> takeback = new ArrayList<>();
         long nextShear, nextMilk, nextSapling, nextDust, nextTidy, nextDoors, nextPrankCheck, nextHarvest, nextBreak;
         final List<Undo> undo = new ArrayList<>();
         final List<Mess> mess = new ArrayList<>();
@@ -127,6 +130,7 @@ public final class FairyTraining {
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
         runUndo(m, now, false);
+        m.takeback.removeIf(t -> t.until() < now);
         FairyEntity f = FairyManager.get(p);
         FairyProfile me = p.getData(FairyCompanion.FAIRY_DATA).leaderProfile();
         if (f == null || me == null || !p.isAlive() || p.isSpectator() || FairyFocus.hiding(me)) return;
@@ -139,6 +143,7 @@ public final class FairyTraining {
         boolean grief = FairyManager.mayGrief(level, f);
         // Tidy (or Focus) cleans up her own mess
         if (willing && (me.has(FairyTree.Ability.TIDY) || focus) && f.canWork() && cleanMess(p, f, m, level)) return;
+        if (willing && (me.has(FairyTree.Ability.TIDY) || focus) && f.canWork() && FairyPranks.tidySwaps(p, f)) return;
         if (!f.canWork()) return;
         if (willing) {
             if (me.has(FairyTree.Ability.TIDY) && now >= m.nextTidy && tidy(p, f, m, level, now)) return;
@@ -493,6 +498,9 @@ public final class FairyTraining {
             if (rest.isEmpty()) it.discard(); else it.setItem(rest);
         }
         m.mess.clear();
+        for (FairyPranks.Takeback t : m.takeback) t.action().run();
+        m.takeback.clear();
+        FairyPranks.untangle(f.getProfileId());
         f.sulk(80);
         long now = p.server.overworld().getGameTime();
         FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("noprank", now + Config.CAUGHT_MINUTES.get() * 1200L));
@@ -659,7 +667,7 @@ public final class FairyTraining {
     }
 
     /** Chests and barrels from the tag only: never trapped chests, Lootr containers or anything in never_touch. */
-    private static boolean allowedContainer(Level level, BlockPos pos) {
+    static boolean allowedContainer(Level level, BlockPos pos) {
         BlockState s = level.getBlockState(pos);
         return s.is(PRANK_CONTAINERS) && !s.is(NEVER_TOUCH) && !(s.getBlock() instanceof TrappedChestBlock)
                 && !"lootr".equals(BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace());
@@ -688,7 +696,8 @@ public final class FairyTraining {
         m.nextPrankCheck = now + 200; // at least 10 s between pranks, whatever the dice say
         // happiness decides the kind: a happy fairy mostly plays happy pranks, a grumpy one mostly mean ones
         double happy = me.happiness() >= 60 ? 0.8 : me.happiness() <= 40 ? 0.2 : 0.5;
-        prank(p, f, m, level, null, meanAllowed(me, tier), level.random.nextDouble() < happy);
+        Prank pr = prank(p, f, m, level, null, meanAllowed(me, tier), level.random.nextDouble() < happy);
+        if (pr != null && pr.mean) FairyPranks.hintLater(p, f, me); // P7: she hints at why she's grumpy
     }
 
     /** Plays one prank (a random one that fits here, or the one asked for). @return the prank played, or null. */
@@ -704,8 +713,9 @@ public final class FairyTraining {
         java.util.Collections.shuffle(order, new java.util.Random(level.random.nextLong()));
         if (m.lastPrank != null && order.size() > 1) { order.remove(m.lastPrank); order.add(m.lastPrank); } // vary it
         if (!mean) order.removeIf(pr -> pr.mean);
+        order.removeIf(FairyPranks::disabled);
         order.sort(java.util.Comparator.comparing(pr -> pr.mean == happyFirst)); // the wanted kind first, the other if none fits
-        if (want != null) order = List.of(want);
+        if (want != null) order = FairyPranks.disabled(want) ? List.of() : List.of(want);
         for (Prank pr : order) {
             boolean ok = switch (pr) {
                 case DOOR -> home && door(p, f, m, level);
@@ -719,8 +729,15 @@ public final class FairyTraining {
                 case NOTE -> home && note(p, f, level);
                 case COOKIE -> cookie(p, f);
                 case BUTTON -> home && button(p, f, level, me(p, f));
+                case SHUFFLE -> FairyPranks.shuffle(p, f, m);
+                case CHEST -> home && FairyPranks.chest(p, f, level, m);
+                case POT -> home && FairyPranks.pot(p, f, level);
+                case SEEK -> FairyPranks.seek(p, f);
+                case COPYCAT -> FairyPranks.copycat(p, f);
+                case DYE -> home && FairyPranks.dye(p, f, level, m);
             };
-            if (ok) { m.lastPrank = pr; m.prankUntil = level.getGameTime() + 160; return pr; }
+            // hide-and-seek can't be "caught": the stop key just makes her give up
+            if (ok) { m.lastPrank = pr; m.prankUntil = pr == Prank.SEEK ? 0 : level.getGameTime() + 160; return pr; }
         }
         return null;
     }
@@ -810,6 +827,15 @@ public final class FairyTraining {
             p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.toss", f.getDisplayName(), junk.getHoverName()), true);
         });
     }
+
+    /** Opens the lid for 2 s (0.30.0 chest shuffle). */
+    static void lidPulse(ServerPlayer p, ServerLevel level, BlockPos pos) {
+        lid(level, pos, true);
+        later(p, level, pos, 40, () -> lid(level, pos, false));
+    }
+
+    @Nullable
+    static BlockPos nearestBlock(ServerLevel level, BlockPos c, int r, java.util.function.BiPredicate<BlockPos, BlockState> ok) { return nearest(level, c, r, ok); }
 
     /** The lid animation of a chest, or a barrel's open look (the contents are never shown). */
     private static void lid(ServerLevel level, BlockPos pos, boolean open) {
@@ -1017,7 +1043,7 @@ public final class FairyTraining {
 
     // ------------------------------------------------------------------ putting things back
 
-    private static void later(ServerPlayer p, ServerLevel level, BlockPos pos, int ticks, Runnable action) {
+    static void later(ServerPlayer p, ServerLevel level, BlockPos pos, int ticks, Runnable action) {
         mem(p).undo.add(new Undo(level, pos, level.getGameTime() + ticks, action));
     }
 
@@ -1036,12 +1062,14 @@ public final class FairyTraining {
         for (UUID k : FairyManager.keys(p)) {
             Memory m = MEMORY.remove(k);
             if (m != null) runUndo(m, 0, true); // shut every door, close every lid now
+            FairyPranks.forget(k);
         }
     }
 
     public static void forgetAll(MinecraftServer server) {
         for (Memory m : MEMORY.values()) runUndo(m, 0, true);
         MEMORY.clear();
+        FairyPranks.forgetAll();
         JOBS.clear();
         OPENED.clear();
     }

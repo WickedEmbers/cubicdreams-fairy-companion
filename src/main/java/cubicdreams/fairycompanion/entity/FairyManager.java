@@ -321,7 +321,7 @@ public final class FairyManager {
                 int h = next.happiness();
                 if (f.secondsSincePetted() > 30 * 60) h -= 2;
                 else if (active) h += 1;
-                if (f.isRainedOn()) h -= 2;
+                if (f.isRainedOn() && !FairyBond.lovesRain(prof)) h -= 2; // 0.30.0 (B6): a Dreamy fairy loves the rain
                 if (f.isInDarkness()) h -= 1;
                 int iron = FairyWishes.ironPieces(p); // 0.26.0: iron bothers her, but never below 50 from that alone
                 if (iron >= 2 && h > 50) h = Math.max(50, h - iron / 2);
@@ -719,6 +719,7 @@ public final class FairyManager {
         FairyArch.registerEvents(bus);
         FairyMemories.registerEvents(bus);
         FairyMoments.registerEvents(bus);
+        FairyBond.registerEvents(bus);
         cubicdreams.fairycompanion.block.HeartStoneBlockEntity.registerEvents(bus);
         FairyHelpers.registerEvents(bus);
         bus.addListener((PlayerTickEvent.Post e) -> {
@@ -727,7 +728,7 @@ public final class FairyManager {
             FairyHelpers.tick(sp);
             if (t % 10 == 0) {
                 FairyTrails.tick(sp);
-                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyMoments.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyMoonGift.tickSecond(sp); }
+                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyMoments.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyMoonGift.tickSecond(sp); FairyBond.tickSecond(sp); }
                 ensure(sp);
                 if (t % 20 == 0) checkWarnings(sp);
             }
@@ -747,7 +748,7 @@ public final class FairyManager {
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
             for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyBond.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
@@ -777,7 +778,7 @@ public final class FairyManager {
             FAIRIES.clear();
         });
         bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
- FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
+ FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

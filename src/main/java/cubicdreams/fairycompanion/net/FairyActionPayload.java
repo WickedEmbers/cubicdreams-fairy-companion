@@ -22,7 +22,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
     public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
             GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
             FIND_QUERY = 14, FIND = 15, SPAWNER = 16, OUT = 18, REST = 19, VIEW = 20, BIG_JOB = 22, FOCUS = 23, RESET = 24, STYLE = 25,
-            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30;
+            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
@@ -153,6 +153,10 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 FairyManager.updateFairy(p, pid, q -> q.forgetAll().withTimer("reset", now + cubicdreams.fairycompanion.Config.RESET_MINUTES.get() * 1200L));
                 p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.tree_reset", FairyManager.displayName(prof.name())), true);
                 FairyManager.ensure(p);
+            }
+            case DIARY -> { // 0.30.0 (B3): copy her diary into a book and quill
+                Component msg = cubicdreams.fairycompanion.entity.FairyDiary.copy(p, prof);
+                if (!msg.getString().isEmpty()) p.displayClientMessage(msg, true);
             }
             case RING -> {
                 Component err = cubicdreams.fairycompanion.entity.FairyExplorer.ring(p, a.arg);

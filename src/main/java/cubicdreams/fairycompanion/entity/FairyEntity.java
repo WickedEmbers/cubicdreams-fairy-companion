@@ -714,7 +714,7 @@ public class FairyEntity extends PathfinderMob {
     // ------------------------------------------------------------------ following
 
     private void tickFollow(ServerPlayer owner, double dist) {
-        double radius = Config.FOLLOW_RADIUS.get();
+        double radius = Config.FOLLOW_RADIUS.get() * FairyBond.followScale(this); // 0.30.0 (B6): a Shy fairy stays close in thunder
         Mood mood = getMood();
         if (isLookedAt(owner, dist)) {
             // you look at it: it stops, turns to you and bobs in place, so you can get a good look
@@ -1849,7 +1849,7 @@ public class FairyEntity extends PathfinderMob {
     public void updateLight() {
         if (!(level() instanceof ServerLevel sl)) return;
         BlockPos want = null;
-        if (lightOn && Config.LIGHT_ENABLED.get() && !isRemoved() && state != State.DARK) {
+        if (lightOn && Config.LIGHT_ENABLED.get() && !isRemoved() && state != State.DARK && !isInvisible()) { // 0.30.0: no light while hidden (hide-and-seek, naps)
             BlockPos p = blockPosition();
             if (p.equals(lightPos) && sl.getBlockState(p).is(Blocks.LIGHT)) return; // unchanged
             if (sl.getBlockState(p).isAir()) want = p;

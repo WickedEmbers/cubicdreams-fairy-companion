@@ -39,7 +39,9 @@ public final class FairyMemories {
         String biome = p.serverLevel().getBiome(p.blockPosition()).unwrapKey()
                 .map(k -> "biome." + k.location().getNamespace() + "." + k.location().getPath()).orElse("");
         long now = p.server.overworld().getGameTime();
-        FairyManager.updateFairy(p, id, q -> q.withExtra(MET_TIME, Long.toString(now)).withExtra(MET_BIOME, biome));
+        FairyManager.updateFairy(p, id, q -> q.withExtra(MET_TIME, Long.toString(now)).withExtra(MET_BIOME, biome)
+                .withExtra(FairyBond.MET_DATE, FairyBond.TODAY.get().toString()));
+        if (biome.isEmpty()) FairyDiary.add(p, id, "met_plain"); else FairyDiary.add(p, id, "met", "#" + biome); // 0.30.0 (B3)
     }
 
     /** An older fairy starts counting days now. */
@@ -102,13 +104,23 @@ public final class FairyMemories {
         String id = BuiltInRegistries.ENTITY_TYPE.getKey(boss.getType()).toString();
         for (ServerPlayer p : sl.players()) {
             if (p.distanceToSqr(boss) > 64 * 64) continue;
-            for (FairyEntity f : FairyManager.all(p)) FairyManager.updateFairy(p, f.getProfileId(), q -> q.withExtra(BOSS, id));
+            for (FairyEntity f : FairyManager.all(p)) {
+                FairyManager.updateFairy(p, f.getProfileId(), q -> q.withExtra(BOSS, id));
+                FairyDiary.add(p, f.getProfileId(), "boss", "#" + boss.getType().getDescriptionId());
+            }
         }
     }
 
     public static void playerDied(ServerPlayer p, DamageSource s) {
         String c = cause(s, p);
         for (FairyProfile q : p.getData(FairyCompanion.FAIRY_DATA).roster()) FairyManager.updateFairy(p, q.id(), x -> x.withExtra(DEATH, c));
+        for (FairyEntity f : FairyManager.all(p)) { // 0.30.0 (B3): the fairies who saw it write it down
+            if (c.startsWith("mob:")) {
+                Component mob = typeName(c.substring(4));
+                if (mob != null && mob.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t) { FairyDiary.add(p, f.getProfileId(), "death_mob", "#" + t.getKey()); continue; }
+            }
+            FairyDiary.add(p, f.getProfileId(), "death");
+        }
     }
 
     public static void registerEvents(IEventBus bus) {

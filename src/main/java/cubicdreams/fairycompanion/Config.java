@@ -437,6 +437,27 @@ public final class Config {
     public static final ModConfigSpec.IntValue CHATTER_MINUTES = B.comment("Chatter: a fairy says something every this many to twice this many minutes.")
             .defineInRange("personality.chatterMinutes", 5, 1, 120);
 
+    // ---- 0.30.0: pranks and bond
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_PRANKS = B
+            .comment("0.30.0: pranks that are never played, by name. Grumpy: door, rummage, nibble, candle, shuffle (hotbar), chest.",
+                     "Happy: poke, hide, tickle, bell, note, cookie, button, pot (flower pot), seek (hide-and-seek), copycat, dye (sheep).")
+            .defineListAllowEmpty("training.disabledPranks", List.of(), () -> "seek", o -> o instanceof String);
+    public static final ModConfigSpec.BooleanValue MILESTONES = B.comment("0.30.0: friendship milestones at 7, 30, 100 and 365 (Minecraft) days: a line and +1 skill point each.")
+            .define("bond.milestones", true);
+    public static final ModConfigSpec.BooleanValue LIKES = B.comment("0.30.0: each fairy has a favourite kind of place, a favourite time of day and one mob she finds gross.",
+                    "In her favourites she gets a little happier (+1 a minute); near the gross mob she says so.")
+            .define("bond.likes", true);
+    public static final ModConfigSpec.BooleanValue DIARY = B.comment("0.30.0: each fairy keeps a diary (Copy diary in her Fairy tab turns a book and quill into a written book).")
+            .define("bond.diary", true);
+    public static final ModConfigSpec.BooleanValue PALS = B.comment("0.30.0: fairies out together for an hour become best friends or friendly rivals.")
+            .define("bond.pals", true);
+    public static final ModConfigSpec.BooleanValue DREAMS = B.comment("0.30.0: after you sleep through the night, a fairy tells you what she dreamt.")
+            .define("bond.dreams", true);
+    public static final ModConfigSpec.BooleanValue WEATHER_MOODS = B.comment("0.30.0: each trait reacts to rain, thunder and snow its own way (happiness moves by 1 at most per spell).")
+            .define("bond.weatherMoods", true);
+    public static final ModConfigSpec.BooleanValue SPECIAL_DATES = B.comment("0.30.0: lines on New Year, Halloween, midwinter and the anniversary of befriending her (the server's calendar date).")
+            .define("bond.specialDates", true);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

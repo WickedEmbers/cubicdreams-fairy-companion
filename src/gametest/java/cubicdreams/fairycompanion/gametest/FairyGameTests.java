@@ -41,7 +41,7 @@ public final class FairyGameTests {
      * A test player that is really in the level (so the fairy can find its owner) but has no network connection.
      * NeoForge's FakePlayer drops every packet, which keeps big modpacks (which sync data on join) happy.
  */
-    private static ServerPlayer player(GameTestHelper h, int x, int y, int z) {
+    static ServerPlayer player(GameTestHelper h, int x, int y, int z) {
         FakePlayer p = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "fairy-test"));
         move(h, p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(x, y, z))));
         h.getLevel().addNewPlayer(p);
@@ -51,7 +51,7 @@ public final class FairyGameTests {
     }
 
     /** Gives the player a fairy (if needed) that has learned this branch up to this tier. */
-    private static void teach(ServerPlayer p, FairyTree.Branch b, int tier) {
+    static void teach(ServerPlayer p, FairyTree.Branch b, int tier) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (d.leaderProfile() == null) d = d.withFairy(p.getRandom());
         p.setData(FairyCompanion.FAIRY_DATA, d.withLeader(q -> {
@@ -62,22 +62,22 @@ public final class FairyGameTests {
         if (f != null) f.syncProfile(p.getData(FairyCompanion.FAIRY_DATA).leaderProfile());
     }
 
-    private static FairyProfile fairy(ServerPlayer p) { return p.getData(FairyCompanion.FAIRY_DATA).leaderProfile(); }
+    static FairyProfile fairy(ServerPlayer p) { return p.getData(FairyCompanion.FAIRY_DATA).leaderProfile(); }
 
     private static void setSparkle(ServerPlayer p, float v) { FairyManager.updateLeader(p, q -> q.withSparkle(v)); }
 
-    private static void move(GameTestHelper h, ServerPlayer p, Vec3 v) {
+    static void move(GameTestHelper h, ServerPlayer p, Vec3 v) {
         p.moveTo(v.x, v.y, v.z, 0, 0);
     }
 
-    private static void summon(ServerPlayer p) {
+    static void summon(ServerPlayer p) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (d.leaderProfile() == null) d = d.withFairy(p.getRandom());
         p.setData(FairyCompanion.FAIRY_DATA, d.withSummoned(true));
         FairyManager.ensure(p);
     }
 
-    private static void done(GameTestHelper h, ServerPlayer p) {
+    static void done(GameTestHelper h, ServerPlayer p) {
         FairyManager.remove(p);
         h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         h.succeed();
@@ -900,11 +900,11 @@ public final class FairyGameTests {
     }
 
     /** Earlier tests in the same spot can leave blocks behind (the arena only stores its floor), so start from empty air. */
-    private static void clearArena(GameTestHelper h) {
+    static void clearArena(GameTestHelper h) {
         for (BlockPos q : BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(16, 8, 16))) h.setBlock(q, Blocks.AIR);
     }
 
-    private static net.minecraft.world.entity.monster.Zombie hunter(GameTestHelper h, BlockPos rel, ServerPlayer target) {
+    static net.minecraft.world.entity.monster.Zombie hunter(GameTestHelper h, BlockPos rel, ServerPlayer target) {
         h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
         var z = h.spawnWithNoFreeWill(EntityType.ZOMBIE, rel);
         z.setTarget(target);
@@ -1817,12 +1817,12 @@ public final class FairyGameTests {
     // ------------------------------------------------------------------ phase 3: training
 
     /** Game test servers count as multiplayer, so pranks need a home: a mark where the player stands. */
-    private static void markHome(ServerPlayer p) {
+    static void markHome(ServerPlayer p) {
         p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withMark("home",
                 net.minecraft.core.GlobalPos.of(p.level().dimension(), p.blockPosition())));
     }
 
-    private static void keepTraining(GameTestHelper h, ServerPlayer p) {
+    static void keepTraining(GameTestHelper h, ServerPlayer p) {
         h.onEachTick(() -> { if (h.getTick() % 10 == 0 && p.isAlive() && !p.isRemoved()) cubicdreams.fairycompanion.entity.FairyTraining.check(p); });
     }
 
@@ -1878,7 +1878,7 @@ public final class FairyGameTests {
         });
     }
 
-    private static int countIn(net.minecraft.world.Container c, net.minecraft.world.item.Item item) {
+    static int countIn(net.minecraft.world.Container c, net.minecraft.world.item.Item item) {
         int n = 0;
         for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(item)) n += c.getItem(i).getCount();
         return n;
@@ -3139,6 +3139,11 @@ public final class FairyGameTests {
         for (String k : new String[]{"ability_off", "ability_on", "color", "dismiss", "fetch_off", "fetch_on", "forgot", "guide_stop", "ignore", "ignored",
                 "ignored_none", "light_off", "light_on", "name", "name_cleared", "no_marks", "points_added", "summon", "unignore", "unmarked"})
             keys.add("commands.cubicdreams_fairy_companion." + k);
+        // 0.30.0: likes, special dates, diary
+        for (String k : cubicdreams.fairycompanion.entity.FairyBond.PLACES.keySet()) keys.add("like.cubicdreams_fairy_companion.place." + k);
+        for (String k : cubicdreams.fairycompanion.entity.FairyBond.TIMES) keys.add("like.cubicdreams_fairy_companion.time." + k);
+        for (String k : new String[]{"newyear", "halloween", "midwinter", "anniversary"}) keys.add("date.cubicdreams_fairy_companion." + k);
+        for (String k : cubicdreams.fairycompanion.entity.FairyDiary.KINDS) keys.add("diary.cubicdreams_fairy_companion." + k);
         // 0.29.0: a message may have several wordings (key.0 ...), or calm and urgent ones (key.calm.0 ...)
         java.util.List<String> missing = keys.stream().filter(k -> !lang.has(k) && !lang.has(k + ".0") && !lang.has(k + ".calm.0") && !lang.has(k + ".urgent.0")).toList();
         h.assertTrue(missing.isEmpty(), "missing language keys: " + missing);
@@ -3439,8 +3444,8 @@ public final class FairyGameTests {
     private static final String[] TRAITS = {"cheeky", "shy", "bold", "dreamy", "diligent"};
     private static final String MSG = "message.cubicdreams_fairy_companion.";
 
-    private static java.util.List<String> said(ServerPlayer p) { return cubicdreams.fairycompanion.entity.FairyChatter.shown(p); }
-    private static String lastSaid(ServerPlayer p) { var l = said(p); return l.isEmpty() ? "" : l.get(l.size() - 1); }
+    static java.util.List<String> said(ServerPlayer p) { return cubicdreams.fairycompanion.entity.FairyChatter.shown(p); }
+    static String lastSaid(ServerPlayer p) { var l = said(p); return l.isEmpty() ? "" : l.get(l.size() - 1); }
 
     /** V1/V3: every narrated message has 3 wordings; every warning a calm and an urgent set, shared and per trait; greetings per trait. */
     @GameTest(template = ARENA, timeoutTicks = 20)
@@ -3456,7 +3461,8 @@ public final class FairyGameTests {
                 "focus_on", "focus_forced", "focus_off", "focus_tired", "focus_very_tired", "passed_out", "hiding", "coaxed_out", "helping_enchant",
                 "ring", "ring_no_ground", "sight", "arch.changed", "arch.defeated", "circle_broken", "house_placed", "grave_watch", "grave_watch_far",
                 "trip_unhappy", "trip_off.treasure", "trip_off.fetch", "treasure_back", "treasure_back_big", "caught", "sanctuary_in", "sanctuary_out",
-                "fetch_refused"})
+                "fetch_refused", "prank.shuffle", "prank.chest", "prank.chest_undo", "prank.pot", "prank.seek", "prank.seek_found", "prank.seek_timeout",
+                "prank.seek_giveup", "prank.seek_danger", "prank.copycat", "prank.copycat_end", "prank.dye", "milestone", "diary_copied", "diary_no_book", "diary_empty"})
             for (int i = 0; i < 3; i++) if (!lang.has(MSG + k + "." + i)) missing.add(k + "." + i);
         for (String k : new String[]{"warn_durability", "warn_hunger", "warn_lava", "warn_drop", "warn_explosive", "warn_monster_behind",
                 "warn_monster_hidden", "warn_creeper", "warn_health", "arch.sensed"})

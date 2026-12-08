@@ -241,12 +241,15 @@ public final class FairyChatter {
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         if (q == null) return false;
         // banter needs a second fairy out
+        // 0.30.0 (B4): her best friend (or rival) is the one she talks to first, and she talks about her more often
+        FairyEntity pal = talkers.size() >= 2 ? FairyPals.partner(p, f, talkers) : null;
+        if (pal != null && rnd.nextInt(5) == 0 && FairyPals.palLine(p, f, pal)) return true;
         if (talkers.size() >= 2 && rnd.nextInt(10) == 0) {
-            FairyEntity other = talkers.get(talkers.get(0) == f ? 1 : 0);
+            FairyEntity other = pal != null ? pal : talkers.get(talkers.get(0) == f ? 1 : 0);
             if (banter(p, f, other)) return true;
         }
         // 0.29.0 (V4): a scripted conversation between two fairies, at most one every 10 minutes
-        if (talkers.size() >= 2 && rnd.nextInt(4) == 0 && tryTalk(p, f, talkers.get(talkers.get(0) == f ? 1 : 0))) return true;
+        if (talkers.size() >= 2 && rnd.nextInt(pal != null ? 2 : 4) == 0 && tryTalk(p, f, pal != null ? pal : talkers.get(talkers.get(0) == f ? 1 : 0))) return true;
         // 0.29.0 (V5): a memory now and then
         FairyMemories.ensureCounting(p, q);
         if (rnd.nextInt(100) < MEMORY_CHANCE) {
@@ -511,6 +514,13 @@ public final class FairyChatter {
 
     /** The last lines shown for this player, oldest first, as "profile id|language key". */
     public static List<String> shown(ServerPlayer p) { return new ArrayList<>(state(p).shown); }
+
+    /** The key of the last line shown for this player (0.30.0: the diary keeps the dream), or null. */
+    @Nullable
+    public static String lastKey(ServerPlayer p) {
+        String s = state(p).shown.peekLast();
+        return s == null ? null : s.substring(s.indexOf('|') + 1);
+    }
 
     public static void forget(ServerPlayer p) {
         STATES.remove(p.getUUID());

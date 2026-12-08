@@ -133,6 +133,15 @@ public class FairyScreen extends Screen {
                 .bounds(x + 188, by, 90, 20).build();
         stop.active = s.out();
         addRenderableWidget(stop);
+        // 0.30.0 (B3): copy her diary into a book and quill
+        String[] bond = bond();
+        if (!bond[6].equals("-1")) {
+            Button diary = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.diary"), b -> send(FairyActionPayload.DIARY, ""))
+                    .bounds(left + W - 110, top + 74, 100, 18)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.diary_tip"))).build();
+            diary.active = !bond[6].equals("0");
+            addRenderableWidget(diary);
+        }
         // Focus (Companion 2) and fighting style, for the fairy shown
         int fy = top + 112;
         if (s.known().contains("focus")) {
@@ -154,6 +163,12 @@ public class FairyScreen extends Screen {
             enemy.active = s.enemyWait() == 0;
             addRenderableWidget(enemy);
         }
+    }
+
+    /** The bond line from the server, split in its 7 parts (empty ones when missing). */
+    private String[] bond() {
+        String[] b = s.bond().split("\t", -1);
+        return b.length >= 7 ? b : new String[]{"0", "", "", "", "", "", "-1"};
     }
 
     private class Swatch extends Button {
@@ -208,6 +223,24 @@ public class FairyScreen extends Screen {
                 if (mx >= fx && mx < fx + 100 && my >= fyy - 4 && my < fyy + 12)
                     g.renderTooltip(font, font.split(Component.translatable("screen.cubicdreams_fairy_companion.favourite_tip", item.getHoverName()), 200), mx, my);
             }
+        }
+        // 0.30.0 (B1, B2, B4): friends for N days; hover for her likes and her pals
+        String[] bond = bond();
+        Component friends = Component.translatable("screen.cubicdreams_fairy_companion.friends_for", bond[0]);
+        int byy = top + 172;
+        g.drawString(font, friends, x, byy, 0xFFF2C6DA, false);
+        boolean bondInfo = !bond[1].isEmpty() || !bond[4].isEmpty() || !bond[5].isEmpty();
+        if (bondInfo) g.drawString(font, "?", x + font.width(friends) + 4, byy, 0xFF8A8A9A, false);
+        if (bondInfo && mx >= x && mx < x + font.width(friends) + 10 && my >= byy - 1 && my < byy + 9) {
+            List<net.minecraft.util.FormattedCharSequence> tip = new java.util.ArrayList<>();
+            if (!bond[1].isEmpty()) {
+                tip.addAll(font.split(Component.translatable("screen.cubicdreams_fairy_companion.likes_place", Component.translatable("like.cubicdreams_fairy_companion.place." + bond[1])), 200));
+                tip.addAll(font.split(Component.translatable("screen.cubicdreams_fairy_companion.likes_time", Component.translatable("like.cubicdreams_fairy_companion.time." + bond[2])), 200));
+            }
+            if (!bond[3].isEmpty()) tip.addAll(font.split(Component.translatable("screen.cubicdreams_fairy_companion.gross", Component.translatable(bond[3])), 200));
+            if (!bond[4].isEmpty()) tip.addAll(font.split(Component.translatable("screen.cubicdreams_fairy_companion.best_friend", bond[4]), 200));
+            if (!bond[5].isEmpty()) tip.addAll(font.split(Component.translatable("screen.cubicdreams_fairy_companion.rival", bond[5]), 200));
+            g.renderTooltip(font, tip, mx, my);
         }
         if (traitHover) g.renderTooltip(font, font.split(Component.translatable("trait.cubicdreams_fairy_companion." + s.trait() + ".desc"), 200), mx, my);
         // a preview dot in its colour
