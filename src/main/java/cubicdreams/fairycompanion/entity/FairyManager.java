@@ -160,7 +160,7 @@ public final class FairyManager {
     public static void befriend(ServerPlayer p, int color, String love) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (d.roster().size() >= FairyData.MAX_ROSTER) {
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.roster_full", FairyData.MAX_ROSTER), false);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.roster_full", FairyData.MAX_ROSTER), false);
             return;
         }
         boolean first = d.firstProfile() == null;
@@ -175,8 +175,9 @@ public final class FairyManager {
             var bottle = new net.minecraft.world.item.ItemStack(FairyCompanion.FAIRY_BOTTLE.get());
             if (!p.getInventory().add(bottle)) p.drop(bottle, false);
         }
-        p.sendSystemMessage(Component.translatable(first ? "message.cubicdreams_fairy_companion.befriended_first" : "message.cubicdreams_fairy_companion.befriended_more",
+        p.sendSystemMessage(FairyVoice.msg(first ? "message.cubicdreams_fairy_companion.befriended_first" : "message.cubicdreams_fairy_companion.befriended_more",
                 Component.translatable("trait.cubicdreams_fairy_companion." + np.trait())).withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+        FairyMemories.befriended(p, np.id());
         FairyEntity f = entityOf(p, np.id());
         if (f != null) f.react(FairyEntity.Reaction.LEVEL_UP);
     }
@@ -201,7 +202,7 @@ public final class FairyManager {
         if (!changed) return;
         p.setData(FairyCompanion.FAIRY_DATA, d);
         for (FairyProfile q : back) {
-            if ("rest".equals(q.away())) p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.recovered", displayName(q.name())), false);
+            if ("rest".equals(q.away())) p.displayClientMessage(FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.recovered", displayName(q.name())), false);
             else FairyTrips.returned(p, q);
         }
         if (!back.isEmpty()) ensure(p);
@@ -270,7 +271,7 @@ public final class FairyManager {
     }
 
     private static void announcePoint(ServerPlayer player, FairyProfile q) {
-        player.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.new_point", displayName(q.name())));
+        player.sendSystemMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.new_point", displayName(q.name())));
         FairyEntity f = entityOf(player, q.id());
         if (f != null) f.react(FairyEntity.Reaction.LEVEL_UP);
     }
@@ -397,12 +398,12 @@ public final class FairyManager {
             String key = slot.getName();
             if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= Math.max(5, s.getMaxDamage() / 20)) {
                 String id = key + "|" + BuiltInRegistries.ITEM.getKey(s.getItem());
-                if (warned.add(id)) { warned.removeIf(w -> w.startsWith(key + "|") && !w.equals(id)); f.alert(p, Component.translatable("message.cubicdreams_fairy_companion.warn_durability", s.getHoverName())); return; }
+                if (warned.add(id)) { warned.removeIf(w -> w.startsWith(key + "|") && !w.equals(id)); f.alert(p, FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_durability", s.getMaxDamage() - s.getDamageValue() <= Math.max(2, s.getMaxDamage() / 100), s.getHoverName())); return; }
             } else warned.removeIf(w -> w.startsWith(key + "|"));
         }
         int food = p.getFoodData().getFoodLevel();
         if (food <= 6 && !p.isCreative()) {
-            if (warned.add("food")) f.alert(p, Component.translatable("message.cubicdreams_fairy_companion.warn_hunger"));
+            if (warned.add("food")) f.alert(p, FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_hunger", food <= 2));
         } else if (food > 10) warned.remove("food");
     }
 
@@ -442,7 +443,7 @@ public final class FairyManager {
                 .min(java.util.Comparator.comparingDouble(q -> q.distSqr(feet))).orElse(null);
         h.explosivesSeen.addAll(found);
         if (fresh == null || h.active != null) return;
-        f.warnHazard(p, fresh, Component.translatable("message.cubicdreams_fairy_companion.warn_explosive", p.level().getBlockState(fresh).getBlock().getName(),
+        f.warnHazard(p, fresh, FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_explosive", fresh.distSqr(feet) <= 16, p.level().getBlockState(fresh).getBlock().getName(),
                 FairyTrails.where(p, net.minecraft.world.phys.Vec3.atCenterOf(fresh))));
         FairyTrails.toBlock(p, fresh, FairyEntity.ALERT_HAZARD, 100);
         jobXp(p, 1);
@@ -495,7 +496,8 @@ public final class FairyManager {
         h.lastOutline = now;
         // the whole pool or the whole edge, not just one block (0.24.0)
         h.outline = lava != null ? lavaPool(p.level(), spot, 16) : dropEdge(p.level(), spot, 8);
-        f.warnHazard(p, spot, Component.translatable(lava != null ? "message.cubicdreams_fairy_companion.warn_lava" : "message.cubicdreams_fairy_companion.warn_drop",
+        f.warnHazard(p, spot, FairyVoice.warn(f, lava != null ? "message.cubicdreams_fairy_companion.warn_lava" : "message.cubicdreams_fairy_companion.warn_drop",
+                lava != null ? spot.distToCenterSqr(p.position()) <= 3.5 * 3.5 : p.isSprinting(),
                 FairyTrails.where(p, net.minecraft.world.phys.Vec3.atCenterOf(spot))));
         cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_HAZARD, 15, h.outline);
         FairyTrails.toBlock(p, spot, FairyEntity.ALERT_HAZARD, 15);
@@ -669,9 +671,10 @@ public final class FairyManager {
         if (pick == null) return;
         warned.put(pick.getId(), now);
         Component dir = FairyTrails.where(p, pick.position().add(0, pick.getBbHeight() * 0.5, 0));
-        Component msg = pickUrgent ? Component.translatable("message.cubicdreams_fairy_companion.warn_creeper", pick.getName(), dir)
-                : behind(p, pick) ? Component.translatable("message.cubicdreams_fairy_companion.warn_monster_behind", pick.getName())
-                : Component.translatable("message.cubicdreams_fairy_companion.warn_monster_hidden", pick.getName(), dir);
+        double dist = pick.distanceTo(p);
+        Component msg = pickUrgent ? FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_creeper", true, pick.getName(), dir)
+                : behind(p, pick) ? FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_monster_behind", dist <= 5, pick.getName())
+                : FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_monster_hidden", dist <= 8, pick.getName(), dir);
         f.warnMonster(p, pick, msg, pickUrgent);
         FairyTrails.toEntity(p, pick, FairyEntity.ALERT_MONSTER, 160);
         jobXp(p, 1);
@@ -714,6 +717,8 @@ public final class FairyManager {
     public static void registerEvents(IEventBus bus) {
         FairyTraining.registerEvents(bus);
         FairyArch.registerEvents(bus);
+        FairyMemories.registerEvents(bus);
+        FairyMoments.registerEvents(bus);
         cubicdreams.fairycompanion.block.HeartStoneBlockEntity.registerEvents(bus);
         FairyHelpers.registerEvents(bus);
         bus.addListener((PlayerTickEvent.Post e) -> {
@@ -722,7 +727,7 @@ public final class FairyManager {
             FairyHelpers.tick(sp);
             if (t % 10 == 0) {
                 FairyTrails.tick(sp);
-                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyMoonGift.tickSecond(sp); }
+                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyMoments.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyMoonGift.tickSecond(sp); }
                 ensure(sp);
                 if (t % 20 == 0) checkWarnings(sp);
             }
@@ -742,7 +747,7 @@ public final class FairyManager {
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
             for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
@@ -772,7 +777,7 @@ public final class FairyManager {
             FAIRIES.clear();
         });
         bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
- FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
+ FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

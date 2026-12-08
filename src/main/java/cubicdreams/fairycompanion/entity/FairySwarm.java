@@ -80,8 +80,9 @@ public final class FairySwarm {
         level.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.5, f.getZ(), 40, 0.8, 0.8, 0.8, 0.15);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.NEUTRAL, 1.0F, 1.6F);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.2F);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wild.swarm", f.getDisplayName()), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.wild.swarm", f.getDisplayName()), true);
         daze(p, level);
+        FairyMoments.swarm(p, f);
         return true;
     }
 

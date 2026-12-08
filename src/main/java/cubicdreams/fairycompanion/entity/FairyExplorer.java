@@ -160,32 +160,32 @@ public final class FairyExplorer {
     @Nullable
     public static Component find(ServerPlayer p, String kindKey, String id) {
         Kind kind;
-        try { kind = Kind.valueOf(kindKey.toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return Component.translatable("message.cubicdreams_fairy_companion.find_unknown"); }
+        try { kind = Kind.valueOf(kindKey.toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown"); }
         if (FairyManager.get(p) == null) return Component.translatable("commands.cubicdreams_fairy_companion.not_summoned");
         FairyEntity f = finder(p, kind);
-        if (f == null) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", minTier(kind));
+        if (f == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", minTier(kind));
         int tier = explorerTier(p, f);
         ResourceLocation rl = kind == Kind.GROUP ? null : ResourceLocation.tryParse(id);
-        if (kind == Kind.GROUP ? !GROUPS.containsKey(id) : rl == null) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+        if (kind == Kind.GROUP ? !GROUPS.containsKey(id) : rl == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown");
         long now = p.serverLevel().getGameTime();
-        if (now < NEXT_FIND.getOrDefault(p.getUUID(), 0L)) return Component.translatable("message.cubicdreams_fairy_companion.find_wait");
+        if (now < NEXT_FIND.getOrDefault(p.getUUID(), 0L)) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_wait");
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         int cost = (int) Math.round((kind == Kind.STRUCTURE ? Config.FIND_COST.get() * 2 : Config.FIND_COST.get())
                 * FairyTraits.findCost(q.traitEnum()));
         return Acting.as(f.getProfileId(), () -> {
-            if (FairyManager.sparkle(p) < cost) return Component.translatable("message.cubicdreams_fairy_companion.find_tired", f.getDisplayName());
+            if (FairyManager.sparkle(p) < cost) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_tired", f.getDisplayName());
             NEXT_FIND.put(p.getUUID(), now + (tier >= 5 ? 30 : 60)); // all searches faster at tier 5
-            if (!FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, cost)) return Component.translatable("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName());
+            if (!FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, cost)) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName());
             ServerLevel level = p.serverLevel();
             return switch (kind) {
                 case BIOME -> {
                     BlockPos hit = locate(p, kind, rl, tier);
-                    if (hit == null) yield Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), biomeRadius(tier));
+                    if (hit == null) yield FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), biomeRadius(tier));
                     yield FairyPlaces.guide(p, GlobalPos.of(level.dimension(), hit), biomeName(rl), "biome");
                 }
                 case STRUCTURE -> {
                     BlockPos hit = locate(p, kind, rl, tier);
-                    if (hit == null) yield Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), structureRadius(tier) * 16);
+                    if (hit == null) yield FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), structureRadius(tier) * 16);
                     yield FairyPlaces.guide(p, GlobalPos.of(level.dimension(), hit), Component.literal(pretty(rl)), "structure");
                 }
                 case BLOCK, GROUP -> sight(p, f, kind, id, tier);
@@ -204,18 +204,18 @@ public final class FairyExplorer {
             name = Component.translatable("screen.cubicdreams_fairy_companion.group." + id);
         } else {
             ResourceLocation rl = ResourceLocation.tryParse(id);
-            if (rl == null || !BuiltInRegistries.BLOCK.containsKey(rl)) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+            if (rl == null || !BuiltInRegistries.BLOCK.containsKey(rl)) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown");
             Block b = BuiltInRegistries.BLOCK.get(rl);
             match = s -> s.is(b);
             name = b.getName();
         }
         int r = sightRadius(tier);
         List<BlockPos> all = blocksNear(p.serverLevel(), p.blockPosition(), match, r, cubicdreams.fairycompanion.net.HighlightPayload.MAX_BLOCKS);
-        if (all.isEmpty()) return Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), r);
+        if (all.isEmpty()) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), r);
         cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_FIND,
                 Config.HIGHLIGHT_SECONDS.get() * 20, all);
         f.pointTo(p, all.get(0), name);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.sight", f.getDisplayName(), all.size(), name), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.sight", f.getDisplayName(), all.size(), name), true);
         return null;
     }
 
@@ -235,7 +235,7 @@ public final class FairyExplorer {
     public static Component spawner(ServerPlayer p) {
         if (FairyManager.get(p) == null) return Component.translatable("commands.cubicdreams_fairy_companion.not_summoned");
         FairyEntity f = finder(p, Kind.STRUCTURE);
-        if (f == null) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", minTier(Kind.STRUCTURE));
+        if (f == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", minTier(Kind.STRUCTURE));
         ServerLevel level = p.serverLevel();
         BlockPos c = p.blockPosition(), best = null;
         double bestD = Double.MAX_VALUE;
@@ -249,7 +249,7 @@ public final class FairyExplorer {
                 if (dd < bestD) { bestD = dd; best = e.getKey(); }
             }
         }
-        if (best == null) return Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), r * 16);
+        if (best == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), r * 16);
         return show(p, f, best, level.getBlockState(best).getBlock().getName());
     }
 
@@ -333,38 +333,38 @@ public final class FairyExplorer {
     @Nullable
     public static Component ring(ServerPlayer p, String arg) {
         int colon = arg.indexOf(':');
-        if (colon < 0) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+        if (colon < 0) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown");
         String kind = arg.substring(0, colon), what = arg.substring(colon + 1);
         FairyEntity f = FairyManager.best(p, FairyTree.Branch.EXPLORER, FairyTree.Ability.FAIRY_RING);
-        if (f == null) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", 3);
+        if (f == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", 3);
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         int tier = q.tier(FairyTree.Branch.EXPLORER);
-        if (tier < ringTier(kind)) return Component.translatable("message.cubicdreams_fairy_companion.find_locked", ringTier(kind));
+        if (tier < ringTier(kind)) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", ringTier(kind));
         long now = p.server.overworld().getGameTime();
-        if (!q.ready("ring", now)) return Component.translatable("message.cubicdreams_fairy_companion.ring_wait", f.getDisplayName(), ringWaitMinutes(p));
+        if (!q.ready("ring", now)) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_wait", f.getDisplayName(), ringWaitMinutes(p));
         ServerLevel level = p.serverLevel();
         BlockPos target;
         Component label;
         if (kind.equals("place")) {
-            if (what.startsWith("pet:")) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+            if (what.startsWith("pet:")) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown");
             GlobalPos g = FairyPlaces.resolve(p, what);
             if (g == null) return Component.translatable("commands.cubicdreams_fairy_companion.unknown_mark", FairyPlaces.label(what));
-            if (!g.dimension().equals(level.dimension())) return Component.translatable("message.cubicdreams_fairy_companion.ring_other_dimension", f.getDisplayName());
+            if (!g.dimension().equals(level.dimension())) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_other_dimension", f.getDisplayName());
             target = g.pos();
             label = FairyPlaces.label(what);
         } else {
             ResourceLocation rl = ResourceLocation.tryParse(what);
             Kind k = kind.equals("biome") ? Kind.BIOME : kind.equals("structure") ? Kind.STRUCTURE : null;
-            if (rl == null || k == null) return Component.translatable("message.cubicdreams_fairy_companion.find_unknown");
+            if (rl == null || k == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown");
             target = locate(p, k, rl, tier);
-            if (target == null) return Component.translatable("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(),
+            if (target == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(),
                     k == Kind.BIOME ? biomeRadius(tier) : structureRadius(tier) * 16);
             label = k == Kind.BIOME ? biomeName(rl) : Component.literal(pretty(rl));
         }
         BlockPos land = safeLanding(level, target, kind.equals("structure") ? 24 : 0);
-        if (land == null) return Component.translatable("message.cubicdreams_fairy_companion.ring_no_ground", f.getDisplayName());
+        if (land == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_no_ground", f.getDisplayName());
         boolean cast = Acting.as(f.getProfileId(), () -> FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, 0));
-        if (!cast) return Component.translatable("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName()); // no cooldown: try again
+        if (!cast) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName()); // no cooldown: try again
         long cd = FairySpells.cooldown(p, Config.byTier(Config.RING_MINUTES.get(), tier) * 60.0);
         FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("ring", now + cd));
         ringEffect(level, p.position());
@@ -373,7 +373,7 @@ public final class FairyExplorer {
         ringEffect(level, p.position());
         FairyManager.ensure(p);
         for (FairyEntity e : FairyManager.all(p)) e.teleportToOwner(p);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.ring", f.getDisplayName(), label), false);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.ring", f.getDisplayName(), label), false);
         FairyManager.jobXp(p, 3);
         return null;
     }

@@ -44,7 +44,7 @@ public class FairyBottleItem extends Item {
             var d0 = sp.getData(FairyCompanion.FAIRY_DATA);
             if (d0.leaderProfile() == null && !cubicdreams.fairycompanion.Config.BOTTLE_STARTS_FAIRY.get()) {
                 // fairies are befriended now, not crafted: say how
-                sp.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.bottle_empty"), false);
+                sp.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.bottle_empty"), false);
                 return InteractionResultHolder.fail(stack);
             }
             sp.setData(FairyCompanion.FAIRY_DATA, (d0.leaderProfile() == null ? d0.withFairy(sp.getRandom()) : d0).withSummoned(out));
@@ -52,7 +52,7 @@ public class FairyBottleItem extends Item {
             level.playSound(null, sp.blockPosition(), out ? SoundEvents.BOTTLE_EMPTY : SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 0.8F, 1.3F);
             sp.displayClientMessage(Component.translatable(out ? "commands.cubicdreams_fairy_companion.summon" : "commands.cubicdreams_fairy_companion.dismiss"), true);
             if (d0.leaderProfile() == null) // a brand-new fairy: say once, in chat, where everything is
-                sp.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.first_hint").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+                sp.sendSystemMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.first_hint").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
             sp.getCooldowns().addCooldown(this, 20);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);

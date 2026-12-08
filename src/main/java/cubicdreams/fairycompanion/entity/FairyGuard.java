@@ -98,7 +98,7 @@ public final class FairyGuard {
             if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.FEATHERFALL_COST.get())) {
                 FairyBlessing.give(p, MobEffects.SLOW_FALLING, (int) (60 * focus), 0, f);
                 f.castOn(p, FairyEntity.Spell.LIFT);
-                say(p, Component.translatable("message.cubicdreams_fairy_companion.featherfall", f.getDisplayName()));
+                say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.featherfall", f.getDisplayName()));
                 m.nextFeather = now + FairySpells.cooldown(p, cd);
             } else m.nextFeather = now + 20;
             return;
@@ -110,7 +110,7 @@ public final class FairyGuard {
                 p.setAirSupply(p.getMaxAirSupply());
                 level.sendParticles(ParticleTypes.BUBBLE, p.getX(), p.getEyeY(), p.getZ(), 30, 0.3, 0.3, 0.3, 0.1);
                 f.castOn(p, FairyEntity.Spell.SHIELD);
-                say(p, Component.translatable("message.cubicdreams_fairy_companion.air_bubble", f.getDisplayName()));
+                say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.air_bubble", f.getDisplayName()));
                 m.nextAir = now + FairySpells.cooldown(p, cd);
             } else m.nextAir = now + 20;
             return;
@@ -120,7 +120,7 @@ public final class FairyGuard {
             float hp = p.getHealth() / p.getMaxHealth();
             if (hp < 0.3F && !m.warnedHealth) {
                 m.warnedHealth = true;
-                f.alert(p, Component.translatable("message.cubicdreams_fairy_companion.warn_health"));
+                f.alert(p, FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_health", hp < 0.15F));
             } else if (hp > 0.6F) m.warnedHealth = false;
             if (now >= m.nextSnack && (p.getFoodData().getFoodLevel() <= 6 || hp < 0.4F)) {
                 m.nextSnack = now + FairySpells.cooldown(p, Config.byTier(Config.MORSEL_SECONDS.get(), tier));
@@ -311,7 +311,7 @@ public final class FairyGuard {
         level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_WEE.get(), net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
         for (FairyEntity e : FairyManager.all(p)) e.teleportToOwner(p);
         f.castOn(p, FairyEntity.Spell.WHISK);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.safe_haven", f.getDisplayName()), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.safe_haven", f.getDisplayName()), true);
     }
 
     private static void whoosh(ServerLevel level, Vec3 at, int c) {
@@ -358,6 +358,6 @@ public final class FairyGuard {
         drop.setTarget(p.getUUID());
         level.addFreshEntity(drop);
         f.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.6F, 1.4F);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.snack", f.getDisplayName(), food.getHoverName()), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.snack", f.getDisplayName(), food.getHoverName()), true);
     }
 }

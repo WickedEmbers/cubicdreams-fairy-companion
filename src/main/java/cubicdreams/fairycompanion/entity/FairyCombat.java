@@ -336,7 +336,7 @@ public final class FairyCombat {
                 if (FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.FIZZLE_COST.get())) {
                     fizzle(creeper, p);
                     f.castOn(creeper, FairyEntity.Spell.FIZZLE);
-                    p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.fizzled", f.getDisplayName(), creeper.getName()), true);
+                    p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.fizzled", f.getDisplayName(), creeper.getName()), true);
                     m.nextFizzle = now + FairySpells.cooldown(p, Config.FIZZLE_COOLDOWN.get(), tier);
                     return;
                 }
@@ -371,7 +371,7 @@ public final class FairyCombat {
                     m.lureSpot = lure.position().add(away.normalize().scale(8));
                     m.lureUntil = now + 80 + 20L * (tier - 3);
                     f.castOn(lure, FairyEntity.Spell.LURE);
-                    p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.lured", f.getDisplayName(), lure.getName()), true);
+                    p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.lured", f.getDisplayName(), lure.getName()), true);
                     m.nextLure = now + Math.round(FairySpells.cooldown(p, Config.LURE_COOLDOWN.get(), tier) * (style == FairyProfile.Style.TRICKSTER ? 0.7 : 1.0));
                 } else m.nextLure = now + 100;
             }
@@ -525,7 +525,7 @@ public final class FairyCombat {
                 if (b.getTarget() == p) b.setTarget(a);
             }
         }
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wild." + pick.name().toLowerCase(java.util.Locale.ROOT), f.getDisplayName()), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.wild." + pick.name().toLowerCase(java.util.Locale.ROOT), f.getDisplayName()), true);
     }
 
     /** Whisked away: the monster vanishes in a swirl and lands somewhere 8 to 16 blocks from you. */

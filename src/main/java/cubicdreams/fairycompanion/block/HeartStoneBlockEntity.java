@@ -155,7 +155,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
             if (r <= 0 || p.isSpectator() || p.position().distanceToSqr(c) >= r * r || cubicdreams.fairycompanion.entity.FairyShun.shunned(p)) continue;
             now.add(p.getUUID());
             if (!inside.contains(p.getUUID()))
-                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.sanctuary_in"), true);
+                p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.sanctuary_in"), true);
             if (edge) for (int i = 0; i < 24; i++) {
                 double a = i * Math.PI / 12 + level.random.nextDouble() * 0.2;
                 level.sendParticles(p, ParticleTypes.END_ROD, false, c.x + Math.cos(a) * r, p.getY() + 0.2 + level.random.nextDouble() * 0.6,
@@ -164,7 +164,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         }
         for (java.util.UUID id : inside)
             if (!now.contains(id) && level.getPlayerByUUID(id) instanceof ServerPlayer p)
-                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.sanctuary_out"), true);
+                p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.sanctuary_out"), true);
         inside.clear();
         inside.addAll(now);
     }
@@ -294,7 +294,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
                 ANGRY.put(q.immutable(), sl.getGameTime() + ANGER_TICKS);
                 sl.playSound(null, q, FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 1.0F, 0.9F);
                 sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, q.getX() + 0.5, q.getY() + 1.5, q.getZ() + 0.5, 8, 1.5, 0.6, 1.5, 0);
-                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.circle_broken"), true);
+                p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.circle_broken"), true);
                 for (FairyEntity f : FairyManager.all(p)) {
                     FairyManager.updateFairy(p, f.getProfileId(), x -> x.withHappiness(Math.max(0, x.happiness() - 10)));
                     f.playSound(FairyCompanion.SOUND_SAD.get(), 0.7F, 1.2F);

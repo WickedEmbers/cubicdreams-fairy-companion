@@ -286,7 +286,7 @@ public class WildFairyEntity extends PathfinderMob {
     }
 
     private void say(Player p, String key, Object... args) {
-        p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion." + key, args), false);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion." + key, args), false);
     }
 
     /** Every taming line has a few wordings (0.25.1): {@code key.0} to {@code key.(LINES-1)}, one at random. */
@@ -296,7 +296,7 @@ public class WildFairyEntity extends PathfinderMob {
             "wish_treat", "wish_treat_again", "wish_iron_worn", "wish_won", "shunned", "jar_window", "jar_restless", "jar_restless_more",
             "jar_escape", "jar_too_late", "circle_out"};
     public static net.minecraft.network.chat.Component line(RandomSource r, String key, Object... args) {
-        return net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion." + key + "." + r.nextInt(LINES), args);
+        return FairyVoice.msg("message.cubicdreams_fairy_companion." + key + "." + r.nextInt(LINES), args);
     }
     private void sayOne(Player p, String key, Object... args) { p.displayClientMessage(line(random, key, args), false); }
 
@@ -701,7 +701,7 @@ public class WildFairyEntity extends PathfinderMob {
         if (ponderTicks > 0) return; // still thinking
         if (cubicdreams.fairycompanion.block.HeartStoneBlockEntity.angryNear(sl, blockPosition())) { // a broken circle: no wishes for a while
             sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 3, 0.15, 0.1, 0.15, 0);
-            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.circle_angry"), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.circle_angry"), true);
             return;
         }
         if (cubicdreams.fairycompanion.block.HeartStoneBlockEntity.shunned(p)) { // 0.28.0: you broke a fairy circle's heart stone

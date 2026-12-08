@@ -92,7 +92,7 @@ public final class FairyPlaces {
         }, label);
         if (key.equals("biome") || key.equals("structure") || key.equals("block")) FairyWaypoints.found(p, target, label); // for map mods
         if (!target.dimension().equals(p.level().dimension()))
-            return Component.translatable("message.cubicdreams_fairy_companion.guide_other_dimension", f.getDisplayName(), label);
+            return FairyVoice.msg("message.cubicdreams_fairy_companion.guide_other_dimension", f.getDisplayName(), label);
         f.startGuide(target, label);
         p.displayClientMessage(Component.translatable("commands.cubicdreams_fairy_companion.guide", f.getDisplayName(), label), true);
         return null;

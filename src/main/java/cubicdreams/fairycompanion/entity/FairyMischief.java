@@ -150,7 +150,7 @@ public final class FairyMischief {
         if (at != null && now - at < 1200) return;
         WARNED.put(key, now);
         boolean creeper = foe instanceof Creeper;
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.house_guard", foe.getType().getDescription()), true);
+        p.displayClientMessage(FairyVoice.warn((FairyEntity) null, "message.cubicdreams_fairy_companion.house_guard", creeper, foe.getType().getDescription()), true);
         level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_ALERT.get(), SoundSource.NEUTRAL, creeper ? 1.0F : 0.6F, creeper ? 1.9F : 1.5F);
     }
 

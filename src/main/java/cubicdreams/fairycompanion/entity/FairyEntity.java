@@ -209,7 +209,7 @@ public class FairyEntity extends PathfinderMob {
         syncProfile(p);
     }
 
-    private cubicdreams.fairycompanion.data.FairyProfile.Trait trait() {
+    public cubicdreams.fairycompanion.data.FairyProfile.Trait trait() {
         FairyProfile p = myProfile();
         return p == null ? cubicdreams.fairycompanion.data.FairyProfile.Trait.DILIGENT : p.traitEnum();
     }
@@ -429,7 +429,7 @@ public class FairyEntity extends PathfinderMob {
         playSound(FairyCompanion.SOUND_HAPPY.get(), 0.7F, 1.4F);
         burst(ParticleTypes.HEART, 8);
         react(Reaction.EAT);
-        if (tired) owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.treat_tired", getDisplayName()), true);
+        if (tired) owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.treat_tired", getDisplayName()), true);
     }
 
     /** A pet: hearts, a giggle and (once every half minute) a little more happiness. A sad fairy cheers up. */
@@ -474,7 +474,7 @@ public class FairyEntity extends PathfinderMob {
         fetchTarget = null; monster = null; harvestPos = null; guideTarget = null; hazardBlock = null;
         if (state == State.DARK) cubicdreams.fairycompanion.net.HighlightPayload.send(owner, cubicdreams.fairycompanion.net.HighlightPayload.FLOOR, getColor(), 1, List.of());
         if (state != State.PERCH_SHOULDER) setState(State.FOLLOW);
-        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.stopped", getDisplayName()), true);
+        owner.displayClientMessage(FairyVoice.msg(this, "message.cubicdreams_fairy_companion.stopped", getDisplayName()), true);
         playSound(FairyCompanion.SOUND_CHIME.get(), 0.6F, 0.9F);
     }
 
@@ -500,11 +500,11 @@ public class FairyEntity extends PathfinderMob {
     public void toggleStay(ServerPlayer owner) {
         if (state == State.STAY) {
             setState(State.FOLLOW);
-            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.follow", getDisplayName()), true);
+            owner.displayClientMessage(FairyVoice.msg(this, "message.cubicdreams_fairy_companion.follow", getDisplayName()), true);
         } else {
             stayPos = position();
             setState(State.STAY);
-            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.stay", getDisplayName()), true);
+            owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.stay", getDisplayName()), true);
         }
         playSound(FairyCompanion.SOUND_CHIME.get(), 0.6F, state == State.STAY ? 1.2F : 1.6F);
     }
@@ -603,7 +603,7 @@ public class FairyEntity extends PathfinderMob {
         if (state == State.STAY) {
             if (dist > Config.STAY_MAX_DISTANCE.get()) {
                 setState(State.FOLLOW);
-                owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.returned", getDisplayName()), true);
+                owner.displayClientMessage(FairyVoice.msg(this, "message.cubicdreams_fairy_companion.returned", getDisplayName()), true);
                 teleportToOwner(owner);
             } else tickStay();
         } else if (state == State.PLAY ? dist > playLeash() : dist > Config.TELEPORT_DISTANCE.get() || (state != State.PERCH_SHOULDER && isStuck(owner, dist))) {
@@ -971,7 +971,7 @@ public class FairyEntity extends PathfinderMob {
 
     /** Flies in front of the owner's face, flashes and chimes; the message goes to the action bar. */
     public void alert(ServerPlayer owner, Component message) {
-        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
+        owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
         flashColor(ALERT_HAZARD);
         if (state == State.STAY || state == State.GUIDE) { playSound(FairyCompanion.SOUND_ALERT.get(), 0.8F, 1.5F); return; }
         alertsLeft = 3;
@@ -1019,9 +1019,9 @@ public class FairyEntity extends PathfinderMob {
         treasureCooldown = 200;
         BlockState s = level().getBlockState(best);
         Component what = (s.hasBlockEntity() || s.is(TREASURE)) && isLootContainer(best, s)
-                ? Component.translatable("message.cubicdreams_fairy_companion.loot", s.getBlock().getName())
+                ? FairyVoice.msg("message.cubicdreams_fairy_companion.loot", s.getBlock().getName())
                 : s.getBlock().getName();
-        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.senses", getDisplayName(), what), true);
+        owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.senses", getDisplayName(), what), true);
         flashColor(ALERT_FIND);
         FairyManager.jobXp(owner, 2);
         if (Config.HIGHLIGHT.get()) {
@@ -1064,7 +1064,7 @@ public class FairyEntity extends PathfinderMob {
     public void pointTo(ServerPlayer owner, BlockPos at, Component what) {
         pointBlock = at;
         pointSpot = approachSpot(owner.getEyePosition(), Vec3.atCenterOf(at));
-        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.senses", getDisplayName(), what), true);
+        owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.senses", getDisplayName(), what), true);
         flashColor(ALERT_FIND);
         highlightVein(owner, at);
         FairyTrails.toBlock(owner, at, ALERT_FIND, Config.HIGHLIGHT_SECONDS.get() * 20);
@@ -1151,7 +1151,7 @@ public class FairyEntity extends PathfinderMob {
     /** Flies to the hazard and hovers over it, flashing warm sparks, so you can see where the danger is. */
     public void warnHazard(ServerPlayer owner, BlockPos block, Component message) {
         cubicdreams.fairycompanion.FairyLog.log(owner, "hazard", "%s at %d,%d,%d (you at %d,%d,%d)", message.getString(), block.getX(), block.getY(), block.getZ(), owner.getBlockX(), owner.getBlockY(), owner.getBlockZ());
-        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
+        owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
         playSound(FairyCompanion.SOUND_ALERT.get(), 0.9F, 1.2F);
         flashColor(ALERT_HAZARD);
         holdHazard(block, Math.sqrt(block.distToCenterSqr(owner.position())));
@@ -1181,7 +1181,7 @@ public class FairyEntity extends PathfinderMob {
     /** Chimes, names the monster above the hotbar and hovers over it for a couple of seconds, scattering dust in its colour. */
     public void warnMonster(ServerPlayer owner, LivingEntity mob, Component message, boolean urgent) {
         cubicdreams.fairycompanion.FairyLog.log(owner, "warn", "%s (%s)", message.getString(), cubicdreams.fairycompanion.FairyLog.at(mob, owner));
-        owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
+        owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
         playSound(FairyCompanion.SOUND_ALERT.get(), urgent ? 1.0F : 0.8F, urgent ? 1.9F : 1.4F);
         flashColor(ALERT_MONSTER);
         if (!canFlyToMonster() || isStopped()) return;
@@ -1439,10 +1439,10 @@ public class FairyEntity extends PathfinderMob {
             cubicdreams.fairycompanion.net.HighlightPayload.send(owner, cubicdreams.fairycompanion.net.HighlightPayload.FLOOR, getColor(), 50, darkSpots);
             if (!darkSpots.isEmpty() && !darkFoundAny) {
                 darkFoundAny = true;
-                owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.dark_spots", getDisplayName(), darkSpots.size()), true);
+                owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.dark_spots", getDisplayName(), darkSpots.size()), true);
             } else if (darkSpots.isEmpty() && darkFoundAny) {
                 darkFoundAny = false;
-                owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.all_lit", getDisplayName()), true);
+                owner.displayClientMessage(FairyVoice.msg(this, "message.cubicdreams_fairy_companion.all_lit", getDisplayName()), true);
                 playSound(FairyCompanion.SOUND_HAPPY.get(), 0.6F, 1.4F);
             }
         }
@@ -1655,7 +1655,7 @@ public class FairyEntity extends PathfinderMob {
     private void tickGuide(ServerPlayer owner) {
         if (guideTarget == null) { setState(State.FOLLOW); return; }
         if (!guideTarget.dimension().equals(level().dimension())) {
-            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.guide_other_dimension", getDisplayName(), guideLabel), true);
+            owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.guide_other_dimension", getDisplayName(), guideLabel), true);
             stopGuide();
             return;
         }
@@ -1665,7 +1665,7 @@ public class FairyEntity extends PathfinderMob {
         double distH = flat.length();
         double dy = target.y - owner.getY();
         if (distH < 3.5 && Math.abs(dy) < 6) {
-            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.guide_arrived", getDisplayName(), guideLabel), true);
+            owner.displayClientMessage(FairyVoice.msg(this, "message.cubicdreams_fairy_companion.guide_arrived", getDisplayName(), guideLabel), true);
             guideTarget = null;
             setState(State.CELEBRATE);
             playSound(FairyCompanion.SOUND_HAPPY.get(), 0.8F, 1.2F);
@@ -1688,7 +1688,7 @@ public class FairyEntity extends PathfinderMob {
         }
         if (stateTicks % 40 == 0) {
             int blocks = (int) Math.round(Math.sqrt(distH * distH + dy * dy));
-            owner.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.guide_distance", getDisplayName(), blocks, guideLabel), true);
+            owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.guide_distance", getDisplayName(), blocks, guideLabel), true);
         }
         if (stateTicks % 100 == 50) playSound(FairyCompanion.SOUND_CHIME.get(), 0.5F, 1.8F);
     }

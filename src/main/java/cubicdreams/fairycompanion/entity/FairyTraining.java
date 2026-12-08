@@ -336,12 +336,12 @@ public final class FairyTraining {
             readyAt = Math.min(readyAt, q.timer("bigjob"));
         }
         if (lead == null) {
-            p.displayClientMessage(readyAt == Long.MAX_VALUE ? Component.translatable("message.cubicdreams_fairy_companion.big_job_locked")
-                    : Component.translatable("message.cubicdreams_fairy_companion.big_job_wait", (readyAt - now + 1199) / 1200), true);
+            p.displayClientMessage(readyAt == Long.MAX_VALUE ? FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_locked")
+                    : FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_wait", (readyAt - now + 1199) / 1200), true);
             return;
         }
         if (!(p.pick(p.blockInteractionRange(), 0, false) instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.big_job_point"), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_point"), true);
             return;
         }
         startBigJob(p, hit.getBlockPos());
@@ -352,7 +352,7 @@ public final class FairyTraining {
         ServerLevel level = p.serverLevel();
         BlockState s = level.getBlockState(start);
         if (!bigJobAllowed(level, start, s) || !level.mayInteract(p, start)) {
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.big_job_cant", s.getBlock().getName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_cant", s.getBlock().getName()), true);
             return 0;
         }
         // the connected group of the same block (diagonals count, like a tree's branches), nearest first
@@ -372,7 +372,7 @@ public final class FairyTraining {
             }
         }
         JOBS.put(p.getUUID(), new Job(level, s.getBlock(), found, start));
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.big_job_start", found.size(), s.getBlock().getName()), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_start", found.size(), s.getBlock().getName()), true);
         level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.4F);
         for (FairyEntity f : FairyManager.all(p)) f.react(FairyEntity.Reaction.LEVEL_UP);
         return found.size();
@@ -466,7 +466,7 @@ public final class FairyTraining {
             FairyProfile q = d.profile(f.getProfileId());
             if (q != null && q.has(FairyTree.Ability.BIG_JOB)) FairyManager.updateFairy(p, q.id(), x -> x.withTimer("bigjob", now + cd));
         }
-        p.displayClientMessage(Component.translatable(stopped ? "message.cubicdreams_fairy_companion.big_job_stopped" : "message.cubicdreams_fairy_companion.big_job_done",
+        p.displayClientMessage(FairyVoice.msg(stopped ? "message.cubicdreams_fairy_companion.big_job_stopped" : "message.cubicdreams_fairy_companion.big_job_done",
                 job.done, Config.BIG_JOB_COOLDOWN.get()), true);
     }
 
@@ -496,7 +496,7 @@ public final class FairyTraining {
         f.sulk(80);
         long now = p.server.overworld().getGameTime();
         FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("noprank", now + Config.CAUGHT_MINUTES.get() * 1200L));
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.caught", f.getDisplayName()), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.caught", f.getDisplayName()), true);
         FairyChatter.sorry(p, f, true);
         return true;
     }
@@ -553,7 +553,7 @@ public final class FairyTraining {
                 5 + p.getRandom().nextInt(6), table.get().stream().filter(h -> !h.is(net.minecraft.tags.EnchantmentTags.CURSE)));
         if (choices.isEmpty()) return false;
         for (var c : choices) target.enchant(c.enchantment, c.level);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.helping_enchant", target.getHoverName()), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.helping_enchant", target.getHoverName()), true);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6F, 1.4F);
         return true;
     }
@@ -762,7 +762,7 @@ public final class FairyTraining {
             boolean was = s.getValue(BlockStateProperties.OPEN);
             setOpen(level, pos, !was, f);
             f.jingle();
-            p.displayClientMessage(Component.translatable(was ? "message.cubicdreams_fairy_companion.prank.door_shut" : "message.cubicdreams_fairy_companion.prank.door",
+            p.displayClientMessage(FairyVoice.msg(was ? "message.cubicdreams_fairy_companion.prank.door_shut" : "message.cubicdreams_fairy_companion.prank.door",
                     f.getDisplayName(), s.getBlock().getName()), true);
             later(p, level, pos, 50 + level.random.nextInt(40), () -> {
                 BlockState now = level.getBlockState(pos);
@@ -797,7 +797,7 @@ public final class FairyTraining {
             if (h != null) for (int s = 0; s < h.getSlots() && junk.isEmpty(); s++)
                 if (h.getStackInSlot(s).is(PRANK_JUNK)) junk = h.extractItem(s, 1, false);
             if (junk.isEmpty()) {
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.rummage", f.getDisplayName()), true);
+                p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.rummage", f.getDisplayName()), true);
                 return;
             }
             var drop = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, junk,
@@ -807,7 +807,7 @@ public final class FairyTraining {
             level.addFreshEntity(drop);
             m.mess.add(new Mess(drop.getUUID(), pos));
             if (m.mess.size() > 32) m.mess.remove(0);
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.toss", f.getDisplayName(), junk.getHoverName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.toss", f.getDisplayName(), junk.getHoverName()), true);
         });
     }
 
@@ -843,7 +843,7 @@ public final class FairyTraining {
             ((ServerLevel) p.level()).sendParticles(new ItemParticleOption(ParticleTypes.ITEM, one), f.getX(), f.getY() + 0.2, f.getZ(), 8, 0.1, 0.1, 0.1, 0.05);
             f.playSound(FairyCompanion.SOUND_EAT.get(), 0.7F, 1.4F);
             f.jingle();
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.nibble", f.getDisplayName(), name), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.nibble", f.getDisplayName(), name), true);
         });
     }
 
@@ -857,7 +857,7 @@ public final class FairyTraining {
             }
             f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.8F, 1.6F);
             f.jingle();
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.poke", f.getDisplayName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.poke", f.getDisplayName()), true);
         });
     }
 
@@ -878,7 +878,7 @@ public final class FairyTraining {
             level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, 8, 0.1, 0.1, 0.1, 0.01);
             level.playSound(null, pos, SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 1.0F);
             f.jingle();
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.candle", f.getDisplayName(), s.getBlock().getName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.candle", f.getDisplayName(), s.getBlock().getName()), true);
             later(p, level, pos, 800 + level.random.nextInt(400), () -> {
                 BlockState now = level.getBlockState(pos);
                 if (now.getBlock() != s.getBlock() || now.getValue(BlockStateProperties.LIT)) return;
@@ -911,7 +911,7 @@ public final class FairyTraining {
             ((ServerLevel) p.level()).sendParticles(ParticleTypes.SNEEZE, p.getX(), p.getEyeY(), p.getZ(), 6, 0.1, 0.05, 0.1, 0.03);
             p.level().playSound(null, p.blockPosition(), SoundEvents.PANDA_SNEEZE, SoundSource.PLAYERS, 0.6F, 1.2F);
             f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.5F);
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.tickle", f.getDisplayName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.tickle", f.getDisplayName()), true);
         });
     }
 
@@ -922,7 +922,7 @@ public final class FairyTraining {
         return f.startWork(() -> Vec3.atCenterOf(pos).add(0, 0.2, 0.6), 120, () -> {
             if (level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.BellBlock b) b.attemptToRing(f, level, pos, null);
             f.jingle();
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.bell", f.getDisplayName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.bell", f.getDisplayName()), true);
         });
     }
 
@@ -935,7 +935,7 @@ public final class FairyTraining {
             level.blockEvent(pos, net.minecraft.world.level.block.Blocks.NOTE_BLOCK, 0, 0);
             level.gameEvent(f, GameEvent.NOTE_BLOCK_PLAY, pos);
             f.jingle();
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.note", f.getDisplayName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.note", f.getDisplayName()), true);
         });
     }
 
@@ -952,12 +952,12 @@ public final class FairyTraining {
             if (!(it.is(Items.COOKIE) || it.is(Items.APPLE))) return;
             f.setCarried(it.split(1));
             f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.7F, 1.6F);
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.cookie", f.getDisplayName(), f.getCarried().getHoverName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.cookie", f.getDisplayName(), f.getCarried().getHoverName()), true);
             f.play(new FairyEntity.Routine() {
                 @Override public Vec3 at(int t) {
                     if (f.getCarried().isEmpty()) return null;
                     if (t > 20 && p.distanceToSqr(f) < 2.2 * 2.2) { // caught!
-                        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.cookie_caught", f.getDisplayName()), true);
+                        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.cookie_caught", f.getDisplayName()), true);
                         return null;
                     }
                     Vec3 away = f.position().subtract(p.position()).multiply(1, 0, 1);
@@ -986,13 +986,13 @@ public final class FairyTraining {
             if (!(s.getBlock() instanceof net.minecraft.world.level.block.ButtonBlock b)) return;
             if (resists) {
                 f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.4F, 1.2F);
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.button_resist", f.getDisplayName()), true);
+                p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.button_resist", f.getDisplayName()), true);
                 return;
             }
             if (!s.getValue(BlockStateProperties.POWERED)) b.press(s, level, pos, null);
             level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.3F, 0.6F);
             f.jingle();
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.button", f.getDisplayName()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.button", f.getDisplayName()), true);
         });
     }
 
@@ -1011,7 +1011,7 @@ public final class FairyTraining {
         p.stopSleepInBed(true, true);
         f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.8F, 1.6F);
         f.jingle();
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.prank.wake", f.getDisplayName()), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.wake", f.getDisplayName()), true);
         return true;
     }
 

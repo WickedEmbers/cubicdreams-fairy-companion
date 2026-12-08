@@ -51,7 +51,7 @@ public final class FairyBlessing {
     private static void endEthereal(Player p) {
         if (p instanceof ServerPlayer sp && sp.hasEffect(FairyEffects.ETHEREAL)) {
             sp.removeEffect(FairyEffects.ETHEREAL);
-            sp.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.ethereal_end"), true);
+            sp.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.ethereal_end"), true);
         }
     }
 

@@ -45,11 +45,11 @@ public final class FairyHouse {
         w.setDirty();
         if (l.size() < Config.HOUSES_PER_PLAYER.get()) return true;
         if (l.isEmpty()) { // 0.26.2: house.perPlayer = 0 switches houses off (this crashed before)
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.house_off"), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.house_off"), true);
             return false;
         }
         GlobalPos g = l.get(0);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.house_one", g.pos().getX(), g.pos().getY(), g.pos().getZ(),
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.house_one", g.pos().getX(), g.pos().getY(), g.pos().getZ(),
                 g.dimension().location().getPath()), true);
         return false;
     }
@@ -60,7 +60,7 @@ public final class FairyHouse {
         l.add(GlobalPos.of(level.dimension(), pos.immutable()));
         w.houses.put(p.getUUID(), l);
         w.setDirty();
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.house_placed"), true);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.house_placed"), true);
     }
 
     public static void removed(ServerLevel level, UUID owner, BlockPos pos) {

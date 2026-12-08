@@ -74,19 +74,19 @@ public final class FairyTrips {
         if (q == null) return null;
         boolean fetch = "fetch".equals(kind);
         FairyTree.Ability need = fetch ? FairyTree.Ability.FETCH_ITEM : FairyTree.Ability.TREASURE_HUNTER;
-        if (!q.has(need)) return Component.translatable("message.cubicdreams_fairy_companion.trip_unknown", FairyManager.displayName(q.name()));
-        if (q.isAway()) return Component.translatable("message.cubicdreams_fairy_companion.trip_away", FairyManager.displayName(q.name()));
-        if (q.happiness() < 25) return Component.translatable("message.cubicdreams_fairy_companion.trip_unhappy", FairyManager.displayName(q.name()));
+        if (!q.has(need)) return FairyVoice.msg("message.cubicdreams_fairy_companion.trip_unknown", FairyManager.displayName(q.name()));
+        if (q.isAway()) return FairyVoice.msg("message.cubicdreams_fairy_companion.trip_away", FairyManager.displayName(q.name()));
+        if (q.happiness() < 25) return FairyVoice.msg("message.cubicdreams_fairy_companion.trip_unhappy", FairyManager.displayName(q.name()));
         long now = p.server.overworld().getGameTime();
-        if (!q.ready(kind, now)) return Component.translatable("message.cubicdreams_fairy_companion.trip_wait", FairyManager.displayName(q.name()), (q.timer(kind) - now) / 1200 + 1);
-        if (!q.finds().isEmpty()) return Component.translatable("message.cubicdreams_fairy_companion.trip_take_first", FairyManager.displayName(q.name()));
+        if (!q.ready(kind, now)) return FairyVoice.msg("message.cubicdreams_fairy_companion.trip_wait", FairyManager.displayName(q.name()), (q.timer(kind) - now) / 1200 + 1);
+        if (!q.finds().isEmpty()) return FairyVoice.msg("message.cubicdreams_fairy_companion.trip_take_first", FairyManager.displayName(q.name()));
         ServerLevel level = p.serverLevel();
         List<ItemStack> finds;
         FairyProfile next;
         if (fetch) {
             ItemStack held = p.getMainHandItem();
             if (held.isEmpty()) return Component.translatable("screen.cubicdreams_fairy_companion.hold_item");
-            if (!fetchable(level, p.blockPosition(), held)) return Component.translatable("message.cubicdreams_fairy_companion.fetch_refused." + p.getRandom().nextInt(2), FairyManager.displayName(q.name()), held.getHoverName());
+            if (!fetchable(level, p.blockPosition(), held)) return FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.fetch_refused", FairyManager.displayName(q.name()), held.getHoverName());
             ItemStack one = held.copyWithCount(1);
             held.shrink(1);
             int roll = p.getRandom().nextInt(5); // 0 lost, 1 nothing, 2..4 → 2..4 items
@@ -106,7 +106,7 @@ public final class FairyTrips {
         }
         FairyManager.updateFairy(p, fairy, x -> n);
         FairyManager.ensure(p);
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.trip_off." + kind, FairyManager.displayName(q.name()),
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.trip_off." + kind, FairyManager.displayName(q.name()),
                 fetch ? Config.FETCH_TRIP_MINUTES.get() : Config.TREASURE_MINUTES.get()), true);
         return null;
     }
@@ -127,7 +127,7 @@ public final class FairyTrips {
             int tier = Math.min(5, Math.max(2, before.tier(FairyTree.Branch.EXPLORER)));
             FairyManager.updateFairy(p, before.id(), x -> x.withTimer("treasure", now + TREASURE_COOLDOWN[tier] * 1200L));
             int n = before.finds().stream().mapToInt(ItemStack::getCount).sum();
-            p.displayClientMessage(Component.translatable(n >= 8 ? "message.cubicdreams_fairy_companion.treasure_back_big" : "message.cubicdreams_fairy_companion.treasure_back", name, n), false);
+            p.displayClientMessage(FairyVoice.msg(n >= 8 ? "message.cubicdreams_fairy_companion.treasure_back_big" : "message.cubicdreams_fairy_companion.treasure_back", name, n), false);
         }
     }
 

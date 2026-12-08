@@ -100,15 +100,15 @@ public final class FairyGrave {
         GlobalPos g = grave(sp);
         if (g != null) {
             boolean here = g.dimension() == sp.level().dimension();
-            sp.displayClientMessage(here ? Component.translatable("message.cubicdreams_fairy_companion.grave_watch")
-                    : Component.translatable("message.cubicdreams_fairy_companion.grave_watch_far", dimensionName(g)), false);
+            sp.displayClientMessage(here ? FairyVoice.msg("message.cubicdreams_fairy_companion.grave_watch")
+                    : FairyVoice.msg("message.cubicdreams_fairy_companion.grave_watch_far", dimensionName(g)), false);
             return;
         }
         FairyEntity f = FairyManager.get(sp);
         if (f == null) return;
         for (FairyEntity e : FairyManager.all(sp)) e.react(FairyEntity.Reaction.LEVEL_UP);
         boolean way = sp.getData(FairyCompanion.FAIRY_DATA).bestTier(cubicdreams.fairycompanion.data.FairyTree.Branch.EXPLORER) >= 1 && sp.getLastDeathLocation().isPresent();
-        sp.displayClientMessage(Component.translatable(way ? "message.cubicdreams_fairy_companion.respawn_joy_guide" : "message.cubicdreams_fairy_companion.respawn_joy",
+        sp.displayClientMessage(FairyVoice.msg(f, way ? "message.cubicdreams_fairy_companion.respawn_joy_guide" : "message.cubicdreams_fairy_companion.respawn_joy",
                 f.getDisplayName()), false);
     }
 
@@ -148,7 +148,7 @@ public final class FairyGrave {
             Long told = TOLD.get(p.getUUID());
             if (told == null || now - told > 1200) {
                 TOLD.put(p.getUUID(), now);
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.grave_watch_far", dimensionName(g)), true);
+                p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.grave_watch_far", dimensionName(g)), true);
             }
             return;
         }
@@ -184,13 +184,13 @@ public final class FairyGrave {
         p.level().playSound(null, p.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.NEUTRAL, 1.0F, 1.6F);
         FairyEntity first = FairyManager.get(p);
         if (first != null) for (int i = 0; i < 3; i++)
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.reunion." + p.getRandom().nextInt(6), first.getDisplayName()), false);
+            p.displayClientMessage(FairyVoice.msg(first, "message.cubicdreams_fairy_companion.reunion", first.getDisplayName()), false);
         long now = p.server.overworld().getGameTime();
         Long last = LAST_RECOVERY.get(p.getUUID());
         if (Config.RECOVERY_MINUTES.get() > 0 && (last == null || now - last >= Config.RECOVERY_EVERY.get() * 1200L)) {
             LAST_RECOVERY.put(p.getUUID(), now);
             RECOVERY_UNTIL.put(p.getUUID(), now + Config.RECOVERY_MINUTES.get() * 1200L);
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.welcome_back", Config.RECOVERY_MINUTES.get()), true);
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.welcome_back", Config.RECOVERY_MINUTES.get()), true);
         }
     }
 

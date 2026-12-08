@@ -68,7 +68,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 FairyManager.updateFairy(p, pid, q -> q.learn(b));
                 FairyData nd = p.getData(FairyCompanion.FAIRY_DATA);
                 if (nd.outIds().contains(pid)) { p.setData(FairyCompanion.FAIRY_DATA, nd.withOut(pid, true)); FairyManager.ensure(p); } // the most trained leads
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.learned", FairyManager.displayName(prof.name()),
+                p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.learned", FairyManager.displayName(prof.name()),
                         b.tierName(prof.tier(b) + 1)), true);
                 FairyEntity learner = FairyManager.entityOf(p, pid);
                 if (learner != null) learner.react(FairyEntity.Reaction.LEVEL_UP);
@@ -151,7 +151,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 long now = p.server.overworld().getGameTime();
                 if (!prof.ready("reset", now) || prof.spentPoints() == 0) return;
                 FairyManager.updateFairy(p, pid, q -> q.forgetAll().withTimer("reset", now + cubicdreams.fairycompanion.Config.RESET_MINUTES.get() * 1200L));
-                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.tree_reset", FairyManager.displayName(prof.name())), true);
+                p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.tree_reset", FairyManager.displayName(prof.name())), true);
                 FairyManager.ensure(p);
             }
             case RING -> {

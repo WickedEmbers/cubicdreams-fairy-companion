@@ -129,8 +129,8 @@ public final class FairySpells {
                     cure(who, tier);
                     f.castOn(who, FairyEntity.Spell.HEAL);
                     bloom(who, f, tier);
-                    say(p, who == p ? Component.translatable("message.cubicdreams_fairy_companion.balm", f.getDisplayName())
-                            : Component.translatable("message.cubicdreams_fairy_companion.balm_other", f.getDisplayName(), who.getDisplayName()));
+                    say(p, who == p ? FairyVoice.msg("message.cubicdreams_fairy_companion.balm", f.getDisplayName())
+                            : FairyVoice.msg("message.cubicdreams_fairy_companion.balm_other", f.getDisplayName(), who.getDisplayName()));
                     m.nextBalm = now + cooldown(p, Config.byTier(Config.BALM_COOLDOWN.get(), tier));
                 } else m.nextBalm = now + 20;
                 return;
@@ -152,7 +152,7 @@ public final class FairySpells {
                     }
                     f.castOn(p, FairyEntity.Spell.HEARTS);
                     songNotes(p, r);
-                    say(p, Component.translatable("message.cubicdreams_fairy_companion.heartsong", f.getDisplayName(), hurt.size()));
+                    say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.heartsong", f.getDisplayName(), hurt.size()));
                     m.nextSong = now + cooldown(p, Config.HEARTSONG_COOLDOWN.get());
                     LAST_GROUP_HEAL.put(p.getUUID(), now);
                 } else m.nextSong = now + 20;
@@ -171,7 +171,7 @@ public final class FairySpells {
                 int ticks = (int) Math.round(Config.byTier(Config.WARD_SECONDS.get(), tier) * 20 * focus);
                 for (LivingEntity e : to) ward(e, f, tier, ticks);
                 f.castOn(p, FairyEntity.Spell.SHIELD);
-                say(p, Component.translatable(tier >= 4 ? "message.cubicdreams_fairy_companion.ward_hearts" : "message.cubicdreams_fairy_companion.ward", f.getDisplayName()));
+                say(p, FairyVoice.msg(tier >= 4 ? "message.cubicdreams_fairy_companion.ward_hearts" : "message.cubicdreams_fairy_companion.ward", f.getDisplayName()));
                 m.nextWard = now + cooldown(p, Config.WARD_COOLDOWN.get());
             } else m.nextWard = now + 20;
             return;
@@ -186,7 +186,7 @@ public final class FairySpells {
                     p.heal(amount);
                     bloom(p, f, tier);
                     f.castOn(p, FairyEntity.Spell.HEAL);
-                    say(p, Component.translatable("message.cubicdreams_fairy_companion.dewdrop", f.getDisplayName()));
+                    say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.dewdrop", f.getDisplayName()));
                     m.nextDew = now + cooldown(p, Config.byTier(Config.DEWDROP_COOLDOWN.get(), tier));
                     if (tier >= 3) LAST_GROUP_HEAL.put(p.getUUID(), now);
                 } else m.nextDew = now + 20;
@@ -286,7 +286,8 @@ public final class FairySpells {
         revive(p, ready);
         int minutes = FairyHouse.hasHouse(p) ? Config.EXHAUSTED_HOUSE_MINUTES.get() : Config.EXHAUSTED_MINUTES.get();
         FairyManager.updateFairy(p, ready.getProfileId(), x -> x.withSparkle(0).withReviveReadyAt(now + minutes * 1200L));
-        p.sendSystemMessage(Component.translatable("message.cubicdreams_fairy_companion.revived", ready.getDisplayName(), minutes));
+        p.sendSystemMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.revived", ready.getDisplayName(), minutes));
+        FairyMoments.rekindled(p, ready);
         return true;
     }
 

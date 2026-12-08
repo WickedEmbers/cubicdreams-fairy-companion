@@ -87,17 +87,17 @@ public final class FairyArch {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         FairyProfile f = d.profile(fairy);
         if (f == null) return null;
-        if (f.tier(FairyTree.Branch.COMBAT) < 4) return Component.translatable("message.cubicdreams_fairy_companion.arch.need_tier");
+        if (f.tier(FairyTree.Branch.COMBAT) < 4) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.need_tier");
         long now = p.server.overworld().getGameTime();
-        if (!f.ready("enemy", now)) return Component.translatable("message.cubicdreams_fairy_companion.arch.wait", (f.timer("enemy") - now) / 1200 + 1);
+        if (!f.ready("enemy", now)) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.wait", (f.timer("enemy") - now) / 1200 + 1);
         Vec3 eye = p.getEyePosition(), end = eye.add(p.getViewVector(1F).scale(32));
         var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p.level(), p, eye, end,
                 p.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1), e -> e instanceof Mob && e.isAlive());
-        if (hit == null || !(hit.getEntity() instanceof Mob mob)) return Component.translatable("message.cubicdreams_fairy_companion.arch.look");
-        if (!allowed(mob.getType())) return Component.translatable("message.cubicdreams_fairy_companion.arch.not_allowed", mob.getType().getDescription());
+        if (hit == null || !(hit.getEntity() instanceof Mob mob)) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.look");
+        if (!allowed(mob.getType())) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.not_allowed", mob.getType().getDescription());
         String id = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
         FairyManager.updateFairy(p, fairy, q -> q.withExtra("enemy", id).withTimer("enemy", now + 24000));
-        p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.arch.changed", FairyManager.displayName(f.name()),
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.arch.changed", FairyManager.displayName(f.name()),
                 mob.getType().getDescription()), true);
         FairyEntity e = FairyManager.entityOf(p, fairy);
         if (e != null) fume(e);
@@ -139,7 +139,7 @@ public final class FairyArch {
             WARNED.put(key, now);
             WARNED_MOB.put(key, nearest.getUUID());
             fume(f);
-            p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.arch.sensed", f.getDisplayName(),
+            p.displayClientMessage(FairyVoice.warn(f, "message.cubicdreams_fairy_companion.arch.sensed", best <= 16 * 16, f.getDisplayName(),
                     nearest.getType().getDescription(), Component.translatable("message.cubicdreams_fairy_companion.dir." + direction(p, nearest)),
                     (int) Math.sqrt(best)), true);
         }
@@ -189,7 +189,7 @@ public final class FairyArch {
                 if (big) {
                     f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.7F, 1.5F);
                     f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.7F, 2.0F);
-                    p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.arch.defeated", f.getDisplayName(), dead.getType().getDescription()), true);
+                    p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.arch.defeated", f.getDisplayName(), dead.getType().getDescription()), true);
                 }
             }
         }

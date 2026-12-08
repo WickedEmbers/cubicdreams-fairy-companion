@@ -2879,11 +2879,11 @@ public final class FairyGameTests {
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("idle") == 50 && cubicdreams.fairycompanion.entity.FairyChatter.size("joke") == 50
                     && cubicdreams.fairycompanion.entity.FairyChatter.size("banter") == 15 && cubicdreams.fairycompanion.entity.FairyChatter.size("gibberish") == 20,
                     "the server sees all the lines: idle " + cubicdreams.fairycompanion.entity.FairyChatter.size("idle"));
-            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("place_nether") == 1 && cubicdreams.fairycompanion.entity.FairyChatter.size("cheer") == 5, "and the small pools");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("place_nether") == 4 && cubicdreams.fairycompanion.entity.FairyChatter.size("cheer") == 5, "and the small pools");
             FairyEntity f = FairyManager.get(p);
             long before = cubicdreams.fairycompanion.entity.FairyChatter.lastLine(p);
             var none = net.minecraft.network.chat.Component.empty();
-            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.say(p, f, "idle", new net.minecraft.network.chat.Component[]{none, none, none, none, none, none}), "says a line");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.say(p, f, "idle", new net.minecraft.network.chat.Component[]{none, none, none, none, none, none, none}), "says a line");
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.lastLine(p) > before, "and remembers when");
             FairyManager.updateLeader(p, q -> q.withEnabled(FairyTree.Ability.CHATTER, false));
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.cheer(p) == false, "chatter switched off: no cheering either");
@@ -3139,7 +3139,8 @@ public final class FairyGameTests {
         for (String k : new String[]{"ability_off", "ability_on", "color", "dismiss", "fetch_off", "fetch_on", "forgot", "guide_stop", "ignore", "ignored",
                 "ignored_none", "light_off", "light_on", "name", "name_cleared", "no_marks", "points_added", "summon", "unignore", "unmarked"})
             keys.add("commands.cubicdreams_fairy_companion." + k);
-        java.util.List<String> missing = keys.stream().filter(k -> !lang.has(k)).toList();
+        // 0.29.0: a message may have several wordings (key.0 ...), or calm and urgent ones (key.calm.0 ...)
+        java.util.List<String> missing = keys.stream().filter(k -> !lang.has(k) && !lang.has(k + ".0") && !lang.has(k + ".calm.0") && !lang.has(k + ".urgent.0")).toList();
         h.assertTrue(missing.isEmpty(), "missing language keys: " + missing);
         h.succeed();
     }
@@ -3429,6 +3430,384 @@ public final class FairyGameTests {
             sap.discard();
             brought.discard();
             h.assertTrue(taken, "after a while she brings it if nobody planted it");
+            done(h, p);
+        });
+    }
+
+    // ------------------------------------------------------------------ 0.29.0: voice and sound
+
+    private static final String[] TRAITS = {"cheeky", "shy", "bold", "dreamy", "diligent"};
+    private static final String MSG = "message.cubicdreams_fairy_companion.";
+
+    private static java.util.List<String> said(ServerPlayer p) { return cubicdreams.fairycompanion.entity.FairyChatter.shown(p); }
+    private static String lastSaid(ServerPlayer p) { var l = said(p); return l.isEmpty() ? "" : l.get(l.size() - 1); }
+
+    /** V1/V3: every narrated message has 3 wordings; every warning a calm and an urgent set, shared and per trait; greetings per trait. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void everyMessageHasThreeWordingsAndTraitVoices(GameTestHelper h) {
+        var lang = net.minecraft.locale.Language.getInstance();
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (String k : new String[]{"stay", "follow", "returned", "senses", "guide_arrived", "dark_spots", "all_lit", "revived", "recovered", "new_point",
+                "stopped", "fizzled", "lured", "wild.glamour", "wild.whisk", "wild.swarm", "wild.bramble", "prank.door", "prank.door_shut", "prank.rummage",
+                "prank.toss", "prank.nibble", "prank.poke", "prank.candle", "prank.tickle", "prank.bell", "prank.note", "prank.cookie", "prank.cookie_caught",
+                "prank.button", "prank.button_resist", "prank.wake", "featherfall", "snack", "air_bubble", "safe_haven", "find_tired", "find_fizzled",
+                "find_none", "treat_tired", "befriended_first", "befriended_more", "gift", "respawn_joy", "respawn_joy_guide", "dewdrop", "balm",
+                "balm_other", "ward", "ward_hearts", "heartsong", "forethought_fire", "forethought_water", "forethought_drop", "forethought_dark",
+                "focus_on", "focus_forced", "focus_off", "focus_tired", "focus_very_tired", "passed_out", "hiding", "coaxed_out", "helping_enchant",
+                "ring", "ring_no_ground", "sight", "arch.changed", "arch.defeated", "circle_broken", "house_placed", "grave_watch", "grave_watch_far",
+                "trip_unhappy", "trip_off.treasure", "trip_off.fetch", "treasure_back", "treasure_back_big", "caught", "sanctuary_in", "sanctuary_out",
+                "fetch_refused"})
+            for (int i = 0; i < 3; i++) if (!lang.has(MSG + k + "." + i)) missing.add(k + "." + i);
+        for (String k : new String[]{"warn_durability", "warn_hunger", "warn_lava", "warn_drop", "warn_explosive", "warn_monster_behind",
+                "warn_monster_hidden", "warn_creeper", "warn_health", "arch.sensed"})
+            for (String u : new String[]{"calm", "urgent"}) {
+                if (k.equals("warn_creeper") && u.equals("calm")) continue; // a hissing creeper is always urgent
+                for (int i = 0; i < 3; i++) {
+                    if (!lang.has(MSG + k + "." + u + "." + i)) missing.add(k + "." + u + "." + i);
+                    for (String t : TRAITS) if (!lang.has(MSG + k + "." + u + "." + t + "." + i)) missing.add(k + "." + u + "." + t + "." + i);
+                }
+            }
+        for (String u : new String[]{"calm", "urgent"}) for (int i = 0; i < 3; i++) if (!lang.has(MSG + "house_guard." + u + "." + i)) missing.add("house_guard." + u + "." + i);
+        for (String k : new String[]{"returned", "follow", "stopped", "guide_arrived", "all_lit", "arch.defeated", "respawn_joy", "respawn_joy_guide",
+                "reunion", "recovered", "focus_tired", "focus_very_tired", "coaxed_out", "gift", "fetch_refused"})
+            for (String t : TRAITS) for (int i = 0; i < 3; i++) if (!lang.has(MSG + k + "." + t + "." + i)) missing.add(k + "." + t + "." + i);
+        for (String k : new String[]{"warn_lava", "warn_monster_behind", "stay", "gift"}) if (lang.has(MSG + k)) missing.add("old single wording still there: " + k);
+        h.assertTrue(missing.isEmpty(), "missing wordings: " + missing);
+        h.succeed();
+    }
+
+    /** V1/V3: the voice picks one of the wordings; her trait's wording about two times in three; a key without wordings stays as it is. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void voicePicksWordingsAndTraitVoices(GameTestHelper h) {
+        var V = cubicdreams.fairycompanion.entity.FairyVoice.class;
+        int trait = 0, shared = 0;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 600; i++) {
+            String k = cubicdreams.fairycompanion.entity.FairyVoice.pick(FairyProfile.Trait.BOLD, MSG + "gift");
+            seen.add(k);
+            if (k.startsWith(MSG + "gift.bold.")) trait++; else if (k.matches(java.util.regex.Pattern.quote(MSG) + "gift\\.[0-2]")) shared++;
+            else h.fail("unexpected key " + k);
+        }
+        h.assertTrue(seen.size() == 6, "all 3 shared and 3 bold wordings show up: " + seen);
+        h.assertTrue(trait > 330 && trait < 470, "her trait's wording about two times in three: " + trait + " of 600");
+        for (int i = 0; i < 50; i++) h.assertTrue(!cubicdreams.fairycompanion.entity.FairyVoice.pick(null, MSG + "gift").contains(".bold."), "no trait, no trait wording");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyVoice.pick(FairyProfile.Trait.SHY, MSG + "big_job_point").equals(MSG + "big_job_point"), "a plain message stays as it is");
+        var c = cubicdreams.fairycompanion.entity.FairyVoice.warn(FairyProfile.Trait.SHY, MSG + "warn_lava", false, "x");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyVoice.last.startsWith(MSG + "warn_lava.calm."), "calm: " + cubicdreams.fairycompanion.entity.FairyVoice.last);
+        cubicdreams.fairycompanion.entity.FairyVoice.warn(FairyProfile.Trait.SHY, MSG + "warn_lava", true, "x");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyVoice.last.startsWith(MSG + "warn_lava.urgent."), "urgent: " + cubicdreams.fairycompanion.entity.FairyVoice.last);
+        cubicdreams.fairycompanion.entity.FairyVoice.warn(FairyProfile.Trait.SHY, MSG + "warn_creeper", false, "x", "y");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyVoice.last.startsWith(MSG + "warn_creeper.urgent."), "a creeper has only urgent wordings, used even when 'calm' is asked: " + cubicdreams.fairycompanion.entity.FairyVoice.last);
+        h.assertTrue(c.getString().length() > 0, "it reads as text");
+        h.succeed();
+    }
+
+    /** V1: lava right beside you is an urgent warning. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void lavaBesideYouIsUrgent(GameTestHelper h) {
+        clearArena(h);
+        h.setBlock(new BlockPos(9, -1, 8), Blocks.STONE);
+        h.setBlock(new BlockPos(9, 0, 8), Blocks.LAVA);
+        ServerPlayer p = player(h, 8, 1, 8);
+        p.setOnGround(true);
+        teach(p, FairyTree.Branch.HAZARDS, 1);
+        summon(p);
+        h.runAfterDelay(5, () -> {
+            cubicdreams.fairycompanion.entity.FairyVoice.last = "";
+            FairyManager.checkHazards(p);
+            FairyManager.checkHazards(p);
+            String k = cubicdreams.fairycompanion.entity.FairyVoice.last;
+            h.setBlock(new BlockPos(9, 0, 8), Blocks.AIR);
+            h.assertTrue(k.startsWith(MSG + "warn_lava.urgent."), "urgent lava warning: " + k);
+            p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 200));
+            done(h, p);
+        });
+    }
+
+    /** V1: a monster 5 blocks behind you is urgent, one 11 blocks behind is calm. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void monsterWarningsAreCalmFarAndUrgentClose(GameTestHelper h) {
+        clearArena(h);
+        Config.MONSTER_RADIUS.set(16);
+        ServerPlayer p = player(h, 8, 0, 13);
+        teach(p, FairyTree.Branch.COMBAT, 1);
+        summon(p);
+        FairyManager.updateLeader(p, q -> q.withTrait(FairyProfile.Trait.DILIGENT)); // a Bold fairy warns 6 blocks later
+        p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(8.5, 1.6, 20.5)));
+        var far = hunter(h, new BlockPos(8, 0, 2), p);
+        h.runAfterDelay(5, () -> {
+            cubicdreams.fairycompanion.entity.FairyVoice.last = "";
+            FairyManager.checkMonsters(p);
+            String calm = cubicdreams.fairycompanion.entity.FairyVoice.last;
+            far.discard();
+            var near = hunter(h, new BlockPos(8, 0, 9), p);
+            h.runAfterDelay(3, () -> {
+                cubicdreams.fairycompanion.entity.FairyVoice.last = "";
+                FairyManager.checkMonsters(p);
+                String urgent = cubicdreams.fairycompanion.entity.FairyVoice.last;
+                near.discard();
+                Config.MONSTER_RADIUS.set(Config.MONSTER_RADIUS.getDefault());
+                h.assertTrue(calm.startsWith(MSG + "warn_monster_behind.calm."), "11 blocks behind: calm, got " + calm);
+                h.assertTrue(urgent.startsWith(MSG + "warn_monster_behind.urgent."), "4 blocks behind: urgent, got " + urgent);
+                done(h, p);
+            });
+        });
+    }
+
+    /** V2/V3/V4/V5/V7: the new chatter pools exist, with their trait versions. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void newChatterPoolsExist(GameTestHelper h) {
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        for (String k : new String[]{"place_forest", "place_desert", "place_ocean", "place_snowy", "place_swamp", "place_jungle", "place_mountains",
+                "place_mushroom", "place_cherry", "place_caves", "place_nether", "place_end", "place_dark_forest", "place_deep_dark", "place_lush_caves",
+                "place_badlands", "place_savanna", "place_beach", "place_river", "place_meadow", "place_end_islands", "place_hot", "place_cold",
+                "place_spooky", "place_lush", "place_magical", "animal_bee", "animal_fox", "animal_frog", "animal_cat", "animal_axolotl", "animal_parrot",
+                "animal_allay", "moon_full", "moon_waning_gibbous", "moon_last_quarter", "moon_waning_crescent", "moon_thin", "moon_waxing_crescent",
+                "moon_first_quarter", "moon_waxing_gibbous", "memory_met", "memory_days", "memory_boss", "memory_death_mob", "memory_death_fall",
+                "memory_death_fire", "memory_death_drown", "memory_death"})
+            if (cubicdreams.fairycompanion.entity.FairyChatter.size(k) < 4) bad.add(k + "=" + cubicdreams.fairycompanion.entity.FairyChatter.size(k));
+        for (String k : new String[]{"boss_first", "swarm", "rekindle", "morning", "home", "still", "adv_any"})
+            if (cubicdreams.fairycompanion.entity.FairyChatter.size(k) < 6) bad.add(k + "=" + cubicdreams.fairycompanion.entity.FairyChatter.size(k));
+        for (String k : new String[]{"idle", "you", "self", "cheer", "sorry", "caught", "iron", "mood_happy", "mood_low", "boss_first", "swarm", "rekindle", "morning", "home", "still"})
+            for (String t : TRAITS) if (cubicdreams.fairycompanion.entity.FairyChatter.size(k + "_" + t) < 4) bad.add(k + "_" + t);
+        if (cubicdreams.fairycompanion.entity.FairyChatter.size("talk") != 20) bad.add("talk=" + cubicdreams.fairycompanion.entity.FairyChatter.size("talk"));
+        if (cubicdreams.fairycompanion.entity.FairyChatter.size("time_morning") != 0) bad.add("time_morning moved into morning");
+        h.assertTrue(bad.isEmpty(), "pools too small or missing: " + bad);
+        h.succeed();
+    }
+
+    /** V6: every vanilla advancement (except the 5 tab roots) has its own line. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void everyVanillaAdvancementHasALine(GameTestHelper h) {
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        int n = 0;
+        for (var a : h.getLevel().getServer().getAdvancements().getAllAdvancements()) {
+            if (!a.id().getNamespace().equals("minecraft") || a.value().display().isEmpty() || a.value().parent().isEmpty()) continue;
+            n++;
+            String pool = "adv_" + a.id().getPath().replace('/', '_');
+            if (cubicdreams.fairycompanion.entity.FairyChatter.size(pool) != 1) missing.add(pool);
+        }
+        h.assertTrue(n >= 110, "vanilla advancements found: " + n);
+        h.assertTrue(missing.isEmpty(), "advancements without a line: " + missing);
+        h.succeed();
+    }
+
+    /** V3: a Bold fairy uses the Bold pools about three times in five. */
+    @GameTest(template = ARENA, timeoutTicks = 30)
+    public static void chatterUsesHerTraitVoice(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        FairyManager.updateLeader(p, q -> q.withTrait(FairyProfile.Trait.BOLD));
+        h.runAfterDelay(2, () -> {
+            FairyEntity f = FairyManager.get(p);
+            var none = net.minecraft.network.chat.Component.empty();
+            int bold = 0;
+            for (int i = 0; i < 100; i++) {
+                cubicdreams.fairycompanion.entity.FairyChatter.say(p, f, "cheer", new net.minecraft.network.chat.Component[]{none, none, none, none, none, none, none});
+                String k = lastSaid(p);
+                if (k.contains(".cheer_bold.")) bold++;
+                else h.assertTrue(k.contains(".cheer."), "a cheer line: " + k);
+            }
+            h.assertTrue(bold > 40 && bold < 80, "Bold lines about 60 of 100: " + bold);
+            done(h, p);
+        });
+    }
+
+    /** V4: two fairies hold a 2 to 4 line conversation, taking turns; then none for 10 minutes. */
+    @GameTest(template = ARENA, timeoutTicks = 260)
+    public static void twoFairiesTalkTakingTurns(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        FairyManager.befriend(p, 0x8AF0E6);
+        h.runAfterDelay(3, () -> {
+            var all = FairyManager.all(p);
+            h.assertTrue(all.size() == 2, "two fairies out: " + all.size());
+            FairyEntity a = all.get(0), b = all.get(1);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.tryTalk(p, a, b), "they start talking");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyChatter.tryTalk(p, a, b), "not another conversation right away");
+            h.runAfterDelay(200, () -> {
+                // the runPending step lives in tickSecond; FakePlayers aren't ticked, so call it here
+                cubicdreams.fairycompanion.entity.FairyChatter.tickSecond(p);
+                java.util.List<String> lines = said(p).stream().filter(s -> s.contains(".talk.")).toList();
+                h.assertTrue(lines.size() >= 2 && lines.size() <= 4, "2 to 4 lines: " + lines);
+                String n = lines.get(0).replaceAll(".*\\.talk\\.(\\d+)\\..*", "$1");
+                for (int i = 0; i < lines.size(); i++) {
+                    String line = lines.get(i);
+                    h.assertTrue(line.endsWith(".talk." + n + "." + "abcd".charAt(i)), "in order: " + lines);
+                    h.assertTrue(line.startsWith((i % 2 == 0 ? a : b).getProfileId().toString()), "taking turns: " + lines);
+                }
+                done(h, p);
+            });
+            // pending lines are shown from tickSecond: step it along
+            for (int t = 20; t < 200; t += 20) h.runAfterDelay(t, () -> cubicdreams.fairycompanion.entity.FairyChatter.tickSecond(p));
+        });
+    }
+
+    /** V5: she remembers where you met, the days, the boss you beat together and how you last died. */
+    @GameTest(template = ARENA, timeoutTicks = 30)
+    public static void sheRemembers(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        p.setData(FairyCompanion.FAIRY_DATA, FairyData.DEFAULT);
+        FairyManager.befriend(p, 0x8AF0E6);
+        h.runAfterDelay(2, () -> {
+            FairyProfile q = fairy(p);
+            h.assertTrue(!q.extra(cubicdreams.fairycompanion.entity.FairyMemories.MET_BIOME).isEmpty() && !q.extra(cubicdreams.fairycompanion.entity.FairyMemories.MET_TIME).isEmpty(), "where and when you met");
+            long now = h.getLevel().getServer().overworld().getGameTime();
+            FairyManager.updateLeader(p, x -> x.withExtra(cubicdreams.fairycompanion.entity.FairyMemories.MET_TIME, Long.toString(now - 3 * 24000L)));
+            var zombie = EntityType.ZOMBIE.create(h.getLevel());
+            cubicdreams.fairycompanion.entity.FairyMemories.playerDied(p, h.getLevel().damageSources().mobAttack(zombie));
+            var wither = EntityType.WITHER.create(h.getLevel());
+            wither.moveTo(p.getX() + 3, p.getY(), p.getZ());
+            cubicdreams.fairycompanion.entity.FairyMemories.bossDied(wither);
+            var mem = cubicdreams.fairycompanion.entity.FairyMemories.all(p, fairy(p));
+            java.util.Map<String, String> m = new java.util.HashMap<>();
+            for (var x : mem) m.put(x.pool(), x.subject().getString());
+            h.assertTrue(m.containsKey("memory_met"), "where you met: " + m);
+            h.assertTrue("3".equals(m.get("memory_days")), "3 days together: " + m);
+            h.assertTrue(m.containsKey("memory_boss") && m.get("memory_boss").equals(EntityType.WITHER.getDescription().getString()), "the Wither: " + m);
+            h.assertTrue(m.containsKey("memory_death_mob") && m.get("memory_death_mob").equals(EntityType.ZOMBIE.getDescription().getString()), "the zombie that got you: " + m);
+            cubicdreams.fairycompanion.entity.FairyMemories.playerDied(p, h.getLevel().damageSources().fall());
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyMemories.all(p, fairy(p)).stream().anyMatch(x -> x.pool().equals("memory_death_fall")), "a fall is remembered as a fall");
+            done(h, p);
+        });
+    }
+
+    /** V7: the first sight of each kind of boss, once per fairy; Rekindle and the Swarm get a line; chatter OFF keeps her quiet. */
+    @GameTest(template = ARENA, timeoutTicks = 160)
+    public static void bossSwarmAndRekindleMoments(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            FairyEntity f = FairyManager.get(p);
+            var wither = EntityType.WITHER.create(h.getLevel());
+            wither.moveTo(p.getX() + 5, p.getY(), p.getZ());
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyMoments.seeBoss(p, wither), "a new kind of boss");
+            h.assertTrue(lastSaid(p).contains(".boss_first"), "she says so: " + lastSaid(p));
+            h.assertTrue(fairy(p).extra(cubicdreams.fairycompanion.entity.FairyMoments.SEEN).contains("minecraft:wither"), "and remembers it");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyMoments.seeBoss(p, wither), "only the first time");
+            Config.CHATTINESS.set(Config.Chattiness.OFF);
+            String before = lastSaid(p);
+            cubicdreams.fairycompanion.entity.FairyMoments.swarm(p, f);
+            h.assertTrue(lastSaid(p).equals(before), "chatter off: not a word");
+            Config.CHATTINESS.set(Config.Chattiness.CHATTY);
+            cubicdreams.fairycompanion.entity.FairyMoments.swarm(p, f);
+            h.assertTrue(lastSaid(p).contains(".swarm"), "the Swarm: " + lastSaid(p));
+            cubicdreams.fairycompanion.entity.FairyMoments.rekindled(p, f);
+            cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p);
+            h.assertTrue(!lastSaid(p).contains(".rekindle"), "not right away");
+            h.runAfterDelay(110, () -> {
+                cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p);
+                h.assertTrue(lastSaid(p).contains(".rekindle"), "a few seconds after Rekindle: " + lastSaid(p));
+                done(h, p);
+            });
+        });
+    }
+
+    /** V7: morning once a day, standing still, and coming home after a long trip. */
+    @GameTest(template = ARENA, timeoutTicks = 120)
+    public static void morningStillAndHomeMoments(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        var overworld = h.getLevel().getServer().overworld();
+        long keep = overworld.getDayTime();
+        int stillKeep = cubicdreams.fairycompanion.entity.FairyMoments.STILL_TICKS, tripKeep = cubicdreams.fairycompanion.entity.FairyMoments.TRIP_TICKS;
+        h.runAfterDelay(2, () -> {
+            overworld.setDayTime((keep / 24000 + 5) * 24000 + 100);
+            cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p);
+            h.assertTrue(lastSaid(p).contains(".morning"), "good morning: " + lastSaid(p));
+            cubicdreams.fairycompanion.entity.FairyMoments.forget(p);
+            overworld.setDayTime((keep / 24000 + 5) * 24000 + 6000);
+            cubicdreams.fairycompanion.entity.FairyMoments.STILL_TICKS = 20;
+            cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p); // starts counting
+        });
+        h.runAfterDelay(30, () -> {
+            cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p);
+            h.assertTrue(lastSaid(p).contains(".still"), "you stood still: " + lastSaid(p));
+            int n = said(p).size();
+            cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p);
+            h.assertTrue(said(p).size() == n, "once, until you move");
+            cubicdreams.fairycompanion.entity.FairyMoments.STILL_TICKS = stillKeep;
+            // home: a house here, a long trip, then back
+            BlockPos house = h.absolutePos(new BlockPos(4, 0, 4));
+            cubicdreams.fairycompanion.entity.FairyHouse.placed(p, h.getLevel(), house);
+            cubicdreams.fairycompanion.entity.FairyMoments.TRIP_TICKS = 20;
+            cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p); // at home
+            move(h, p, Vec3.atCenterOf(house).add(400, 0, 0));
+            cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p); // far away
+        });
+        h.runAfterDelay(60, () -> {
+            move(h, p, h.absoluteVec(new Vec3(8.5, 0, 8.5)));
+            cubicdreams.fairycompanion.entity.FairyMoments.tickSecond(p);
+            cubicdreams.fairycompanion.entity.FairyMoments.TRIP_TICKS = tripKeep;
+            cubicdreams.fairycompanion.entity.FairyHouse.removed(h.getLevel(), p.getUUID(), h.absolutePos(new BlockPos(4, 0, 4)));
+            overworld.setDayTime(keep);
+            h.assertTrue(lastSaid(p).contains(".home"), "home after a long trip: " + lastSaid(p));
+            done(h, p);
+        });
+    }
+
+    /** V6: a vanilla advancement gets its own line (or the general cheer), then a pause of 30 s. */
+    @GameTest(template = ARENA, timeoutTicks = 30)
+    public static void advancementsGetACheer(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            var adv = h.getLevel().getServer().getAdvancements().get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("story/mine_diamond"));
+            cubicdreams.fairycompanion.entity.FairyMoments.advancement(p, adv);
+            String k = lastSaid(p);
+            h.assertTrue(k.contains(".adv_story_mine_diamond.") || k.contains(".adv_any."), "a cheer for diamonds: " + k);
+            int n = said(p).size();
+            cubicdreams.fairycompanion.entity.FairyMoments.advancement(p, h.getLevel().getServer().getAdvancements().get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("story/smelt_iron")));
+            h.assertTrue(said(p).size() == n, "not another one within 30 s");
+            var root = h.getLevel().getServer().getAdvancements().get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("story/root"));
+            cubicdreams.fairycompanion.entity.FairyMoments.forget(p);
+            cubicdreams.fairycompanion.entity.FairyMoments.advancement(p, root);
+            h.assertTrue(said(p).size() == n, "tab roots get no cheer");
+            done(h, p);
+        });
+    }
+
+    /** V2: new biomes and every moon phase have their own comments. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void newBiomesAndMoonPhases(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        var server = h.getLevel().getServer();
+        var overworld = server.overworld();
+        long keep = overworld.getDayTime();
+        BlockPos a = h.absolutePos(new BlockPos(0, -1, 0)), b = h.absolutePos(new BlockPos(16, 6, 16));
+        java.util.function.Consumer<String> biome = id -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                "fillbiome " + a.getX() + " " + a.getY() + " " + a.getZ() + " " + b.getX() + " " + b.getY() + " " + b.getZ() + " " + id);
+        h.runAfterDelay(2, () -> {
+            overworld.setWeatherParameters(6000, 0, false, false);
+            java.util.List<String> bad = new java.util.ArrayList<>();
+            overworld.setDayTime((keep / 24000) * 24000 + 6000); // noon
+            String[][] cases = {{"minecraft:meadow", "place_meadow"}, {"minecraft:dark_forest", "place_dark_forest"}, {"minecraft:badlands", "place_badlands"},
+                    {"minecraft:savanna", "place_savanna"}, {"minecraft:beach", "place_beach"}, {"minecraft:river", "place_river"},
+                    {"minecraft:desert", "place_desert"}, {"minecraft:ocean", "place_ocean"}, {"minecraft:forest", "place_forest"}};
+            for (String[] c : cases) {
+                biome.accept(c[0]);
+                String s = cubicdreams.fairycompanion.entity.FairyChatter.situation(p);
+                if (!c[1].equals(s)) bad.add(c[0] + " -> " + s);
+            }
+            biome.accept("minecraft:plains");
+            String[] moons = {"moon_full", "moon_waning_gibbous", "moon_last_quarter", "moon_waning_crescent", "moon_thin", "moon_waxing_crescent", "moon_first_quarter", "moon_waxing_gibbous"};
+            for (int ph = 0; ph < 8; ph++) {
+                overworld.setDayTime((8L * 1000 + ph) * 24000L + 18000L);
+                String s = cubicdreams.fairycompanion.entity.FairyChatter.situation(p);
+                if (!moons[ph].equals(s)) bad.add("phase " + ph + " -> " + s);
+            }
+            overworld.setDayTime((8L * 1000) * 24000L + 12500L);
+            String dusk = cubicdreams.fairycompanion.entity.FairyChatter.situation(p);
+            if (!"time_night".equals(dusk)) bad.add("sunset -> " + dusk);
+            overworld.setDayTime(keep);
+            h.assertTrue(bad.isEmpty(), "wrong situations: " + bad);
             done(h, p);
         });
     }

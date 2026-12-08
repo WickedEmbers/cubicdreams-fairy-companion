@@ -59,6 +59,7 @@ public final class FairyChatter {
     static final int SETTLE = 200;         // a new situation must last 10 s
     static final int KIND_COOLDOWN = 12000; // 10 min per kind of world comment
     static final int RECENT = 20;
+    static final int MEMORY_CHANCE = 8;    // percent of chatter that is a memory, when she has one
 
     private static final Map<String, Integer> POOLS = new HashMap<>();
 
@@ -68,8 +69,9 @@ public final class FairyChatter {
         @Nullable String situation;
         long situationSince;
         final Map<String, Long> kindReady = new HashMap<>();
-        long lowSince = -1, nextCheer;
+        long lowSince = -1, nextCheer, nextTalk;
         final List<Pending> pending = new ArrayList<>();
+        final Deque<String> shown = new ArrayDeque<>(); // "profile id|key", newest last (tests and the debug log)
     }
     private record Pending(UUID fairy, String key, Component[] args, long at) {}
 
@@ -91,7 +93,7 @@ public final class FairyChatter {
     }
 
     static boolean chatty() { return Config.CHATTINESS.get() == Config.Chattiness.CHATTY; }
-    static boolean important() { return Config.CHATTINESS.get() != Config.Chattiness.OFF; }
+    public static boolean important() { return Config.CHATTINESS.get() != Config.Chattiness.OFF; }
 
     // ------------------------------------------------------------------ the check (once a second)
 
@@ -157,42 +159,62 @@ public final class FairyChatter {
     }
 
     /** A fight, low health or sleeping: no chatter. */
-    static boolean busy(ServerPlayer p) {
+    public static boolean busy(ServerPlayer p) {
         if (!p.isAlive() || p.isSleeping() || p.getHealth() < p.getMaxHealth() * 0.3F) return true;
         return !p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(16), m -> m instanceof Enemy && m.isAlive() && m.getTarget() == p).isEmpty();
     }
 
     // ------------------------------------------------------------------ what's around
 
-    /** The most specific situation that has lines: a dimension, a cave, the weather, the biome, then the time of day. */
+    /** The 8 moon phases, full moon first (as {@code Level.getMoonPhase()} counts them). */
+    static final String[] MOON = {"moon_full", "moon_waning_gibbous", "moon_last_quarter", "moon_waning_crescent",
+            "moon_thin", "moon_waxing_crescent", "moon_first_quarter", "moon_waxing_gibbous"};
+
+    /**
+     * The most specific situation that has lines: a dimension, a cave, the weather, the biome, then the time of day.
+     * 0.29.0 (V2): the deep dark, lush caves, End islands, dark forest, meadow, badlands, savanna, beach and river have their
+     * own lines; modded biomes fall back on the common tags (magical, spooky, lush, hot, cold); every moon phase has lines.
+ */
     @Nullable
     public static String situation(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
         BlockPos at = p.blockPosition();
-        if (level.dimension() == Level.NETHER) return "place_nether";
-        if (level.dimension() == Level.END) return "place_end";
-        boolean sky = level.canSeeSky(at.above());
-        if (!sky && at.getY() < 50 && level.getBrightness(LightLayer.SKY, at) == 0) return "place_caves";
         Holder<Biome> b = level.getBiome(at);
+        if (level.dimension() == Level.NETHER) return "place_nether";
+        if (level.dimension() == Level.END) return b.is(Biomes.THE_END) ? "place_end" : "place_end_islands";
+        boolean sky = level.canSeeSky(at.above());
+        if (!sky && at.getY() < 50 && level.getBrightness(LightLayer.SKY, at) == 0) {
+            if (b.is(Biomes.DEEP_DARK)) return "place_deep_dark";
+            if (b.is(Biomes.LUSH_CAVES)) return "place_lush_caves";
+            return "place_caves";
+        }
         boolean cold = b.value().coldEnoughToSnow(at);
         if (sky && level.isThundering()) return "weather_thunder";
         if (sky && level.isRaining() && b.value().hasPrecipitation()) return cold ? "weather_snow" : "weather_rain";
         if (at.getY() >= 150 && sky) return "place_mountains";
         if (b.is(Biomes.CHERRY_GROVE)) return "place_cherry";
         if (b.is(Tags.Biomes.IS_MUSHROOM)) return "place_mushroom";
-        if (b.is(Tags.Biomes.IS_DESERT) || b.is(Tags.Biomes.IS_BADLANDS)) return "place_desert";
+        if (b.is(Biomes.DARK_FOREST)) return "place_dark_forest";
+        if (b.is(Biomes.MEADOW)) return "place_meadow";
+        if (b.is(Tags.Biomes.IS_BADLANDS)) return "place_badlands";
+        if (b.is(Tags.Biomes.IS_DESERT)) return "place_desert";
+        if (b.is(Tags.Biomes.IS_SAVANNA)) return "place_savanna";
         if (b.is(Tags.Biomes.IS_SWAMP)) return "place_swamp";
         if (b.is(Tags.Biomes.IS_JUNGLE)) return "place_jungle";
-        if (b.is(Tags.Biomes.IS_OCEAN) || b.is(Tags.Biomes.IS_BEACH)) return "place_ocean";
+        if (b.is(Tags.Biomes.IS_BEACH)) return "place_beach";
+        if (b.is(Tags.Biomes.IS_RIVER)) return "place_river";
+        if (b.is(Tags.Biomes.IS_OCEAN)) return "place_ocean";
+        if (b.is(Tags.Biomes.IS_MAGICAL)) return "place_magical";
+        if (b.is(Tags.Biomes.IS_SPOOKY)) return "place_spooky";
         if (cold || b.is(Tags.Biomes.IS_SNOWY)) return "place_snowy";
         if (b.is(Tags.Biomes.IS_FOREST)) return "place_forest";
+        if (b.is(Tags.Biomes.IS_LUSH)) return "place_lush";
+        if (b.is(Tags.Biomes.IS_HOT)) return "place_hot";
+        if (b.is(Tags.Biomes.IS_COLD)) return "place_cold";
         if (level.dimension() == Level.OVERWORLD) {
             long t = level.getDayTime() % 24000;
-            if (t < 1500) return "time_morning";
-            if (t >= 13000 && t < 23000) {
-                int phase = level.getMoonPhase();
-                return phase == 0 ? "moon_full" : phase == 4 ? "moon_thin" : "time_night";
-            }
+            if (t >= 12000 && t < 13500) return "time_night"; // sunset
+            if (t >= 13500 && t < 23000) return MOON[Math.floorMod(level.getMoonPhase(), 8)];
             if (sky && !level.isRaining()) return "weather_clear";
         }
         return null;
@@ -201,11 +223,12 @@ public final class FairyChatter {
     /** A little physical reaction to go with a world comment. */
     private static void touch(FairyEntity f, String sit) {
         ParticleOptions p = switch (sit) {
-            case "place_snowy", "weather_snow", "place_mountains" -> ParticleTypes.SNOWFLAKE;       // shivers
-            case "weather_rain", "place_swamp", "place_ocean" -> ParticleTypes.SPLASH;           // shakes dry
-            case "place_desert", "place_nether" -> ParticleTypes.WHITE_ASH;                       // fans herself
-            case "weather_thunder", "place_caves" -> ParticleTypes.SMOKE;                       // a nervous puff
-            case "place_cherry", "weather_clear", "time_morning", "moon_full" -> ParticleTypes.HEART;
+            case "place_snowy", "weather_snow", "place_mountains", "place_cold" -> ParticleTypes.SNOWFLAKE;                 // shivers
+            case "weather_rain", "place_swamp", "place_ocean", "place_beach", "place_river" -> ParticleTypes.SPLASH;        // shakes dry
+            case "place_desert", "place_nether", "place_badlands", "place_savanna", "place_hot" -> ParticleTypes.WHITE_ASH; // fans herself
+            case "weather_thunder", "place_caves", "place_deep_dark", "place_dark_forest", "place_spooky" -> ParticleTypes.SMOKE; // a nervous puff
+            case "place_cherry", "place_meadow", "place_lush_caves", "place_lush", "weather_clear", "moon_full" -> ParticleTypes.HEART;
+            case "place_magical", "place_end_islands" -> ParticleTypes.ENCHANT;
             default -> ParticleTypes.END_ROD;
         };
         if (f.level() instanceof ServerLevel sl) sl.sendParticles(p, f.getX(), f.getY() + 0.2, f.getZ(), 5, 0.15, 0.15, 0.15, 0.01);
@@ -221,6 +244,14 @@ public final class FairyChatter {
         if (talkers.size() >= 2 && rnd.nextInt(10) == 0) {
             FairyEntity other = talkers.get(talkers.get(0) == f ? 1 : 0);
             if (banter(p, f, other)) return true;
+        }
+        // 0.29.0 (V4): a scripted conversation between two fairies, at most one every 10 minutes
+        if (talkers.size() >= 2 && rnd.nextInt(4) == 0 && tryTalk(p, f, talkers.get(talkers.get(0) == f ? 1 : 0))) return true;
+        // 0.29.0 (V5): a memory now and then
+        FairyMemories.ensureCounting(p, q);
+        if (rnd.nextInt(100) < MEMORY_CHANCE) {
+            FairyMemories.Memory m = FairyMemories.pick(p, q);
+            if (m != null && size(m.pool()) > 0 && say(p, f, m.pool(), args(p, f, null, null, null, m.subject()))) return true;
         }
         Component flower = flowerNear(p), mob = null;
         Mob animal = animalNear(p);
@@ -274,6 +305,36 @@ public final class FairyChatter {
         return true;
     }
 
+    /** A conversation if none was held in the last 10 minutes. */
+    public static boolean tryTalk(ServerPlayer p, FairyEntity a, FairyEntity b) {
+        long now = p.serverLevel().getGameTime();
+        State st = state(p);
+        if (now < st.nextTalk || !talk(p, a, b)) return false;
+        st.nextTalk = now + KIND_COOLDOWN;
+        return true;
+    }
+
+    /** A scripted conversation (talk.N.a to .d): the first fairy says a and c, the other b and d, 2.5 s apart. */
+    static boolean talk(ServerPlayer p, FairyEntity a, FairyEntity b) {
+        int n = size("talk");
+        if (n == 0) return false;
+        int pick = pickIndex(a.getProfileId(), "talk", n, p.getRandom());
+        if (pick < 0) return false;
+        Component[] argsA = args(p, a, b), argsB = args(p, b, a);
+        String base = PREFIX + "talk." + pick;
+        if (!send(p, a, base + ".a", argsA, "talk." + pick)) return false;
+        SAID.computeIfAbsent(b.getProfileId(), k -> new ArrayDeque<>()).addLast("talk." + pick);
+        long now = p.serverLevel().getGameTime();
+        State s = state(p);
+        String[] parts = {"b", "c", "d"};
+        for (int i = 0; i < parts.length; i++) {
+            if (!Language.getInstance().has(base + "." + parts[i])) break;
+            boolean second = i % 2 == 0;
+            s.pending.add(new Pending((second ? b : a).getProfileId(), base + "." + parts[i], second ? argsB : argsA, now + 50L * (i + 1)));
+        }
+        return true;
+    }
+
     private static void runPending(ServerPlayer p, State s, long now) {
         for (var i = s.pending.iterator(); i.hasNext(); ) {
             Pending pe = i.next();
@@ -293,11 +354,18 @@ public final class FairyChatter {
 
     /** Says a random line from {@code pool} that she hasn't said lately. */
     public static boolean say(ServerPlayer p, FairyEntity f, String pool, Component[] args) {
+        pool = voiced(p, f, pool);
         int n = size(pool);
         if (n == 0) return false;
         int pick = pickIndex(f.getProfileId(), pool, n, p.getRandom());
         if (pick < 0) return false;
         return send(p, f, PREFIX + pool + "." + pick, args, pool + "." + pick);
+    }
+
+    /** Her trait's own version of a pool (0.29.0, V3), three times in five when it has one. */
+    static String voiced(ServerPlayer p, FairyEntity f, String pool) {
+        String tp = pool + "_" + f.trait().key();
+        return size(tp) > 0 && (size(pool) == 0 || p.getRandom().nextInt(5) < 3) ? tp : pool;
     }
 
     private static int pickIndex(UUID fairy, String pool, int n, net.minecraft.util.RandomSource rnd) {
@@ -320,7 +388,10 @@ public final class FairyChatter {
     private static void show(ServerPlayer p, FairyEntity f, Component text, String key) {
         int ticks = Math.min(160, 60 + Language.getInstance().getOrDefault(key).length() * 2);
         ChatterPayload.send(f, text, ticks);
-        state(p).lastLine = p.serverLevel().getGameTime();
+        State st = state(p);
+        st.lastLine = p.serverLevel().getGameTime();
+        st.shown.addLast(f.getProfileId() + "|" + key);
+        while (st.shown.size() > 12) st.shown.removeFirst();
         boolean gibberish = key.contains(".gibberish.");
         f.playSound(gibberish ? FairyCompanion.SOUND_GIGGLE.get() : FairyCompanion.SOUND_HAPPY.get(), 0.35F, 1.4F + f.getRandom().nextFloat() * 0.3F);
         if (gibberish && f.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.25, f.getZ(), 4, 0.1, 0.1, 0.1, 0.01);
@@ -333,6 +404,11 @@ public final class FairyChatter {
     }
 
     static Component[] args(ServerPlayer p, FairyEntity f, @Nullable FairyEntity other, @Nullable Component flower, @Nullable Component mob) {
+        return args(p, f, other, flower, mob, null);
+    }
+
+    /** The seven placeholder values; %7$s is the subject of a moment or memory (a boss, a place, a number of days). */
+    public static Component[] args(ServerPlayer p, FairyEntity f, @Nullable FairyEntity other, @Nullable Component flower, @Nullable Component mob, @Nullable Component subject) {
         ServerLevel level = p.serverLevel();
         var biome = level.getBiome(p.blockPosition()).unwrapKey()
                 .map(k -> Component.translatable("biome." + k.location().getNamespace() + "." + k.location().getPath())).orElse(Component.empty());
@@ -344,7 +420,8 @@ public final class FairyChatter {
                 biome,
                 other == null ? Component.empty() : other.getDisplayName(),
                 p.getDisplayName(),
-                food.isEmpty() ? Component.empty() : food.getHoverName()};
+                food.isEmpty() ? Component.empty() : food.getHoverName(),
+                subject == null ? Component.empty() : subject};
     }
 
     @Nullable
@@ -431,6 +508,9 @@ public final class FairyChatter {
     }
 
     public static long lastLine(ServerPlayer p) { return state(p).lastLine; }
+
+    /** The last lines shown for this player, oldest first, as "profile id|language key". */
+    public static List<String> shown(ServerPlayer p) { return new ArrayList<>(state(p).shown); }
 
     public static void forget(ServerPlayer p) {
         STATES.remove(p.getUUID());

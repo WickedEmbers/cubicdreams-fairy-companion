@@ -1,0 +1,449 @@
+# CubicDreams - Fairy Companion: changelog
+
+Every version, newest first. The README keeps only the last 3 entries (since 0.29.0).
+
+### 0.29.0 (2026-12-08): her voice (creative sweep, build 1 of 4)
+
+**Change**.
+- **V1, three wordings:** every narrated or spoken message has 3 wordings (the first is the old one). Warnings have a calm set and an urgent set, urgent when the danger is close (see How it works). Why: speech should be natural and not repeat. Deviation, kept small: plain menu and command feedback ("Point at a block first", cooldown notes) keeps one wording, because varying instructions makes them harder to read.
+- **V3, trait voices:** Cheeky sassy, Shy kind, Bold blunt, Dreamy wistful and moody, Diligent earnest and bossy. Every warning, every greeting and her own messages have 3 wordings per trait; 15 chatter pools have 4 lines per trait. Rejected: a separate "attitude" on top of the trait (about 8,000 lines, thin and repetitive) and voicing all 50 jokes and idle lines per trait.
+- **V2, places and moons:** 4 lines or more for every place, 9 new places (dark forest, deep dark, lush caves, badlands, savanna, beach, river, meadow, End islands), modded biomes by the common hot, cold, spooky, lush and magical tags, lines for all 8 moon phases, and the sunset now 12 000 to 13 500 ticks. Badlands and beaches have their own lines instead of the desert's and the sea's.
+- **V4, conversations:** 20 scripted talks of 2 to 4 lines between two fairies, at most one per 10 minutes.
+- **V5, memories:** where you met, days together, the last boss beaten together, how you last died (monster, fall, fire, drowning, other).
+- **V6, advancements:** a line for each of the 117 vanilla advancements (tab roots left out), a naming cheer for the rest, at most one per 30 s.
+- **V7, moments:** first sight of each kind of boss, the Swarm, after Rekindle, morning, home after a long trip, standing still 5 minutes. The 3 old morning comments joined the new morning pool.
+- **V8, fairy words:** 16 words with fixed meanings (dictionary in the guide). The gibberish line "Fwee-lim tinka!" is now "Fweelim, tinka!" ("Hello, friend!").
+- **Fix:** "Focus off" lines no longer end with a bracketed "(Focus off)"; the arch-enemy warning says "N blocks away" instead of "(N blocks)". Both broke the "no bracketed hints" rule.
+- **Moved:** S1 to S5 (sounds) go to the end of the sweep, after 0.32.0; listening samples are ready in `sound-samples/0.29.0-listening/`.
+- **Housekeeping (X7):** this README keeps the last 3 changelog entries; the full history is in `CHANGELOG.md` next to it.
+- **New code:** `entity/FairyVoice` (message wordings), `entity/FairyMemories`, `entity/FairyMoments`. No new config settings; nothing to edit by hand.
+
+### 0.28.0 (2026-12-08): befriending lists, jar timers, the Swarm, shunning, full-moon gift
+
+**Change**.
+- **Swarm:** fires on low health (below 60% with a monster after you), a crowd (6 or more within 8 blocks) or a boss after a random 5 to 20 s; the first two never wait. Also checked the moment you're hurt. Monsters within 24 blocks are dazed for 1 s (bosses too). Why: it should be a "Wow!" moment that comes when you need it, for example a Nightmare Stalker that crept up on you, without firing on every boss at once. The old "3 monsters" rule and the instant boss rule are gone. Rejected: a manual trigger.
+- **Befriending:** 3 rounds, each showing exactly 5 named items from the group (one of each kind where it can); only those count. One love hidden in her lists. Gossip remembers only gifts that won a round and leaves them out of new lists. Per-round dislikes removed; anything off the list is handed back as a strike; iron still sends her off. 5 minutes a round, restarting each round (`wild.roundMinutes`, replaces `wild.tamingMinutes`). Why: with open groups you could almost always befriend a fairy with whatever you had; it should take a little hunting. Rejected: a rarity filter.
+- **Fairy Jar timers:** 1 minute to release her for befriending, then 15 minutes when using the jar heals you fully (health, harmful effects, fire; not hunger), then she escapes with a poke and a complaint. Live tooltip clock and action-bar warnings. World time, so it also runs in chests. Why: befriending should happen where you found her ("fairies are impatient"), and the jar to stay useful. Rejected: limits on carrying a jar.
+- **Shunned for breaking a natural heart stone:** 1 minute of hostile fairies (magic damage, at most 2 a second, never below 1 heart), 15 minutes with no befriending anywhere, every jar emptied, every circle pushing you out, your fairies upset and saying so. The stone crumbles into shards and dust. Crafted stones can be moved freely. Breaking a block next to a stone: 5 minutes of anger as before.
+- **Fairy house:** keeps drawing wild fairies within 32 blocks but no longer boosts spawns (`wild.houseSpawnBoost` removed); heart stones keep both. Recipe takes any `c:mushrooms`.
+- **Full-moon gift** (`personality.moonGifts`): once per full-moon night, one fairy brings a gift (her favourite 1 in 4, otherwise an uncommon 70% / rare 25% / epic 5% find from the area, iron left out, new-to-you items first). Why: an "anniversary gift" after 50 in-game days would take too long.
+- **Treats:** sweets, fruit and berries, and seeds from the befriending groups work as treats for your own fairies.
+- **Wording and tooltips:** "tame" became "befriend" in everything a player reads (language file, config comments, this README, the guide); internal code names and save keys stay as they were. New tooltips for the Fairy Treat, Heart Stone and Fairy House. Sorry line 5 is now "Sorry, sorry, sorry! Let me shake that off."
+- **Fix:** a line when the last round is won (she had none). **Fix:** the fruit group now also takes `c:fruits` and `c:berries`; in ATM10 8.6 Pam's fruits are only in those tags, so cranberries and similar didn't count. **Fix:** this README's header and Purpose still named 0.24.0.
+- **Small decisions:** the jar heal works for the whole 15 minutes, including the first minute; the word "catch" stays for bottling; jars from before 0.28.0 get a fresh clock when first ticked (their old taming data is ignored).
+- **Test fix:** see How it was tested for the intermittent Tidy test.
+
+### 0.27.0 (2026-12-08): her favourite thing, more crops
+
+**Change**. Each has its own config switch, so it can be turned off without going back a version.
+- **Her favourite thing** (`personality.favourites`): the item she loved while you tamed her stays her favourite. Older fairies get one, picked once from the taming groups by her id and saved. Giving it: +15 happiness, +25 sparkle, hearts and a line (3 wordings), at most every 10 minutes; in between she beams and you keep it. Shown on her Fairy tab and in Jade; 5 new chatter lines when you hold it near her. Why: it carries the taming into the friendship, gives you a reason to remember what she loved, and is a small way to cheer her up that isn't a dominant strategy (10-minute wait, the same +15 as a little more than three pets).
+- **More crops** (`companion.moreCrops`): farm help also harvests nether wart, cocoa and sweet berry bushes. Why: the plan says "harvests and replants", and these three are the common vanilla crops that aren't `CropBlock`s, so she ignored them.
+- **Fix found by the new tests:** a wild fairy you were taming could be pulled into another fairy's playdate (her taming paused and she left her spot). Fairies being tamed now skip playdates.
+- **Test fixes:** two older tests cleared every wild fairy within 40 blocks, which could remove one a neighbouring test was taming; they now leave fairies being tamed alone. The personality soak test used a random trait (Diligent is half as curious, Shy perches more) and failed now and then; it now uses Bold.
+- **Considered, not built:** loosening the Swarm (open item), a fairy "anniversary" gift, broader treat lists for your own fairies (could eat valuable items by accident).
+
+### 0.26.2 (2026-12-08): sweep fixes
+
+**Fixes** from a full sweep of the code, the plan, the README and the language file.
+- **Crash:** with `house.perPlayer = 0`, placing a fairy house threw an error. Now it says houses are switched off.
+- **Taming near iron:** while a fairy you're taming kept away from your iron, her taming clock, her pondering and her reactions ran on only 4 ticks in 5. Now only her movement changes.
+- **Missing from the plan:** Combat 2 "warns earlier" (now 4 blocks more), Explorer 2 "guides faster, trail easier to see" (faster, bigger and denser sparkles).
+- **Language:** older lines called the fairy "it"; all now say "she". Two lines still said "grant its wishes" (taming is gifts now). The Fairies tab letter A now reads "Away" (since 0.24.0 Rekindle no longer sends her to rest, so A only means a trip). Combat 1's description now mentions pokes.
+- **README:** the trees table no longer says "in 0.14.0"; "Getting a fairy" no longer says "unchanged from 0.12.3".
+- **Correction to 0.26.1:** the poke test's failures were not about difficulty (the zombie helper already sets Normal). The real cause: a fairy appears at a random spot up to about 2 blocks from your eyes, so now and then she started just beyond poking reach (4 blocks). The test now starts her beside the zombie and prints why if it fails. The mod itself was never wrong here: in play she flies over to the monster first.
+- **Checked and fine:** every node description against the config numbers, the death order, the Rekindle cost, fetch and tidy, hazards, monster warnings, the wild fairy taming flow and its saving.
+
+### 0.26.1 (2026-12-08): more sweets
+
+**Fix**: sweets was the thinnest group in ATM10 (about 13 items), so a sweet wish was hard to fill.
+- `likes/sweets` now also takes NeoForge's common food tags `c:foods/desserts`, `cake`, `cake_slice`, `cupcake`, `cheesecakes`, `pastries`, `chocolate` and `jams` (all optional). These are filled by the mods themselves, not a list kept here. In ATM10 8.6 they add the Herbs and Harvest cakes, pies, muffins, cookies and rolls and Create's chocolate bar: about 65 sweets in all.
+- **Test fix:** the poke test now sets Normal difficulty itself; it failed twice when it happened to run before the tests that do (fairies don't fight in Peaceful).
+- **Rejected:** `c:foods/pie` (also holds Herbs and Harvest's beef, chicken, lamb and pork pies) and `c:honeycombs` (Productive Bees adds ghostly and powdery combs to it); vanilla honeycomb was already in.
+
+### 0.26.0 (2026-12-08): fairies mind iron
+
+**Change.**
+- Wild fairies (also circle fairies) keep 2 blocks plus 2 per iron piece you wear or hold away. A fairy you're taming does too and says so ("Take it off if you want me closer!", 3 wordings, at most every 30 s).
+- Your own fairies: with 2+ iron pieces, happiness drops by 1 per 2 pieces a minute, never below 50 from iron alone; an iron grumble (8 new chatter lines) at most once every 10 minutes.
+- Setting `wild.ironBothers` (true).
+
+**Declined:** draining sparkle for iron. Sparkle is what she heals and fights with, and in ATM10 almost everyone wears iron early on, so it would weaken her exactly when needed.
+
+### 0.25.2 (2026-12-08): hated things send her off
+
+**Change:** she shows clearly what she dislikes before you give it, so giving it anyway (or iron) ends the taming at once. She pokes you for 1 damage, pushes you back and flies away from you, fast. Things of no interest and hand-me-downs share the three strikes instead (in 0.25.1, things of no interest were free and disliked items and iron were strikes). Her dislike and iron lines now say she pokes you and leaves.
+
+### 0.25.1 (2026-12-08): taming follow-ups
+
+- **Three strikes** shared by everything wrong: something she dislikes, iron, or a hand-me-down. She warns you before the last one. Replaces 0.25.0's one shared warning plus three separate offences. Setting `wild.wrongGifts` (3) replaces `wild.offences`.
+- **She throws things:** something she dislikes she flings about 5 blocks away; a hand-me-down she tosses back at your feet; something of no interest she drops a block or two away (no strike); iron she won't touch (it stays in your hand).
+- **Every taming line has 3 wordings**, and she asks dramatically: "I want something... SWEET!"
+- Confirmed as built in 0.25.0: her love looks like any like while held; 3 rounds and 15 minutes; she names the group; a caught fairy can be carried in the bottle, a released one can't go back; gossip remembers 10 gifts and she looks bored at them; her love is any item of the liked group (lucky by design).
+
+### 0.25.0 (2026-12-08): taming redesign ("path 1")
+
+**What changed**
+- **No dice.** Each round she likes one group and dislikes another; anything from the liked group wins the round. Her **love** (one item of the liked group) tames her at once.
+- **She reacts to what you hold** (only you see it): cheer, sad puff, sneeze and backing away for iron, bored cloud for a hand-me-down, a poof for anything else.
+- **Warnings:** something she dislikes, or iron, warns once, then she flies off. Iron no longer sends her off on the first try.
+- **Fairies gossip:** your last 10 gifts are remembered; offering one offends her, three offences and she flies off. Something of no interest is simply handed back.
+- **No re-bottling** once released. Jars from before 0.25.0 still resume.
+- **Groups:** 8 instead of 5, adding colourful (dyes), soft (wool, carpets, feathers, string) and golden (vanilla's piglin-loved list); flowers now use vanilla's whole flower tag, sweets also NeoForge's cookie tag.
+- **Lines** rewritten without bracketed numbers; she speaks in her own voice, including the last-chance warning.
+- **Fairy Treat** wins a round once per taming.
+- Settings: `wild.offences`, `wild.giftMemory` added; `wild.wrongGuesses`, `likeChance`, `surpriseChance` removed.
+
+**What was tried or rejected:** dice odds (85/50/15, then 50/75/90): luck either decided the taming or never mattered, and a kit still worked. Wishes from what grows nearby: a probe on the ATM10 server found usually 4 to 9 kinds within 32 blocks (oceans 1), and releasing her in your garden would game it. Riddles and quizzes: set aside for now. Hand-written hint lists and name matching: too fragile as mods change. A secret favourite group and a "guess what she likes" version were built in between and replaced before release.
+
+**Why:** taming should be a fun collecting game that isn't hard to win but has no dominant strategy (no "carry nine items and tame everything"), no unfair luck, and a fairy who talks naturally.
+
+### 0.24.0 (2026-12-07): play-test round 3, warnings, combat, effects and taming as a game
+
+**What changed**
+- **Ledges and lava (Fix):** the warning outlines the whole edge (up to 8 blocks along it) or the whole lava pool (up to 16), not one block.
+- **Warning colour (Fix):** she holds red while she's on a monster, yellow over a hazard and teal while pointing at a find, then fades back. Before, each was a short flash that faded even while she was still warning.
+- **Where is it? (Change):** warnings say the direction from where you face ("Careful, lava to your right!", "Zombie to your left!", "Long drop ahead!"), and a trail of fairy dust in the alert colour runs from you to the danger or find (only you see it). A monster warning holds until you turn to look at it, at most 8 s (was 2.5 s).
+- **Highlights (Fix):** `abilities.highlightSeconds` defaults to 30 (was 10), and finds get the dust trail too.
+- **Pokes (Fix):** "pokes for tiny damage" was planned but never built. Now from Combat 1, free, every 2 s, 1 damage (+25% per tier), never below a quarter of the monster's health, no knockback. Meddle's push is stronger (1.6, was about 1.0) with a puff and a boop.
+- **One effect per ability:** the single Fairy's Blessing icon is replaced by a visible fairy mark per effect, drawn as the vanilla icon inside a fairy frame. The Blessing effect stays registered (unused) so old worlds load.
+- **Cave lights (Fix, a bug):** "Lights in the dark" checked the light where you stand, and her own glow (level 14) always lit that spot, so she never made a light. Now it checks the spots where a light would go, 6 to 10 blocks out and beyond her glow, on a wall, floor or ceiling you can see, at least 6 blocks apart. Still temporary (1 minute).
+- **Rekindle (Change):** it never fails, and it always costs her: she's exhausted, sparkle 0 and not refilling for 30 minutes (15 with a house), so no spells and no second Rekindle. She stays out with you, so she can still guard a grave. Replaces "free revive with a 30-minute cooldown, then a sacrifice and an hour in the bottle".
+- **Taming as a guessing game (Change):** replaces 0.23.0's wishes from nearby plants (no area scan any more). See How it works. New item **Fairy Treat**.
+- **Fairy houses draw wild fairies (Change).**
+- **Colours (Change):** the menu offers 10 hues in light, medium and deep, plus white and a violet-black (with a faint pale halo so she shows at night), instead of the 16 dye colours.
+
+**Why:** the third play-test (on 0.21.0): some ledges caught and others not, one small outline, colour flicking back, "LAVA! ... where?", highlights gone too soon, no pokes, no cave lights, the Blessing bundle, a revive that was too easy to get twice, grey swatches that looked like a dim white fairy, and ideas for taming and the house.
+
+**Decided:** hint groups rather than a blind pick of three items (with 3 wrong guesses allowed, a 1-in-3 guess per wish would make most fairies leave); 3 groups per fairy; iron makes her leave; the Fairy Treat recipe (sweet, flower, fruit) and its use on your own fairies; exhaustion instead of the bottle; the house as a lightweight lure; the 32-colour grid. **Decided while building:** pokes at Combat 1; pokes don't shove; one treat per craft; an exhausted fairy enjoys a Fairy Treat but stays exhausted, so the treat can't buy back Rekindle's cost; refused items are kept by you, pondered-and-rejected ones land on the ground; "iron" is matched by name as well as by tag. **Swarm: no bug found.** Its test passes. It needs Combat 5 and a big fight: a boss, 3 or more monsters targeting you, or you under half health with one targeting you, once per 10 minutes. With a fully trained fairy healing you and killing fast, that rarely happens. Not changed; loosening it would be a Change to agree first.
+
+### 0.23.0 (2026-12-07): play-test round 2, fairy behaviour and taming
+
+**What changed**
+- **Taming redesign:** a released fairy makes 1 to 5 wishes (random per fairy). All but the last are things growing nearby that you can pick by hand, never repeated; the last is a treat (sugar, apple, bread, gold nugget; tag `wish_treats`), and so is any wish when nothing new grows nearby. Bottling her mid-taming keeps her progress, wish and time in the jar. Out of the jar she waits 15 minutes in total (jar time excluded), warns a minute before, then flies off wild. New settings `wild.wishesMin`, `wishesMax`, `tamingMinutes`; block tag `wish_plants`; four new messages. Fairies being tamed from older versions keep their progress and make 5 wishes.
+- **Fetch to a chest first:** a Tidy fairy (Companion 4) takes what she fetches to a chest within 8 blocks of the item that already holds it, and brings you only what doesn't fit. On a server only near your home.
+- **Saplings 50/50:** with a Farm help fairy out, half the dropped saplings (decided per item) are left 15 s for planting; the other half are fetched to you.
+- **Longer idle activities:** each lasts 6 to 30 s (was 4 to 6), with repeating sounds (sniff boops, bee giggles, "wee" on rides, more splash and cat rounds). The pause between activities is unchanged.
+- **Full moon:** wild fairies spawn 3 times as often on full-moon nights in the Overworld, and heart stones fill up that much faster (`wild.fullMoonBoost`).
+
+**Why:** the second play-test. Taming always asked for the default flowers, which may not grow anywhere nearby in a modded world; wishes should fit the place, with some fairies easy and some harder, and a fairy you can take along. Fetch should use your chests; not every sapling should be planted; fairies hopped between activities too quickly. The full moon came from round 1.
+
+**Decided:** nearby things over a fixed list, with the treat last; 1 to 5 wishes (7 felt tedious); an easy treat list (glowstone and honey are too hard early); 15 minutes total rather than per wish; the full-moon boost built in instead of a link to Enhanced Celestials, so that mod can be removed later; 6 to 30 s for activities, no "watching you" timer. **Decided while building:** an unripe berry bush or vine still counts (with its fruit), since you can pick it once it ripens; other plants that drop nothing by hand are skipped. **Rejected:** a 15 s wait for every sapling.
+
+### 0.22.0 (2026-12-07): play-test round 1, wild fairies and fairy circles
+
+**What changed**
+- **Rings stay:** each mushroom of a mushroom ring gets a patch of podzol under it. Mushrooms can't live on grass in daylight, so most rings disappeared during world generation and players found only the stone. No ring piece is placed any more where it couldn't live.
+- **Circles are rare:** surface circles 1 in 128 chunks per kind (was 48). Cave circles try once (they tried four times, which made clumps of three or four, and amethyst ones appeared under every biome): amethyst 1 in 64, dripstone and lush caves 1 in 32 (were 4 tries in 24).
+- **Found busy:** a natural circle has 4 to 6 wild fairies the first time a player comes within 64 blocks, and holds up to 10 (built circles stay at 6). The sanctuary radius is capped at 10.
+- **You see the sanctuary:** an action-bar line stepping in and out, faint edge sparkles for players inside, a puff (and now and then a chime) when a monster is pushed out.
+- **Wild fairies are communal and rarer:** they spawn in groups of 2 to 5 (15% alone), about five times rarer. The group comes from the first fairy's spawn, so the spawn chance is rolled once per group (before, each fairy rolled 1 in 3, so groups mostly broke up into single fairies). New settings `wild.spawnChance`, `groupMin`, `groupMax`, `aloneChance`.
+
+**Why:** the first play-test: circles too frequent and without rings, empty when found, and no sign of the sanctuary. Wild fairies should be rare and communal, and circles rarer still: a "wow" moment with a hoard of fairies.
+
+**Decided while building:** podzol under mushrooms instead of dropping rings or reading the soil around the stone: it's two lines and keeps the look; a soil-reading ring would need its own rules for every modded soil. Up to 10 fairies at natural circles for the "hoard"; the rarity numbers are a second guess and live in the data pack. **Not done yet:** the full-moon boost and an optional link to a moon mod.
+
+### 0.21.0 (2026-12-07): 1.0 stage 7, the final pass
+
+**What changed**
+- **Config:** removed 27 settings left over from 0.12 that the 1.0 trees no longer read (list under Config). One of them, the old `hazards.safeHavenCooldown`, was defined twice under the same name. Comments fixed where they described 0.12: spark shots instead of zaps, Thistledown at Combat 3, Meddle and Magelight at Combat 2, Air bubble at Hazards 2, morsels instead of snacks, `combat.enabled` no longer points at the removed `spells.zap`.
+- **Fix:** coming back from a death with no grave watch, an Explorer fairy again says she can lead you back to where you fell (lost by mistake in 0.15.0).
+- **Tags:** all documented in the README (`gifts_food`, `never_found` and the circle biome tags were missing). All tags the code names have files; none require another mod.
+- **Language:** new test for keys built from names; 772 keys, none missing, none unused.
+
+**Why:** stage 7 of the 1.0 plan.
+
+**Decided while building:** removed the dead settings instead of wiring them back in, because the 1.0 trees replaced them with tiered settings and per-fairy switches (wiring them in would make two settings for one thing). Kept key names of settings that still work, even where the name is old (`spells.zapDamage` is the spark-shot damage), so nobody's changed values are reset. Version 0.21.0 rather than 1.0.0: 1.0.0 should be the build that has passed its play-test.
+
+### 0.20.0 (2026-12-07): 1.0 stage 6, mod links
+
+**What changed**
+- **Jade** plugin (`compat/JadeLink`): trait, happiness and sparkle on a fairy's tooltip; the server adds the numbers so other players' fairies show them too.
+- **JourneyMap** plugin (`src/compat/journeymap/.../JourneyMapLink`, client only): a waypoint group with your grave-watch spot, marked places and the last find. New packet `WaypointsPayload` (protocol "9" → "10"), server side `entity/FairyWaypoints`, client `client/ClientWaypoints`.
+- **Tombstone:** grave watch moves to a Tombstone grave within 6 blocks of where you died.
+
+**Why:** stage 6 of the 1.0 plan.
+
+**Decided while building:** links only through public APIs and block ids, nothing from other mods is shipped. The JourneyMap API jar can't be shared (all rights reserved), so it's copied from the JourneyMap jar in your own pack and the link is left out when it's missing, instead of downloading it from a third-party maven. Jade comes from the Modrinth maven at the exact ATM10 version (its jar matches the pack's byte for byte). Waypoints are temporary and rebuilt from the server's list, so nothing is written into JourneyMap's own files. Chose the non-deprecated `journeymap.api.v2.common.JourneyMapPlugin` annotation. Waypoints for wild fairy circles were left out: the fairies don't know where circles are until you find one.
+
+### 0.19.0 (2026-12-07): 1.0 stage 5 part 3, personality
+
+**What changed**
+- New `entity/FairyPersonality`: idle behaviours (sniff, bee, ride, splash, snowflakes, nap, cat, hum), playdates, house visits and bedtime. New fairy state PLAY with small scripted routines (`FairyEntity.Routine`, `play`); a routine can let her go further from you (house visits 40 blocks, bedtime 64) and she pops over if she's stuck for 3 s.
+- Pranks split into happy and mean; new: hide behind you, tickle, bell, note block, steal a cookie, button (Tidy fairies resist), blow out candles and campfires, poke you awake at bedtime. Doors are now a mean prank.
+- Wild fairies join playdates and may follow your fairy for a minute after.
+- Fairies hidden inside the house aren't drawn.
+
+**Why:** stage 5 of the 1.0 plan.
+
+**Decided while building:** happy/mean split by happiness (60 and 40 as the edges, 80/20 odds); a blown-out candle relights itself after 40 to 60 s, like a door shuts itself; the cookie chase gives the cookie back after 30 s; waking you only one time in three and at most every 10 minutes; sleeping fairies glow instead of "z" particles; idle behaviours every 20 to 60 s, scaled by `personality.curiosity`; playdates rare (about one try a minute per fairy, then 4 to 6 minutes' wait).
+
+### 0.18.0 (2026-12-07): 1.0 stage 5 part 2, chatter
+
+**What changed**
+- Chatter: 251 lines in the language file, shown floating above the fairy (new packet `ChatterPayload`, client `ClientChatter`, drawn in `FairyRenderer`). New `entity/FairyChatter`.
+- Comments on the world, apologies, cheering you up and food gifts when hungry.
+- 14 new lines for apologies (5), being caught (4) and cheering up (5).
+- Switch **Chatter and comments** per fairy (Toggles → Always); settings `personality.chattiness`, `personality.chatterMinutes`; item tag `gifts_food`. Protocol "8" → "9".
+
+**Why:** stage 5 of the 1.0 plan.
+
+**Decided while building:** world comments float above her head like chatter instead of going in the action bar (one place for her words is clearer and keeps the action bar for warnings); the plan's chattiness levels: OFF = warnings only, IMPORTANT = also apologies and cheering up, CHATTY = everything; chatter every 5 to 10 minutes per fairy; mood lines 15% of the time when one fits; banter one time in ten with two fairies out; "Bored" means you haven't pressed anything for a minute.
+
+### 0.17.0 (2026-12-07): 1.0 stage 5 part 1, small helpers and the fairy hop
+
+**What changed**
+- Fish-bite signal, shooing phantoms and arrow swatting for Guard fairies; the fairy hop; caught red-handed; sneezes at most about once a minute, with a switch. New `entity/FairyHelpers`, mixin accessor `FishingHookAccessor`, action HOP, settings `helpers.hopSparkle` and `companion.caughtMinutes`. Protocol "7" → "8".
+- Toggles tab: a sixth page, **Always**, with the switches for fairy hop, fish bite, phantoms, grave watch, warnings and sneezes (they had none before). The grave watch and warnings switches are wired in: grave watch only happens if at least one fairy out has it on, warnings come from a fairy who has them on.
+- A reliability of 1.0 now means every roll succeeds (it was capped at 99%).
+- Tests: the heart-stone test removes its stone at the end. Both fixes stop the random test failures (see How it was tested).
+- README fix for 0.16.0: Treasure hunter brings about 4 finds a trip at Explorer 2 and about 6 at tier 5, not "a chain of about 10" as the 0.16.0 README said.
+
+**Why:** stage 5 of the 1.0 plan, split in parts so each can be checked.
+
+**Decided while building:** the sneeze switch is per fairy like every other switch (the plan said per player; switching it off on each fairy does the same); a hop resets fall distance (otherwise a hop before landing would still hurt, which feels broken); swat chance 25% / 35% and cooldown 4 s / 3 s per fairy plus half a second between any two swats; caught counts from the moment a prank starts until 8 s later; phantoms: glow within 24 blocks, push within 12, two a second.
+
+### 0.16.0 (2026-12-07): 1.0 stage 4a, Treasure hunter and Fetch
+
+**What changed**
+- Treasure hunter (Explorer 2) and Fetch (Explorer 5) as trips from the Find tab. New `entity/FairyTrips`, action TRIP, three `trips.*` settings, item tag `never_found`, 28 language lines. Protocol "6" → "7".
+- Right-clicking a fairy with an empty hand takes her finds before petting her.
+- Tree node descriptions for Explorer 2 and 5 no longer say "comes in a later update".
+
+**Why:** stage 4a of the 1.0 plan.
+
+**Decided while building:** finds are rolled when she leaves (so a trip can't be farmed by moving before she's back) and stored on her; rarity uses Minecraft's own item rarity, falling back to the next lower one when the area has none; ATM metals (`allthemodium` namespace) are left to Fetch because Treasure hunter would hand them out too easily; Fetch's three outcomes (more, the same one, lost) are an even one-in-five roll each for 2, 3, 4, 1 or 0 items; Nether star and dragon egg are always refused.
+
+### 0.15.0 (2026-12-07): 1.0 stage 4, wild fairies, circles, the house and grave watch
+
+**What changed**
+- Wild fairies: menace to monsters (glow, nudge, poke never below 25%, short lure; bosses left alone), harmless mischief with players, rare door and container peeking that is always put back.
+- Fairy Heart Stone block, natural fairy circles in 11 kinds by biome, built circles, residents, sanctuary, anger.
+- Fairy House block: one per player, parked fairies shown as stand-ins, home recovery, home guard with lure and warnings.
+- Grave watch with sparkle trail, reunion and the 5-minute welcome back. The death-recovery hooks already existed and now work.
+- New textures from `tools/make_block_textures.py`; recipes for both blocks; world data file `cubicdreams_fairy_companion_world.dat`. Protocol "5" → "6".
+
+**Why:** stage 4 of the 1.0 plan.
+
+**Decided while building:** stand-ins (house, grave) reuse the wild fairy with a role instead of a new creature; houses and grave spots are saved as world data, not on the player; the desert ring is dead bushes only (cacti next to each other break); the swamp ring is blue orchids on land and lily pads on water; breaking anything within 4 blocks of a heart stone counts as breaking the ring (no ring shapes to recognise); circles spawn fairies only while a player is within 64 blocks; recipes: heart stone = Fairy Jar + 4 amethyst shards + 4 glowstone dust, house = red mushroom + 4 planks + heart stone + wooden door.
+
+### 0.14.0 (2026-12-07): 1.0 stage 3, the combat rework
+
+**What changed**
+- **Per-monster routine**: warn, light up, mark, one debuff, then attack or hop, as far as her tier allows. One step every half second. The outline builds up monster by monster; spectral vision (every monster outlined at once) is gone.
+- **Hex** puts one debuff per cast on one monster (slowness, weakness, new **Brittle**), instead of slowness and weakness on every marked monster at once.
+- **Fighting styles** now do something (Guard, Hunter, Trickster; see How it works).
+- **Teamwork** by Combat tier: untrained fairies may chase the same monster; from 3 they split; from 4 they pile on big threats and a spark hits harder on a monster another fairy marked.
+- **Arch enemy**: random at befriending, sensing 24 to 64 blocks with a direction, glow and first target from 3, harder and faster sparks and changing it from 4, Swarm's first target at 5, +20 happiness on a kill (once per 5 min, +3 between).
+- **Swarm** is now the Combat ultimate: about 16 spirit fairies for 6 s, 10 min cooldown, no sparkle. Wild Magic keeps Glamour and Whisked away; the old "fairy ring" spell is now the **Bramble ring** (it pushes and slows, as before).
+- Fairy tab: "Hates: …" button; Big job status moved up. Network protocol "4" → "5". Brittle icon generated by `tools/make_effect_icons.py`.
+
+**Why:** stage 3 of the 1.0 plan.
+
+**Decided while building:** Guard is the default style and keeps the 0.13 behaviour for calm monsters (an earlier try that made a Guard ignore calm monsters more than 5 blocks away also stopped the default fairy marking them, so it was dropped); arch enemy is changed by looking at a monster rather than typing a name; Swarm spirits are particles, not entities; Swarm casts itself when a fight is big (the plan didn't say how it starts); the sparkle reserve for Wild Magic had already gone in 0.13.0, now its leftover code is removed too.
+
+### 0.13.0 (2026-12-06): 1.0 stages 1 and 2, individual fairies and the five new trees
+
+**What changed**
+- Every fairy out (up to 5) is her own companion with her own trees, sparkle, happiness and cooldowns; leaders and helpers are gone. Roster status letters F/O/R/A/H.
+- New trees: Companion (was Training), Healing and protection, Hazards, Combat (new tier mapping and ranges 4/8/12/16/24), Explorer. Reliability 50 to 90%. Reset button, once an hour per fairy.
+- Companion: Focus, Farm help (harvest, shear, milk, saplings, growth dust), Helping hand (extra drops, crafting enchantments), door closing, Big job on Shift+Y, prank rates from tier and happiness, no mean pranks when trained and happy, hiding at 0% happiness and coaxing with the bottle.
+- Healing: Dewdrop, Balm, Ward (Steady), Heartsong group heal, Bloom, Rekindle with Ethereal and the sacrifice.
+- Hazards: lights in the dark, Featherfall and Air, Watchful morsels and TNT, Forethought, Safe haven.
+- Explorer: biome, structure and Sight searches with reach by tier; the Fairy ring to places, biomes and structures.
+- Fairy's Blessing: one icon for everything a fairy gives you, with three new generated icons (Blessing, Steady, Ethereal) and a client mixin that hides the effects inside it.
+- Menu: Focus, Style, Big job status, Reset, Ring and Show buttons. Language file reworked (411 keys; fairies are "she", the Fairy Bottle is a bottle).
+- Network protocol "3" → "4".
+
+**Why:** this is the 1.0 plan, built in the suggested order; stages 1 and 2 first so the trees can be play-tested early.
+
+**Decided while building**: XP-orb gathering dropped (not in the new Companion tree); Helping hand never adds the block's own item; Big job skips block entities; a fizzled Fairy ring costs no cooldown; chores refused below 25% happiness; the 0.7.0 save conversion kept while 0.12.x trees reset.
+
+**Removed:** the Errand (comes back as Treasure hunter and Fetch in stage 4a), duty, Luck, night vision as its own switch (now part of Forethought), and their config settings.
+
+### 0.12.3 (2026-12-06): roaming wild fairies, TNT warning, work everywhere
+
+- **Wild fairies really roam now.** They sat still because the move control only pushes for one tick each time it's given a target, and vanilla air movement for a mob without wings is tiny. The roaming code from 0.11.0 picked a target every few seconds and was never repeated. Now the target is asked for every tick until reached, and wild fairies fly like the companion (their own `travel`), at a gentle drift (flying speed 0.15). The 0.11.0 tests didn't catch it because none measured movement; a new one does.
+- **A hurt player within 6 blocks draws a wild fairy in**, so roaming doesn't carry it away before it can heal them (the healing test caught that).
+- **TNT is a hazard.** Within 8 blocks it stays outlined in the hazard yellow while you're near, and the first time the fairy sees new TNT it says "Careful, TNT here!" and flies over. Spots are forgotten 24 blocks away. Packs can add other explosive blocks to the `cubicdreams_fairy_companion:explosives` block tag.
+- **Fairies work everywhere by default.** Harvesting and growth dust used to stop where the `mobGriefing` rule (or a protection mod using it) said no. Now that check only applies with the new `general.noGrief` setting on (off by default), as asked.
+
+### 0.12.2 (2026-12-06): debug log
+
+- **New `debug.log` setting** (off by default): writes what the fairy decides and why to `logs/latest.log`, in lines starting with `[FairyDebug]`. Asked for so play-test logs can show why the fairy did or skipped something; before, the mod logged almost nothing. Details under Usage. Players appear only as a short tag, never by name; each identical line is written at most once every 5 seconds.
+- Spells are named by their source line (for example `FairySpells.java:97`), because most spells are cast from one shared method. Naming each spell would mean touching all 19 call sites; rejected as not worth it for a debugging aid.
+- **Test fix:** the 0.12.1 fix for `sparkleRefillsEverySecond` didn't take: it set the trait before the fairy existed. It's now set after summoning.
+
+### 0.12.1 (2026-12-06): fetching from water
+
+- **Fetch picks items out of still water** (ponds, swamps). Before, it skipped every item in water, so in a swamp it seemed to fetch only now and then. Items in running water are still left alone, so item farms and water sorting lines aren't touched. Rule: the item's water block (or the one just below it) must be a source block with no current.
+- **Test fix:** `sparkleRefillsEverySecond` now uses a Diligent fairy. With a random Dreamy fairy it failed by day (Dreamy refills at 0.85 by day). The mod itself was fine.
+- Play-test log check: the run with the red-then-purple outlines was on 0.11.0; 0.12.0 already makes every monster outline red.
+
+### 0.12.0 (2026-12-06): third round of play-test notes
+
+- **Branch icons** now say what the branch is: Training a book, Healing a golden apple, Hazards a lava bucket, Combat an iron sword, Explorer a compass. Combat was sweet berries, which didn't fit.
+- **One outline colour for monsters: red.** Spectral vision outlined monsters purple while Mark and the warnings outlined them red, so a monster flipped red then purple every time the fairy picked it. Every monster outline now uses the alert red. Considered and rejected: red for monsters after you and purple for the rest, because the flipping would come back whenever a monster changes its mind about you.
+- **Targeting:** the nearest monster that is after you now comes first. Before, the fairy stuck to its current monster until a Mark hop moved it, even with closer monsters after you. It keeps its current one only while that one is also after you and at most 3 blocks further than the nearest (so it doesn't flicker between two). Mark hops (touring monsters to outline them) now only happen while nothing is after you. Still first: a hissing creeper close by, then whatever hurt you in the last 5 seconds.
+- **Not changed:** the "behind you" warning. It compares your look direction with the direction to the monster and warns only when it's behind you, beside you or out of sight, as intended.
+
+### 0.11.0 (2026-12-06): second round of play-test notes
+- **Why:** notes from the second run (still on 0.9.0) and on wild fairy spawns.
+- **Cancel an errand:** the Find tab shows "Call back early" while it's away, and the Fairy Bottle does the same. It brings back the share of the bundle it found so far (half the time, half the bundle), and the rest time starts then.
+- **Choose what an errand looks for:** a button next to "Send on errand" cycles through "anything" and each bundle in the errand list (`explorer.errandItems` in the config). It stays with that list rather than any item, so an errand can't fetch diamonds or netherite.
+- **No Wild Magic seen:** it costs 25 sparkle, and in a fight the smaller combat spells (Thistledown, Meddle, Sting, Magelight) used the sparkle up first. While a monster is after you and Wild Magic is ready, they now leave enough for it.
+- **No warning at a sunken lava pit:** lava was only looked for at your own level. It now also looks up to 4 blocks below you, but only where nothing solid is between you and the lava (lava under a floor isn't a danger). New test.
+- **Wild fairies just sat there:** they only drifted about 4 blocks around their spawn spot. Now they roam: up to 10 blocks at a time, within 24 blocks of where they appeared. Fairies that spawn together stay together, swirling around the oldest of the group. A fairy that's wishing for your flowers still stays close to where you released it.
+- **Spawn groups:** 1 to 3 everywhere, 2 to 4 in flower forests, meadows, cherry groves, sunflower plains and lush caves (was 1–2 and 1–3).
+
+### 0.10.0 (2026-12-06): first play-test fixes
+- **Why:** notes from the first 0.9.0 play-test.
+- **Featherfall never triggered:** it waited for a falling speed the server never sees for players (the client moves the player). It now goes by fall distance only. The old test passed because it set that speed by hand; it no longer does.
+- **Deep holes weren't pointed out**, only big chasm edges: the drop check looked at one line straight ahead and stopped at the first shallow spot. It now scans a fan up to 2.5 blocks ahead and a step to each side, and picks the closest drop of 8+ blocks, including one-block holes.
+- **It stayed green while pointing at a monster:** it flashed red once, then faded. Now it stays red for as long as it's busy with a monster.
+- **Boxes around monsters** replaced by the vanilla glowing outline (like Spectral arrows) in the fairy's alert colour, seen only by you. This needs two small mixins (see Dependencies). Block highlights keep their soft boxes.
+- **Night vision switching on and off:** it decided "dark" by block light, which counts the fairy's own light, so it kept switching. It now decides "underground" by sky light only, renews before vanilla's 10-second flicker, and switches off cleanly 3 s after you leave the cave. It's still a separate switch in Toggles if you'd rather not have it.
+- **Treasure sense never spoke up:** it was checked last, every 5 s, after fetching and dark spots, so in a busy cave it rarely got a turn. It now goes first and checks every 2 s. It also counts loot pots and any container with an unrolled vanilla loot table, and blocks in the new `cubicdreams_fairy_companion:treasure` tag (Supplementaries urns are in it).
+- **Each fairy has its own menu page:** sneak + right-click a helper, or click a fairy in the Fairies tab. Name, colour, switches and learning go to that fairy.
+- **Helpers join in visually:** they circle what the leader is busy with, sparkle at it, echo its spells and glow the same colour. They still don't cast.
+- **Parked for later:** spoken lines ("Watch out, creeper!") with a voice synthesizer.
+
+### 0.9.0 (2026-12-06): phases 2 to 5, the whole design
+- **Why:** the 0.8.0 play-test notes. 0.9.0 builds every remaining phase of design 1.0.0 in one version, so the whole thing can be play-tested and tuned together instead of phase by phase.
+- **Play-test fixes (from 0.8.0):**
+  - Everything players need is in the menu now; commands are for testing. New **Places**, **Find**, **Fetch** and **Fairies** tabs; the old Behaviour tab is **Toggles**, grouped by branch. Each tab has a help line, and nodes that weren't built yet had a gold "coming soon" corner (none are left).
+  - Rekindle has no cooldown: it just needs 50 sparkle (casting drains it all, so a second death soon after makes it sacrifice itself instead).
+  - The hazard warning glows for as long as you're near the danger, not 3 seconds.
+  - Slower when idle; a chat hint on the first summon; the bottle tooltip points at the menu.
+- **Phase 2, Combat and Healing:** reach by tier (4 to 32 blocks), a priority for which monster matters (hissing creeper, what hurt you, the current one, a Mark hop, a chaser, the nearest; reordered in 0.12.0), Mark hops, Thistledown, Meddle (push, creeper fizzle, lure), Magelight (temporary light blocks on marked monsters, at most 4, always removed), Sting chains, spectral outlines, Wild Magic (Glamour, Fairy ring, Whisked away, Swarm); Petal ward pre-cast, Petal hearts, Heartsong, Kindred Glow for other players, Resistance II ward at Rekindle.
+- **Phase 3, Training:** pranks (doors, rummaging, nibbling, poking) that are always undone or tidied; at home only on servers. On duty with sparkle drain and automatic rest; shearing, growth dust, XP orbs, Tidy, Devoted Luck.
+- **Phase 4, Hazards and Explorer:** Featherfall, biome snacks, Ember veil, Air bubble, Antidote, Safe haven; the Find tab (biomes, ores, buildings, any block, spawners) with a sparkle trail or pointing, night vision in caves, the Errand, lost pets in Places.
+- **Phase 5, fairies:** befriending by five flower wishes (a thought bubble shows the wish), wild fairies in every Overworld biome with biome colours, an empty bottle that explains, several fairies with the most trained leading and helpers boosting it, the Fairies tab, traits that matter, moonlight refill, gifts by happiness, the iron sneeze, joy after a death.
+- **Found by testing and fixed:** a test FakePlayer ignores teleports (the Safe haven code now also moves the player directly, which is correct for real players too); Glamour took effect one check late; the "Healing and protection" branch button was cut off (short label, full name on hover); the "next point in" line showed after all points were earned; the wish icon rendered from behind (dark); wild fairies could wish for a **Wither Rose** (from `#minecraft:small_flowers`), so the wish list is now 12 common vanilla flowers.
+- **Decided while building (open to change at the review):** the Fairy Bottle recipe stays (for lost bottles; an empty one only explains); pranks on servers only near your bed or a mark; helpers don't cast or prank; no PotionsMaster link; the node list stays in code, with tags for the lists.
+- **Rejected:** checking FTB Chunks claims for pranks (an optional dependency for one feature; the home-area rule covers it); a separate thread or async search for buildings (the vanilla structure search isn't safe off the server thread).
+- **Network:** protocol "3" (new Find results message, more menu actions). Client and server must match.
+
+### 0.8.0 (2026-12-05): phase 1, the foundation
+- **Why:** the 0.7.0 play-test and the redesign (design 1.0.0). It was too fast and hard to see, the piano sounds didn't fit, levels and XP feeding felt wrong, and it needed a skill tree, an energy bar with cooldowns, a way to stop it, colour alerts and a fuzzier look with tiny wings.
+- **New:**
+  - The roster data model: each fairy is a profile (id, name, colour, trait, fairy XP, bonus points, learned tiers, sparkle, happiness, switched-off abilities, Rekindle readiness) in a list on the player, with a leader. 0.7.0 saves convert on load.
+  - The skill tree: 5 branches × 5 tiers, points from time together and jobs, learning in order, forgetting. The 0.7.0 abilities moved onto it (see the table above).
+  - Sparkle: a pool that grows with learning, refills (faster when perched), treats, costs, and slower flight when low.
+  - Reliability per tier, with fizzles.
+  - The fairy menu with three tabs, opened by sneak + right-click, `/fairy menu` or a key. Two new network messages (menu data to the player, actions to the server; the server checks every action).
+  - The stop key (Y) and `/fairy stop`.
+  - Colour alerts (red, yellow, blue-green), fading back.
+  - Happiness and a sad mood, petting and treats, a loop-the-loop when happy.
+  - Look-at pause.
+  - The new look: one generated sprite sheet (`fairy.png`: fuzzy body and wing), drawn as glow, two flapping wings and the body with a lighter middle. Wild fairies use it too.
+  - Commands `stop`, `menu`, `learn`, `toggle`, `forget`, `points add`; a new `/fairy info`.
+  - Three new sound events: `fairy.fizzle`, `fairy.sad`, `fairy.wee`.
+- **Changed:**
+  - Sounds: the note-block chime, pling and bell (the "piano") are replaced with allay sounds (ambient, item taken, item thrown, item given, hurt at a low pitch for sad). The fizzle uses the vanilla fire-extinguish sound. Petting keeps the giggle you liked.
+  - Speed: new `movement.speed` (0.6) on all flying, and calmer drifting (new spot every 3.5–7 s).
+  - Spells now cost sparkle, not your XP; Rekindle drains sparkle or sacrifices itself, instead of costing 50 levels.
+  - Sneak + right-click opens the menu instead of toggling lantern mode.
+  - Harvesting is on by default at the server level (`spells.harvestAllowed`), because learning Helpful is now the opt-in.
+  - The fairy can never be hurt (optional health removed).
+  - `FairyManager.tickSecond` handles resting, AFK detection, refill and the once-a-minute happiness and XP.
+- **Removed:** fairy levels (`FairyLevels`), `/fairy feed`, the Bottle o' Enchanting feeding, catching XP orbs for itself (it comes back as Helpful's orb gathering in phase 3, for you), `/fairy spells`, optional health and fainting, the unused access transformer.
+- **Deviations from the design, for you to check:**
+  - The node list is language file + config + code, not yet a datapack data file (see Known limits).
+  - The Fairy Bottle stays until phase 5.
+  - Healing tier 4 is named "Heartsong" as a placeholder (the design leaves it unnamed; you liked the name earlier).
+  - Kindred Glow heals pets only for now; nearby players and petal hearts come in phase 2.
+- **Bugs found by testing and fixed:**
+  - Lava and drop warnings, and harvesting, failed their first test run: the tests didn't teach Hazards 1, and the test world's config still had the 0.7.0 `harvest = false`. That second one would also have hit existing worlds, so the setting was renamed.
+  - A fairy back from its 60-minute rest didn't reappear until the next check; it now comes out right away.
+  - The first menu screenshots showed the Behaviour tab's two columns overlapping and the "next point" text overlapping the points line. Behaviour now uses one column while it fits (two with shortened names after that), and "next point" has its own line.
+  - Old XP costs (`healCost = 30`, `zapCost = 2`) would have carried over into sparkle costs on upgrade. The keys were renamed, so the new defaults apply.
+- **Tried and rejected:** Pufferfish's Skills for the tree (decided in the design discussion: the mod should work on its own). Separate render types for the body and the wings: the game may draw them in either order, so the wings could end up in front of the body; one sprite sheet keeps them in one batch.
+
+### 0.7.0 (2026-12-05): stage 7, wild fairies and optional health
+- **New:**
+  - Wild fairies (a new mob, spawn egg and biome modifier), which heal on touch and can be caught in a Fairy Jar (a new item with a two-layer texture, its glow tinted by the fairy's colour).
+  - Optional companion health with fainting and recovery.
+  - The fairy data now stores `faintUntil`.
+- **Changed from the plan:**
+  - Wild fairies don't give block light, so a meadow full of them never changes the world.
+  - A caught fairy heals when you use it instead of reviving you automatically (see Known limits).
+  - Optional health makes the fairy faint, not die, so you can never lose it, its levels or its name.
+- **Refactored:** the glow drawing is now shared between the companion and wild fairies (`FairyRenderer.drawGlow`). The companion looks the same.
+- **Bugs found by testing and fixed:** the flaky wayfinder test (see How it was tested).
+
+### 0.6.0 (2026-12-04): stage 6, resurrection
+- **New:**
+  - Bringing you back from death (level 10, 50 levels, 20-minute rest), with an order that lets totems and other mods go first.
+  - A new sound (a vanilla event).
+  - A readiness line in `/fairy info`.
+  - The fairy data now stores `reviveReadyAt`.
+- **Changed from the plan:** none. It uses levels instead of points.
+- **Bugs found by testing and fixed:** NeoForge's FakePlayer ignores `die()`, so the test fires the same death hook that a real player's death fires. The client visit confirms the real path.
+
+### 0.5.0 (2026-12-04): stage 5, spells that cost XP
+- **New:**
+  - Healing (level 4), pet care (5), harvesting (6, off by default), shield (7) and zap (8).
+  - Spells spend the player's XP points, and `/fairy spells off` stops all spending.
+  - Three new sounds, which are vanilla events again: heal, zap and shield.
+  - The fairy data now stores `spells` (on by default for old saves).
+  - Level-up messages and `/fairy info` list abilities in level order.
+- **Changed from the plan:**
+  - Spells are automatic, not click-cast. Each one has a clear trigger (low health, being hit, a hurt pet, a ripe crop).
+  - Costs are XP points, not levels. Levels get more expensive as you go up, so a cost in levels would hurt more at level 50 than at level 5.
+  - "Support spells" became the shield (Resistance I). Speed or Strength buffs could come later.
+- **Bugs found by testing and fixed:** none. The 5 new tests passed on the first run.
+
+### 0.4.0 (2026-12-04): stage 4, monster warnings
+- **New:**
+  - Monster warnings (level 3) for monsters that are after you from behind or out of sight, plus an urgent warning for a hissing creeper.
+  - Red outlines on every monster after you (level 6), only for you, following them as they move.
+- **Changed from the plan:**
+  - The plan said "warn of monsters". It's limited to monsters that are after you and that you can't see. In a pack like ATM10, warning about every monster nearby would chime all night. The ones you can already see don't need a warning.
+- **Bugs found by testing and fixed:**
+  - One new test failed because an earlier test had left a stone block in the same spot. The arena structure only stores its floor, so blocks from earlier tests can stay. The monster tests now clear the area first.
+
+### 0.3.0 (2026-12-04): stage 3, safety and helping hands
+- **New:**
+  - Hazard warnings for lava and deep drops (level 1).
+  - The dark-spot finder: hold a light source (level 2).
+  - Fetching dropped items, with `/fairy fetch on|off|ignore|unignore|ignored` (level 4).
+  - Highlighting of whole ore veins and chests through walls (level 5), sent only to the owner. Nothing is placed in the world, so nothing can be left behind.
+  - The fairy data now also stores `fetch` and `ignore`. Old saves load with fetching on and an empty list.
+- **Changed from the plan:**
+  - The dark-spot finder starts when you hold a light source, instead of by command or click. That fits your "clicking is a bit silly" note, and it's exactly when you need it.
+  - The fairy dims its own light while finding dark spots. Without that, its light hides the spots.
+  - Highlights are drawn by the client from a small network message, instead of using glowing marker entities. Marker entities would be visible to every player and could be left in the world after a crash.
+- **Bugs found by testing and fixed:**
+  - The first highlight version drew boxes that walls hid. It was drawn mid-frame, and depth testing stayed in effect. It is now drawn after the whole level, with depth testing set to always pass, and the in-game screenshot shows the vein through stone.
+  - In the client screenshots, lava and drop warnings never fired at first. The dev world was in creative mode, where they're off by design, and the scripted walk was slower than sneaking. The script now uses survival and a normal walking pace.
+  - Three new tests failed because of test geometry, not the mod. The arena's floor is at y = −1 (one block lower than the tests assumed), so items fell a block and rooms had a gap under their walls. The tests now build their own floors and measure sideways distance.
+- **Tried and rejected:** vanilla Display entities with the glowing outline, for highlights (visible to everyone, and they persist if not cleaned up).
+
+### 0.2.0 (2026-12-04): stage 2, XP and the first abilities
+- **New:**
+  - The fairy now has its own XP and levels, from feeding (command or Bottle o' Enchanting) and stray XP orbs. Feeding levels it up for good, and abilities cost nothing yet.
+  - The Fairy Bottle item, with a recipe and its own icon.
+  - Abilities: warnings (level 1), wayfinder with marks, bed, spawn, last death and coordinates (level 2), and treasure sense for loot chests, Lootr chests and rare ores (level 3).
+  - The `/fairy info`, `feed`, `mark`, `unmark`, `marks` and `guide` commands, three new sounds (still vanilla events), and new config options.
+- **Changed from the plan:**
+  - Abilities unlock at levels 1, 2 and 3, so you get something early. They're configurable.
+  - Treasure sense also counts Lootr chests, because ATM10 turns world loot chests into Lootr chests and the feature would otherwise find almost nothing there.
+- **Bugs found by testing and fixed:**
+  - The wayfinder test failed at first. The cause was the test, not the mod: the test player was moved outside the loaded test area, and without a real player there the chunks don't tick. The test now stays inside the area.
+  - The guide trail of white sparkles was too busy in the screenshots, so it now uses the fairy's own colour with an occasional white sparkle.
+
+### 0.1.0 (2026-12-04): stage 1, the light companion
+- First version: following, teleporting, curiosity, perching, moods, reactions, music, lantern mode, torch-level light with crash-safe cleanup, name and colour, commands, server config, English language file.
+- **Changed from the plan:**
+  - `/fairy recall` became `/fairy dismiss`, because "recall" could be read as "bring it back".
+  - The fairy is never saved in the world but rebuilt from your player data. That's simpler and can't lose or duplicate fairies.
+  - Lantern mode ends if you go more than 48 blocks away.
+  - The blood-moon reaction is postponed.
+- **Bugs found by testing and fixed before release:**
+  - `/fairy color #12AB34` didn't parse (the `#` wasn't accepted).
+  - The fairy stopped being curious once you'd stood still for 20 seconds, so it only ever perched. It now alternates, and gets restless on a perch after 15 to 40 seconds.
+  - After the first screenshots the glow was too small and faint, so the halo and core were made bigger and brighter, and the shoulder spot moved forward so it's visible from both sides.
+- **Tried and rejected:** running the game tests inside the full ATM10 pack with a network-less test player (see "How it was tested").
+
+
+
