@@ -2063,10 +2063,10 @@ public final class FairyGameTests {
         wild.befriendBy(p);
         h.assertTrue(wild.getWishes() == 3 && wild.getGroup() != null && wild.getDisliked() != null && wild.getDisliked() != wild.getGroup()
                 && !wild.getLove().isEmpty(), "three rounds; a liked group, another disliked group, and a love");
-        // something in none of her groups: she drops it nearby, no strike
+        // something in none of her groups: she drops it nearby, a wrong gift (0.25.2)
         offer(p, wild, new ItemStack(Items.DIRT));
         var dropped = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4), e -> e.getItem().is(Items.DIRT));
-        h.assertTrue(!wild.isPondering() && p.getMainHandItem().isEmpty() && dropped.size() == 1 && wild.getStrikes() == 0, "dirt: dropped nearby, no strike");
+        h.assertTrue(!wild.isPondering() && p.getMainHandItem().isEmpty() && dropped.size() == 1 && wild.getStrikes() == 1 && wild.getFriend() != null, "dirt: dropped nearby, one wrong gift");
         dropped.forEach(net.minecraft.world.entity.Entity::discard);
         java.util.Set<cubicdreams.fairycompanion.entity.FairyWishes.Group> seen = new java.util.HashSet<>();
         int[] round = {0};
@@ -2114,9 +2114,9 @@ public final class FairyGameTests {
         });
     }
 
-    /** 0.25.1: something she dislikes (flung away) or iron (never touched) is a wrong gift; the third and she flies off. */
-    @GameTest(template = ARENA, timeoutTicks = 100)
-    public static void threeWrongGiftsAndSheLeaves(GameTestHelper h) {
+    /** 0.25.2: something she dislikes (flung away) or iron (never touched) and she storms off at once; three things of no interest and she leaves. */
+    @GameTest(template = ARENA, timeoutTicks = 120)
+    public static void hatedThingsSendHerOffAtOnce(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         forgetGifts(p);
@@ -2125,19 +2125,28 @@ public final class FairyGameTests {
         a.befriendBy(p);
         a.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, cubicdreams.fairycompanion.entity.FairyWishes.Group.SEEDS, "minecraft:air");
         h.assertTrue(a.verdict(p, new ItemStack(Items.IRON_NUGGET)) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.IRON, "iron is always disliked");
-        offer(p, a, new ItemStack(Items.WHEAT_SEEDS));
-        h.assertTrue(a.getStrikes() == 1 && a.getFriend() != null && p.getMainHandItem().isEmpty(), "seeds (disliked): a strike, and she flings them away");
-        offer(p, a, new ItemStack(Items.IRON_NUGGET));
-        h.assertTrue(a.getStrikes() == 2 && a.getFriend() != null && p.getMainHandItem().is(Items.IRON_NUGGET), "iron: a strike, and she won't touch it");
         p.setItemInHand(MAIN, new ItemStack(Items.GLASS_BOTTLE));
         a.interact(p, MAIN);
         h.assertTrue(!a.isRemoved() && a.getFriend() != null && p.getMainHandItem().is(Items.GLASS_BOTTLE), "once released she won't go back in the bottle");
-        offer(p, a, new ItemStack(Items.IRON_INGOT));
-        h.assertTrue(a.getFriend() == null && a.isLeaving(), "the third wrong gift: she flies off");
-        h.runAfterDelay(40, () -> {
+        offer(p, a, new ItemStack(Items.WHEAT_SEEDS));
+        h.assertTrue(a.getFriend() == null && a.isLeaving() && p.getMainHandItem().isEmpty(), "seeds (disliked): flung away, and she storms off at once");
+        double before = a.distanceTo(p);
+        var b = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(7, 1, 8));
+        b.befriendBy(p);
+        offer(p, b, new ItemStack(Items.IRON_NUGGET));
+        h.assertTrue(b.getFriend() == null && b.isLeaving() && p.getMainHandItem().is(Items.IRON_NUGGET), "iron: never touched, and she storms off at once");
+        var c = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(8, 1, 10));
+        c.befriendBy(p);
+        c.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, cubicdreams.fairycompanion.entity.FairyWishes.Group.SEEDS, "minecraft:air");
+        for (var it : new net.minecraft.world.item.Item[]{Items.DIRT, Items.STICK}) offer(p, c, new ItemStack(it));
+        h.assertTrue(c.getStrikes() == 2 && c.getFriend() != null, "two things of no interest: still here");
+        offer(p, c, new ItemStack(Items.COBBLESTONE));
+        h.assertTrue(c.getFriend() == null && c.isLeaving(), "the third: she leaves");
+        h.runAfterDelay(15, () -> {
+            h.assertTrue(a.isRemoved() || a.distanceTo(p) > before + 2, "she flew away from you, fast: " + before + " -> " + (a.isRemoved() ? "gone" : a.distanceTo(p)));
             var seeds = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(16), e -> e.getItem().is(Items.WHEAT_SEEDS));
             h.assertTrue(seeds.size() == 1 && seeds.get(0).distanceTo(p) > 2.5, "the seeds landed a few blocks off: " + (seeds.isEmpty() ? "none" : seeds.get(0).distanceTo(p)));
-            seeds.forEach(net.minecraft.world.entity.Entity::discard);
+            h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(16)).forEach(net.minecraft.world.entity.Entity::discard);
             done(h, p);
         });
     }

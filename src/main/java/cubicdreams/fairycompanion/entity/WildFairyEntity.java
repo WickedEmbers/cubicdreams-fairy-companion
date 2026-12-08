@@ -41,8 +41,9 @@ import javax.annotation.Nullable;
  * flowery ones), tinted by its biome. It heals a hurt player who comes close, once, and then flutters off; with a glass
  * bottle you can catch it in a Fairy Jar. Released from a jar it stays and asks for things, one group a round (0.25.0 "path 1",
  * {@link FairyWishes}): it likes one group and dislikes another each round, and shows it when you hold something up. Give
- * something it likes and the round is won (its love: tamed at once); something it dislikes, iron, or something you gave a
- * recent fairy (fairies gossip) is a wrong gift, and three of those and it flies off. Once released it
+ * something it likes and the round is won (its love: tamed at once); something it dislikes, or iron, and it pokes you and
+ * storms off; something of no interest, or something you gave a recent fairy (fairies gossip), is a wrong gift, three and it
+ * flies off. Once released it
  * won't go back in a bottle, and it waits wild.tamingMinutes, then flies off.
  * It gives no block light and it can't be hurt.
  */
@@ -99,6 +100,8 @@ public class WildFairyEntity extends PathfinderMob {
 
     @Override public boolean shouldBeSaved() { return isFree() && super.shouldBeSaved(); }
     private int leaveIn = -1;
+    /** 0.25.2: when she storms off, she flies away from here, fast. */
+    @Nullable private Vec3 fleeFrom;
     private int wanderIn;
 
     public WildFairyEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -429,7 +432,12 @@ public class WildFairyEntity extends PathfinderMob {
         super.customServerAiStep();
         if (home == null) home = blockPosition();
         if (leaveIn >= 0) { // flutter up and away, then vanish in a puff
-            getMoveControl().setWantedPosition(getX() + 0.5, getY() + 3, getZ() + 0.5, 1.5); // asked again every tick
+            if (fleeFrom != null) { // storming off: away from you, far and fast
+                Vec3 away = position().subtract(fleeFrom).multiply(1, 0, 1);
+                away = away.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : away.normalize();
+                setDeltaMovement(away.x * 0.6, 0.15, away.z * 0.6);
+                getMoveControl().setWantedPosition(getX() + away.x * 4, getY() + 1, getZ() + away.z * 4, 3.0);
+            } else getMoveControl().setWantedPosition(getX() + 0.5, getY() + 3, getZ() + 0.5, 1.5); // asked again every tick
             if (leaveIn-- == 0) { poof(); discard(); }
             return;
         }
@@ -647,9 +655,9 @@ public class WildFairyEntity extends PathfinderMob {
     }
 
     /**
-     * Offering an item (0.25.0 "path 1", no dice; 0.25.1 strikes): a second Fairy Treat she hands back; something she dislikes
-     * she flings away, iron she won't touch, a gift you gave a recent fairy she tosses back (fairies gossip): each a wrong gift,
-     * and after wild.wrongGifts she flies off; anything of no interest she drops nearby, nothing held against you; what she
+     * Offering an item (0.25.0 "path 1", no dice; 0.25.2): a second Fairy Treat she hands back; something she dislikes (flung
+     * away) or iron (never touched): a poke, a push and she storms off at once; something of no interest (dropped nearby) or a
+     * gift you gave a recent fairy (tossed back; fairies gossip): a wrong gift, and after wild.wrongGifts she flies off; what she
      * likes (or a Fairy Treat) she takes and ponders ({@link #decide}).
  */
     private void grant(net.minecraft.server.level.ServerPlayer p, ItemStack held) {
@@ -662,22 +670,22 @@ public class WildFairyEntity extends PathfinderMob {
         }
         switch (verdict(p, held)) {
             case TREAT_USED -> sayOne(p, "wish_treat_again");
-            case NEUTRAL -> { // she drops it a block or two away
+            case NEUTRAL -> { // she drops it a block or two away: a wrong gift
                 toss(sl, p, held.split(1), 0.12, true);
                 sayOne(p, "wish_neutral", askName());
-            }
-            case DISLIKE -> { // flung far away
-                toss(sl, p, held.split(1), 0.35, false);
-                sl.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 6, 0.1, 0.1, 0.1, 0.02);
-                level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.1F);
-                sayOne(p, "wish_dislike", net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.hate." + disliked.key()));
                 strike(p);
             }
-            case IRON -> { // she won't even touch it
+            case DISLIKE -> { // flung far away, and she storms off
+                toss(sl, p, held.split(1), 0.35, false);
+                sl.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 6, 0.1, 0.1, 0.1, 0.02);
+                sayOne(p, "wish_dislike", net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.hate." + disliked.key()));
+                stormOff(sl, p);
+            }
+            case IRON -> { // she won't even touch it, and storms off
                 sl.sendParticles(ParticleTypes.SNEEZE, getX(), getY() + 0.15, getZ(), 6, 0.05, 0.05, 0.05, 0.03);
                 level().playSound(null, blockPosition(), SoundEvents.PANDA_SNEEZE, SoundSource.NEUTRAL, 0.6F, 1.9F);
                 sayOne(p, "wish_iron");
-                strike(p);
+                stormOff(sl, p);
             }
             case GOSSIP -> { // tossed back at your feet
                 toss(sl, p, held.split(1), 0.0, true);
@@ -712,7 +720,23 @@ public class WildFairyEntity extends PathfinderMob {
         sl.addFreshEntity(drop);
     }
 
-    /** A wrong gift: a warning when one is left; the last one and she flies off. */
+    /** Something she hates, or iron (0.25.2): a poke for 1 damage, a push back, and she flies away from you, fast. */
+    private void stormOff(ServerLevel sl, Player p) {
+        sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 4, 0.2, 0.15, 0.2, 0);
+        sl.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2, p.getZ(), 6, 0.2, 0.2, 0.2, 0.1);
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.8F, 1.6F);
+        p.hurt(damageSources().mobAttack(this), 1.0F);
+        Vec3 push = p.position().subtract(position()).multiply(1, 0, 1);
+        push = push.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : push.normalize();
+        p.knockback(0.8, -push.x, -push.z);
+        p.hurtMarked = true; // send the push to the client
+        Vec3 from = p.position();
+        flyOff();
+        fleeFrom = from;
+        leaveIn = 60;
+    }
+
+    /** A wrong gift (something of no interest, or a hand-me-down): a warning when one is left; the last one and she flies off. */
     private void strike(Player p) {
         int max = Config.WILD_STRIKES.get();
         if (++strikes >= max) { sayOne(p, "wish_leave"); flyOff(); return; }
