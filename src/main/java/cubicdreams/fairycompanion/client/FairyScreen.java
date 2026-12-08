@@ -197,6 +197,18 @@ public class FairyScreen extends Screen {
         if (s.bigJobWait() >= 0)
             g.drawString(font, s.bigJobWait() == 0 ? Component.translatable("screen.cubicdreams_fairy_companion.big_job_ready")
                     : Component.translatable("screen.cubicdreams_fairy_companion.big_job_wait", s.bigJobWait()), left + W - 110, top + 100, 0xFFA0A0A0, false);
+        if (!s.favourite().isEmpty()) { // 0.27.0: her favourite thing
+            var rl = net.minecraft.resources.ResourceLocation.tryParse(s.favourite());
+            if (rl != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) {
+                var item = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl));
+                int fx = left + W - 110, fyy = top + 180;
+                g.renderItem(item, fx, fyy - 4);
+                String line = Component.translatable("screen.cubicdreams_fairy_companion.favourite", item.getHoverName()).getString();
+                g.drawString(font, font.plainSubstrByWidth(line, 82), fx + 18, fyy, 0xFFF2C6DA, false);
+                if (mx >= fx && mx < fx + 100 && my >= fyy - 4 && my < fyy + 12)
+                    g.renderTooltip(font, font.split(Component.translatable("screen.cubicdreams_fairy_companion.favourite_tip", item.getHoverName()), 200), mx, my);
+            }
+        }
         if (traitHover) g.renderTooltip(font, font.split(Component.translatable("trait.cubicdreams_fairy_companion." + s.trait() + ".desc"), 200), mx, my);
         // a preview dot in its colour
         int px = left + W - 40, py = top + 50;

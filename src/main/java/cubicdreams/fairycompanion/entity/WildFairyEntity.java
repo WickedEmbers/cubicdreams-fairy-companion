@@ -799,7 +799,7 @@ public class WildFairyEntity extends PathfinderMob {
         }
         // her love, or the last round: it becomes a companion
         if (p instanceof net.minecraft.server.level.ServerPlayer sp) {
-            FairyManager.befriend(sp, getColor());
+            FairyManager.befriend(sp, getColor(), love); // 0.27.0: what she loved stays her favourite
             poof();
             discard();
         }

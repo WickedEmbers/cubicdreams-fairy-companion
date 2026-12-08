@@ -43,6 +43,7 @@ public class JadeLink implements IWailaPlugin {
             tag.putInt("fc_happy", q.happiness());
             tag.putInt("fc_sparkle", Math.round(q.currentSparkle()));
             tag.putInt("fc_sparkle_max", Math.round(q.maxSparkle()));
+            if (cubicdreams.fairycompanion.entity.FairyFavourite.on()) tag.putString("fc_fav", q.extra(cubicdreams.fairycompanion.entity.FairyFavourite.KEY));
         }
 
         @Override
@@ -52,6 +53,8 @@ public class JadeLink implements IWailaPlugin {
             tip.add(Component.translatable("jade.cubicdreams_fairy_companion.trait", Component.translatable("trait.cubicdreams_fairy_companion." + t.getString("fc_trait"))));
             tip.add(Component.translatable("jade.cubicdreams_fairy_companion.happiness", t.getInt("fc_happy")));
             tip.add(Component.translatable("jade.cubicdreams_fairy_companion.sparkle", t.getInt("fc_sparkle"), t.getInt("fc_sparkle_max")));
+            Component fav = cubicdreams.fairycompanion.entity.FairyFavourite.name(t.getString("fc_fav")); // 0.27.0
+            if (!fav.getString().isEmpty()) tip.add(Component.translatable("jade.cubicdreams_fairy_companion.favourite", fav));
         }
     }
 }

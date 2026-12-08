@@ -91,6 +91,8 @@ public class FairyEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> ALERT = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
     /** 0.24.0: a colour held for as long as she warns (on a monster, over a hazard, pointing at a find); 0 = none. */
     private static final EntityDataAccessor<Integer> STEADY = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
+    /** 0.27.0: her favourite item id, so your client knows a click with it is a gift (and doesn't eat or place it). */
+    private static final EntityDataAccessor<String> FAVOURITE = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.STRING);
 
     @Nullable private UUID ownerId;
     private UUID profileId = new UUID(0, 0);
@@ -194,6 +196,7 @@ public class FairyEntity extends PathfinderMob {
         builder.define(SPARKLE, 1F);
         builder.define(ALERT, 0);
         builder.define(STEADY, 0);
+        builder.define(FAVOURITE, "");
     }
 
     // ------------------------------------------------------------------ ownership and data
@@ -233,6 +236,8 @@ public class FairyEntity extends PathfinderMob {
         if (!java.util.Objects.equals(n, getCustomName())) super.setCustomName(n);
         happiness = p.happiness();
         if (entityData.get(COLOR) != p.color() && alertTicks <= 0) entityData.set(COLOR, p.color());
+        String fav = FairyFavourite.on() ? p.extra(FairyFavourite.KEY) : "";
+        if (!fav.equals(entityData.get(FAVOURITE))) entityData.set(FAVOURITE, fav);
         float f = Math.round(p.sparkleFraction() * 50) / 50F; // 2% steps, so refilling doesn't send an update every second
         if (entityData.get(SPARKLE) != f) entityData.set(SPARKLE, f);
     }
@@ -349,6 +354,13 @@ public class FairyEntity extends PathfinderMob {
         ItemStack stack = player.getItemInHand(hand);
         if (stack.is(FairyCompanion.FAIRY_TREAT.get())) {
             if (!level().isClientSide) fairyTreat((ServerPlayer) player, stack);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        if (!stack.isEmpty() && FairyFavourite.key(stack).equals(entityData.get(FAVOURITE))) { // 0.27.0: her favourite thing
+            if (!level().isClientSide && player instanceof ServerPlayer sp && myProfile() instanceof FairyProfile me && FairyFavourite.isFavourite(sp, me, stack)) {
+                if (FairyFavourite.ready(me, sp.server.overworld().getGameTime()) || !isTreat(stack)) FairyFavourite.give(sp, this, me, stack);
+                else feedTreat(sp, stack); // a flower or berry she loves still works as a treat in between
+            }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         if (isTreat(stack)) {
@@ -578,6 +590,8 @@ public class FairyEntity extends PathfinderMob {
         if (startleCooldown > 0) startleCooldown--;
 
         trackOwnerStillness(owner);
+        if (tickCount % 100 == 7 && FairyFavourite.on() && myProfile() instanceof FairyProfile me && me.extra(FairyFavourite.KEY).isEmpty())
+            FairyFavourite.of(owner, me); // 0.27.0: older fairies get a favourite the first time they're out
         if (tickCount % 20 == 0) updateMood(owner);
         if (tickCount % 40 == 0 && Config.MUSIC.get()) musicNearby = findPlayingJukebox();
 
@@ -1334,11 +1348,49 @@ public class FairyEntity extends PathfinderMob {
         }
     }
 
-    /** Breaks a ripe crop with its normal drops and replants it from one of its own seeds (no seed in the drops: no replant). */
+    /**
+     * Ripe for farm help: a fully grown crop (vanilla or modded), and from 0.27.0 (companion.moreCrops) ripe nether wart, cocoa
+     * and sweet berry bushes.
+ */
+    public static boolean ripe(BlockState s) {
+        if (s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop) return crop.isMaxAge(s);
+        if (!Config.MORE_CROPS.get()) return false;
+        if (s.is(Blocks.NETHER_WART)) return s.getValue(net.minecraft.world.level.block.NetherWartBlock.AGE) >= 3;
+        if (s.is(Blocks.COCOA)) return s.getValue(net.minecraft.world.level.block.CocoaBlock.AGE) >= 2;
+        if (s.is(Blocks.SWEET_BERRY_BUSH)) return s.getValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE) >= 3;
+        return false;
+    }
+
+    /**
+     * Breaks a ripe crop with its normal drops and replants it from one of its own seeds (no seed in the drops: no replant).
+     * 0.27.0: nether wart and cocoa are replanted from their own drops (cocoa keeps its side of the log); a sweet berry bush is
+     * picked like you would, and stays.
+ */
     public void harvest(BlockPos pos) {
         if (!(level() instanceof ServerLevel sl)) return;
         BlockState s = sl.getBlockState(pos);
-        if (!(s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop) || !crop.isMaxAge(s)) return;
+        if (!ripe(s)) return;
+        if (s.is(Blocks.SWEET_BERRY_BUSH)) {
+            int n = 2 + random.nextInt(2);
+            net.minecraft.world.level.block.Block.popResource(sl, pos, new ItemStack(Items.SWEET_BERRIES, n));
+            sl.playSound(null, pos, SoundEvents.SWEET_BERRY_BUSH_PICK_BERRIES, SoundSource.BLOCKS, 1.0F, 0.8F + random.nextFloat() * 0.4F);
+            sl.setBlock(pos, s.setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 1), 2);
+            playSound(FairyCompanion.SOUND_BOOP.get(), 0.5F, 1.9F);
+            return;
+        }
+        if (!(s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop)) {
+            List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(s, sl, pos, null, this, ItemStack.EMPTY);
+            ItemStack seed = new ItemStack(s.is(Blocks.COCOA) ? Items.COCOA_BEANS : Items.NETHER_WART);
+            boolean replant = false;
+            for (ItemStack d : drops) if (!replant && ItemStack.isSameItem(d, seed)) { d.shrink(1); replant = true; }
+            sl.levelEvent(2001, pos, net.minecraft.world.level.block.Block.getId(s));
+            BlockState young = s.is(Blocks.COCOA) ? s.setValue(net.minecraft.world.level.block.CocoaBlock.AGE, 0)
+                    : s.setValue(net.minecraft.world.level.block.NetherWartBlock.AGE, 0);
+            sl.setBlock(pos, replant ? young : Blocks.AIR.defaultBlockState(), 3);
+            for (ItemStack d : drops) if (!d.isEmpty()) net.minecraft.world.level.block.Block.popResource(sl, pos, d);
+            playSound(FairyCompanion.SOUND_BOOP.get(), 0.5F, 1.9F);
+            return;
+        }
         List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(s, sl, pos, null, this, ItemStack.EMPTY);
         ItemStack seed = crop.getCloneItemStack(sl, pos, s);
         boolean replant = false;

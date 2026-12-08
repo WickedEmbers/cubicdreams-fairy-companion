@@ -172,7 +172,7 @@ public final class FairyTraining {
         double bestD = Double.MAX_VALUE;
         for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -2, -r), c.offset(r, 2, r))) {
             BlockState s = level.getBlockState(q);
-            if (s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop && crop.isMaxAge(s) && !s.is(NEVER_TOUCH)) {
+            if (FairyEntity.ripe(s) && !s.is(NEVER_TOUCH)) {
                 double d = q.distSqr(c);
                 if (d < bestD) { bestD = d; best = q.immutable(); }
             }

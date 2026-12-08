@@ -217,7 +217,8 @@ public final class FairyPersonality {
         List<FairyEntity> tame = level.getEntitiesOfClass(FairyEntity.class, f.getBoundingBox().inflate(16),
                 e -> e != f && e.isAlive() && mayJoin.test(e) && e.canWork() && !e.isSulking() && now >= NEXT_PLAYDATE.getOrDefault(e.getProfileId(), 0L));
         List<WildFairyEntity> wild = level.getEntitiesOfClass(WildFairyEntity.class, f.getBoundingBox().inflate(16),
-                w -> w.isAlive() && w.getRole() == WildFairyEntity.Role.WILD && !w.isLeaving() && !w.isPlaying() && now >= WILD_PLAYDATE.getOrDefault(w.getUUID(), 0L));
+                w -> w.isAlive() && w.getRole() == WildFairyEntity.Role.WILD && w.getFriend() == null // 0.27.0: not one you're taming
+                        && !w.isLeaving() && !w.isPlaying() && now >= WILD_PLAYDATE.getOrDefault(w.getUUID(), 0L));
         if (tame.isEmpty() && wild.isEmpty()) return false;
         List<Entity> all = new ArrayList<>();
         all.add(f);

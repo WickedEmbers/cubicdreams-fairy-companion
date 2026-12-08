@@ -154,14 +154,18 @@ public final class FairyManager {
      * A wild fairy you tamed (her rounds won, or her love given) becomes this player's companion: the first one comes out at once, later
      * ones join the roster and come out while there's room. The player gets a Fairy Bottle if they have none.
  */
-    public static void befriend(ServerPlayer p, int color) {
+    public static void befriend(ServerPlayer p, int color) { befriend(p, color, ""); }
+
+    /** 0.27.0: {@code love} (an item id, may be empty) becomes her favourite thing. */
+    public static void befriend(ServerPlayer p, int color, String love) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (d.roster().size() >= FairyData.MAX_ROSTER) {
             p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.roster_full", FairyData.MAX_ROSTER), false);
             return;
         }
         boolean first = d.firstProfile() == null;
-        FairyProfile np = FairyProfile.create(p.getRandom()).withColor(color).withExtra("enemy", FairyArch.randomEnemy(p.getRandom()));
+        FairyProfile made = FairyProfile.create(p.getRandom()).withColor(color).withExtra("enemy", FairyArch.randomEnemy(p.getRandom()));
+        FairyProfile np = love.isEmpty() ? made : made.withExtra(FairyFavourite.KEY, love);
         d = d.withNewFairy(np);
         if (first) d = d.withSummoned(true);
         else if (d.chosenIds().size() < FairyData.maxOut()) d = d.withOut(np.id(), true);

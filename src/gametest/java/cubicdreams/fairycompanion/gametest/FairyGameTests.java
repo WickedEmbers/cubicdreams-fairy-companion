@@ -243,6 +243,8 @@ public final class FairyGameTests {
         h.spawn(EntityType.CHICKEN, 6, 1, 12);
         ServerPlayer p = player(h, 8, 1, 8);
         summon(p);
+        // 0.27.0: a fixed, middle-of-the-road trait; a random one (Diligent is half as curious, Shy perches more) made this flaky
+        FairyManager.updateLeader(p, q -> q.withTrait(FairyProfile.Trait.BOLD));
         Set<FairyEntity.State> seen = EnumSet.noneOf(FairyEntity.State.class);
         BlockPos center = h.absolutePos(new BlockPos(8, 3, 8));
         h.onEachTick(() -> {
@@ -1593,7 +1595,8 @@ public final class FairyGameTests {
             h.assertTrue(z.getDeltaMovement().horizontalDistanceSqr() > 0.01 || z.position().distanceToSqr(before) > 0.01, "the monster is pushed out");
             h.assertTrue(z.getTarget() != p, "and stops chasing you");
             h.setBlock(stone, Blocks.AIR); // a stone left behind keeps spawning residents that meddle with other tests
-            h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(stone)).inflate(40)).forEach(e -> e.discard());
+            // 0.27.0: only the circle's own fairies, not one another test is taming nearby
+            h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(stone)).inflate(40), wf -> wf.getFriend() == null).forEach(e -> e.discard());
             finishMobs(h, p, z);
         });
     }
@@ -2221,13 +2224,15 @@ public final class FairyGameTests {
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 8));
         wild.befriendBy(p);
-        int start = wild.getOutTicks();
+        int start = wild.getOutTicks(), born = wild.tickCount;
         h.runAfterDelay(100, () -> {
             int ran = wild.getOutTicks() - start;
             double d = wild.distanceTo(p);
+            String why = "alive " + wild.isAlive() + ", leaving " + wild.isLeaving() + ", friend " + (wild.getFriend() != null) + ", ticked " + (wild.tickCount - born)
+                    + ", playing " + wild.isPlaying() + ", pondering " + wild.isPondering() + ", invisible " + wild.isInvisible() + ", distance " + String.format("%.1f", d);
             wild.discard();
             p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
-            h.assertTrue(ran >= 95, "her taming time ran on at full speed: " + ran + " of 100 ticks");
+            h.assertTrue(ran >= 95, "her taming time ran on at full speed: " + ran + " of 100 ticks (" + why + ")");
             h.assertTrue(d > 3, "and she kept away from the iron: " + d);
             done(h, p);
         });
@@ -2245,6 +2250,108 @@ public final class FairyGameTests {
         h.assertTrue(two - one == 4, "Combat 2 warns 4 blocks earlier: " + one + " -> " + two);
         h.assertTrue(cubicdreams.fairycompanion.entity.FairyEntity.guideSpeed(2) > cubicdreams.fairycompanion.entity.FairyEntity.guideSpeed(1), "Explorer 2 guides faster");
         done(h, p);
+    }
+
+    /** 0.27.0: what she loved while you tamed her stays her favourite thing. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void whatSheLovedStaysHerFavourite(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.FAVOURITES.set(true);
+        FairyManager.befriend(p, 0xFFB3E6, "minecraft:poppy");
+        var roster = p.getData(FairyCompanion.FAIRY_DATA).roster();
+        h.assertTrue(roster.size() == 1, "she's yours");
+        h.assertTrue("minecraft:poppy".equals(roster.get(0).extra(cubicdreams.fairycompanion.entity.FairyFavourite.KEY)), "her favourite is the poppy she loved: " + roster.get(0).extra(cubicdreams.fairycompanion.entity.FairyFavourite.KEY));
+        p.getInventory().clearContent();
+        done(h, p);
+    }
+
+    /** 0.27.0: fairies from before get a favourite once, the same every time, and keep it. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void olderFairiesGetAFavouriteOnce(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.FAVOURITES.set(true);
+        teach(p, FairyTree.Branch.COMPANION, 1);
+        h.assertTrue(fairy(p).extra(cubicdreams.fairycompanion.entity.FairyFavourite.KEY).isEmpty(), "none yet");
+        String a = cubicdreams.fairycompanion.entity.FairyFavourite.of(p, fairy(p));
+        h.assertTrue(!a.isEmpty() && a.equals(fairy(p).extra(cubicdreams.fairycompanion.entity.FairyFavourite.KEY)), "picked and saved: " + a);
+        h.assertTrue(a.equals(cubicdreams.fairycompanion.entity.FairyFavourite.pickFor(fairy(p).id())), "the same pick every time");
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(a));
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyWishes.groupOf(new ItemStack(item)) != null, "something from a taming group: " + a);
+        done(h, p);
+    }
+
+    /** 0.27.0: her favourite makes her much happier, at most once every 10 minutes; in between you keep it. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void herFavouriteMakesHerHappier(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.FAVOURITES.set(true);
+        summon(p);
+        FairyManager.updateLeader(p, q -> q.withExtra(cubicdreams.fairycompanion.entity.FairyFavourite.KEY, "minecraft:cookie").withHappiness(50));
+        var f = FairyManager.get(p);
+        f.syncProfile(fairy(p));
+        p.setItemInHand(MAIN, new ItemStack(Items.COOKIE, 2));
+        f.interact(p, MAIN);
+        h.assertTrue(fairy(p).happiness() == 50 + cubicdreams.fairycompanion.entity.FairyFavourite.JOY, "much happier: " + fairy(p).happiness());
+        h.assertTrue(p.getMainHandItem().getCount() == 1, "she took one cookie");
+        f.interact(p, MAIN);
+        h.assertTrue(fairy(p).happiness() == 50 + cubicdreams.fairycompanion.entity.FairyFavourite.JOY, "not again so soon: " + fairy(p).happiness());
+        h.assertTrue(p.getMainHandItem().getCount() == 1, "and you keep it");
+        Config.FAVOURITES.set(false);
+        f.syncProfile(fairy(p));
+        f.interact(p, MAIN);
+        h.assertTrue(p.getMainHandItem().getCount() == 1, "favourites off: a cookie is just a cookie");
+        Config.FAVOURITES.set(true);
+        p.getInventory().clearContent();
+        done(h, p);
+    }
+
+    /** 0.27.0: farm help also picks nether wart, cocoa and sweet berries, and replants or leaves the bush. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void farmHelpPicksMoreCrops(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.MORE_CROPS.set(true);
+        summon(p);
+        var f = FairyManager.get(p);
+        BlockPos wart = new BlockPos(3, 1, 3), cocoa = new BlockPos(5, 1, 4), bush = new BlockPos(7, 1, 3);
+        h.setBlock(wart.below(), Blocks.SOUL_SAND);
+        h.setBlock(wart, Blocks.NETHER_WART.defaultBlockState().setValue(net.minecraft.world.level.block.NetherWartBlock.AGE, 3));
+        h.setBlock(new BlockPos(5, 1, 5), Blocks.JUNGLE_LOG);
+        h.setBlock(cocoa, Blocks.COCOA.defaultBlockState().setValue(net.minecraft.world.level.block.CocoaBlock.AGE, 2)
+                .setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.SOUTH));
+        h.setBlock(bush.below(), Blocks.GRASS_BLOCK);
+        h.setBlock(bush, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 3));
+        for (BlockPos q : java.util.List.of(wart, cocoa, bush)) h.assertTrue(cubicdreams.fairycompanion.entity.FairyEntity.ripe(h.getBlockState(q)), "ripe: " + h.getBlockState(q));
+        for (BlockPos q : java.util.List.of(wart, cocoa, bush)) f.harvest(h.absolutePos(q));
+        h.assertTrue(h.getBlockState(wart).is(Blocks.NETHER_WART) && h.getBlockState(wart).getValue(net.minecraft.world.level.block.NetherWartBlock.AGE) == 0, "wart replanted");
+        h.assertTrue(h.getBlockState(cocoa).is(Blocks.COCOA) && h.getBlockState(cocoa).getValue(net.minecraft.world.level.block.CocoaBlock.AGE) == 0
+                && h.getBlockState(cocoa).getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING) == net.minecraft.core.Direction.SOUTH, "cocoa replanted on its log");
+        h.assertTrue(h.getBlockState(bush).is(Blocks.SWEET_BERRY_BUSH) && h.getBlockState(bush).getValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE) == 1, "bush picked, still there");
+        var drops = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(0, 0, 0))).inflate(12));
+        h.assertTrue(drops.stream().anyMatch(e -> e.getItem().is(Items.NETHER_WART)) && drops.stream().anyMatch(e -> e.getItem().is(Items.COCOA_BEANS))
+                && drops.stream().anyMatch(e -> e.getItem().is(Items.SWEET_BERRIES)), "the harvest is on the ground");
+        drops.forEach(net.minecraft.world.entity.Entity::discard);
+        Config.MORE_CROPS.set(false);
+        h.setBlock(bush, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 3));
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairyEntity.ripe(h.getBlockState(bush)), "switched off: bushes are left alone");
+        Config.MORE_CROPS.set(true);
+        clearArena(h);
+        done(h, p);
+    }
+
+    /** 0.27.0: every new line exists. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void favouriteLinesExist(GameTestHelper h) {
+        var l = net.minecraft.locale.Language.getInstance();
+        for (String k : java.util.List.of("favourite", "favourite_again")) for (int i = 0; i < cubicdreams.fairycompanion.entity.WildFairyEntity.LINES; i++)
+            h.assertTrue(l.has("message.cubicdreams_fairy_companion." + k + "." + i), "missing " + k + "." + i);
+        for (String k : java.util.List.of("screen.cubicdreams_fairy_companion.favourite", "screen.cubicdreams_fairy_companion.favourite_tip", "jade.cubicdreams_fairy_companion.favourite", "message.cubicdreams_fairy_companion.house_off"))
+            h.assertTrue(l.has(k), "missing " + k);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("favourite") == 5, "five favourite chatter lines");
+        h.succeed();
     }
 
     /** 0.24.0: a Fairy Treat always works while taming; your own fairy gets much happier and full of sparkle. 0.25.0: once per taming. */
@@ -2874,7 +2981,7 @@ public final class FairyGameTests {
         int second = be.residents();
         boolean in = be.isInside(p);
         double r = be.radius();
-        for (var w : h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(40))) w.discard();
+        for (var w : h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(40), wf -> wf.getFriend() == null)) w.discard(); // 0.27.0: not one another test is taming
         clearArena(h);
         h.assertTrue(first >= 4 && first <= 7, "4 to 6 fairies at once (plus the usual newcomer): " + first);
         h.assertTrue(second <= first + 1, "the crowd only comes once: " + first + " then " + second);

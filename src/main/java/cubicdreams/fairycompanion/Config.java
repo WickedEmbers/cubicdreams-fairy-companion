@@ -407,6 +407,11 @@ public final class Config {
     public static final ModConfigSpec.IntValue CAUGHT_MINUTES = B.comment("Caught red-handed (stop key mid-prank): minutes with no pranks afterwards.")
             .defineInRange("companion.caughtMinutes", 10, 0, 1440);
 
+    public static final ModConfigSpec.BooleanValue FAVOURITES = B.comment("0.27.0: each fairy has a favourite thing (the item she loved while you tamed her; older fairies get one).",
+                    "Giving it to her: +15 happiness and some sparkle, at most every 10 minutes. Shown in her Fairy tab and in Jade.")
+            .define("personality.favourites", true);
+    public static final ModConfigSpec.BooleanValue MORE_CROPS = B.comment("0.27.0: farm help also harvests nether wart, cocoa and sweet berry bushes (and replants them).")
+            .define("companion.moreCrops", true);
     public enum Chattiness { OFF, IMPORTANT, CHATTY }
     public static final ModConfigSpec.EnumValue<Chattiness> CHATTINESS = B.comment("How much the fairies talk: OFF (only warnings in the action bar),",
                     "IMPORTANT (also apologies and cheering you up), CHATTY (also chatter and comments on the world).")

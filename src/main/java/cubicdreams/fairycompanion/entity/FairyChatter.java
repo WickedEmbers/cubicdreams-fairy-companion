@@ -109,6 +109,18 @@ public final class FairyChatter {
             FairyEntity f = talkers.get(p.getRandom().nextInt(talkers.size()));
             if (say(p, f, "iron", args(p, f, null))) { touch(f, "iron"); return; }
         }
+        // 0.27.0: you're holding her favourite thing near her (at most once per 10 minutes)
+        if (FairyFavourite.on() && now >= s.kindReady.getOrDefault("favourite", 0L) && size("favourite") > 0) {
+            ItemStack held = p.getMainHandItem();
+            var data = p.getData(cubicdreams.fairycompanion.FairyCompanion.FAIRY_DATA);
+            for (FairyEntity f : talkers) {
+                var q = data.profile(f.getProfileId());
+                if (q == null || held.isEmpty() || f.distanceToSqr(p) > 6 * 6 || !FairyFavourite.key(held).equals(q.extra(FairyFavourite.KEY))) continue;
+                s.kindReady.put("favourite", now + KIND_COOLDOWN);
+                if (say(p, f, "favourite", args(p, f, null))) { touch(f, "favourite"); return; }
+                break;
+            }
+        }
         // a change in the world first: say something about it once it has lasted a little while
         String sit = situation(p);
         if (sit == null || !sit.equals(s.situation)) { s.situation = sit; s.situationSince = now; }

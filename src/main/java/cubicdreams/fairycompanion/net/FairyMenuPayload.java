@@ -32,13 +32,14 @@ import java.util.List;
  * @param explorerOut the best Explorer tier among the fairies out (Find tab and Fairy ring use the best one)
  * @param enemy     the shown fairy's arch enemy, as the entity type's translation key ("" if none yet)
  * @param enemyWait minutes until she can change it (-1 below Combat 4, 0 now)
+ * @param favourite the shown fairy's favourite item id (0.27.0; "" when favourites are off)
  */
 public record FairyMenuPayload(boolean open, String name, int color, String trait, List<Integer> tiers, int points, int earned,
                                int xp, int xpToNext, float sparkle, float maxSparkle, int happiness,
                                List<String> known, List<String> disabled, boolean light, boolean staying, boolean out,
                                List<String> marks, boolean hasBed, boolean hasDeath, boolean wayfinder, String guiding,
                                List<String> ignore, List<String> pets, int ringWait, List<String> roster, String viewing,
-                               String focus, String style, int resetWait, int bigJobWait, int explorerOut, String enemy, int enemyWait) implements CustomPacketPayload {
+                               String focus, String style, int resetWait, int bigJobWait, int explorerOut, String enemy, int enemyWait, String favourite) implements CustomPacketPayload {
     /**
      * One roster line: id, name, colour, trait, points learned, points earned, status, happiness. Status: F first out,
      * O out, R resting at home, A away (resting after a sacrifice or on a trip), H hiding in her bottle.
@@ -93,13 +94,14 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
         buf.writeVarInt(p.explorerOut);
         buf.writeUtf(p.enemy, 128);
         buf.writeVarInt(p.enemyWait);
+        buf.writeUtf(p.favourite, 128);
     }, buf -> new FairyMenuPayload(buf.readBoolean(), buf.readUtf(64), buf.readInt(), buf.readUtf(32),
             buf.readList(FriendlyByteBuf::readVarInt), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
             buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readList(b -> b.readUtf(64)), buf.readList(b -> b.readUtf(64)),
             buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
             buf.readList(b -> b.readUtf(256)), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(128),
             buf.readList(b -> b.readUtf(256)), buf.readList(b -> b.readUtf(256)), buf.readVarInt(), buf.readList(b -> b.readUtf(256)), buf.readUtf(64),
-            buf.readUtf(16), buf.readUtf(16), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(128), buf.readVarInt()));
+            buf.readUtf(16), buf.readUtf(16), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(128), buf.readVarInt(), buf.readUtf(128)));
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
@@ -150,7 +152,8 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                 d.roster().stream().map(r -> rosterLine(r, status(d, r))).toList(), f.id().toString(),
                 f.extra("focus"), f.style().key(), (int) minutesLeft(p, f.timer("reset")), bigJobWait(p),
                 d.outProfiles().stream().mapToInt(q -> q.tier(FairyTree.Branch.EXPLORER)).max().orElse(0),
-                enemyKey(f), f.tier(FairyTree.Branch.COMBAT) < 4 ? -1 : (int) minutesLeft(p, f.timer("enemy"))));
+                enemyKey(f), f.tier(FairyTree.Branch.COMBAT) < 4 ? -1 : (int) minutesLeft(p, f.timer("enemy")),
+                cubicdreams.fairycompanion.entity.FairyFavourite.of(p, f)));
     }
 
     private static String enemyKey(FairyProfile f) {
