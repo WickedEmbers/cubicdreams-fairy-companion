@@ -74,10 +74,10 @@ public class FairyJarItem extends Item {
                     if (!resumed) f.befriendBy(player);
                     sl.addFreshEntity(f);
                     player.displayClientMessage(resumed
-                            ? Component.translatable("message.cubicdreams_fairy_companion.wish_resume", f.groupName())
-                            : Component.translatable("message.cubicdreams_fairy_companion.wish_first", f.groupName()), false);
+                            ? WildFairyEntity.line(player.getRandom(), "wish_resume", f.askName())
+                            : WildFairyEntity.line(player.getRandom(), "wish_first", f.askName()), false);
                     if (!resumed && cubicdreams.fairycompanion.Config.WILD_TAMING_MINUTES.get() > 0) // in her words, no numbers (0.25.0)
-                        player.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wish_timer"), false);
+                        player.displayClientMessage(WildFairyEntity.line(player.getRandom(), "wish_timer"), false);
 
 
                 }
