@@ -318,6 +318,8 @@ public final class FairyManager {
                 else if (active) h += 1;
                 if (f.isRainedOn()) h -= 2;
                 if (f.isInDarkness()) h -= 1;
+                int iron = FairyWishes.ironPieces(p); // 0.26.0: iron bothers her, but never below 50 from that alone
+                if (iron >= 2 && h > 50) h = Math.max(50, h - iron / 2);
                 next = next.withHappiness(h);
             } else if (minute && home) next = next.withHappiness(next.happiness() + 2);
             FairyProfile n = next;

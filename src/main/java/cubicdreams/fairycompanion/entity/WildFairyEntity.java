@@ -282,7 +282,7 @@ public class WildFairyEntity extends PathfinderMob {
     public static final int LINES = 3;
     public static final String[] VOICE = {"wish_first", "wish_timer", "wish_resume", "wish_hurry", "wish_gave_up", "wish_next", "wish_last",
             "wish_love", "wish_neutral", "wish_dislike", "wish_iron", "wish_gossip", "wish_last_chance", "wish_leave", "wish_no_bottle",
-            "wish_treat", "wish_treat_again"};
+            "wish_treat", "wish_treat_again", "wish_iron_worn"};
     public static net.minecraft.network.chat.Component line(RandomSource r, String key, Object... args) {
         return net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion." + key + "." + r.nextInt(LINES), args);
     }
@@ -344,6 +344,31 @@ public class WildFairyEntity extends PathfinderMob {
             }
             case NEUTRAL -> sl.sendParticles(p, ParticleTypes.POOF, false, x, y, z, 2, 0.1, 0.05, 0.1, 0.005);
         }
+    }
+
+    private int ironGrumble;
+
+    /** Wild fairies keep away from iron (0.26.0): 2 blocks plus 2 per piece you wear or hold. True while she's backing off. */
+    private boolean keepFromIron() {
+        if (ironGrumble > 0) ironGrumble -= 5;
+        Player near = null;
+        double gap = 0;
+        for (Player p : level().players()) {
+            double r = FairyWishes.ironDistance(p);
+            if (r == 0 || p.isSpectator()) continue;
+            double d = p.distanceTo(this);
+            if (d < r && r - d > gap) { gap = r - d; near = p; }
+        }
+        if (near == null) return false;
+        Vec3 away = position().subtract(near.position()).multiply(1, 0, 1);
+        away = away.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : away.normalize();
+        goal = position().add(away.scale(gap + 1)).add(0, 0.3, 0);
+        goalSpeed = 1.4;
+        if (friend != null && near.getUUID().equals(friend) && ironGrumble <= 0 && FairyWishes.ironPieces(near) > 0) {
+            ironGrumble = 600; // at most every 30 s
+            sayOne(near, "wish_iron_worn");
+        }
+        return true;
     }
 
     /** She stops wishing and flies off wild. */
@@ -451,6 +476,10 @@ public class WildFairyEntity extends PathfinderMob {
         }
         if (insideTicks > 0) { // inside a fairy house for a while (0.24.0), then out again with a puff
             if (--insideTicks == 0) { setInvisible(false); poof(); playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.4F, 1.6F); }
+            return;
+        }
+        if ((role == Role.WILD || role == Role.CIRCLE) && tickCount % 5 == 0 && keepFromIron()) { // 0.26.0: away from iron
+            if (goal != null) getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, goalSpeed);
             return;
         }
         if (followLeft > 0 && followFairy != null) { // tags along after her new friend for a while

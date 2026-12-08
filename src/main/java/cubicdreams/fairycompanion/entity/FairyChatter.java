@@ -103,6 +103,12 @@ public final class FairyChatter {
         if (!chatty() || busy(p) || now - s.lastLine < GAP) return;
         List<FairyEntity> talkers = talkers(p);
         if (talkers.isEmpty()) return;
+        // 0.26.0: iron grumbles, at most once per 10 minutes (wearing or holding 2+ pieces)
+        if (FairyWishes.ironPieces(p) >= 2 && now >= s.kindReady.getOrDefault("iron", 0L) && size("iron") > 0) {
+            s.kindReady.put("iron", now + KIND_COOLDOWN);
+            FairyEntity f = talkers.get(p.getRandom().nextInt(talkers.size()));
+            if (say(p, f, "iron", args(p, f, null))) { touch(f, "iron"); return; }
+        }
         // a change in the world first: say something about it once it has lasted a little while
         String sit = situation(p);
         if (sit == null || !sit.equals(s.situation)) { s.situation = sit; s.situationSince = now; }

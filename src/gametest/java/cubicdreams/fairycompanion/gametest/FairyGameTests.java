@@ -2176,6 +2176,29 @@ public final class FairyGameTests {
         h.runAfterDelay(60, () -> done(h, p));
     }
 
+    /** 0.26.0: wild fairies keep 2 blocks plus 2 per iron piece away; none worn, no distance. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void wildFairiesKeepAwayFromIron(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.IRON_BOTHERS.set(true);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyWishes.ironDistance(p) == 0, "no iron, no distance");
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        p.setItemInHand(MAIN, new ItemStack(Items.IRON_PICKAXE));
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyWishes.ironPieces(p) == 3 && cubicdreams.fairycompanion.entity.FairyWishes.ironDistance(p) == 8, "three iron pieces (diamond boots don't count): 8 blocks");
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(10, 2, 8));
+        h.runAfterDelay(60, () -> {
+            double d = wild.distanceTo(p);
+            h.assertTrue(d > 5, "she backed away from the iron: " + d);
+            wild.discard();
+            p.getInventory().clearContent();
+            for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) p.setItemSlot(slot, ItemStack.EMPTY);
+            done(h, p);
+        });
+    }
+
     /** 0.24.0: a Fairy Treat always works while taming; your own fairy gets much happier and full of sparkle. 0.25.0: once per taming. */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aFairyTreatAlwaysWorks(GameTestHelper h) {

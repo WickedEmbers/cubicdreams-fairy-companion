@@ -887,5 +887,16 @@
   "jade.cubicdreams_fairy_companion.sparkle": "Sparkle: %s / %s",
   "config.jade.plugin_cubicdreams_fairy_companion.fairy": "CubicDreams - Fairy Companion: fairy details",
   "message.cubicdreams_fairy_companion.sanctuary_in": "The fairies keep you safe here",
-  "message.cubicdreams_fairy_companion.sanctuary_out": "You leave the fairies' sanctuary"
+  "message.cubicdreams_fairy_companion.sanctuary_out": "You leave the fairies' sanctuary",
+  "message.cubicdreams_fairy_companion.wish_iron_worn.0": "The fairy keeps her distance. \"Ugh, you're wearing IRON! Take it off if you want me closer!\"",
+  "message.cubicdreams_fairy_companion.wish_iron_worn.1": "\"Achoo! I can smell your iron from here! Lose the clanky stuff!\"",
+  "message.cubicdreams_fairy_companion.wish_iron_worn.2": "The fairy hovers out of reach. \"Not one step closer in all that iron!\"",
+  "chatter.cubicdreams_fairy_companion.iron.1": "All this iron makes my nose itch.",
+  "chatter.cubicdreams_fairy_companion.iron.2": "You clank. Did you know you clank?",
+  "chatter.cubicdreams_fairy_companion.iron.3": "Iron, iron, everywhere. Achoo!",
+  "chatter.cubicdreams_fairy_companion.iron.4": "Could you wear something nicer? Like flowers?",
+  "chatter.cubicdreams_fairy_companion.iron.5": "I'm staying a wing's length from that armour, just so you know.",
+  "chatter.cubicdreams_fairy_companion.iron.6": "Diamonds are prettier. Just saying.",
+  "chatter.cubicdreams_fairy_companion.iron.7": "The other fairies won't come near you like this.",
+  "chatter.cubicdreams_fairy_companion.iron.8": "Iron is icky. I still like you, though. Mostly."
 }

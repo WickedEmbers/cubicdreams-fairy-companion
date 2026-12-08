@@ -73,6 +73,21 @@ public final class FairyWishes {
                 || path.equals("shears") || path.equals("compass") || path.equals("minecart") || path.endsWith("_minecart") || path.equals("cauldron") || path.equals("hopper");
     }
 
+    /** Iron pieces a player wears or holds (0.26.0): head, chest, legs, feet and both hands, 0 to 6. */
+    public static int ironPieces(net.minecraft.world.entity.player.Player p) {
+        if (!cubicdreams.fairycompanion.Config.IRON_BOTHERS.get()) return 0;
+        int n = 0;
+        for (net.minecraft.world.entity.EquipmentSlot s : net.minecraft.world.entity.EquipmentSlot.values())
+            if (s.getType() != net.minecraft.world.entity.EquipmentSlot.Type.ANIMAL_ARMOR && isIron(p.getItemBySlot(s))) n++;
+        return n;
+    }
+
+    /** How far wild fairies stay from that player: 2 blocks, plus 2 per iron piece (0 with none). */
+    public static double ironDistance(net.minecraft.world.entity.player.Player p) {
+        int n = ironPieces(p);
+        return n == 0 ? 0 : 2 + 2 * n;
+    }
+
     /** Another group than this one (her disliked group for the round). */
     public static Group other(Group not, RandomSource random) {
         Group[] all = Group.values();

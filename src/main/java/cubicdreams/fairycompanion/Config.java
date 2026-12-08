@@ -237,6 +237,7 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue WILD_HOUSE_LURE = B.comment("Whether a fairy house draws wild fairies within 32 blocks: they circle it and slip inside now and then.").define("wild.houseLure", true);
     public static final ModConfigSpec.DoubleValue WILD_HOUSE_BOOST = B.comment("Wild fairies spawn this many times as often within 48 blocks of a fairy house.").defineInRange("wild.houseSpawnBoost", 2.0, 1.0, 10.0);
     public static final ModConfigSpec.IntValue WILD_STRIKES = B.comment("Wrong gifts (something of no interest, or a gift you gave a recent fairy) before a fairy being tamed flies off. Something she dislikes, or iron, sends her off at once.").defineInRange("wild.wrongGifts", 3, 1, 20);
+    public static final ModConfigSpec.BooleanValue IRON_BOTHERS = B.comment("Whether fairies mind iron you wear or hold: wild ones keep 2 blocks away plus 2 per piece, yours lose a little happiness (never below 50) and grumble now and then.").define("wild.ironBothers", true);
     public static final ModConfigSpec.IntValue WILD_GIFT_MEMORY = B.comment("How many of your latest gifts to fairies they remember (fairies gossip): offering one of those again offends.").defineInRange("wild.giftMemory", 10, 0, 100);
 
     public static final ModConfigSpec.IntValue WILD_TAMING_MINUTES = B
