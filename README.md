@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: small, fuzzy, winged fairies that follow you, light the way, have moods, and each learn their own five skill trees as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.26.0 (1.0 plan, all 7 build stages, plus play-test rounds 1 to 3) · **Built:** 2026-12-08
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.26.0.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.26.1 (1.0 plan, all 7 build stages, plus play-test rounds 1 to 3) · **Built:** 2026-12-08
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.26.1.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -278,10 +278,12 @@ To also test Lootr support, put `lootr-neoforge-1.21.1-1.11.38.127.jar` (from AT
 
 Test code (`src/gametest/`) is a separate source set and is **never** included in the mod jar.
 
-## How it was tested (0.26.0)
+## How it was tested (0.26.1)
 
 | Test | Result |
 |---|---|
+| 0.26.1: tag-only change (sweets). 133 automated game tests (132 required); the ATM10 tag contents were read from the 8.6 mod jars | **First two runs: the poke test failed** (it relied on another test having set Normal difficulty first; fixed). **Third run: all pass** |
+| ATM10 8.6 dedicated server, 0.26.1 | **Starts and stops cleanly**, no errors from this mod |
 | 0.26.0: 133 automated game tests (132 required). New: iron pieces are counted per slot (diamond doesn't count) and a wild fairy backs away to beyond 2 + 2 per piece. The happiness loss and grumbles aren't covered by a test (they run once a minute and once every 10 minutes) | **First run: one older test failed** (Tidy putting rummaged junk back, the timing-dependent one noted in 0.22.0). **Second run: all pass** |
 | ATM10 8.6 dedicated server, 0.26.0 | **Starts and stops cleanly**, no errors from this mod |
 | 0.25.2: 132 automated game tests (131 required). Changed: a disliked item (flung a few blocks off) or iron (kept in hand) sends her off at once and she flies away from you; three things of no interest and she leaves; dirt counts as a wrong gift in the rounds test. The poke's damage isn't checked (test players can't be hurt) | **All pass** on the first full run |
@@ -357,13 +359,13 @@ Earlier versions:
 | Large modpacks, extra mods, shaders, real play | **Not tested yet.** Especially: the feel and balance of everything, pranks in your base, structure searches in a big pack, and the menu at your GUI scale |
 
 
-## Known limits (0.26.0)
+## Known limits (0.26.1)
 
 - **Not seen in a real game client yet:** the Jade tooltip, JourneyMap waypoints and a Tombstone grave were only checked on a server and in code. Please check them in the play-test.
 - **Old fairies' points are reset** once (no migration from 0.12.x).
 - **No taming in iron armour.** A fairy you're taming keeps out of reach while you wear iron, by design. Modded armour counts only if its name contains "iron" or it's in the iron tags.
 - **A flung item can land somewhere awkward** (water, lava, off a ledge). She throws disliked items about 5 blocks away from you.
-- **Taming groups depend on tags.** A modded item counts only if its mod put it in the matching common tag; in ATM10, sweets has only about 13 items.
+- **Taming groups depend on tags.** A modded item counts only if its mod put it in the matching common tag; sweets has about 65 in ATM10 since 0.26.1 (mostly Herbs and Harvest desserts), still fewer than the other groups early on.
 - **Her reactions to what you hold are particles and sounds** (cheer, puff, sneeze, cloud, poof), not seen in a real client yet. Please check they're clear.
 - **Iron by name.** Anything with "iron" in its item name counts as iron for taming (plus the common iron tags, chainmail, buckets, shears, compass, minecart, cauldron, hopper), so a modded "ironwood" item also upsets her.
 - **Fairy mark icons and dust trails not seen in a real client yet**; the icons are drawn from the game's own effect icons at run time.
@@ -396,6 +398,13 @@ Earlier versions:
 - The wayfinder can't guide across dimensions.
 
 ## Changelog
+
+### 0.26.1 (2026-12-08): more sweets
+
+**Fix**: sweets was the thinnest group in ATM10 (about 13 items), so a sweet wish was hard to fill.
+- `likes/sweets` now also takes NeoForge's common food tags `c:foods/desserts`, `cake`, `cake_slice`, `cupcake`, `cheesecakes`, `pastries`, `chocolate` and `jams` (all optional). These are filled by the mods themselves, not a list kept here. In ATM10 8.6 they add the Herbs and Harvest cakes, pies, muffins, cookies and rolls and Create's chocolate bar: about 65 sweets in all.
+- **Test fix:** the poke test now sets Normal difficulty itself; it failed twice when it happened to run before the tests that do (fairies don't fight in Peaceful).
+- **Rejected:** `c:foods/pie` (also holds Herbs and Harvest's beef, chicken, lamb and pork pies) and `c:honeycombs` (Productive Bees adds ghostly and powdery combs to it); vanilla honeycomb was already in.
 
 ### 0.26.0 (2026-12-08): fairies mind iron
 
@@ -787,7 +796,7 @@ Earlier versions:
 ## Developer notes
 
 For anyone who continues this mod:
-- **Target:** NeoForge 21.1.266, Minecraft 1.21.1, Java 21, ModDevGradle 2.0.149, Gradle 9.2.1, Parchment 2024.11.17. Built from the official `NeoForgeMDKs/MDK-1.21.1-ModDevGradle` template. **Design:** the design notes and the design notes (build order). 0.13.0 = stages 1+2, 0.14.0 = stage 3, 0.15.0 = stage 4, 0.16.0 = stage 4a, 0.17.0 = stage 5 part 1 (helpers, hop, caught, sneezes), 0.18.0 = part 2 (chatter, world comments, apologies, cheering up), 0.19.0 = part 3 (personality: idle, playdates, house visits, bedtime, happy and mean pranks), 0.20.0 = stage 6 (mod links), 0.21.0 = stage 7 (config, tags, language, README), 0.22.0 = play-test round 1 (circles and wild fairies), 0.23.0 = play-test round 2 (taming, fetch, saplings, idle, full moon), 0.24.0 = play-test round 3 (warnings, pokes, effects, lights, Rekindle, taming game, house lure, colours), 0.25.0 = taming path 1, 0.25.1 = strikes, throwing, varied lines, 0.25.2 = hated things and iron send her off, 0.26.0 = fairies mind iron. Next: more play-test rounds, then 1.0.0.
+- **Target:** NeoForge 21.1.266, Minecraft 1.21.1, Java 21, ModDevGradle 2.0.149, Gradle 9.2.1, Parchment 2024.11.17. Built from the official `NeoForgeMDKs/MDK-1.21.1-ModDevGradle` template. **Design:** the design notes and the design notes (build order). 0.13.0 = stages 1+2, 0.14.0 = stage 3, 0.15.0 = stage 4, 0.16.0 = stage 4a, 0.17.0 = stage 5 part 1 (helpers, hop, caught, sneezes), 0.18.0 = part 2 (chatter, world comments, apologies, cheering up), 0.19.0 = part 3 (personality: idle, playdates, house visits, bedtime, happy and mean pranks), 0.20.0 = stage 6 (mod links), 0.21.0 = stage 7 (config, tags, language, README), 0.22.0 = play-test round 1 (circles and wild fairies), 0.23.0 = play-test round 2 (taming, fetch, saplings, idle, full moon), 0.24.0 = play-test round 3 (warnings, pokes, effects, lights, Rekindle, taming game, house lure, colours), 0.25.0 = taming path 1, 0.25.1 = strikes, throwing, varied lines, 0.25.2 = hated things and iron send her off, 0.26.0 = fairies mind iron, 0.26.1 = more sweets. Next: more play-test rounds, then 1.0.0.
 - **Acting fairy (the core of 1.0):** `data/Acting.as(id, …)` sets which fairy is acting; per-player checks run once per fairy out. `FairyData.leaderProfile()` and `FairyManager.get(p)` mean "the acting fairy" (outside a turn: the first out). Per-fairy memories are keyed by `FairyManager.key(p)`; log-out cleanup iterates `FairyManager.keys(p)`. `FairyManager.best(p, ability)` picks the best fairy for a search.
 - **Data:** `data/FairyData` (attachment `fairy_data`, `copyOnDeath`): summoned, light, marks, ignore, `roster` (max 16), `leader` (= first out), `helpers` (the other fairies out, max `MAX_OUT`−1 = 4), `version` (0 = 0.12.x or older: trees reset once in `fromStored`; 1 = 1.0). The 0.7.0 conversion (`OLD_LEVEL_XP`) is kept. `data/FairyProfile`: id, name, colour, trait, xp, bonusPoints, tiers, sparkle, happiness, disabled, **`timers`** (per-fairy cooldown end times in overworld game time: "revive", "reset", "bigjob", "haven", "ring"), away/awayTicks/finds (for 4a), `extra` (keyed strings: "style", "focus", "hiding"). `data/FairyTree`: `Branch` (COMPANION, HEALING, HAZARDS, COMBAT, EXPLORER), `Ability` with branch and tier.
 - **Server logic** (`entity/`): `FairyTraining` = the Companion tree (`check(p)`: undo pranks → skip if hiding/stopped → `bigJobStep` → if willing (Focus or happiness ≥25) cleanMess, tidy, closeDoors, farmHelp → pranks unless Focus; Big job `startBigJob`/`takeApart`/`finishJob`; Helping hand via BlockDropsEvent (LOW) and ItemCraftedEvent `enchantCrafted`; `registerEvents` from `FairyManager.registerEvents`). `FairyFocus` (Focus, hiding, `coax`). `FairySpells` (Healing: Dewdrop, Balm, Ward, Heartsong, Bloom, Rekindle; Sting; `attempt` = sparkle + reliability + fizzle). `FairyGuard` (Hazards). `FairyCombat` (per-fairy `Memory`: `steps` = routine progress per monster, `lit`, `marked`; `pick` order hissing creeper → arch enemy (T3) → teamwork filter `othersOn` (T3; big threats shared at T4) → what hurt you → nearest chaser → calm tour; `hex`, `sting` with style/arch/combo multipliers, `styleMult`; `swarmFits`; Wild Magic GLAMOUR/BRAMBLE/WHISK). `FairyArch` (enemy in profile extra "enemy", timers "enemy" and "archjoy", `check` once a second per fairy, `change` by raycast, `died` on LivingDeathEvent LOWEST). `FairySwarm` (particle spirits per player, ticked every 2 ticks, timer "swarm"). Effect `BRITTLE` in `effect/FairyEffects`. `FairyExplorer` (Kind BIOME/STRUCTURE/BLOCK/GROUP, `find`, `sight`, `ring`, `safeLanding`, `ringWaitMinutes`). `effect/FairyBlessing` (hidden effects + one icon; client `BlessingTooltip`, `mixin/EffectListMixin`). Stage 4: `block/FairyBlocks` (registers blocks, items, block entities, the `fairy_circle` feature), `block/HeartStoneBlockEntity` (residents, sanctuary, anger, static ACTIVE/ANGRY maps, spawn cancel and break events), `block/FairyCircleFeature` (config ring/radius/height/water), `block/FairyHouseBlockEntity` (`refresh` shows stand-ins), `entity/FairyHouse` (one per player via `data/FairyWorldData`), `entity/FairyGrave` (spot in FairyWorldData.graves, guards, trail, `end`), `entity/FairyMischief` (menace, mischief, peek, item guard, UNDO list). `WildFairyEntity.Role` WILD/CIRCLE/HOUSE/GRAVE (only WILD and CIRCLE are saved). `FairyPersonality` (0.19.0): `tickSecond` (bedtime while sleeping; else per fairy: playdate, house visit, idle when due), `idle(p, f, Idle)`, `playdate(level, f, now[, mayJoin])` with `dance(...)` shared by `WildFairyEntity.playdate`, `visitHouse`, `bedtime`; routines via `FairyEntity.play(Routine, maxTicks)` (state PLAY; `Routine.at/tick/end/speed/leash`; `setState` ends it and calls `end`). New pranks in `FairyTraining` (enum `Prank` with `mean`; `prank(..., mean, happyFirst)`; `pokeAwake`; timer "wake"). `FairyChatter` (0.18.0): `tickSecond` (pending banter, cheer check, then world comment via `situation(p)` once stable 10 s and its 10-minute cooldown, then per-fairy chatter when due), `say(p, f, pool, args)` (six Component args, see class javadoc), pools counted from `Language.getInstance()` (NeoForge loads mod en_us on the server), `ChatterPayload.send` to everyone tracking her. `sorry` from `FairySpells.attempt` fizzles and `FairyTraining.caught`; `FairyLife.pickGift` prefers `gifts_food` when hungry. `FairyHelpers` (0.17.0): `tick(p)` every player tick (hop reset on landing, `fishBite` every 2 ticks via `mixin/FishingHookAccessor` (`nibble` > 0), `shooPhantoms` once a second), `swat` from `ProjectileImpactEvent` (cancelled when swatted; profile timer "swat"), `hop` from action HOP (client edge-detects jump in mid-air in `ClientKeys.Ticking.hop`). Caught red-handed: `FairyTraining.caught` (Memory `prankUntil`, profile timer "noprank", `FairyEntity.sulk`); the STOP action now stops each fairy first, then calls `FairyTraining.stop`. `FairyLife.sneeze` (per fairy `NEXT_SNEEZE`, ability SNEEZES). `FairyTrips` (4a): `start(p, id, "treasure"|"fetch")` returns an error Component or null; finds rolled at start and kept in the profile (`finds`), extras `trip_roll` and `trip_item`, timers "treasure" and "fetch"; `returned` runs when `awayTicks` reaches 0; `giveFinds` on an empty-hand right-click; `sources` samples the area; `fetchable` checks tags and dimension.

@@ -2857,6 +2857,7 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void pokesAreFreeAndNeverKill(GameTestHelper h) {
         clearArena(h);
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // no fighting in peaceful
         ServerPlayer p = player(h, 8, 0, 8);
         teach(p, FairyTree.Branch.COMBAT, 1);
         summon(p);
