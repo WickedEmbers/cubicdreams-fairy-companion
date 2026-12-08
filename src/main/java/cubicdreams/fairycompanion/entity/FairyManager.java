@@ -151,7 +151,7 @@ public final class FairyManager {
     }
 
     /**
-     * A wild fairy whose five wishes were granted becomes this player's companion: the first one comes out at once, later
+     * A wild fairy you tamed (her rounds won, or her love given) becomes this player's companion: the first one comes out at once, later
      * ones join the roster and come out while there's room. The player gets a Fairy Bottle if they have none.
  */
     public static void befriend(ServerPlayer p, int color) {
@@ -648,7 +648,7 @@ public final class FairyManager {
         long now = p.serverLevel().getGameTime();
         Map<Integer, Long> warned = MONSTERS_WARNED.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
         warned.values().removeIf(t -> now - t > 600);
-        int r = Math.max(4, cubicdreams.fairycompanion.Config.MONSTER_RADIUS.get() + FairyTraits.warningRadius(data.leaderProfile().traitEnum()));
+        int r = warnRadius(data);
         java.util.List<net.minecraft.world.entity.LivingEntity> after = new java.util.ArrayList<>();
         net.minecraft.world.entity.LivingEntity pick = null;
         boolean pickUrgent = false;
@@ -673,6 +673,14 @@ public final class FairyManager {
         jobXp(p, 1);
         if (data.has(FairyTree.Ability.MARK))
             cubicdreams.fairycompanion.net.HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, 100, after.stream().map(net.minecraft.world.entity.Entity::getId).toList());
+    }
+
+    /** How far she warns about monsters: the config radius, her trait, and 4 blocks more from Combat 2 ("warns earlier", 0.26.2). */
+    public static int warnRadius(FairyData data) {
+        FairyProfile q = data.leaderProfile();
+        int r = cubicdreams.fairycompanion.Config.MONSTER_RADIUS.get() + (q == null ? 0 : FairyTraits.warningRadius(q.traitEnum()));
+        if (data.tier(FairyTree.Branch.COMBAT) >= 2) r += 4;
+        return Math.max(4, r);
     }
 
     /** A monster that is targeting you, or an angry neutral mob (enderman, piglin, wolf ...) that is angry at you. */

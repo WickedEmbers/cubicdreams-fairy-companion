@@ -346,7 +346,7 @@ public class WildFairyEntity extends PathfinderMob {
         }
     }
 
-    private int ironGrumble;
+    private int ironGrumble, shyTicks;
 
     /** Wild fairies keep away from iron (0.26.0): 2 blocks plus 2 per piece you wear or hold. True while she's backing off. */
     private boolean keepFromIron() {
@@ -478,11 +478,11 @@ public class WildFairyEntity extends PathfinderMob {
             if (--insideTicks == 0) { setInvisible(false); poof(); playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.4F, 1.6F); }
             return;
         }
-        if ((role == Role.WILD || role == Role.CIRCLE) && tickCount % 5 == 0 && keepFromIron()) { // 0.26.0: away from iron
-            if (goal != null) getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, goalSpeed);
-            return;
-        }
-        if (followLeft > 0 && followFairy != null) { // tags along after her new friend for a while
+        // 0.26.0: away from iron. 0.26.2: only her movement changes (before, taming paused on those ticks)
+        if ((role == Role.WILD || role == Role.CIRCLE) && tickCount % 5 == 0) shyTicks = keepFromIron() ? 5 : 0;
+        else if (shyTicks > 0) shyTicks--;
+        if (shyTicks > 0) { /* backing off: no wandering, the goal is set by keepFromIron */ }
+        else if (followLeft > 0 && followFairy != null) { // tags along after her new friend for a while
             followLeft--;
             if (!followFairy.isAlive() || followFairy.distanceToSqr(this) > 32 * 32) followLeft = 0;
             else if (tickCount % 10 == 0) goTo(followFairy.position().add(random.nextGaussian() * 0.8, 0.4 + random.nextDouble() * 0.5, random.nextGaussian() * 0.8), 1.0);

@@ -2199,6 +2199,54 @@ public final class FairyGameTests {
         });
     }
 
+    /** 0.26.2: house.perPlayer = 0 switches houses off; placing one is refused instead of crashing. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void housesSwitchedOffDontCrash(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        int was = Config.HOUSES_PER_PLAYER.get();
+        Config.HOUSES_PER_PLAYER.set(0);
+        try {
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyHouse.mayPlace(p), "no house while houses are off");
+        } finally { Config.HOUSES_PER_PLAYER.set(was); }
+        done(h, p);
+    }
+
+    /** 0.26.2: a fairy you're taming keeps away from your iron, but her taming time runs on at full speed. */
+    @GameTest(template = ARENA, timeoutTicks = 160)
+    public static void tamingRunsOnWhileSheKeepsAwayFromIron(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.IRON_BOTHERS.set(true);
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 8));
+        wild.befriendBy(p);
+        int start = wild.getOutTicks();
+        h.runAfterDelay(100, () -> {
+            int ran = wild.getOutTicks() - start;
+            double d = wild.distanceTo(p);
+            wild.discard();
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+            h.assertTrue(ran >= 95, "her taming time ran on at full speed: " + ran + " of 100 ticks");
+            h.assertTrue(d > 3, "and she kept away from the iron: " + d);
+            done(h, p);
+        });
+    }
+
+    /** 0.26.2: Combat 2 warns 4 blocks earlier; Explorer 2 guides faster. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void combatTwoWarnsEarlierAndExplorerTwoGuidesFaster(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.COMBAT, 1);
+        int one = FairyManager.warnRadius(p.getData(FairyCompanion.FAIRY_DATA));
+        teach(p, FairyTree.Branch.COMBAT, 2);
+        int two = FairyManager.warnRadius(p.getData(FairyCompanion.FAIRY_DATA));
+        h.assertTrue(two - one == 4, "Combat 2 warns 4 blocks earlier: " + one + " -> " + two);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyEntity.guideSpeed(2) > cubicdreams.fairycompanion.entity.FairyEntity.guideSpeed(1), "Explorer 2 guides faster");
+        done(h, p);
+    }
+
     /** 0.24.0: a Fairy Treat always works while taming; your own fairy gets much happier and full of sparkle. 0.25.0: once per taming. */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aFairyTreatAlwaysWorks(GameTestHelper h) {
@@ -2857,15 +2905,21 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void pokesAreFreeAndNeverKill(GameTestHelper h) {
         clearArena(h);
-        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true); // no fighting in peaceful
         ServerPlayer p = player(h, 8, 0, 8);
         teach(p, FairyTree.Branch.COMBAT, 1);
         summon(p);
         var z = hunter(h, new BlockPos(6, 0, 8), p);
         p.setLastHurtByMob(z);
         float before = fairy(p).currentSparkle();
+        var f0 = FairyManager.get(p);
+        // 0.26.2: she appears up to about 2 blocks from your eyes, so she could start just beyond poking reach (4 blocks); in a
+        // real fight she flies over first. Start her beside the zombie so the test doesn't depend on where she popped up.
+        if (f0 != null) f0.moveTo(z.getX() + 1, z.getY() + 1.5, z.getZ(), 0, 0);
+        String why = "fairy " + (f0 == null ? "none" : String.format("%.1f blocks from it, state %s, stopped %s", Math.sqrt(f0.distanceToSqr(z)), f0.getState(), f0.isStopped()))
+                + ", target " + (z.getTarget() == p) + ", difficulty " + h.getLevel().getDifficulty() + ", combat " + Config.COMBAT.get()
+                + ", pester " + p.getData(FairyCompanion.FAIRY_DATA).has(FairyTree.Ability.PESTER) + ", invulnerable " + z.invulnerableTime;
         cubicdreams.fairycompanion.entity.FairyCombat.check(p);
-        h.assertTrue(z.getHealth() < z.getMaxHealth(), "a poke hurts the zombie a little: " + z.getHealth());
+        h.assertTrue(z.getHealth() < z.getMaxHealth(), "a poke hurts the zombie a little: " + z.getHealth() + " (" + why + ")");
         h.assertTrue(fairy(p).currentSparkle() >= before, "pokes are free");
         z.setHealth(z.getMaxHealth() * 0.25F + 0.2F);
         z.invulnerableTime = 0;

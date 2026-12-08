@@ -1621,12 +1621,14 @@ public class FairyEntity extends PathfinderMob {
         for (int i = 0; i < 8 && !isFreeAt(p); i++) p = p.add(0, 0.5, 0);
         // if the owner lags behind, wait for them
         double lag = distanceTo(owner);
-        flyTo(p, lag > 9 ? 0.6 : 1.6);
-        if (tickCount % 3 == 0 && level() instanceof ServerLevel sl) {
+        int et = tier(FairyTree.Branch.EXPLORER);
+        flyTo(p, lag > 9 ? 0.6 : guideSpeed(et));
+        boolean bright = et >= 2; // 0.26.2: from Explorer 2 she guides faster and her trail is easier to see
+        if (tickCount % (bright ? 2 : 3) == 0 && level() instanceof ServerLevel sl) {
             int c = getColor();
-            sl.sendParticles(new DustParticleOptions(new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 1.0F),
+            sl.sendParticles(new DustParticleOptions(new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), bright ? 1.4F : 1.0F),
                     getX(), getY() + 0.15, getZ(), 1, 0.05, 0.05, 0.05, 0.0);
-            if (tickCount % 15 == 0) sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.15, getZ(), 1, 0.02, 0.02, 0.02, 0.0);
+            if (tickCount % (bright ? 8 : 15) == 0) sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.15, getZ(), 1, 0.02, 0.02, 0.02, 0.0);
         }
         if (stateTicks % 40 == 0) {
             int blocks = (int) Math.round(Math.sqrt(distH * distH + dy * dy));
@@ -1634,6 +1636,9 @@ public class FairyEntity extends PathfinderMob {
         }
         if (stateTicks % 100 == 50) playSound(FairyCompanion.SOUND_CHIME.get(), 0.5F, 1.8F);
     }
+
+    /** How fast she flies ahead while guiding: faster from Explorer 2 (0.26.2). */
+    public static double guideSpeed(int explorerTier) { return explorerTier >= 2 ? 2.1 : 1.6; }
 
     // ------------------------------------------------------------------ music
 
