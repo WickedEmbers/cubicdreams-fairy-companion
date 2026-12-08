@@ -34,6 +34,17 @@ public class HeartStoneBlock extends BaseEntityBlock {
         return level.isClientSide ? null : createTickerHelper(type, FairyBlocks.HEART_STONE_BE.get(), HeartStoneBlockEntity::serverTick);
     }
 
+    /** A natural circle's stone crumbles (0.28.0): a few amethyst shards and glowstone dust. A built one drops itself. */
+    @Override
+    protected java.util.List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder params) {
+        if (params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY) instanceof HeartStoneBlockEntity be && be.isNatural()) {
+            var r = params.getLevel().random;
+            return java.util.List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD, 2 + r.nextInt(3)),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLOWSTONE_DUST, 2 + r.nextInt(3)));
+        }
+        return super.getDrops(state, params);
+    }
+
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource r) {
         if (r.nextInt(3) == 0) level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,

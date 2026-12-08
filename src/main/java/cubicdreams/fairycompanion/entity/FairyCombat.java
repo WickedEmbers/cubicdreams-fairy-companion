@@ -178,10 +178,41 @@ public final class FairyCombat {
 
     private static int maxMarked(int tier) { return tier >= 4 ? 12 : 6; }
 
-    /** Swarm fits a big fight: a boss, three or more monsters after you, or you're low with one after you. */
-    private static boolean swarmFits(ServerPlayer p, List<Mob> foes) {
+    /** When a boss was first seen near each player, and when the Swarm may come for it (rule 3). */
+    private static final Map<UUID, Long> BOSS_DUE = new HashMap<>();
+
+    /**
+     * Swarm fits (0.28.0), any one of: you're low (below swarmHealth) with a monster after you; a crowd of swarmCrowd monsters
+     * after you within swarmCrowdRadius; or a boss has been fighting near you for a random swarmBossDelay seconds.
+ */
+    public static boolean swarmFits(ServerPlayer p, List<Mob> foes) {
+        long now = p.serverLevel().getGameTime();
+        boolean boss = foes.stream().anyMatch(FairyCombat::isBoss);
+        if (!boss) BOSS_DUE.remove(p.getUUID());
+        else if (!BOSS_DUE.containsKey(p.getUUID())) {
+            var d = Config.SWARM_BOSS_DELAY.get();
+            int lo = d.isEmpty() ? 5 : d.get(0), hi = d.size() < 2 ? lo : Math.max(lo, d.get(1));
+            BOSS_DUE.put(p.getUUID(), now + (lo + p.getRandom().nextInt(hi - lo + 1)) * 20L);
+        }
         long after = foes.stream().filter(e -> after(e, p)).count();
-        return foes.stream().anyMatch(FairyCombat::isBoss) || after >= 3 || after >= 1 && p.getHealth() < p.getMaxHealth() * 0.5F;
+        if (after >= 1 && p.getHealth() < p.getMaxHealth() * Config.SWARM_HEALTH.get()) return true;
+        double cr = Config.SWARM_CROWD_RADIUS.get();
+        if (foes.stream().filter(e -> after(e, p) && e.distanceToSqr(p) <= cr * cr).count() >= Config.SWARM_CROWD.get()) return true;
+        return boss && now >= BOSS_DUE.get(p.getUUID());
+    }
+
+    /** Right when you're hurt (0.28.0): each fairy out with Swarm checks at once, so it lands between two hits. */
+    public static void hurtCheck(ServerPlayer p) {
+        if (!Config.COMBAT.get() || p.isCreative() || p.isSpectator() || FairySwarm.active(p)) return;
+        FairyManager.forEachOut(p, f -> {
+            if (FairySwarm.active(p) || f.isStopped()) return;
+            FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+            FairyProfile prof = data.leaderProfile();
+            if (prof == null || data.tier(FairyTree.Branch.COMBAT) < 5 || !data.has(FairyTree.Ability.SWARM)) return;
+            int r = (int) Math.round(radius(5) * FairyTraits.combatRadius(prof.traitEnum()));
+            List<Mob> foes = foes(p, r);
+            if (foes.stream().anyMatch(e -> after(e, p)) && swarmFits(p, foes)) FairySwarm.call(p, f, prof);
+        });
     }
 
     /** Big threats get every fairy at once from Combat 4: a boss, a hissing creeper beside you, what is hurting you now. */
@@ -213,7 +244,7 @@ public final class FairyCombat {
     }
 
     /** Monsters within the radius that are after you, plus calm monsters you can see close by. */
-    static List<Mob> foes(ServerPlayer p, int r) {
+    public static List<Mob> foes(ServerPlayer p, int r) {
         List<Mob> l = new ArrayList<>();
         if (r <= 0) return l;
         for (Mob mob : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(r), e -> e.isAlive() && FairySpells.isFoe(e, p, 64))) {
@@ -580,6 +611,7 @@ public final class FairyCombat {
     }
 
     public static void forget(ServerPlayer p) {
+        BOSS_DUE.remove(p.getUUID());
         for (UUID k : FairyManager.keys(p)) {
             Memory m = MEMORY.remove(k);
             if (m != null) clearLights(p.server, m);

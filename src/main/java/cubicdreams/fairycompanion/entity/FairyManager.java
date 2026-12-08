@@ -722,7 +722,7 @@ public final class FairyManager {
             FairyHelpers.tick(sp);
             if (t % 10 == 0) {
                 FairyTrails.tick(sp);
-                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyPersonality.tickSecond(sp); }
+                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyMoonGift.tickSecond(sp); }
                 ensure(sp);
                 if (t % 20 == 0) checkWarnings(sp);
             }
@@ -742,11 +742,16 @@ public final class FairyManager {
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
             for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
             FairyMischief.serverTick(e.getServer());
+            if (e.getServer().getTickCount() % 2 == 0) FairySwarm.tickDazed(e.getServer());
+        });
+        // a monster dazed by a Swarm can't hurt anyone (its arrows neither) until the daze ends
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGH, (net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) -> {
+            if (FairySwarm.dazed(e.getSource().getEntity()) || FairySwarm.dazed(e.getSource().getDirectEntity())) e.setCanceled(true);
         });
         // no mob ever targets a fairy (build check: the Nightmare Stalker would buff itself by hitting one)
         bus.addListener((net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent e) -> {
@@ -766,7 +771,7 @@ public final class FairyManager {
             FAIRIES.values().forEach(m -> m.values().forEach(FairyEntity::vanish));
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyTrails.forgetAll();
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
  FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
@@ -784,6 +789,10 @@ public final class FairyManager {
             if (FairySpells.tryRevive(sp, e.getSource())) e.setCanceled(true);
             else FairyGrave.died(sp, e.getSource());
         });
-        bus.addListener((LivingDamageEvent.Post e) -> { if (e.getNewDamage() > 0) react(e.getEntity(), FairyEntity.Reaction.HURT); });
+        bus.addListener((LivingDamageEvent.Post e) -> {
+            if (e.getNewDamage() <= 0) return;
+            react(e.getEntity(), FairyEntity.Reaction.HURT);
+            if (e.getEntity() instanceof ServerPlayer sp && sp.isAlive()) FairyCombat.hurtCheck(sp);
+        });
     }
 }

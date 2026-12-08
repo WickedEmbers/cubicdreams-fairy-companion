@@ -81,7 +81,56 @@ public final class FairySwarm {
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.NEUTRAL, 1.0F, 1.6F);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.2F);
         p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.wild.swarm", f.getDisplayName()), true);
+        daze(p, level);
         return true;
+    }
+
+    /** Monsters dazed by a Swarm, until when (game time). While dazed they can't move or hurt anyone (0.28.0). */
+    private static final Map<UUID, Long> DAZED = new HashMap<>();
+
+    /** Dazes every monster within 24 blocks for swarmDazeSeconds: it stops, can't attack, and stars spin over its head. */
+    private static void daze(ServerPlayer p, ServerLevel level) {
+        int ticks = Config.SWARM_DAZE.get() * 20;
+        if (ticks <= 0) return;
+        long until = level.getGameTime() + ticks;
+        for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(24),
+                e -> e.isAlive() && (e instanceof net.minecraft.world.entity.monster.Enemy || e.getTarget() == p) && e.distanceToSqr(p) <= 24 * 24)) {
+            DAZED.put(m.getUUID(), until);
+            m.getNavigation().stop();
+            m.setDeltaMovement(0, Math.min(0, m.getDeltaMovement().y), 0);
+            m.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 9, false, false));
+            if (m instanceof net.minecraft.world.entity.monster.Creeper c) c.setSwellDir(-1);
+            level.sendParticles(ParticleTypes.CRIT, m.getX(), m.getY() + m.getBbHeight() + 0.3, m.getZ(), 8, 0.3, 0.1, 0.3, 0.05);
+        }
+    }
+
+    /** Whether this entity (or the owner of this projectile) is dazed right now. */
+    public static boolean dazed(@Nullable net.minecraft.world.entity.Entity e) {
+        if (e == null || DAZED.isEmpty()) return false;
+        Long until = DAZED.get(e.getUUID());
+        if (until == null) return false;
+        if (until > e.level().getGameTime()) return true;
+        DAZED.remove(e.getUUID());
+        return false;
+    }
+
+    /** Every 2 ticks: dazed monsters stay put and show stars; finished ones are forgotten. */
+    public static void tickDazed(net.minecraft.server.MinecraftServer server) {
+        if (DAZED.isEmpty()) return;
+        DAZED.entrySet().removeIf(en -> {
+            for (ServerLevel l : server.getAllLevels()) {
+                if (!(l.getEntity(en.getKey()) instanceof Mob m)) continue;
+                if (!m.isAlive() || en.getValue() <= l.getGameTime()) return true;
+                m.getNavigation().stop();
+                m.setDeltaMovement(0, Math.min(0, m.getDeltaMovement().y), 0);
+                if (l.getGameTime() % 6 == 0) {
+                    double a = l.getGameTime() * 0.5;
+                    l.sendParticles(ParticleTypes.CRIT, m.getX() + Math.cos(a) * 0.4, m.getY() + m.getBbHeight() + 0.3, m.getZ() + Math.sin(a) * 0.4, 1, 0, 0, 0, 0);
+                }
+                return false;
+            }
+            return true;
+        });
     }
 
     /** Every 2 ticks for every player: moves and draws the spirits, and lets each act when she reaches her monster. */
@@ -161,5 +210,5 @@ public final class FairySwarm {
     }
 
     public static void forget(ServerPlayer p) { SWARMS.remove(p.getUUID()); }
-    public static void forgetAll() { SWARMS.clear(); }
+    public static void forgetAll() { SWARMS.clear(); DAZED.clear(); }
 }

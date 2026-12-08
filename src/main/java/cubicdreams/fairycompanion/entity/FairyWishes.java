@@ -13,10 +13,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Taming (0.24.0; 0.25.0 "path 1", no dice): each round a released wild fairy likes one group and dislikes another, and
- * says which group she wants ("bring me... something soft!"), never the same group twice. Anything in the liked group wins the
- * round, and one item in it is her love (tamed on the spot). Each group is an item tag {@code cubicdreams_fairy_companion:likes/<group>}
- * built on vanilla and NeoForge tags, so other mods extend it and a data pack can add to it (no name matching, no scanning); iron never belongs in one and is always disliked. Replaces 0.23.0's wishes from nearby plants.
+ * Befriending (0.24.0; 0.25.0 "path 1"; 0.28.0 lists): each round a released wild fairy names a group ("something soft!")
+ * and wishes for exactly {@link #LIST} items of it, shown one after another in her thought bubble. Only those count. One item
+ * in one of her lists is her love (befriended on the spot). Each group is an item tag {@code cubicdreams_fairy_companion:likes/<group>}
+ * built on vanilla and NeoForge tags, so other mods extend it and a data pack can add to it (no name matching, no scanning); iron never belongs in one. Items in {@code cubicdreams_fairy_companion:never_wish} are never wished for, and the last gifts that
+ * won a round (fairies gossip) are left out of new lists.
  */
 public final class FairyWishes {
     private FairyWishes() {}
@@ -88,11 +89,35 @@ public final class FairyWishes {
         return n == 0 ? 0 : 2 + 2 * n;
     }
 
-    /** Another group than this one (her disliked group for the round). */
-    public static Group other(Group not, RandomSource random) {
-        Group[] all = Group.values();
-        Group g = all[random.nextInt(all.length - 1)];
-        return g.ordinal() >= not.ordinal() ? all[g.ordinal() + 1] : g;
+    /** How many items she wishes for in a round (0.28.0). */
+    public static final int LIST = 5;
+    public static final TagKey<Item> NEVER_WISH = TagKey.create(Registries.ITEM, FairyCompanion.id("never_wish"));
+    private static final java.util.regex.Pattern COLOURS = java.util.regex.Pattern.compile(
+            "(white|light_gray|gray|black|brown|red|orange|yellow|lime|green|cyan|light_blue|blue|purple|magenta|pink)_|_(white|light_gray|gray|black|brown|red|orange|yellow|lime|green|cyan|light_blue|blue|purple|magenta|pink)$");
+
+    /** What kind of thing an item is, for variety: "light_blue_wool" and "red_wool" are both "wool". */
+    static String kind(Item i) {
+        var k = BuiltInRegistries.ITEM.getKey(i);
+        return k.getNamespace() + ":" + COLOURS.matcher(k.getPath()).replaceAll("");
+    }
+
+    /**
+     * This round's wishes (0.28.0): up to {@link #LIST} items of the group, at most one of each kind while there are
+     * enough kinds, never iron, never {@code never_wish}, never one of {@code skip} (gifts that won a round lately).
+ */
+    public static List<String> wishList(Group g, java.util.Collection<String> skip, RandomSource random) {
+        List<Item> pool = new java.util.ArrayList<>(g.items().stream()
+                .filter(i -> !new ItemStack(i).is(NEVER_WISH) && !skip.contains(BuiltInRegistries.ITEM.getKey(i).toString())).toList());
+        if (pool.isEmpty()) pool.addAll(g.items());
+        java.util.Collections.shuffle(pool, new java.util.Random(random.nextLong()));
+        List<String> out = new java.util.ArrayList<>();
+        java.util.Set<String> kinds = new java.util.HashSet<>();
+        for (Item i : pool) if (out.size() < LIST && kinds.add(kind(i))) out.add(BuiltInRegistries.ITEM.getKey(i).toString());
+        for (Item i : pool) { // fewer kinds than wishes (dyes are all one kind): fill up with the rest
+            String id = BuiltInRegistries.ITEM.getKey(i).toString();
+            if (out.size() < LIST && !out.contains(id)) out.add(id);
+        }
+        return out;
     }
 
     /** A group not asked yet in this taming (any, if all were). */

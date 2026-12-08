@@ -388,10 +388,14 @@ public class FairyEntity extends PathfinderMob {
         return InteractionResult.PASS;
     }
 
-    /** Flowers and sweet things: a sparkle refill and a happier fairy. */
+    /**
+     * Flowers and things fairies eat: a sparkle refill and a happier fairy. 0.28.0: anything from the sweets, fruit and
+     * berries, and seeds befriending groups too (food only; never shiny, golden, colourful or soft things, never iron).
+ */
     public static boolean isTreat(ItemStack s) {
         return s.is(net.minecraft.tags.ItemTags.FLOWERS) || s.is(Items.SWEET_BERRIES) || s.is(Items.GLOW_BERRIES)
-                || s.is(Items.SUGAR) || s.is(Items.HONEY_BOTTLE) || s.is(Items.HONEYCOMB);
+                || s.is(Items.SUGAR) || s.is(Items.HONEY_BOTTLE) || s.is(Items.HONEYCOMB)
+                || FairyWishes.Group.SWEETS.has(s) || FairyWishes.Group.FRUIT.has(s) || FairyWishes.Group.SEEDS.has(s);
     }
 
     private void feedTreat(ServerPlayer owner, ItemStack stack) {

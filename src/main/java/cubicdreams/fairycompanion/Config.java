@@ -232,19 +232,26 @@ public final class Config {
                      "below half happiness, none. 0 = no gifts.")
             .defineInRange("personality.giftMinutes", 10, 0, 600);
     public static final ModConfigSpec.BooleanValue WILD_CATCHING = B.comment("Whether wild fairies can be caught with a glass bottle.").define("wild.catching", true);
-    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest rounds a released fairy asks for (one group each: flowers, sweets, fruit, shiny, seeds, colourful, soft, golden).").defineInRange("wild.wishesMin", 3, 1, 8);
+    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest rounds a released fairy asks for (one group each: flowers, sweets, fruit, shiny, seeds, colourful, soft, golden; five items of it).").defineInRange("wild.wishesMin", 3, 1, 8);
     public static final ModConfigSpec.IntValue WILD_WISHES_MAX = B.comment("Most rounds a released fairy asks for (picked at random between min and max for each fairy).").defineInRange("wild.wishesMax", 3, 1, 8);
     public static final ModConfigSpec.BooleanValue WILD_HOUSE_LURE = B.comment("Whether a fairy house draws wild fairies within 32 blocks: they circle it and slip inside now and then.").define("wild.houseLure", true);
-    public static final ModConfigSpec.DoubleValue WILD_HOUSE_BOOST = B.comment("Wild fairies spawn this many times as often within 48 blocks of a fairy house.").defineInRange("wild.houseSpawnBoost", 2.0, 1.0, 10.0);
-    public static final ModConfigSpec.IntValue WILD_STRIKES = B.comment("Wrong gifts (something of no interest, or a gift you gave a recent fairy) before a fairy being tamed flies off. Something she dislikes, or iron, sends her off at once.").defineInRange("wild.wrongGifts", 3, 1, 20);
+    public static final ModConfigSpec.IntValue WILD_STRIKES = B.comment("Wrong gifts (anything not on her wish list) before a fairy you're befriending flies off. Iron sends her off at once.").defineInRange("wild.wrongGifts", 3, 1, 20);
     public static final ModConfigSpec.BooleanValue IRON_BOTHERS = B.comment("Whether fairies mind iron you wear or hold: wild ones keep 2 blocks away plus 2 per piece, yours lose a little happiness (never below 50) and grumble now and then.").define("wild.ironBothers", true);
-    public static final ModConfigSpec.IntValue WILD_GIFT_MEMORY = B.comment("How many of your latest gifts to fairies they remember (fairies gossip): offering one of those again offends.").defineInRange("wild.giftMemory", 10, 0, 100);
+    public static final ModConfigSpec.IntValue WILD_GIFT_MEMORY = B.comment("How many of your latest gifts that won a round fairies remember (fairies gossip): those are left out of new wish lists.").defineInRange("wild.giftMemory", 10, 0, 100);
 
-    public static final ModConfigSpec.IntValue WILD_TAMING_MINUTES = B
-            .comment("Minutes a released fairy waits, out of her jar, for all her wishes; then she flies off wild. Jar time doesn't count.",
-                     "A warning comes one minute before. 0 = no limit.")
-            .defineInRange("wild.tamingMinutes", 15, 0, 600);
-
+    public static final ModConfigSpec.IntValue WILD_ROUND_MINUTES = B
+            .comment("0.28.0: minutes a released fairy waits for each wish; the clock starts again when a round is won. She warns you one",
+                     "minute before, then flies off. 0 = no limit.")
+            .defineInRange("wild.roundMinutes", 5, 0, 600);
+    public static final ModConfigSpec.IntValue JAR_BEFRIEND_SECONDS = B
+            .comment("0.28.0: seconds after catching a fairy in which releasing her (sneak + use the jar) starts befriending. Later she just flies off.")
+            .defineInRange("wild.jarBefriendSeconds", 60, 5, 3600);
+    public static final ModConfigSpec.IntValue JAR_MINUTES = B
+            .comment("0.28.0: minutes a fairy stays in a jar, ready to heal you fully (use the jar). Then she pops out, pokes you and flies off.")
+            .defineInRange("wild.jarMinutes", 15, 1, 600);
+    public static final ModConfigSpec.IntValue SHUN_MINUTES = B
+            .comment("0.28.0: breaking a natural fairy circle's heart stone: minutes no fairy befriends you, the circles push you out and angry fairies pester you.")
+            .defineInRange("wild.shunMinutes", 15, 0, 600);
 
     public static final ModConfigSpec.BooleanValue NO_GRIEF = B
             .comment("No-grief mode: when true, fairies follow the mobGriefing game rule and protection mods that use it, so harvesting,",
@@ -378,6 +385,15 @@ public final class Config {
     public static final ModConfigSpec.IntValue HEX_TICKS = B.comment("How long a Hex debuff lasts, in ticks.").defineInRange("combat.hexTicks", 160, 20, 2400);
     public static final ModConfigSpec.IntValue SWARM_SPIRITS = B.comment("Swarm (Combat 5 ultimate): how many spirit fairies burst in.").defineInRange("combat.swarmSpirits", 16, 1, 64);
     public static final ModConfigSpec.IntValue SWARM_SECONDS = B.comment("Swarm: how long the spirits stay.").defineInRange("combat.swarmSeconds", 6, 1, 30);
+    public static final ModConfigSpec.DoubleValue SWARM_HEALTH = B.comment("0.28.0 Swarm rule 1: it fires when you're below this share of your health and a monster is after you (or just hit you).")
+            .defineInRange("combat.swarmHealth", 0.6, 0.05, 1.0);
+    public static final ModConfigSpec.IntValue SWARM_CROWD = B.comment("0.28.0 Swarm rule 2: it fires when this many monsters are after you within swarmCrowdRadius.")
+            .defineInRange("combat.swarmCrowd", 6, 1, 100);
+    public static final ModConfigSpec.IntValue SWARM_CROWD_RADIUS = B.comment("0.28.0 Swarm rule 2: blocks around you counted for the crowd.").defineInRange("combat.swarmCrowdRadius", 8, 2, 32);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> SWARM_BOSS_DELAY = ints("combat.swarmBossDelay",
+            List.of(5, 20), "0.28.0 Swarm rule 3: seconds a boss (tag c:bosses) fights near you before the Swarm comes, picked at random between the two numbers. Rules 1 and 2 don't wait.");
+    public static final ModConfigSpec.IntValue SWARM_DAZE = B.comment("0.28.0: seconds every monster within 24 blocks is dazed (can't move or attack) when the Swarm bursts in. 0 = off.")
+            .defineInRange("combat.swarmDazeSeconds", 1, 0, 10);
     public static final ModConfigSpec.IntValue SWARM_COOLDOWN = B.comment("Swarm: minutes of cooldown per fairy. No sparkle.").defineInRange("combat.swarmCooldownMinutes", 10, 0, 1440);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ARCH_SENSE = ints("combat.archEnemySense",
             List.of(24, 32, 32, 48, 64), "Arch enemy: how far (blocks, through walls) she senses her arch enemy, by Combat tier.");
@@ -407,9 +423,11 @@ public final class Config {
     public static final ModConfigSpec.IntValue CAUGHT_MINUTES = B.comment("Caught red-handed (stop key mid-prank): minutes with no pranks afterwards.")
             .defineInRange("companion.caughtMinutes", 10, 0, 1440);
 
-    public static final ModConfigSpec.BooleanValue FAVOURITES = B.comment("0.27.0: each fairy has a favourite thing (the item she loved while you tamed her; older fairies get one).",
+    public static final ModConfigSpec.BooleanValue FAVOURITES = B.comment("0.27.0: each fairy has a favourite thing (the item she loved while you befriended her; older fairies get one).",
                     "Giving it to her: +15 happiness and some sparkle, at most every 10 minutes. Shown in her Fairy tab and in Jade.")
             .define("personality.favourites", true);
+    public static final ModConfigSpec.BooleanValue MOON_GIFTS = B.comment("0.28.0: on each full-moon night one of your fairies out brings you a gift (they take turns), something you've never had first.")
+            .define("personality.moonGifts", true);
     public static final ModConfigSpec.BooleanValue MORE_CROPS = B.comment("0.27.0: farm help also harvests nether wart, cocoa and sweet berry bushes (and replants them).")
             .define("companion.moreCrops", true);
     public enum Chattiness { OFF, IMPORTANT, CHATTY }

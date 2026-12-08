@@ -286,6 +286,11 @@ public final class FairyChatter {
 
     // ------------------------------------------------------------------ saying it
 
+    /** Something that just happened that she has to comment on (0.28.0): says it unless chatter is OFF. */
+    public static void sayNow(ServerPlayer p, FairyEntity f, String pool) {
+        if (important()) say(p, f, pool, args(p, f, null));
+    }
+
     /** Says a random line from {@code pool} that she hasn't said lately. */
     public static boolean say(ServerPlayer p, FairyEntity f, String pool, Component[] args) {
         int n = size(pool);

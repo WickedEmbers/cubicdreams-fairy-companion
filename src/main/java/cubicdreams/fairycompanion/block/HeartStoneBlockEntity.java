@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.Tags;
 
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -44,8 +45,10 @@ import java.util.Set;
  *       step in and out, faint sparkles along its edge while you're inside (only you see them); monsters near a player inside are pushed
  *       out (creepers lured off first), arrows from monsters are swatted, and no monster spawns inside.</li>
  *   <li>Your fairies refill sparkle and happiness faster while you rest inside (not while they work).</li>
- *   <li>Breaking the stone or a block next to it makes the circle angry for 5 minutes: no sanctuary, no wishes, more
- *       zaps and pushes, and your own fairies are upset.</li>
+ *   <li>Breaking a block next to the stone makes the circle angry for 5 minutes: no sanctuary, no wishes, more zaps and
+ *       pushes, and your own fairies are upset. Breaking a <b>natural</b> stone (0.28.0) crumbles it to amethyst and
+ *       glowstone dust and turns the fairies on you ({@link cubicdreams.fairycompanion.entity.FairyShun}). Built stones (crafted) can be
+ *       picked up and moved freely.</li>
  * </ul>
  */
 public class HeartStoneBlockEntity extends BlockEntity {
@@ -65,6 +68,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
     public int residents() { return residents; }
     public int maxResidents() { return natural ? MAX_NATURAL : MAX_BUILT; }
     public double radius() { return residents == 0 ? 0 : Math.min(MAX_RADIUS, 4 + residents); }
+    public boolean isNatural() { return natural; }
     public boolean angry() { return level != null && ANGRY.getOrDefault(worldPosition, 0L) > level.getGameTime(); }
 
     @Override
@@ -148,7 +152,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         Vec3 c = Vec3.atCenterOf(worldPosition);
         Set<java.util.UUID> now = new HashSet<>();
         for (ServerPlayer p : level.players()) {
-            if (r <= 0 || p.isSpectator() || p.position().distanceToSqr(c) >= r * r) continue;
+            if (r <= 0 || p.isSpectator() || p.position().distanceToSqr(c) >= r * r || cubicdreams.fairycompanion.entity.FairyShun.shunned(p)) continue;
             now.add(p.getUUID());
             if (!inside.contains(p.getUUID()))
                 p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.sanctuary_in"), true);
@@ -173,7 +177,8 @@ public class HeartStoneBlockEntity extends BlockEntity {
         double r = radius();
         Vec3 c = Vec3.atCenterOf(worldPosition);
         AABB box = new AABB(worldPosition).inflate(r + 2, 4, r + 2);
-        List<Player> inside = level.getEntitiesOfClass(Player.class, box, p -> p.isAlive() && !p.isSpectator() && p.position().distanceToSqr(c) < r * r);
+        List<Player> inside = level.getEntitiesOfClass(Player.class, box, p -> p.isAlive() && !p.isSpectator() && p.position().distanceToSqr(c) < r * r
+                && !cubicdreams.fairycompanion.entity.FairyShun.shunned(p));
         if (inside.isEmpty()) return;
         double chance = 0.3 + 0.1 * residents, strength = 0.4 + 0.1 * residents;
         for (Mob m : level.getEntitiesOfClass(Mob.class, box, m -> m.isAlive() && m instanceof Enemy && !m.getType().is(Tags.EntityTypes.BOSSES)
@@ -229,6 +234,34 @@ public class HeartStoneBlockEntity extends BlockEntity {
         return null;
     }
 
+    /** A heart stone whose circle (at least 5 blocks) reaches this spot, residents or not (0.28.0: they push shunned players out). */
+    @Nullable
+    public static HeartStoneBlockEntity circleNear(ServerLevel level, BlockPos at) {
+        Set<BlockPos> s = ACTIVE.get(level.dimension());
+        if (s == null) return null;
+        for (BlockPos q : s) {
+            if (q.distSqr(at) > (MAX_RADIUS + 2) * (MAX_RADIUS + 2) || !level.isLoaded(q) || !(level.getBlockEntity(q) instanceof HeartStoneBlockEntity be)) continue;
+            double r = Math.max(5, be.radius()) + 1;
+            if (Vec3.atCenterOf(q).distanceToSqr(Vec3.atCenterOf(at)) < r * r) return be;
+        }
+        return null;
+    }
+
+    /** "Out! You're not welcome here!": a shove away from the stone (and the line now and then). */
+    public void pushOut(ServerPlayer p) {
+        if (!(level instanceof ServerLevel sl)) return;
+        Vec3 c = Vec3.atCenterOf(worldPosition);
+        Vec3 away = p.position().subtract(c).multiply(1, 0, 1);
+        away = away.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : away.normalize();
+        p.knockback(0.9, -away.x, -away.z);
+        p.hurtMarked = true;
+        sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, p.getX(), p.getY() + 1.6, p.getZ(), 2, 0.3, 0.2, 0.3, 0);
+        if (sl.getGameTime() % 60 < 20) p.displayClientMessage(cubicdreams.fairycompanion.entity.WildFairyEntity.line(p.getRandom(), "circle_out"), true);
+    }
+
+    /** 0.28.0: you broke a natural heart stone lately, so no fairy befriends you. */
+    public static boolean shunned(Player p) { return cubicdreams.fairycompanion.entity.FairyShun.shunned(p); }
+
     /** Whether a heart stone within 16 blocks is angry (no wishes, more mischief). */
     public static boolean angryNear(ServerLevel level, BlockPos at) {
         long now = level.getGameTime();
@@ -244,9 +277,15 @@ public class HeartStoneBlockEntity extends BlockEntity {
             HeartStoneBlockEntity be = circleAt(sl, e.getEntity().blockPosition());
             if (be != null && !be.angry()) e.setSpawnCancelled(true);
         });
-        // breaking the stone or a block next to it angers the circle
+        // breaking a natural stone turns the fairies on you; a block next to a stone angers the circle; your own built stone is yours to move
         bus.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> {
             if (!(e.getLevel() instanceof ServerLevel sl) || !(e.getPlayer() instanceof ServerPlayer p) || p.isCreative()) return;
+            if (sl.getBlockEntity(e.getPos()) instanceof HeartStoneBlockEntity be) {
+                if (!be.natural) return; // a crafted stone: pick it up and move it, no hard feelings
+                ANGRY.put(e.getPos().immutable(), sl.getGameTime() + Math.max(ANGER_TICKS, Config.SHUN_MINUTES.get() * 1200L));
+                cubicdreams.fairycompanion.entity.FairyShun.broke(p, sl, e.getPos().immutable());
+                return;
+            }
             Set<BlockPos> s = ACTIVE.get(sl.dimension());
             if (s == null) return;
             for (BlockPos q : s) {
@@ -266,4 +305,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
     }
 
     public static void forgetAll() { ACTIVE.clear(); ANGRY.clear(); }
+
+    /** For tests: the circle at this spot is no longer angry. */
+    public static void forgetAnger(BlockPos at) { ANGRY.remove(at); }
 }

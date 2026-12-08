@@ -39,12 +39,10 @@ import javax.annotation.Nullable;
 /**
  * A wild fairy: a small glowing orb that drifts about at night or underground in most overworld biomes (more often in
  * flowery ones), tinted by its biome. It heals a hurt player who comes close, once, and then flutters off; with a glass
- * bottle you can catch it in a Fairy Jar. Released from a jar it stays and asks for things, one group a round (0.25.0 "path 1",
- * {@link FairyWishes}): it likes one group and dislikes another each round, and shows it when you hold something up. Give
- * something it likes and the round is won (its love: tamed at once); something it dislikes, or iron, and it pokes you and
- * storms off; something of no interest, or something you gave a recent fairy (fairies gossip), is a wrong gift, three and it
- * flies off. Once released it
- * won't go back in a bottle, and it waits wild.tamingMinutes, then flies off.
+ * bottle you can catch it in a Fairy Jar. Released from a jar within its first minute, it stays and makes wishes, one group
+ * a round with exactly five items of it ({@link FairyWishes}, 0.28.0). Give one of them and the round is won (her
+ * love: befriended at once); anything else is a wrong gift, three and she flies off; iron and she pokes you and storms off.
+ * Once released she won't go back in a bottle, and each round waits wild.roundMinutes, then she flies off.
  * It gives no block light and it can't be hurt.
  */
 public class WildFairyEntity extends PathfinderMob {
@@ -57,11 +55,14 @@ public class WildFairyEntity extends PathfinderMob {
     private int granted, wishes = 1;
     /** Ticks spent out of the jar while being tamed (the jar doesn't count). */
     private int outTicks;
-    /** The groups asked so far in this taming (no group twice); this round's liked group, disliked group and loved item. */
+    /** The groups asked so far (no group twice) and this round's group. */
     private final java.util.List<String> asked = new java.util.ArrayList<>();
-    @Nullable private FairyWishes.Group group, disliked;
+    @Nullable private FairyWishes.Group group;
+    /** 0.28.0: the items she wishes for this round (only these count), and which round hides her one love. */
+    private final java.util.List<String> wishList = new java.util.ArrayList<>();
+    private int loveRound;
     private String love = "";
-    /** 0.25.1: wrong gifts (disliked, iron, or a hand-me-down a recent fairy got); wild.wrongGifts and she flies off. */
+    /** Wrong gifts (anything not on her list); wild.wrongGifts and she flies off. */
     private boolean treatUsed;
     private int strikes;
     /** What you held up last (her reaction shows when it changes). */
@@ -96,6 +97,9 @@ public class WildFairyEntity extends PathfinderMob {
         wanderIn = 0;
     }
 
+    /** Her circle's stone was broken (0.28.0): she leaves it for good. */
+    public void leaveCircle() { role = Role.WILD; home = blockPosition(); wanderIn = 0; }
+
     private double roam() { return switch (role) { case WILD -> 24; case CIRCLE -> 8; case HOUSE -> 8; case GRAVE -> 2.5; }; }
 
     @Override public boolean shouldBeSaved() { return isFree() && super.shouldBeSaved(); }
@@ -120,8 +124,8 @@ public class WildFairyEntity extends PathfinderMob {
         if (!Config.WILD_FAIRIES.get() || !level.getBlockState(pos).isAir()) return false;
         boolean underground = !level.canSeeSky(pos);
         boolean night = level instanceof ServerLevel sl ? sl.isNight() : level.getSkyDarken() >= 4;
-        double chance = Config.WILD_SPAWN_CHANCE.get() * (fullMoonNight(level) ? Config.WILD_FULL_MOON.get() : 1.0)
-                * (Config.WILD_HOUSE_LURE.get() && level instanceof ServerLevelAccessor a && houseWithin(a.getLevel(), pos, 48) ? Config.WILD_HOUSE_BOOST.get() : 1.0);
+        // 0.28.0: a fairy house only draws fairies that are already about; it no longer makes more spawn
+        double chance = Config.WILD_SPAWN_CHANCE.get() * (fullMoonNight(level) ? Config.WILD_FULL_MOON.get() : 1.0);
         return (night || underground) && random.nextDouble() < chance;
     }
 
@@ -163,14 +167,19 @@ public class WildFairyEntity extends PathfinderMob {
         asked.clear();
         int lo = Config.WILD_WISHES_MIN.get(), hi = Math.max(lo, Config.WILD_WISHES_MAX.get());
         wishes = lo + random.nextInt(hi - lo + 1);
+        loveRound = random.nextInt(wishes);
+        love = "";
         setPersistenceRequired();
-        nextGroup();
+        nextGroup(p);
     }
 
     @Nullable public FairyWishes.Group getGroup() { return group; }
-    @Nullable public FairyWishes.Group getDisliked() { return disliked; }
     public String getLove() { return love; }
-    public void setRound(FairyWishes.Group liked, FairyWishes.Group hated, String loved) { group = liked; disliked = hated; love = loved; }
+    public java.util.List<String> getWishList() { return java.util.List.copyOf(wishList); }
+    /** For tests: this round's group and exact wishes, and her love. */
+    public void setRound(FairyWishes.Group g, java.util.List<String> wishes, String loved) {
+        group = g; wishList.clear(); wishList.addAll(wishes); love = loved; showWish();
+    }
     public int getStrikes() { return strikes; }
     public boolean isTreatUsed() { return treatUsed; }
     public boolean isPondering() { return ponderTicks > 0; }
@@ -185,25 +194,32 @@ public class WildFairyEntity extends PathfinderMob {
         return net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.ask." + (group == null ? "flowers" : group.key()));
     }
 
-    /** The next round: a liked group she hasn't asked yet, a disliked group, and one item of the liked group she loves. */
-    private void nextGroup() {
+    /** The next round (0.28.0): a group she hasn't asked yet and its wish list; her love hides in one round's list. */
+    private void nextGroup(@Nullable Player p) {
         group = FairyWishes.pick(asked, random);
         asked.add(group.key());
-        disliked = FairyWishes.other(group, random);
-        love = BuiltInRegistries.ITEM.getKey(group.example(random).getItem()).toString();
-        entityData.set(WISH, group.example(random));
+        wishList.clear();
+        wishList.addAll(FairyWishes.wishList(group, p == null ? java.util.List.of() : gifts(p), random));
+        if (asked.size() - 1 == loveRound && love.isEmpty() && !wishList.isEmpty()) love = wishList.get(random.nextInt(wishList.size()));
+        outTicks = 0; // 0.28.0: each round has its own clock
+        showWish();
     }
 
-    /** How she feels about an item, for the round (0.25.0). Iron first, then gossip, then her groups. */
-    public enum Verdict { TREAT, TREAT_USED, IRON, GOSSIP, LOVE, LIKE, DISLIKE, NEUTRAL }
+    /** The thought bubble shows her wishes one after another. */
+    private void showWish() {
+        if (wishList.isEmpty()) { entityData.set(WISH, ItemStack.EMPTY); return; }
+        String id = wishList.get((tickCount / 40) % wishList.size());
+        entityData.set(WISH, new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id))));
+    }
+
+    /** How she feels about an item, for the round (0.28.0): only her wishes count. Iron first. */
+    public enum Verdict { TREAT, TREAT_USED, IRON, LOVE, LIKE, NEUTRAL }
 
     public Verdict verdict(Player p, ItemStack s) {
         if (s.is(FairyCompanion.FAIRY_TREAT.get())) return treatUsed ? Verdict.TREAT_USED : Verdict.TREAT;
         if (FairyWishes.isIron(s)) return Verdict.IRON;
         String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
-        if (gifts(p).contains(id)) return Verdict.GOSSIP;
-        if (group != null && group.has(s)) return id.equals(love) ? Verdict.LOVE : Verdict.LIKE;
-        if (disliked != null && disliked.has(s)) return Verdict.DISLIKE;
+        if (wishList.contains(id)) return id.equals(love) ? Verdict.LOVE : Verdict.LIKE;
         return Verdict.NEUTRAL;
     }
 
@@ -234,22 +250,16 @@ public class WildFairyEntity extends PathfinderMob {
         t.putInt("Strikes", strikes);
         if (treatUsed) t.putBoolean("TreatUsed", true);
         if (group != null) t.putString("Group", group.key());
-        if (disliked != null) t.putString("Disliked", disliked.key());
+        var wl = new net.minecraft.nbt.ListTag();
+        for (String w : wishList) wl.add(net.minecraft.nbt.StringTag.valueOf(w));
+        t.put("WishList", wl);
+        t.putInt("LoveRound", loveRound);
         t.putString("Love", love);
         if (!pondering.isEmpty()) t.put("Pondering", pondering.save(registryAccess()));
         var list = new net.minecraft.nbt.ListTag();
         for (String g : asked) list.add(net.minecraft.nbt.StringTag.valueOf(g));
         t.put("Groups", list);
         return t;
-    }
-
-    /** Released again by the same player from a jar made before 0.25.0: carry on. False when there's nothing to carry on. */
-    public boolean resumeTaming(Player p, CompoundTag t) {
-        if (!t.hasUUID("Friend") || !t.getUUID("Friend").equals(p.getUUID())) return false;
-        friend = p.getUUID();
-        loadTaming(t);
-        setPersistenceRequired();
-        return true;
     }
 
     private void loadTaming(CompoundTag t) {
@@ -261,14 +271,15 @@ public class WildFairyEntity extends PathfinderMob {
         asked.clear();
         for (var e : t.getList("Groups", net.minecraft.nbt.Tag.TAG_STRING)) asked.add(e.getAsString());
         group = FairyWishes.Group.byKey(t.getString("Group"));
-        disliked = FairyWishes.Group.byKey(t.getString("Disliked"));
-        love = t.getString("Love");
-        if (group == null) { asked.clear(); nextGroup(); } // older saves: she starts this round fresh
-        else {
-            if (disliked == null) disliked = FairyWishes.other(group, random);
-            if (love.isEmpty()) love = BuiltInRegistries.ITEM.getKey(group.example(random).getItem()).toString();
-            entityData.set(WISH, group.example(random));
-        }
+        wishList.clear();
+        for (var e : t.getList("WishList", net.minecraft.nbt.Tag.TAG_STRING)) wishList.add(e.getAsString());
+        loveRound = t.contains("LoveRound") ? t.getInt("LoveRound") : random.nextInt(Math.max(1, wishes - granted)) + granted;
+        love = t.contains("LoveRound") ? t.getString("Love") : ""; // before 0.28.0 the love was any item of the group
+        if (group == null) { asked.clear(); nextGroup(null); } // older saves: she starts this round fresh
+        else if (wishList.isEmpty()) { // a fairy from before 0.28.0: this round gets its list now
+            asked.remove(group.key());
+            nextGroup(null);
+        } else showWish();
         pondering = t.contains("Pondering") ? ItemStack.parseOptional(registryAccess(), t.getCompound("Pondering")) : ItemStack.EMPTY;
         ponderTicks = pondering.isEmpty() ? 0 : 10;
         if (!pondering.isEmpty()) entityData.set(WISH, pondering.copy());
@@ -281,8 +292,9 @@ public class WildFairyEntity extends PathfinderMob {
     /** Every taming line has a few wordings (0.25.1): {@code key.0} to {@code key.(LINES-1)}, one at random. */
     public static final int LINES = 3;
     public static final String[] VOICE = {"wish_first", "wish_timer", "wish_resume", "wish_hurry", "wish_gave_up", "wish_next", "wish_last",
-            "wish_love", "wish_neutral", "wish_dislike", "wish_iron", "wish_gossip", "wish_last_chance", "wish_leave", "wish_no_bottle",
-            "wish_treat", "wish_treat_again", "wish_iron_worn"};
+            "wish_love", "wish_neutral", "wish_iron", "wish_last_chance", "wish_leave", "wish_no_bottle",
+            "wish_treat", "wish_treat_again", "wish_iron_worn", "wish_won", "shunned", "jar_window", "jar_restless", "jar_restless_more",
+            "jar_escape", "jar_too_late", "circle_out"};
     public static net.minecraft.network.chat.Component line(RandomSource r, String key, Object... args) {
         return net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion." + key + "." + r.nextInt(LINES), args);
     }
@@ -296,9 +308,9 @@ public class WildFairyEntity extends PathfinderMob {
             if (--ponderTicks == 0) { if (f == null) ponderTicks = 20; else decide(sl, f); } // waits for you to come back online
             return;
         }
-        if (group != null && tickCount % 40 == 0) entityData.set(WISH, group.example(random)); // the thought bubble shows the group
+        if (group != null && tickCount % 40 == 0) showWish(); // the thought bubble shows her wishes in turn
         if (tickCount % 5 == 0 && f instanceof net.minecraft.server.level.ServerPlayer sp) react(sl, sp);
-        int limit = Config.WILD_TAMING_MINUTES.get() * 1200;
+        int limit = Config.WILD_ROUND_MINUTES.get() * 1200;
         if (limit <= 0) return;
         outTicks++;
         if (outTicks == limit - 1200 && f != null) sayOne(f, "wish_hurry", groupName());
@@ -309,8 +321,8 @@ public class WildFairyEntity extends PathfinderMob {
 
     /**
      * What you hold up, she reacts to (0.25.0), seen and heard only by you, within 6 blocks, when it changes: a cheer for
-     * what she likes (her love looks like any like), a sad face for what she dislikes, a bored puff for a gift you gave a
-     * recent fairy, a shrug for anything else; iron, she sneezes and backs away from for as long as you hold it.
+     * one of her wishes (her love looks like any other), a little poof for anything else (0.28.0); iron, she sneezes and backs
+     * away from for as long as you hold it.
  */
     private void react(ServerLevel sl, net.minecraft.server.level.ServerPlayer p) {
         ItemStack held = p.getMainHandItem();
@@ -329,16 +341,12 @@ public class WildFairyEntity extends PathfinderMob {
                 sl.sendParticles(p, ParticleTypes.HAPPY_VILLAGER, false, x, y, z, 6, 0.2, 0.15, 0.2, 0);
                 p.playNotifySound(FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.6F, 1.6F);
             }
-            case DISLIKE -> {
-                sl.sendParticles(p, ParticleTypes.SMOKE, false, x, y, z, 5, 0.12, 0.1, 0.12, 0.01);
-                p.playNotifySound(FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.5F, 1.1F);
-            }
             case IRON -> {
                 sl.sendParticles(p, ParticleTypes.SNEEZE, false, x, getY() + 0.15, z, 6, 0.05, 0.05, 0.05, 0.03);
                 sl.sendParticles(p, ParticleTypes.ANGRY_VILLAGER, false, x, y, z, 2, 0.15, 0.1, 0.15, 0);
                 p.playNotifySound(SoundEvents.PANDA_SNEEZE, SoundSource.NEUTRAL, 0.6F, 1.9F);
             }
-            case GOSSIP, TREAT_USED -> {
+            case TREAT_USED -> {
                 sl.sendParticles(p, ParticleTypes.CLOUD, false, x, y, z, 3, 0.1, 0.05, 0.1, 0.005);
                 p.playNotifySound(FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.4F, 0.7F);
             }
@@ -370,6 +378,12 @@ public class WildFairyEntity extends PathfinderMob {
         }
         return true;
     }
+
+    /** Let out of a jar too late, or after healing you: she zooms off and is gone. */
+    public void zoomOff() { flyOff(); leaveIn = 30; }
+
+    /** Out of her jar by herself (0.28.0): a poke, a push, and she's off. */
+    public void popOut(Player p) { if (level() instanceof ServerLevel sl) stormOff(sl, p); }
 
     /** She stops wishing and flies off wild. */
     private void flyOff() {
@@ -559,13 +573,6 @@ public class WildFairyEntity extends PathfinderMob {
         return best;
     }
 
-    /** Whether a fairy house is within {@code r} blocks of this spot (spawning: more wild fairies near one). */
-    public static boolean houseWithin(ServerLevel sl, BlockPos pos, int r) {
-        for (var l : cubicdreams.fairycompanion.data.FairyWorldData.get(sl.getServer()).houses.values())
-            for (var g : l) if (g.dimension() == sl.dimension() && g.pos().distSqr(pos) <= (double) r * r) return true;
-        return false;
-    }
-
     private void wander() {
         if (!isFree()) { // a stand-in flutters around its house or hovers over the grave
             wanderIn = 20 + random.nextInt(40);
@@ -675,6 +682,7 @@ public class WildFairyEntity extends PathfinderMob {
         if (!level().isClientSide) {
             ItemStack jar = new ItemStack(FairyCompanion.FAIRY_JAR.get());
             cubicdreams.fairycompanion.item.FairyJarItem.setColor(jar, getColor());
+            cubicdreams.fairycompanion.item.FairyJarItem.setCaught(jar, level().getGameTime()); // 0.28.0: her minute to befriend starts now
             if (!player.getAbilities().instabuild) held.shrink(1);
             if (!player.getInventory().add(jar)) player.drop(jar, false);
             level().playSound(null, blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 0.8F, 1.6F);
@@ -684,10 +692,9 @@ public class WildFairyEntity extends PathfinderMob {
     }
 
     /**
-     * Offering an item (0.25.0 "path 1", no dice; 0.25.2): a second Fairy Treat she hands back; something she dislikes (flung
-     * away) or iron (never touched): a poke, a push and she storms off at once; something of no interest (dropped nearby) or a
-     * gift you gave a recent fairy (tossed back; fairies gossip): a wrong gift, and after wild.wrongGifts she flies off; what she
-     * likes (or a Fairy Treat) she takes and ponders ({@link #decide}).
+     * Offering an item (0.28.0): a second Fairy Treat she hands back; iron (never touched): a poke, a push and she storms off at
+     * once; anything not on her wish list (dropped nearby): a wrong gift, and after wild.wrongGifts she flies off; one of her
+     * wishes (or a Fairy Treat) she takes and ponders ({@link #decide}).
  */
     private void grant(net.minecraft.server.level.ServerPlayer p, ItemStack held) {
         ServerLevel sl = (ServerLevel) level();
@@ -697,6 +704,11 @@ public class WildFairyEntity extends PathfinderMob {
             p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.circle_angry"), true);
             return;
         }
+        if (cubicdreams.fairycompanion.block.HeartStoneBlockEntity.shunned(p)) { // 0.28.0: you broke a fairy circle's heart stone
+            sayOne(p, "shunned");
+            flyOff();
+            return;
+        }
         switch (verdict(p, held)) {
             case TREAT_USED -> sayOne(p, "wish_treat_again");
             case NEUTRAL -> { // she drops it a block or two away: a wrong gift
@@ -704,24 +716,11 @@ public class WildFairyEntity extends PathfinderMob {
                 sayOne(p, "wish_neutral", askName());
                 strike(p);
             }
-            case DISLIKE -> { // flung far away, and she storms off
-                toss(sl, p, held.split(1), 0.35, false);
-                sl.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 6, 0.1, 0.1, 0.1, 0.02);
-                sayOne(p, "wish_dislike", net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.hate." + disliked.key()));
-                stormOff(sl, p);
-            }
             case IRON -> { // she won't even touch it, and storms off
                 sl.sendParticles(ParticleTypes.SNEEZE, getX(), getY() + 0.15, getZ(), 6, 0.05, 0.05, 0.05, 0.03);
                 level().playSound(null, blockPosition(), SoundEvents.PANDA_SNEEZE, SoundSource.NEUTRAL, 0.6F, 1.9F);
                 sayOne(p, "wish_iron");
                 stormOff(sl, p);
-            }
-            case GOSSIP -> { // tossed back at your feet
-                toss(sl, p, held.split(1), 0.0, true);
-                sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 2, 0.15, 0.1, 0.15, 0);
-                level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
-                sayOne(p, "wish_gossip");
-                strike(p);
             }
             case TREAT, LIKE, LOVE -> {
                 if (held.is(FairyCompanion.FAIRY_TREAT.get())) treatUsed = true;
@@ -765,14 +764,17 @@ public class WildFairyEntity extends PathfinderMob {
         leaveIn = 60;
     }
 
-    /** A wrong gift (something of no interest, or a hand-me-down): a warning when one is left; the last one and she flies off. */
+    /** A wrong gift (anything not on her list): a warning when one is left; the last one and she flies off. */
     private void strike(Player p) {
         int max = Config.WILD_STRIKES.get();
         if (++strikes >= max) { sayOne(p, "wish_leave"); flyOff(); return; }
         if (strikes == max - 1) sayOne(p, "wish_last_chance");
     }
 
-    /** After pondering: the round is won (her love, or the last round: she's yours); the gift is remembered for the gossip. */
+    /**
+     * After pondering: the round is won (her love, or the last round: she's yours, with a line of her own, 0.28.0); the gift
+     * is remembered for the gossip and left out of later wish lists.
+ */
     private void decide(ServerLevel sl, @Nullable Player p) {
         ItemStack it = pondering;
         pondering = ItemStack.EMPTY;
@@ -791,7 +793,7 @@ public class WildFairyEntity extends PathfinderMob {
         }
         lastHeld = "";
         if (!loved && granted < wishes) {
-            nextGroup();
+            nextGroup(p);
             if (p != null) {
                 sayOne(p, granted == wishes - 1 ? "wish_last" : "wish_next", askName());
             }
@@ -799,6 +801,7 @@ public class WildFairyEntity extends PathfinderMob {
         }
         // her love, or the last round: it becomes a companion
         if (p instanceof net.minecraft.server.level.ServerPlayer sp) {
+            if (!loved) sayOne(sp, "wish_won");
             FairyManager.befriend(sp, getColor(), love); // 0.27.0: what she loved stays her favourite
             poof();
             discard();

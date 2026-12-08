@@ -1187,13 +1187,14 @@ public final class FairyGameTests {
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, jar.copy());
         p.setHealth(6);
         var r = FairyCompanion.FAIRY_JAR.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
-        h.assertTrue(p.getHealth() == 14 && r.getObject().is(Items.GLASS_BOTTLE), "using the jar heals 4 hearts and gives the bottle back");
+        h.assertTrue(p.getHealth() == p.getMaxHealth() && r.getObject().is(Items.GLASS_BOTTLE), "using the jar heals fully (0.28.0) and gives the bottle back");
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, jar.copy());
         p.setShiftKeyDown(true);
         FairyCompanion.FAIRY_JAR.get().use(h.getLevel(), p, net.minecraft.world.InteractionHand.MAIN_HAND);
-        var freed = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4));
-        h.assertTrue(freed.size() == 1 && freed.get(0).getColor() == 0xC9FFB3 && freed.get(0).isPersistenceRequired(), "sneak-use should set the same fairy free");
-        freed.get(0).discard();
+        var freed = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4), w -> w.getFriend() != null);
+        h.assertTrue(freed.size() == 1 && freed.get(0).getColor() == 0xC9FFB3 && freed.get(0).isPersistenceRequired(), "sneak-use within the minute: the same fairy makes her wishes");
+        h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4)).forEach(net.minecraft.world.entity.Entity::discard);
+        p.setShiftKeyDown(false);
         done(h, p);
     }
 
@@ -1417,24 +1418,105 @@ public final class FairyGameTests {
         });
     }
 
+    /** 0.28.0: rule 1, you're below 60% with a monster after you; three monsters alone aren't enough. The Swarm dazes them. */
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void swarmBurstsInForABigFightThenWaits(GameTestHelper h) {
+    public static void swarmComesWhenYoureLowAndDazes(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
+        Config.SWARM_HEALTH.set(0.6);
+        Config.SWARM_CROWD.set(6);
+        Config.SWARM_DAZE.set(1);
         teachCombat(p, fairy(p).id(), 5, "minecraft:enderman");
         var a = hunter(h, new BlockPos(4, 0, 8), p);
         var b = hunter(h, new BlockPos(12, 0, 8), p);
         var c = hunter(h, new BlockPos(8, 0, 13), p);
         h.runAfterDelay(3, () -> {
             cubicdreams.fairycompanion.entity.FairyCombat.check(p);
-            h.assertTrue(cubicdreams.fairycompanion.entity.FairySwarm.active(p), "three monsters after you: a Swarm");
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairySwarm.active(p), "three monsters at full health: no Swarm yet");
+            p.setHealth(p.getMaxHealth() * 0.5F);
+            cubicdreams.fairycompanion.entity.FairyCombat.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairySwarm.active(p), "below 60% with monsters after you: a Swarm");
             h.assertTrue(cubicdreams.fairycompanion.entity.FairySwarm.spirits(p) == Config.SWARM_SPIRITS.get(), "all the spirits came");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairySwarm.dazed(a) && cubicdreams.fairycompanion.entity.FairySwarm.dazed(b) && cubicdreams.fairycompanion.entity.FairySwarm.dazed(c), "every monster is dazed");
+            var pig = h.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(5, 0, 8));
+            float hp = pig.getHealth();
+            pig.hurt(h.getLevel().damageSources().mobAttack(a), 4);
+            h.assertTrue(pig.getHealth() == hp, "a dazed monster can't hurt anyone");
+            pig.discard();
             for (int i = 0; i < 10; i++) cubicdreams.fairycompanion.entity.FairySwarm.tick(p);
             h.assertTrue(!cubicdreams.fairycompanion.entity.FairySwarm.call(p, FairyManager.get(p), fairy(p)), "one Swarm at a time, then a cooldown");
             cubicdreams.fairycompanion.entity.FairySwarm.forget(p);
             h.assertTrue(!cubicdreams.fairycompanion.entity.FairySwarm.call(p, FairyManager.get(p), fairy(p)), "still on cooldown");
-            finishMobs(h, p, a, b, c);
+            h.runAfterDelay(25, () -> {
+                h.assertTrue(!cubicdreams.fairycompanion.entity.FairySwarm.dazed(a), "the daze wears off after a second");
+                p.setHealth(p.getMaxHealth());
+                finishMobs(h, p, a, b, c);
+            });
+        });
+    }
+
+    /** 0.28.0: rule 2, a crowd of six monsters after you within 8 blocks, at full health. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void swarmComesForACrowd(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        Config.SWARM_CROWD.set(6);
+        Config.SWARM_CROWD_RADIUS.set(8);
+        teachCombat(p, fairy(p).id(), 5, "minecraft:enderman");
+        var mobs = new java.util.ArrayList<net.minecraft.world.entity.Entity>();
+        for (int i = 0; i < 5; i++) mobs.add(hunter(h, new BlockPos(4 + i * 2, 0, 4), p));
+        h.runAfterDelay(3, () -> {
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyCombat.swarmFits(p, cubicdreams.fairycompanion.entity.FairyCombat.foes(p, 24)), "five: not yet");
+            mobs.add(hunter(h, new BlockPos(8, 0, 12), p));
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.swarmFits(p, cubicdreams.fairycompanion.entity.FairyCombat.foes(p, 24)), "six after you: a Swarm, at full health");
+            finishMobs(h, p, mobs.toArray(new net.minecraft.world.entity.Entity[0]));
+        });
+    }
+
+    /** 0.28.0: rule 3, a boss waits a random swarmBossDelay first. */
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void swarmWaitsForABoss(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        Config.SWARM_BOSS_DELAY.set(java.util.List.of(1, 1));
+        teachCombat(p, fairy(p).id(), 5, "minecraft:enderman");
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        var w = h.spawnWithNoFreeWill(EntityType.WITHER, new BlockPos(8, 0, 4));
+        w.setTarget(p);
+        var foes = cubicdreams.fairycompanion.entity.FairyCombat.foes(p, 24);
+        h.assertTrue(foes.contains(w), "the boss counts");
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairyCombat.swarmFits(p, foes), "a boss: not at once");
+        h.runAfterDelay(25, () -> {
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyCombat.swarmFits(p, cubicdreams.fairycompanion.entity.FairyCombat.foes(p, 24)), "after its delay: yes");
+            Config.SWARM_BOSS_DELAY.set(java.util.List.of(5, 20));
+            w.discard();
+            cubicdreams.fairycompanion.entity.FairyCombat.forget(p);
+            done(h, p);
+        });
+    }
+
+    /** 0.28.0: the check also runs the moment you're hurt, so the Swarm lands between two hits. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void swarmComesTheMomentYoureHurt(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        Config.SWARM_HEALTH.set(0.6);
+        teachCombat(p, fairy(p).id(), 5, "minecraft:enderman");
+        var a = hunter(h, new BlockPos(6, 0, 8), p);
+        h.runAfterDelay(3, () -> {
+            p.setHealth(p.getMaxHealth());
+            // a test player can't be hurt (FakePlayer), so do what the hurt event does: drop the health and run the check
+            p.setHealth(p.getMaxHealth() * 0.5F);
+            cubicdreams.fairycompanion.entity.FairyCombat.hurtCheck(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairySwarm.active(p), "the hit took you below 60%: the Swarm comes at once (health " + p.getHealth()
+                    + ", creative " + p.isCreative() + ", foes " + cubicdreams.fairycompanion.entity.FairyCombat.foes(p, 24).size() + ", fits " + cubicdreams.fairycompanion.entity.FairyCombat.swarmFits(p, cubicdreams.fairycompanion.entity.FairyCombat.foes(p, 24)) + ")");
+            cubicdreams.fairycompanion.entity.FairySwarm.forget(p);
+            p.setHealth(p.getMaxHealth());
+            finishMobs(h, p, a);
         });
     }
 
@@ -2052,24 +2134,35 @@ public final class FairyGameTests {
         w.interact(p, MAIN);
     }
 
-    /** 0.25.0 ("path 1"): a group a round, never twice; anything she likes wins the round, anything else she hands back. */
+    private static String id(net.minecraft.world.item.Item i) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).toString(); }
+
+    /** 0.28.0: a group a round, never twice, five exact wishes of it; only those win the round, each round has its own clock. */
     @GameTest(template = ARENA, timeoutTicks = 300)
-    public static void roundsOfThingsSheLikesMakeAFriend(GameTestHelper h) {
+    public static void roundsOfWishesMakeAFriend(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         forgetGifts(p);
         Config.WILD_WISHES_MIN.set(3);
         Config.WILD_WISHES_MAX.set(3); // the test run's config file may hold older values
         Config.WILD_GIFT_MEMORY.set(10);
+        Config.WILD_ROUND_MINUTES.set(5);
         var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
         wild.setColor(0xFFB3E6);
         wild.befriendBy(p);
-        h.assertTrue(wild.getWishes() == 3 && wild.getGroup() != null && wild.getDisliked() != null && wild.getDisliked() != wild.getGroup()
-                && !wild.getLove().isEmpty(), "three rounds; a liked group, another disliked group, and a love");
-        // something in none of her groups: she drops it nearby, a wrong gift (0.25.2)
-        offer(p, wild, new ItemStack(Items.DIRT));
-        var dropped = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4), e -> e.getItem().is(Items.DIRT));
-        h.assertTrue(!wild.isPondering() && p.getMainHandItem().isEmpty() && dropped.size() == 1 && wild.getStrikes() == 1 && wild.getFriend() != null, "dirt: dropped nearby, one wrong gift");
+        var list = wild.getWishList();
+        h.assertTrue(wild.getWishes() == 3 && wild.getGroup() != null && list.size() == 5 && new java.util.HashSet<>(list).size() == 5,
+                "three rounds; five different wishes: " + list);
+        h.assertTrue(list.stream().allMatch(w -> wild.getGroup().has(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(w))))),
+                "all from her group");
+        // something of her group that isn't on the list doesn't count: a wrong gift (dropped nearby)
+        var other = wild.getGroup().items().stream().filter(i -> !list.contains(id(i))).findFirst();
+        var wrongItem = other.isPresent() ? other.get() : Items.DIRT;
+        var wrong = new ItemStack(wrongItem);
+        h.assertTrue(wild.verdict(p, wrong) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.NEUTRAL, "not on the list: no good, even from her group");
+        offer(p, wild, wrong);
+        var dropped = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(6), e -> e.getItem().is(wrongItem));
+        h.assertTrue(!wild.isPondering() && p.getMainHandItem().isEmpty() && dropped.size() == 1 && wild.getStrikes() == 1 && wild.getFriend() != null,
+                "dropped nearby, one wrong gift: pondering " + wild.isPondering() + ", hand " + p.getMainHandItem() + ", dropped " + dropped.size() + ", strikes " + wild.getStrikes());
         dropped.forEach(net.minecraft.world.entity.Entity::discard);
         java.util.Set<cubicdreams.fairycompanion.entity.FairyWishes.Group> seen = new java.util.HashSet<>();
         int[] round = {0};
@@ -2077,14 +2170,17 @@ public final class FairyGameTests {
         give[0] = () -> {
             var g = wild.getGroup();
             h.assertTrue(seen.add(g), "no group twice: " + g);
-            wild.setRound(g, wild.getDisliked(), "minecraft:air"); // no love: this test plays every round
+            var wishes = wild.getWishList();
+            wild.setRound(g, wishes, "minecraft:air"); // no love: this test plays every round
+            h.assertTrue(round[0] == 0 || wild.getOutTicks() < 20, "each round starts its own clock: " + wild.getOutTicks());
             var gifts = cubicdreams.fairycompanion.entity.WildFairyEntity.gifts(p);
-            var item = g.items().stream().filter(i -> !gifts.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).toString())).findFirst().orElseThrow();
-            h.assertTrue(wild.verdict(p, item.getDefaultInstance()) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.LIKE, "she likes " + item);
+            h.assertTrue(wishes.stream().noneMatch(gifts::contains), "gifts that won a round are left out of new lists: " + wishes + " / " + gifts);
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(wishes.get(0)));
+            h.assertTrue(wild.verdict(p, item.getDefaultInstance()) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.LIKE, "she wants " + item);
             offer(p, wild, item.getDefaultInstance());
             h.assertTrue(wild.isPondering() && p.getMainHandItem().isEmpty(), "she takes it and ponders");
             h.runAfterDelay(35, () -> {
-                h.assertTrue(cubicdreams.fairycompanion.entity.WildFairyEntity.gifts(p).contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString()), "the gift is remembered");
+                h.assertTrue(cubicdreams.fairycompanion.entity.WildFairyEntity.gifts(p).contains(id(item)), "the gift is remembered");
                 if (++round[0] < 3) {
                     h.assertTrue(wild.getGranted() == round[0], "round won: " + wild.getGranted());
                     give[0].run();
@@ -2098,85 +2194,92 @@ public final class FairyGameTests {
         give[0].run();
     }
 
-    /** 0.25.0: her love, one item of the liked group, tames her on the spot. */
+    /** 0.28.0: one love per fairy, hidden in one of her lists; it befriends her on the spot. */
     @GameTest(template = ARENA, timeoutTicks = 80)
-    public static void herLoveTamesHerAtOnce(GameTestHelper h) {
+    public static void herLoveBefriendsHerAtOnce(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         forgetGifts(p);
         Config.WILD_WISHES_MIN.set(3);
         Config.WILD_WISHES_MAX.set(3);
+        // over many fairies, exactly one love each, and it's on one of her lists
+        for (int i = 0; i < 20; i++) {
+            var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
+            w.befriendBy(p);
+            boolean listed = w.getLove().isEmpty() || w.getWishList().contains(w.getLove());
+            h.assertTrue(listed, "her love is one of her wishes");
+            w.discard();
+        }
         var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
         wild.befriendBy(p);
-        wild.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, cubicdreams.fairycompanion.entity.FairyWishes.Group.SEEDS, "minecraft:poppy");
+        wild.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, java.util.List.of("minecraft:poppy", "minecraft:dandelion"), "minecraft:poppy");
         h.assertTrue(wild.verdict(p, new ItemStack(Items.POPPY)) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.LOVE, "the poppy is her love");
         offer(p, wild, new ItemStack(Items.POPPY));
         h.runAfterDelay(35, () -> {
             h.assertTrue(wild.isRemoved() && fairy(p) != null, "first round, and she's yours");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyFavourite.of(p, fairy(p)).equals("minecraft:poppy"), "and it stays her favourite");
             done(h, p);
         });
     }
 
-    /** 0.25.2: something she dislikes (flung away) or iron (never touched) and she storms off at once; three things of no interest and she leaves. */
+    /** 0.28.0: iron (never touched) sends her off at once; three things not on her list and she leaves; no going back in a bottle. */
     @GameTest(template = ARENA, timeoutTicks = 120)
-    public static void hatedThingsSendHerOffAtOnce(GameTestHelper h) {
+    public static void ironAndWrongGiftsSendHerOff(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         forgetGifts(p);
         Config.WILD_STRIKES.set(3);
         var a = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
         a.befriendBy(p);
-        a.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, cubicdreams.fairycompanion.entity.FairyWishes.Group.SEEDS, "minecraft:air");
-        h.assertTrue(a.verdict(p, new ItemStack(Items.IRON_NUGGET)) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.IRON, "iron is always disliked");
+        a.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, java.util.List.of("minecraft:poppy"), "minecraft:air");
+        h.assertTrue(a.verdict(p, new ItemStack(Items.IRON_NUGGET)) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.IRON, "iron is iron");
         p.setItemInHand(MAIN, new ItemStack(Items.GLASS_BOTTLE));
         a.interact(p, MAIN);
         h.assertTrue(!a.isRemoved() && a.getFriend() != null && p.getMainHandItem().is(Items.GLASS_BOTTLE), "once released she won't go back in the bottle");
-        offer(p, a, new ItemStack(Items.WHEAT_SEEDS));
-        h.assertTrue(a.getFriend() == null && a.isLeaving() && p.getMainHandItem().isEmpty(), "seeds (disliked): flung away, and she storms off at once");
         double before = a.distanceTo(p);
-        var b = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(7, 1, 8));
-        b.befriendBy(p);
-        offer(p, b, new ItemStack(Items.IRON_NUGGET));
-        h.assertTrue(b.getFriend() == null && b.isLeaving() && p.getMainHandItem().is(Items.IRON_NUGGET), "iron: never touched, and she storms off at once");
+        offer(p, a, new ItemStack(Items.IRON_NUGGET));
+        h.assertTrue(a.getFriend() == null && a.isLeaving() && p.getMainHandItem().is(Items.IRON_NUGGET), "iron: never touched, and she storms off at once");
         var c = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(8, 1, 10));
         c.befriendBy(p);
-        c.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, cubicdreams.fairycompanion.entity.FairyWishes.Group.SEEDS, "minecraft:air");
-        for (var it : new net.minecraft.world.item.Item[]{Items.DIRT, Items.STICK}) offer(p, c, new ItemStack(it));
-        h.assertTrue(c.getStrikes() == 2 && c.getFriend() != null, "two things of no interest: still here");
+        c.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, java.util.List.of("minecraft:poppy"), "minecraft:air");
+        for (var it : new net.minecraft.world.item.Item[]{Items.DIRT, Items.DANDELION}) offer(p, c, new ItemStack(it));
+        h.assertTrue(c.getStrikes() == 2 && c.getFriend() != null, "two things not on her list (a dandelion too): still here");
         offer(p, c, new ItemStack(Items.COBBLESTONE));
         h.assertTrue(c.getFriend() == null && c.isLeaving(), "the third: she leaves");
         h.runAfterDelay(15, () -> {
             h.assertTrue(a.isRemoved() || a.distanceTo(p) > before + 2, "she flew away from you, fast: " + before + " -> " + (a.isRemoved() ? "gone" : a.distanceTo(p)));
-            var seeds = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(16), e -> e.getItem().is(Items.WHEAT_SEEDS));
-            h.assertTrue(seeds.size() == 1 && seeds.get(0).distanceTo(p) > 2.5, "the seeds landed a few blocks off: " + (seeds.isEmpty() ? "none" : seeds.get(0).distanceTo(p)));
             h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(16)).forEach(net.minecraft.world.entity.Entity::discard);
             done(h, p);
         });
     }
 
-    /** 0.25.0: fairies gossip: a gift you gave a recent fairy offends her; three offences and she flies off. */
+    /** 0.28.0: fairies gossip: the last gifts that won a round are left out of new wish lists. */
     @GameTest(template = ARENA, timeoutTicks = 100)
-    public static void fairiesGossipAboutHandMeDowns(GameTestHelper h) {
+    public static void wonGiftsAreLeftOutOfNewLists(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         forgetGifts(p);
-        Config.WILD_STRIKES.set(3);
         Config.WILD_GIFT_MEMORY.set(2);
-        for (String id : new String[]{"minecraft:dandelion", "minecraft:poppy", "minecraft:cornflower"}) cubicdreams.fairycompanion.entity.WildFairyEntity.remember(p, id);
+        for (String w : new String[]{"minecraft:dandelion", "minecraft:poppy", "minecraft:cornflower"}) cubicdreams.fairycompanion.entity.WildFairyEntity.remember(p, w);
         var gifts = cubicdreams.fairycompanion.entity.WildFairyEntity.gifts(p);
         h.assertTrue(gifts.equals(java.util.List.of("minecraft:poppy", "minecraft:cornflower")), "only the latest gifts are remembered: " + gifts);
         Config.WILD_GIFT_MEMORY.set(10);
-        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 1, 8));
-        wild.befriendBy(p);
-        wild.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, cubicdreams.fairycompanion.entity.FairyWishes.Group.SEEDS, "minecraft:poppy");
-        h.assertTrue(wild.verdict(p, new ItemStack(Items.POPPY)) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.GOSSIP, "even her love: a hand-me-down");
-        h.assertTrue(wild.verdict(p, new ItemStack(Items.DANDELION)) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.LIKE, "the forgotten one is fine");
-        offer(p, wild, new ItemStack(Items.POPPY));
-        offer(p, wild, new ItemStack(Items.CORNFLOWER));
-        h.assertTrue(wild.getStrikes() == 2 && wild.getFriend() != null && p.getMainHandItem().isEmpty(), "two strikes, she's still here, the flowers tossed back");
-        offer(p, wild, new ItemStack(Items.POPPY));
-        h.assertTrue(wild.getFriend() == null && wild.isLeaving(), "the third: she flies off");
-        h.runAfterDelay(60, () -> done(h, p));
+        var rnd = net.minecraft.util.RandomSource.create(7);
+        for (int i = 0; i < 30; i++) {
+            var l = cubicdreams.fairycompanion.entity.FairyWishes.wishList(cubicdreams.fairycompanion.entity.FairyWishes.Group.FLOWERS, gifts, rnd);
+            h.assertTrue(l.size() == 5 && !l.contains("minecraft:poppy") && !l.contains("minecraft:cornflower"), "never a remembered gift: " + l);
+            h.assertTrue(l.stream().noneMatch(x -> x.equals("minecraft:wither_rose")), "no wither rose");
+        }
+        // variety: at most one wool colour while there are other kinds of soft things
+        for (int i = 0; i < 30; i++) {
+            var l = cubicdreams.fairycompanion.entity.FairyWishes.wishList(cubicdreams.fairycompanion.entity.FairyWishes.Group.SOFT, java.util.List.of(), rnd);
+            h.assertTrue(l.stream().filter(x -> x.endsWith("_wool")).count() <= 2 && l.stream().filter(x -> x.endsWith("_carpet")).count() <= 2
+                    && l.contains("minecraft:string") && l.contains("minecraft:feather"), "varied (one of each kind first): " + l);
+        }
+        // dyes are all one kind: the list still fills up with five
+        var dyes = cubicdreams.fairycompanion.entity.FairyWishes.wishList(cubicdreams.fairycompanion.entity.FairyWishes.Group.COLOURFUL, java.util.List.of(), rnd);
+        h.assertTrue(dyes.size() == 5, "five dyes: " + dyes);
+        done(h, p);
     }
 
     /** 0.26.0: wild fairies keep 2 blocks plus 2 per iron piece away; none worn, no distance. */
@@ -2252,6 +2355,103 @@ public final class FairyGameTests {
         done(h, p);
     }
 
+    /** 0.28.0: breaking a natural heart stone: it crumbles, the fairies turn on you, no befriending, jars empty, circles push you out. */
+    @GameTest(template = ARENA, timeoutTicks = 120)
+    public static void breakingANaturalHeartStone(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
+        Config.SHUN_MINUTES.set(15);
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos at = new BlockPos(8, 0, 11);
+        h.setBlock(at, cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get());
+        var be = (cubicdreams.fairycompanion.block.HeartStoneBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at));
+        be.setNatural(true);
+        var resident = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 11));
+        resident.setRole(cubicdreams.fairycompanion.entity.WildFairyEntity.Role.CIRCLE, h.absolutePos(at), null);
+        p.getInventory().clearContent();
+        p.getInventory().add(jar(h, 100));
+        int joy = fairy(p).happiness();
+        p.gameMode.destroyBlock(h.absolutePos(at));
+        h.assertTrue(h.getLevel().getBlockState(h.absolutePos(at)).isAir(), "the stone is gone");
+        var drops = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(2));
+        h.assertTrue(drops.stream().noneMatch(e -> e.getItem().is(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE_ITEM.get()))
+                && drops.stream().anyMatch(e -> e.getItem().is(Items.AMETHYST_SHARD)) && drops.stream().anyMatch(e -> e.getItem().is(Items.GLOWSTONE_DUST)),
+                "it crumbles to amethyst and glowstone dust, no stone");
+        drops.forEach(net.minecraft.world.entity.Entity::discard);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyShun.shunned(p) && cubicdreams.fairycompanion.entity.FairyShun.hostile(p), "shunned, and the fairies are hostile");
+        h.assertTrue(resident.getRole() == cubicdreams.fairycompanion.entity.WildFairyEntity.Role.WILD, "its fairy left the circle");
+        h.assertTrue(p.getInventory().countItem(FairyCompanion.FAIRY_JAR.get()) == 0, "the fairy in your jar popped out");
+        h.assertTrue(fairy(p).happiness() == Math.max(0, joy - 25), "your fairy is upset: " + joy + " -> " + fairy(p).happiness());
+        // no befriending for now, even straight from a jar
+        p.setShiftKeyDown(true);
+        p.setItemInHand(MAIN, jar(h, 100));
+        p.getMainHandItem().use(h.getLevel(), p, MAIN);
+        p.setShiftKeyDown(false);
+        h.assertTrue(h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4), w -> w.getFriend() != null).isEmpty(),
+                "no fairy befriends you right now");
+        // their zaps hurt, but never below one heart
+        p.setHealth(3);
+        resident.moveTo(p.getX() + 1, p.getY() + 1, p.getZ());
+        p.invulnerableTime = 0;
+        cubicdreams.fairycompanion.entity.FairyShun.tickSecond(p);
+        h.assertTrue(p.getHealth() >= 2.0F, "never below one heart: " + p.getHealth());
+        // a built stone is yours to move
+        BlockPos at2 = new BlockPos(4, 0, 4);
+        h.setBlock(at2, cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get());
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
+        p.gameMode.destroyBlock(h.absolutePos(at2));
+        var back = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at2)).inflate(2));
+        h.assertTrue(back.stream().anyMatch(e -> e.getItem().is(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE_ITEM.get())) && !cubicdreams.fairycompanion.entity.FairyShun.shunned(p),
+                "a crafted stone drops itself, no hard feelings");
+        back.forEach(net.minecraft.world.entity.Entity::discard);
+        h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(16)).forEach(net.minecraft.world.entity.Entity::discard);
+        p.setHealth(p.getMaxHealth());
+        p.getInventory().clearContent();
+        cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAnger(h.absolutePos(at));
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
+        done(h, p);
+    }
+
+    /** 0.28.0: on a full-moon night one fairy brings a gift, once per full moon; never iron; new things first. */
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void aGiftEveryFullMoon(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        Config.MOON_GIFTS.set(true);
+        p.getInventory().clearContent();
+        var overworld = h.getLevel().getServer().overworld();
+        long keep = overworld.getDayTime();
+        h.runAfterDelay(2, () -> {
+            overworld.setDayTime(8L * 24000L * 1000L + 18000L); // midnight, moon phase 0
+        });
+        h.runAfterDelay(5, () -> {
+            h.assertTrue(cubicdreams.fairycompanion.entity.WildFairyEntity.fullMoonNight(overworld), "a full-moon night: phase " + overworld.getMoonPhase() + ", night " + overworld.isNight());
+            cubicdreams.fairycompanion.entity.FairyMoonGift.tickSecond(p);
+            int got = p.getInventory().items.stream().mapToInt(ItemStack::getCount).sum();
+            h.assertTrue(got > 0, "a gift");
+            h.assertTrue(p.getInventory().items.stream().noneMatch(cubicdreams.fairycompanion.entity.FairyWishes::isIron), "never iron");
+            cubicdreams.fairycompanion.entity.FairyMoonGift.tickSecond(p);
+            h.assertTrue(p.getInventory().items.stream().mapToInt(ItemStack::getCount).sum() == got, "once per full moon");
+            overworld.setDayTime(keep);
+            p.getInventory().clearContent();
+            done(h, p);
+        });
+    }
+
+    /** 0.28.0: sweets, fruit and seeds are treats for your own fairy; shiny, golden, colourful and soft things aren't. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void foodFromTheBefriendingGroupsIsATreat(GameTestHelper h) {
+        h.assertTrue(FairyEntity.isTreat(new ItemStack(Items.COOKIE)) && FairyEntity.isTreat(new ItemStack(Items.APPLE)) && FairyEntity.isTreat(new ItemStack(Items.WHEAT_SEEDS))
+                && FairyEntity.isTreat(new ItemStack(Items.MELON_SLICE)), "cookie, apple, seeds, melon");
+        h.assertTrue(!FairyEntity.isTreat(new ItemStack(Items.DIAMOND)) && !FairyEntity.isTreat(new ItemStack(Items.GOLD_INGOT)) && !FairyEntity.isTreat(new ItemStack(Items.RED_DYE))
+                && !FairyEntity.isTreat(new ItemStack(Items.WHITE_WOOL)) && !FairyEntity.isTreat(new ItemStack(Items.IRON_NUGGET)), "no gems, gold, dyes, wool or iron");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("circle_broken") == 3 && cubicdreams.fairycompanion.entity.FairyChatter.size("moon_gift") == 3, "her new lines exist");
+        h.succeed();
+    }
+
     /** 0.27.0: what she loved while you tamed her stays her favourite thing. */
     @GameTest(template = ARENA, timeoutTicks = 20)
     public static void whatSheLovedStaysHerFavourite(GameTestHelper h) {
@@ -2289,20 +2489,20 @@ public final class FairyGameTests {
         ServerPlayer p = player(h, 8, 0, 8);
         Config.FAVOURITES.set(true);
         summon(p);
-        FairyManager.updateLeader(p, q -> q.withExtra(cubicdreams.fairycompanion.entity.FairyFavourite.KEY, "minecraft:cookie").withHappiness(50));
+        FairyManager.updateLeader(p, q -> q.withExtra(cubicdreams.fairycompanion.entity.FairyFavourite.KEY, "minecraft:white_wool").withHappiness(50)); // 0.28.0: cookies are treats now
         var f = FairyManager.get(p);
         f.syncProfile(fairy(p));
-        p.setItemInHand(MAIN, new ItemStack(Items.COOKIE, 2));
+        p.setItemInHand(MAIN, new ItemStack(Items.WHITE_WOOL, 2));
         f.interact(p, MAIN);
         h.assertTrue(fairy(p).happiness() == 50 + cubicdreams.fairycompanion.entity.FairyFavourite.JOY, "much happier: " + fairy(p).happiness());
-        h.assertTrue(p.getMainHandItem().getCount() == 1, "she took one cookie");
+        h.assertTrue(p.getMainHandItem().getCount() == 1, "she took one");
         f.interact(p, MAIN);
         h.assertTrue(fairy(p).happiness() == 50 + cubicdreams.fairycompanion.entity.FairyFavourite.JOY, "not again so soon: " + fairy(p).happiness());
         h.assertTrue(p.getMainHandItem().getCount() == 1, "and you keep it");
         Config.FAVOURITES.set(false);
         f.syncProfile(fairy(p));
         f.interact(p, MAIN);
-        h.assertTrue(p.getMainHandItem().getCount() == 1, "favourites off: a cookie is just a cookie");
+        h.assertTrue(p.getMainHandItem().getCount() == 1, "favourites off: wool is just wool");
         Config.FAVOURITES.set(true);
         p.getInventory().clearContent();
         done(h, p);
@@ -2926,7 +3126,7 @@ public final class FairyGameTests {
         for (String d : new String[]{"above", "below", "ahead", "behind", "left", "right", "near"}) keys.add("message.cubicdreams_fairy_companion.dir." + d);
         for (var hue : cubicdreams.fairycompanion.data.FairyColors.HUES) for (var sw : hue) keys.add("color.cubicdreams_fairy_companion." + sw.id());
         keys.add("color.cubicdreams_fairy_companion.white"); keys.add("color.cubicdreams_fairy_companion.black");
-        for (var g : cubicdreams.fairycompanion.entity.FairyWishes.Group.values()) { keys.add("wish.cubicdreams_fairy_companion.group." + g.key()); keys.add("wish.cubicdreams_fairy_companion.hate." + g.key()); keys.add("wish.cubicdreams_fairy_companion.ask." + g.key()); }
+        for (var g : cubicdreams.fairycompanion.entity.FairyWishes.Group.values()) { keys.add("wish.cubicdreams_fairy_companion.group." + g.key()); keys.add("wish.cubicdreams_fairy_companion.ask." + g.key()); }
         for (String k : cubicdreams.fairycompanion.entity.WildFairyEntity.VOICE) for (int i = 0; i < cubicdreams.fairycompanion.entity.WildFairyEntity.LINES; i++) keys.add("message.cubicdreams_fairy_companion." + k + "." + i);
 
         for (var m : cubicdreams.fairycompanion.effect.FairyEffects.MARKS.values()) keys.add(m.get().getDescriptionId());
@@ -3074,50 +3274,129 @@ public final class FairyGameTests {
         done(h, p);
     }
 
-    /** 0.23.0: a fairy bottled mid-taming keeps her progress. 0.25.0: she can't be bottled again, but old jars still resume. */
+    /** 0.28.0: a saved fairy being befriended keeps her round, list and love; a fairy from before 0.28.0 gets a list. */
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void oldJarsStillResumeTaming(GameTestHelper h) {
+    public static void befriendingIsSavedWithHer(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(10, 2, 8));
         wild.befriendBy(p);
-        var t = wild.tamingData();
-        t.putInt("Wishes", 3);
-        t.putInt("Granted", 1);
-        t.putInt("OutTicks", 6000);
-        t.putString("Group", "shiny");
-        t.putString("Disliked", "soft");
-        t.putString("Love", "minecraft:diamond");
-        t.putInt("Strikes", 1);
+        wild.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.SHINY, java.util.List.of("minecraft:diamond", "minecraft:emerald"), "minecraft:diamond");
+        var t = new net.minecraft.nbt.CompoundTag();
+        wild.addAdditionalSaveData(t);
         var f = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(7, 2, 8));
-        h.assertTrue(f.resumeTaming(p, t), "the same player carries on");
-        h.assertTrue(f.getGranted() == 1 && f.getWishes() == 3 && f.getGroup() == cubicdreams.fairycompanion.entity.FairyWishes.Group.SHINY
-                && f.getDisliked() == cubicdreams.fairycompanion.entity.FairyWishes.Group.SOFT && f.getLove().equals("minecraft:diamond") && f.getStrikes() == 1 && f.getOutTicks() == 6000,
-                "progress, round and time kept: " + f.getGranted() + "/" + f.getWishes() + " " + f.getGroup() + " " + f.getOutTicks());
+        f.readAdditionalSaveData(t);
+        h.assertTrue(f.getFriend() != null && f.getGroup() == cubicdreams.fairycompanion.entity.FairyWishes.Group.SHINY && f.getWishList().equals(java.util.List.of("minecraft:diamond", "minecraft:emerald"))
+                && f.getLove().equals("minecraft:diamond"), "kept: " + f.getGroup() + " " + f.getWishList() + " " + f.getLove());
         var old = new net.minecraft.nbt.CompoundTag();
         old.putUUID("Friend", p.getUUID());
         old.putInt("Wishes", 3);
-        old.putInt("Strikes", 2);
+        old.putString("Group", "soft");
+        old.putString("Love", "minecraft:white_wool");
         var g = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(5, 2, 8));
-        h.assertTrue(g.resumeTaming(p, old) && g.getGroup() != null && g.getDisliked() != null && !g.getLove().isEmpty(), "a 0.24 jar: she picks a fresh round");
+        g.readAdditionalSaveData(old);
+        h.assertTrue(g.getGroup() != null && g.getWishList().size() == 5, "a 0.27 fairy: this round gets a list of five: " + g.getWishList());
         wild.discard(); f.discard(); g.discard();
         done(h, p);
     }
 
-    /** 0.23.0: out of the jar too long, a fairy being tamed gives up and flies off wild. */
+    /** 0.28.0: each round has its own clock (wild.roundMinutes); when it runs out she gives up and flies off. */
     @GameTest(template = ARENA, timeoutTicks = 100)
-    public static void tamingRunsOutOfTime(GameTestHelper h) {
+    public static void aRoundRunsOutOfTime(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
+        Config.WILD_ROUND_MINUTES.set(5);
         var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(10, 2, 8));
         wild.befriendBy(p);
-        var t = wild.tamingData();
-        t.putInt("OutTicks", cubicdreams.fairycompanion.Config.WILD_TAMING_MINUTES.get() * 1200 - 5);
-        wild.resumeTaming(p, t);
+        var t = new net.minecraft.nbt.CompoundTag();
+        wild.addAdditionalSaveData(t);
+        t.putInt("OutTicks", 5 * 1200 - 5);
+        wild.readAdditionalSaveData(t);
         h.runAfterDelay(20, () -> {
             h.assertTrue(wild.getFriend() == null && wild.getWish().isEmpty(), "she stopped wishing");
             h.assertTrue(wild.isLeaving() || wild.isRemoved(), "and flies off");
             if (!wild.isRemoved()) wild.discard();
+            done(h, p);
+        });
+    }
+
+    private static ItemStack jar(GameTestHelper h, long ageTicks) {
+        ItemStack j = new ItemStack(FairyCompanion.FAIRY_JAR.get());
+        cubicdreams.fairycompanion.item.FairyJarItem.setCaught(j, h.getLevel().getGameTime() - ageTicks);
+        return j;
+    }
+
+    /** 0.28.0: let her out within her first minute and she makes wishes; later she just flies off. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void jarBefriendsOnlyInTheFirstMinute(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
+        Config.JAR_BEFRIEND_SECONDS.set(60);
+        Config.JAR_MINUTES.set(15);
+        p.setShiftKeyDown(true);
+        p.setItemInHand(MAIN, jar(h, 200));
+        p.getMainHandItem().use(h.getLevel(), p, MAIN);
+        var fresh = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4));
+        h.assertTrue(fresh.size() == 1 && fresh.get(0).getFriend() != null && fresh.get(0).getWishList().size() == 5, "10 s in: she makes her wishes");
+        fresh.get(0).discard();
+        p.setItemInHand(MAIN, jar(h, 1300));
+        p.getMainHandItem().use(h.getLevel(), p, MAIN);
+        var late = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4));
+        h.assertTrue(late.size() == 1 && late.get(0).getFriend() == null && late.get(0).isLeaving(), "65 s in: too late, she flies off");
+        late.get(0).discard();
+        p.setShiftKeyDown(false);
+        done(h, p);
+    }
+
+    /** 0.28.0: the jar heals fully, harmful effects and fire too, not hunger; she flies off happy. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void jarHealsFully(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.JAR_MINUTES.set(15);
+        p.setShiftKeyDown(false);
+        p.setHealth(3);
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 400));
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN, 400));
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 400));
+        p.igniteForSeconds(5);
+        p.getFoodData().setFoodLevel(6);
+        p.setItemInHand(MAIN, jar(h, 6000));
+        p.setItemInHand(MAIN, p.getMainHandItem().use(h.getLevel(), p, MAIN).getObject());
+        h.assertTrue(p.getHealth() == p.getMaxHealth() && !p.hasEffect(net.minecraft.world.effect.MobEffects.POISON)
+                && !p.hasEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN) && !p.isOnFire(), "full health, poison, fatigue and fire gone");
+        h.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED) && p.getFoodData().getFoodLevel() == 6, "good effects and hunger stay");
+        h.assertTrue(p.getMainHandItem().is(Items.GLASS_BOTTLE), "the empty bottle back");
+        h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4)).forEach(net.minecraft.world.entity.Entity::discard);
+        p.removeAllEffects();
+        done(h, p);
+    }
+
+    /** 0.28.0: after jarMinutes she pops out by herself; the tooltip counts down; a warning a minute before. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void jarRunsOutAndSheEscapes(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        Config.JAR_MINUTES.set(15);
+        p.getInventory().clearContent();
+        ItemStack soon = jar(h, 15 * 1200 - 1100);
+        var tip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        soon.getItem().appendHoverText(soon, net.minecraft.world.item.Item.TooltipContext.of(h.getLevel()), tip, net.minecraft.world.item.TooltipFlag.NORMAL);
+        h.assertTrue(tip.stream().anyMatch(c -> c.getString().contains("restless") && c.getString().contains("0:55")), "tooltip counts down: " + tip);
+        p.getInventory().add(soon);
+        ItemStack old = jar(h, 15 * 1200 + 5);
+        p.getInventory().add(old);
+        float before = p.getHealth();
+        p.getInventory().tick();
+        h.runAfterDelay(3, () -> {
+            h.assertTrue(p.getInventory().countItem(FairyCompanion.FAIRY_JAR.get()) == 1, "the old one escaped, the other is still in: " + p.getInventory().countItem(FairyCompanion.FAIRY_JAR.get()));
+            h.assertTrue(p.getInventory().countItem(Items.GLASS_BOTTLE) == 1, "an empty bottle left");
+            var w = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4));
+            h.assertTrue(w.size() == 1 && w.get(0).isLeaving(), "she pops out and flies off");
+            w.forEach(net.minecraft.world.entity.Entity::discard);
+            p.getInventory().clearContent();
+            p.setHealth(p.getMaxHealth());
             done(h, p);
         });
     }

@@ -185,7 +185,10 @@ public final class FairyTrips {
     }
 
     /** What the 9×9 chunks around {@code at} could give, by rarity. Only loaded chunks; ATM metals and boss drops never. */
-    static Map<Rarity, List<ItemStack>> sources(ServerLevel level, BlockPos at, RandomSource rnd) {
+    static Map<Rarity, List<ItemStack>> sources(ServerLevel level, BlockPos at, RandomSource rnd) { return sources(level, at, rnd, false); }
+
+    /** {@code moon}: for a full-moon gift (0.28.0), ATM metals and the never-found list are allowed; only iron is left out. */
+    static Map<Rarity, List<ItemStack>> sources(ServerLevel level, BlockPos at, RandomSource rnd, boolean moon) {
         Map<Rarity, List<ItemStack>> pool = new EnumMap<>(Rarity.class);
         for (Rarity r : Rarity.values()) pool.put(r, new ArrayList<>());
         Set<Block> blocks = new HashSet<>();
@@ -212,7 +215,7 @@ public final class FairyTrips {
         }
         for (Block b : blocks) {
             BlockState s = b.defaultBlockState();
-            for (ItemStack it : Block.getDrops(s, level, at, null)) add(pool, it);
+            for (ItemStack it : Block.getDrops(s, level, at, null)) add(pool, it, moon);
         }
         for (EntityType<?> t : mobs) {
             if (t.is(Tags.EntityTypes.BOSSES) || !(t.create(level) instanceof LivingEntity e)) continue;
@@ -221,7 +224,7 @@ public final class FairyTrips {
                 LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, e)
                         .withParameter(LootContextParams.ORIGIN, e.position()).withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
                         .create(LootContextParamSets.ENTITY);
-                for (int k = 0; k < 3; k++) for (ItemStack it : level.getServer().reloadableRegistries().getLootTable(e.getLootTable()).getRandomItems(params)) add(pool, it);
+                for (int k = 0; k < 3; k++) for (ItemStack it : level.getServer().reloadableRegistries().getLootTable(e.getLootTable()).getRandomItems(params)) add(pool, it, moon);
             } catch (RuntimeException ex) {
                 com.mojang.logging.LogUtils.getLogger().debug("Treasure hunter skipped the drops of {}", t, ex);
             } finally { e.discard(); }
@@ -229,17 +232,17 @@ public final class FairyTrips {
         for (ResourceKey<LootTable> k : chests) {
             LootTable table = level.getServer().reloadableRegistries().getLootTable(k);
             LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(at)).create(LootContextParamSets.CHEST);
-            for (int n = 0; n < 2; n++) for (ItemStack it : table.getRandomItems(params)) add(pool, it);
+            for (int n = 0; n < 2; n++) for (ItemStack it : table.getRandomItems(params)) add(pool, it, moon);
         }
         return pool;
     }
 
     private static final TagKey<Item> NEVER = TagKey.create(Registries.ITEM, FairyCompanion.id("never_found"));
 
-    private static void add(Map<Rarity, List<ItemStack>> pool, ItemStack it) {
-        if (it.isEmpty() || it.is(Items.NETHER_STAR) || it.is(Items.DRAGON_EGG) || it.is(NEVER)) return;
-        String ns = BuiltInRegistries.ITEM.getKey(it.getItem()).getNamespace();
-        if (ns.equals("allthemodium")) return; // ATM metals are Fetch's job
+    private static void add(Map<Rarity, List<ItemStack>> pool, ItemStack it, boolean moon) {
+        if (it.isEmpty() || it.is(Items.NETHER_STAR) || it.is(Items.DRAGON_EGG)) return;
+        if (moon) { if (FairyWishes.isIron(it)) return; } // she won't carry the icky stuff
+        else if (it.is(NEVER) || BuiltInRegistries.ITEM.getKey(it.getItem()).getNamespace().equals("allthemodium")) return; // ATM metals are Fetch's job
         pool.get(it.getRarity()).add(it.copyWithCount(Math.min(it.getCount(), 4)));
     }
 
