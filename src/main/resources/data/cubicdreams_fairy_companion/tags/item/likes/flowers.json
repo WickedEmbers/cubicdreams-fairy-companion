@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "#minecraft:flowers",
     "#minecraft:small_flowers",
     {
       "id": "#minecraft:tall_flowers",

@@ -3,6 +3,7 @@ package cubicdreams.fairycompanion.entity;
 import cubicdreams.fairycompanion.Config;
 import cubicdreams.fairycompanion.FairyCompanion;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -38,10 +39,11 @@ import javax.annotation.Nullable;
 /**
  * A wild fairy: a small glowing orb that drifts about at night or underground in most overworld biomes (more often in
  * flowery ones), tinted by its biome. It heals a hurt player who comes close, once, and then flutters off; with a glass
- * bottle you can catch it in a Fairy Jar. Released from a jar it stays and asks for things from groups it likes, one group at
- * a time (0.24.0, {@link FairyWishes}): a flower, something sweet, fruit, something shiny, seeds. It ponders what you give
- * it; three wrong guesses (or any iron) and it flies off. Grant them all and it becomes your companion. You can bottle it
- * again mid-taming and it keeps its progress; out of the jar it gives you wild.tamingMinutes in total, then flies off.
+ * bottle you can catch it in a Fairy Jar. Released from a jar it stays and asks for things, one group a round (0.25.0 "path 1",
+ * {@link FairyWishes}): it likes one group and dislikes another each round, and shows it when you hold something up. Give
+ * something it likes and the round is won (its love: tamed at once); something it dislikes, or iron, warns once and then it
+ * flies off; something you gave a recent fairy offends it (fairies gossip), three times and it flies off. Once released it
+ * won't go back in a bottle, and it waits wild.tamingMinutes, then flies off.
  * It gives no block light and it can't be hurt.
  */
 public class WildFairyEntity extends PathfinderMob {
@@ -54,10 +56,15 @@ public class WildFairyEntity extends PathfinderMob {
     private int granted, wishes = 1;
     /** Ticks spent out of the jar while being tamed (the jar doesn't count). */
     private int outTicks;
-    /** The groups asked so far in this taming (no group twice), the one asked now, and wrong guesses. */
+    /** The groups asked so far in this taming (no group twice); this round's liked group, disliked group and loved item. */
     private final java.util.List<String> asked = new java.util.ArrayList<>();
-    @Nullable private FairyWishes.Group group;
-    private int strikes;
+    @Nullable private FairyWishes.Group group, disliked;
+    private String love = "";
+    /** 0.25.0: she warns once about something she dislikes (or iron); offences are gifts you gave a recent fairy. */
+    private boolean warned, treatUsed;
+    private int offences;
+    /** What you held up last (her reaction shows when it changes). */
+    private String lastHeld = "";
     /** What you gave her, while she ponders it (saved, also in the jar, so it's never lost). */
     private ItemStack pondering = ItemStack.EMPTY;
     private int ponderTicks;
@@ -143,12 +150,14 @@ public class WildFairyEntity extends PathfinderMob {
     public int getOutTicks() { return outTicks; }
     @Nullable public java.util.UUID getFriend() { return friend; }
 
-    /** Released from a jar by this player: it stays, and wishes for things that grow nearby. */
+    /** Released from a jar by this player: it stays and asks for things, a round at a time. */
     public void befriendBy(Player p) {
         friend = p.getUUID();
         granted = 0;
         outTicks = 0;
-        strikes = 0;
+        offences = 0;
+        warned = false;
+        treatUsed = false;
         asked.clear();
         int lo = Config.WILD_WISHES_MIN.get(), hi = Math.max(lo, Config.WILD_WISHES_MAX.get());
         wishes = lo + random.nextInt(hi - lo + 1);
@@ -157,7 +166,12 @@ public class WildFairyEntity extends PathfinderMob {
     }
 
     @Nullable public FairyWishes.Group getGroup() { return group; }
-    public int getStrikes() { return strikes; }
+    @Nullable public FairyWishes.Group getDisliked() { return disliked; }
+    public String getLove() { return love; }
+    public void setRound(FairyWishes.Group liked, FairyWishes.Group hated, String loved) { group = liked; disliked = hated; love = loved; }
+    public int getOffences() { return offences; }
+    public boolean isWarned() { return warned; }
+    public boolean isTreatUsed() { return treatUsed; }
     public boolean isPondering() { return ponderTicks > 0; }
 
     /** What she wants, for messages: "a flower", "something sweet". */
@@ -165,14 +179,45 @@ public class WildFairyEntity extends PathfinderMob {
         return net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.group." + (group == null ? "flowers" : group.key()));
     }
 
-    /** The next group she asks for: one she hasn't asked yet. */
+    /** The next round: a liked group she hasn't asked yet, a disliked group, and one item of the liked group she loves. */
     private void nextGroup() {
         group = FairyWishes.pick(asked, random);
         asked.add(group.key());
+        disliked = FairyWishes.other(group, random);
+        love = BuiltInRegistries.ITEM.getKey(group.example(random).getItem()).toString();
         entityData.set(WISH, group.example(random));
     }
 
-    /** Bottling a fairy mid-taming: what the jar keeps, so releasing it again carries on (empty when not being tamed). */
+    /** How she feels about an item, for the round (0.25.0). Iron first, then gossip, then her groups. */
+    public enum Verdict { TREAT, TREAT_USED, IRON, GOSSIP, LOVE, LIKE, DISLIKE, NEUTRAL }
+
+    public Verdict verdict(Player p, ItemStack s) {
+        if (s.is(FairyCompanion.FAIRY_TREAT.get())) return treatUsed ? Verdict.TREAT_USED : Verdict.TREAT;
+        if (FairyWishes.isIron(s)) return Verdict.IRON;
+        String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+        if (gifts(p).contains(id)) return Verdict.GOSSIP;
+        if (group != null && group.has(s)) return id.equals(love) ? Verdict.LOVE : Verdict.LIKE;
+        if (disliked != null && disliked.has(s)) return Verdict.DISLIKE;
+        return Verdict.NEUTRAL;
+    }
+
+    /** Fairies gossip (0.25.0): the last gifts this player gave any fairy, newest last; kept through death. */
+    private static final String GIFTS = "cubicdreams_fairy_companion_gifts";
+    public static java.util.List<String> gifts(Player p) {
+        var l = new java.util.ArrayList<String>();
+        for (var e : p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getList(GIFTS, net.minecraft.nbt.Tag.TAG_STRING)) l.add(e.getAsString());
+        return l;
+    }
+    public static void remember(Player p, String id) {
+        CompoundTag keep = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        var l = keep.getList(GIFTS, net.minecraft.nbt.Tag.TAG_STRING);
+        l.add(net.minecraft.nbt.StringTag.valueOf(id));
+        while (l.size() > Config.WILD_GIFT_MEMORY.get()) l.remove(0);
+        keep.put(GIFTS, l);
+        p.getPersistentData().put(Player.PERSISTED_NBT_TAG, keep);
+    }
+
+    /** A fairy being tamed, as saved with her (and in jars from before 0.25.0, which still resume). */
     public CompoundTag tamingData() {
         CompoundTag t = new CompoundTag();
         if (friend == null) return t;
@@ -180,8 +225,12 @@ public class WildFairyEntity extends PathfinderMob {
         t.putInt("Granted", granted);
         t.putInt("Wishes", wishes);
         t.putInt("OutTicks", outTicks);
-        t.putInt("Strikes", strikes);
+        t.putInt("Offences", offences);
+        if (warned) t.putBoolean("Warned", true);
+        if (treatUsed) t.putBoolean("TreatUsed", true);
         if (group != null) t.putString("Group", group.key());
+        if (disliked != null) t.putString("Disliked", disliked.key());
+        t.putString("Love", love);
         if (!pondering.isEmpty()) t.put("Pondering", pondering.save(registryAccess()));
         var list = new net.minecraft.nbt.ListTag();
         for (String g : asked) list.add(net.minecraft.nbt.StringTag.valueOf(g));
@@ -189,7 +238,7 @@ public class WildFairyEntity extends PathfinderMob {
         return t;
     }
 
-    /** Released again by the same player: carry on where the taming left off. False when there's nothing to carry on. */
+    /** Released again by the same player from a jar made before 0.25.0: carry on. False when there's nothing to carry on. */
     public boolean resumeTaming(Player p, CompoundTag t) {
         if (!t.hasUUID("Friend") || !t.getUUID("Friend").equals(p.getUUID())) return false;
         friend = p.getUUID();
@@ -200,13 +249,22 @@ public class WildFairyEntity extends PathfinderMob {
 
     private void loadTaming(CompoundTag t) {
         granted = t.getInt("Granted");
-        wishes = Math.max(1, t.contains("Wishes") ? t.getInt("Wishes") : 5); // fairies tamed before 0.23 made five wishes
+        wishes = Math.max(1, t.contains("Wishes") ? t.getInt("Wishes") : 3);
         outTicks = t.getInt("OutTicks");
-        strikes = t.getInt("Strikes");
+        offences = t.getInt("Offences");
+        warned = t.getBoolean("Warned");
+        treatUsed = t.getBoolean("TreatUsed");
         asked.clear();
         for (var e : t.getList("Groups", net.minecraft.nbt.Tag.TAG_STRING)) asked.add(e.getAsString());
-        group = FairyWishes.Group.byKey(t.getString("Group")); // missing before 0.24: she picks a group now
-        if (group == null) nextGroup(); else entityData.set(WISH, group.example(random));
+        group = FairyWishes.Group.byKey(t.getString("Group"));
+        disliked = FairyWishes.Group.byKey(t.getString("Disliked"));
+        love = t.getString("Love");
+        if (group == null) { asked.clear(); nextGroup(); } // older saves: she starts this round fresh
+        else {
+            if (disliked == null) disliked = FairyWishes.other(group, random);
+            if (love.isEmpty()) love = BuiltInRegistries.ITEM.getKey(group.example(random).getItem()).toString();
+            entityData.set(WISH, group.example(random));
+        }
         pondering = t.contains("Pondering") ? ItemStack.parseOptional(registryAccess(), t.getCompound("Pondering")) : ItemStack.EMPTY;
         ponderTicks = pondering.isEmpty() ? 0 : 10;
         if (!pondering.isEmpty()) entityData.set(WISH, pondering.copy());
@@ -215,6 +273,10 @@ public class WildFairyEntity extends PathfinderMob {
     private void say(Player p, String key, Object... args) {
         p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion." + key, args), false);
     }
+
+    /** Lines with a few wordings (0.25.0): {@code key.0} to {@code key.(n-1)}, one at random. */
+    public static final int NEXT_LINES = 3, LAST_CHANCE_LINES = 3, NEUTRAL_LINES = 3, GOSSIP_LINES = 3;
+    private void sayOne(Player p, String key, int n, Object... args) { say(p, key + "." + random.nextInt(n), args); }
 
     /** Taming time while out: a warning a minute before the end, then it gives up and flies off wild. Also the pondering. */
     private void tickTaming(ServerLevel sl) {
@@ -225,6 +287,7 @@ public class WildFairyEntity extends PathfinderMob {
             return;
         }
         if (group != null && tickCount % 40 == 0) entityData.set(WISH, group.example(random)); // the thought bubble shows the group
+        if (tickCount % 5 == 0 && f instanceof net.minecraft.server.level.ServerPlayer sp) react(sl, sp);
         int limit = Config.WILD_TAMING_MINUTES.get() * 1200;
         if (limit <= 0) return;
         outTicks++;
@@ -232,6 +295,45 @@ public class WildFairyEntity extends PathfinderMob {
         if (outTicks < limit) return;
         if (f != null) say(f, "wish_gave_up");
         flyOff();
+    }
+
+    /**
+     * What you hold up, she reacts to (0.25.0), seen and heard only by you, within 6 blocks, when it changes: a cheer for
+     * what she likes (her love looks like any like), a sad face for what she dislikes, a bored puff for a gift you gave a
+     * recent fairy, a shrug for anything else; iron, she sneezes and backs away from for as long as you hold it.
+ */
+    private void react(ServerLevel sl, net.minecraft.server.level.ServerPlayer p) {
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty() || p.distanceToSqr(this) > 6 * 6) { lastHeld = ""; return; }
+        Verdict v = verdict(p, held);
+        if (v == Verdict.IRON) { // backs away while you hold it
+            Vec3 away = position().subtract(p.position()).multiply(1, 0, 1).normalize().scale(0.25);
+            setDeltaMovement(getDeltaMovement().add(away.x, 0.05, away.z));
+        }
+        String key = BuiltInRegistries.ITEM.getKey(held.getItem()) + "/" + (group == null ? "" : group.key());
+        if (key.equals(lastHeld)) return;
+        lastHeld = key;
+        double x = getX(), y = getY() + 0.45, z = getZ();
+        switch (v) {
+            case LIKE, LOVE, TREAT -> {
+                sl.sendParticles(p, ParticleTypes.HAPPY_VILLAGER, false, x, y, z, 6, 0.2, 0.15, 0.2, 0);
+                p.playNotifySound(FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.6F, 1.6F);
+            }
+            case DISLIKE -> {
+                sl.sendParticles(p, ParticleTypes.SMOKE, false, x, y, z, 5, 0.12, 0.1, 0.12, 0.01);
+                p.playNotifySound(FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.5F, 1.1F);
+            }
+            case IRON -> {
+                sl.sendParticles(p, ParticleTypes.SNEEZE, false, x, getY() + 0.15, z, 6, 0.05, 0.05, 0.05, 0.03);
+                sl.sendParticles(p, ParticleTypes.ANGRY_VILLAGER, false, x, y, z, 2, 0.15, 0.1, 0.15, 0);
+                p.playNotifySound(SoundEvents.PANDA_SNEEZE, SoundSource.NEUTRAL, 0.6F, 1.9F);
+            }
+            case GOSSIP, TREAT_USED -> {
+                sl.sendParticles(p, ParticleTypes.CLOUD, false, x, y, z, 3, 0.1, 0.05, 0.1, 0.005);
+                p.playNotifySound(FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.4F, 0.7F);
+            }
+            case NEUTRAL -> sl.sendParticles(p, ParticleTypes.POOF, false, x, y, z, 2, 0.1, 0.05, 0.1, 0.005);
+        }
     }
 
     /** She stops wishing and flies off wild. */
@@ -522,10 +624,13 @@ public class WildFairyEntity extends PathfinderMob {
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         if (!held.is(Items.GLASS_BOTTLE) || isLeaving() || !Config.WILD_CATCHING.get()) return InteractionResult.PASS;
+        if (friend != null) { // once released, she won't go back in (0.25.0)
+            if (!level().isClientSide) say(player, "wish_no_bottle");
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (!level().isClientSide) {
             ItemStack jar = new ItemStack(FairyCompanion.FAIRY_JAR.get());
             cubicdreams.fairycompanion.item.FairyJarItem.setColor(jar, getColor());
-            cubicdreams.fairycompanion.item.FairyJarItem.setTaming(jar, tamingData());
             if (!player.getAbilities().instabuild) held.shrink(1);
             if (!player.getInventory().add(jar)) player.drop(jar, false);
             level().playSound(null, blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 0.8F, 1.6F);
@@ -535,9 +640,9 @@ public class WildFairyEntity extends PathfinderMob {
     }
 
     /**
-     * Offering an item (0.24.0, a guessing game): iron, and she sneezes and flies off; something she doesn't like at all, she
-     * refuses (you keep it) and that's a wrong guess; anything she likes, or a Fairy Treat, she takes and ponders for a
-     * moment ({@link #decide}). Three wrong guesses and she flies off.
+     * Offering an item (0.25.0 "path 1", no dice): a second Fairy Treat she hands back; iron or something she dislikes, she
+     * warns you once, then flies off; a gift you gave a recent fairy offends her (fairies gossip), three times and she flies
+     * off; anything else of no interest she hands back; what she likes (or a Fairy Treat) she takes and ponders ({@link #decide}).
  */
     private void grant(net.minecraft.server.level.ServerPlayer p, ItemStack held) {
         ServerLevel sl = (ServerLevel) level();
@@ -547,77 +652,73 @@ public class WildFairyEntity extends PathfinderMob {
             p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.circle_angry"), true);
             return;
         }
-        if (FairyWishes.isIron(held)) { // fairies can't stand iron
-            sl.sendParticles(ParticleTypes.SNEEZE, getX(), getY() + 0.15, getZ(), 6, 0.05, 0.05, 0.05, 0.03);
-            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 3, 0.15, 0.1, 0.15, 0);
-            level().playSound(null, blockPosition(), SoundEvents.PANDA_SNEEZE, SoundSource.NEUTRAL, 0.6F, 1.9F);
-            say(p, "wish_iron");
-            flyOff();
-            return;
+        switch (verdict(p, held)) {
+            case TREAT_USED -> say(p, "wish_treat_again");
+            case NEUTRAL -> sayOne(p, "wish_neutral", NEUTRAL_LINES, groupName());
+            case IRON, DISLIKE -> {
+                boolean iron = FairyWishes.isIron(held);
+                sl.sendParticles(iron ? ParticleTypes.SNEEZE : ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 6, 0.1, 0.1, 0.1, 0.02);
+                level().playSound(null, blockPosition(), iron ? SoundEvents.PANDA_SNEEZE : FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, iron ? 1.9F : 1.1F);
+                if (!warned) {
+                    warned = true;
+                    if (iron) say(p, "wish_iron_warn");
+                    else say(p, "wish_dislike_warn", net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.hate." + disliked.key()));
+                } else {
+                    say(p, iron ? "wish_iron" : "wish_dislike_leave");
+                    flyOff();
+                }
+            }
+            case GOSSIP -> {
+                sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 2, 0.15, 0.1, 0.15, 0);
+                level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
+                int max = Config.WILD_OFFENCES.get();
+                if (++offences >= max) { say(p, "wish_gossip_leave"); flyOff(); return; }
+                sayOne(p, "wish_gossip", GOSSIP_LINES);
+                if (offences == max - 1) sayOne(p, "wish_last_chance", LAST_CHANCE_LINES);
+            }
+            case TREAT, LIKE, LOVE -> {
+                if (held.is(FairyCompanion.FAIRY_TREAT.get())) treatUsed = true;
+                pondering = held.copyWithCount(1);
+                held.consume(1, p);
+                entityData.set(WISH, pondering.copy()); // she holds it up in her thought bubble while she thinks
+                ponderTicks = 30;
+                level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.5F, 0.9F);
+            }
         }
-        boolean treat = held.is(FairyCompanion.FAIRY_TREAT.get());
-        if (!treat && FairyWishes.groupOf(held) == null) { // not something fairies like at all: she won't even take it
-            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 2, 0.15, 0.1, 0.15, 0);
-            level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
-            say(p, "wish_refuse", groupName(), strikes + 1, Config.WILD_STRIKES.get());
-            strike(p);
-            return;
-        }
-        pondering = held.copyWithCount(1);
-        if (held.is(Items.HONEY_BOTTLE) && !p.getAbilities().instabuild) p.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
-        held.consume(1, p);
-        entityData.set(WISH, pondering.copy()); // she holds it up in her thought bubble while she thinks
-        ponderTicks = 30;
-        level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.5F, 0.9F);
     }
 
-    /** After pondering: her group, most of the time; another group she likes, now and then; a Fairy Treat, always. */
+    /** After pondering: the round is won (her love, or the last round: she's yours); the gift is remembered for the gossip. */
     private void decide(ServerLevel sl, @Nullable Player p) {
         ItemStack it = pondering;
         pondering = ItemStack.EMPTY;
         if (friend == null || group == null) return;
         boolean treat = it.is(FairyCompanion.FAIRY_TREAT.get());
-        FairyWishes.Group g = FairyWishes.groupOf(it);
-        boolean right = group.has(it);
-
-        boolean likes = treat || random.nextDouble() < (right ? Config.WILD_LIKE_CHANCE.get() : Config.WILD_SURPRISE_CHANCE.get());
-        if (!likes) { // she tosses it aside
-            var drop = new net.minecraft.world.entity.item.ItemEntity(sl, getX(), getY(), getZ(), it);
-            drop.setDeltaMovement((random.nextDouble() - 0.5) * 0.3, 0.2, (random.nextDouble() - 0.5) * 0.3);
-            drop.setPickUpDelay(20);
-            sl.addFreshEntity(drop);
-            sl.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 4, 0.1, 0.1, 0.1, 0.01);
-            level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.2F);
-            if (p != null) say(p, "wish_tossed", groupName(), strikes + 1, Config.WILD_STRIKES.get());
-            entityData.set(WISH, group.example(random));
-            strike(p);
-            return;
-        }
+        String id = BuiltInRegistries.ITEM.getKey(it.getItem()).toString();
+        boolean loved = !treat && id.equals(love);
+        if (p != null && !treat) remember(p, id);
+        if (it.is(Items.HONEY_BOTTLE) && p != null && !p.getAbilities().instabuild) p.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
         granted++;
-        sl.sendParticles(ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), 3, 0.2, 0.2, 0.2, 0);
+        sl.sendParticles(ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), loved ? 12 : 3, 0.25, 0.25, 0.25, 0);
         level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, 1.2F + granted * 0.1F);
         if (p != null) {
             if (treat) say(p, "wish_treat");
-            else if (!right) say(p, "wish_surprise", net.minecraft.network.chat.Component.translatable("wish.cubicdreams_fairy_companion.like." + g.key()));
+            else if (loved) say(p, "wish_love", it.getHoverName());
         }
-        if (granted < wishes) {
+        lastHeld = "";
+        if (!loved && granted < wishes) {
             nextGroup();
-            if (p != null) say(p, "wish_next", groupName(), granted, wishes);
+            if (p != null) {
+                if (granted == wishes - 1) say(p, "wish_last", groupName());
+                else sayOne(p, "wish_next", NEXT_LINES, groupName());
+            }
             return;
         }
-        // the last wish: it becomes a companion
+        // her love, or the last round: it becomes a companion
         if (p instanceof net.minecraft.server.level.ServerPlayer sp) {
             FairyManager.befriend(sp, getColor());
             poof();
             discard();
         }
-    }
-
-    /** A wrong guess; the last one and she flies off. */
-    private void strike(@Nullable Player p) {
-        if (++strikes < Config.WILD_STRIKES.get()) return;
-        if (p != null) say(p, "wish_struck_out");
-        flyOff();
     }
 
     @Override

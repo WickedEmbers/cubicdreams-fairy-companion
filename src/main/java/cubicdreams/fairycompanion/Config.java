@@ -232,14 +232,12 @@ public final class Config {
                      "below half happiness, none. 0 = no gifts.")
             .defineInRange("personality.giftMinutes", 10, 0, 600);
     public static final ModConfigSpec.BooleanValue WILD_CATCHING = B.comment("Whether wild fairies can be caught with a glass bottle.").define("wild.catching", true);
-    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest things a released fairy asks for (one group each: a flower, something sweet, fruit, shiny, seeds).").defineInRange("wild.wishesMin", 3, 1, 5);
-    public static final ModConfigSpec.IntValue WILD_WISHES_MAX = B.comment("Most things a released fairy asks for (picked at random between min and max for each fairy).").defineInRange("wild.wishesMax", 3, 1, 5);
+    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest rounds a released fairy asks for (one group each: flowers, sweets, fruit, shiny, seeds, colourful, soft, golden).").defineInRange("wild.wishesMin", 3, 1, 8);
+    public static final ModConfigSpec.IntValue WILD_WISHES_MAX = B.comment("Most rounds a released fairy asks for (picked at random between min and max for each fairy).").defineInRange("wild.wishesMax", 3, 1, 8);
     public static final ModConfigSpec.BooleanValue WILD_HOUSE_LURE = B.comment("Whether a fairy house draws wild fairies within 32 blocks: they circle it and slip inside now and then.").define("wild.houseLure", true);
     public static final ModConfigSpec.DoubleValue WILD_HOUSE_BOOST = B.comment("Wild fairies spawn this many times as often within 48 blocks of a fairy house.").defineInRange("wild.houseSpawnBoost", 2.0, 1.0, 10.0);
-    public static final ModConfigSpec.IntValue WILD_STRIKES
- = B.comment("Wrong guesses before a fairy being tamed gives up and flies off (iron: at once).").defineInRange("wild.wrongGuesses", 3, 1, 20);
-    public static final ModConfigSpec.DoubleValue WILD_LIKE_CHANCE = B.comment("Chance she likes something from the group she asked for.").defineInRange("wild.likeChance", 0.85, 0.0, 1.0);
-    public static final ModConfigSpec.DoubleValue WILD_SURPRISE_CHANCE = B.comment("Chance she takes something from another group she likes instead (\"Hm... shiny. Fine.\").").defineInRange("wild.surpriseChance", 0.15, 0.0, 1.0);
+    public static final ModConfigSpec.IntValue WILD_OFFENCES = B.comment("Times a fairy being tamed takes offence at a gift you gave a recent fairy (fairies gossip) before she flies off.").defineInRange("wild.offences", 3, 1, 20);
+    public static final ModConfigSpec.IntValue WILD_GIFT_MEMORY = B.comment("How many of your latest gifts to fairies they remember (fairies gossip): offering one of those again offends.").defineInRange("wild.giftMemory", 10, 0, 100);
 
     public static final ModConfigSpec.IntValue WILD_TAMING_MINUTES = B
             .comment("Minutes a released fairy waits, out of her jar, for all her wishes; then she flies off wild. Jar time doesn't count.",

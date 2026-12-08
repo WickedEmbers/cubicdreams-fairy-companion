@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:wool",
+    "#minecraft:wool_carpets",
+    "minecraft:feather",
+    "minecraft:string",
+    { "id": "#c:feathers", "required": false },
+    { "id": "#c:strings", "required": false }
+  ]
+}

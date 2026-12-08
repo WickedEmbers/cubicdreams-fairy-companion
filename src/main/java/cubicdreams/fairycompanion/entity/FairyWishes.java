@@ -13,17 +13,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Taming as a guessing game (0.24.0): a released wild fairy asks for something from a group she likes ("bring me...
- * something sweet!"), never the same group twice. Anything in that group counts; she ponders it and likes it most of the time.
- * Something from another group she likes is a long shot ("Hm... shiny. Fine."). Anything else she refuses. Iron makes her
- * sneeze and fly off. A Fairy Treat always works. Each group is an item tag {@code cubicdreams_fairy_companion:likes/<group>}, so a data
- * pack can add to it; iron never belongs in one. Replaces 0.23.0's wishes from nearby plants (no area scan any more).
+ * Taming (0.24.0; 0.25.0 "path 1", no dice): each round a released wild fairy likes one group and dislikes another, and
+ * says which group she wants ("bring me... something soft!"), never the same group twice. Anything in the liked group wins the
+ * round, and one item in it is her love (tamed on the spot). Each group is an item tag {@code cubicdreams_fairy_companion:likes/<group>}
+ * built on vanilla and NeoForge tags, so other mods extend it and a data pack can add to it (no name matching, no scanning); iron never belongs in one and is always disliked. Replaces 0.23.0's wishes from nearby plants.
  */
 public final class FairyWishes {
     private FairyWishes() {}
 
     public enum Group {
-        FLOWERS(Items.POPPY), SWEETS(Items.SUGAR), FRUIT(Items.APPLE), SHINY(Items.GOLD_NUGGET), SEEDS(Items.WHEAT_SEEDS);
+        FLOWERS(Items.POPPY), SWEETS(Items.SUGAR), FRUIT(Items.APPLE), SHINY(Items.DIAMOND), SEEDS(Items.WHEAT_SEEDS),
+        COLOURFUL(Items.RED_DYE), SOFT(Items.WHITE_WOOL), GOLDEN(Items.GOLD_NUGGET); // the last three: 0.25.0
 
         public final TagKey<Item> tag;
         private final Item fallback;
@@ -71,6 +71,13 @@ public final class FairyWishes {
         String path = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
         return path.contains("iron") || path.startsWith("chainmail_") || path.equals("anvil") || path.endsWith("_anvil") || path.equals("bucket") || path.endsWith("_bucket")
                 || path.equals("shears") || path.equals("compass") || path.equals("minecart") || path.endsWith("_minecart") || path.equals("cauldron") || path.equals("hopper");
+    }
+
+    /** Another group than this one (her disliked group for the round). */
+    public static Group other(Group not, RandomSource random) {
+        Group[] all = Group.values();
+        Group g = all[random.nextInt(all.length - 1)];
+        return g.ordinal() >= not.ordinal() ? all[g.ordinal() + 1] : g;
     }
 
     /** A group not asked yet in this taming (any, if all were). */

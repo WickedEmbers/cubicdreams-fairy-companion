@@ -10,6 +10,10 @@
     {
       "id": "#c:foods/candy",
       "required": false
+    },
+    {
+      "id": "#c:foods/cookie",
+      "required": false
     }
   ]
 }
