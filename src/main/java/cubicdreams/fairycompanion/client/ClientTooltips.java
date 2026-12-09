@@ -23,4 +23,13 @@ public final class ClientTooltips {
         if (key == null) return;
         for (int i = 0; i < 2; i++) e.getToolTip().add(1 + i, Component.translatable(key + "." + i).withStyle(ChatFormatting.GRAY));
     }
+
+    /** 0.33.0: the two shun effects say what they mean when you hover them in your inventory. */
+    @SubscribeEvent
+    public static void effectTooltip(net.neoforged.neoforge.client.event.GatherEffectScreenTooltipsEvent e) {
+        var eff = e.getEffectInstance().getEffect();
+        String key = eff.is(cubicdreams.fairycompanion.effect.FairyEffects.FAIRY_WRATH) ? "effect.cubicdreams_fairy_companion.fairy_wrath.desc"
+                : eff.is(cubicdreams.fairycompanion.effect.FairyEffects.SHUNNED) ? "effect.cubicdreams_fairy_companion.shunned.desc" : null;
+        if (key != null) e.getTooltip().add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+    }
 }

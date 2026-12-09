@@ -142,6 +142,23 @@ public class FairyScreen extends Screen {
             diary.active = !bond[6].equals("0");
             addRenderableWidget(diary);
         }
+        // 0.33.0: her snack pouch; the tooltip says what's in it and how to fill it, a click gives it all back
+        int snacks = 0;
+        net.minecraft.network.chat.MutableComponent inside = Component.empty();
+        for (String part : s.pouch().split("\t")) {
+            int star = part.lastIndexOf('*');
+            var rl = star <= 0 ? null : net.minecraft.resources.ResourceLocation.tryParse(part.substring(0, star));
+            if (rl == null) continue;
+            int n;
+            try { n = Integer.parseInt(part.substring(star + 1)); } catch (NumberFormatException ex) { continue; }
+            snacks += n;
+            inside.append("\n").append(Component.translatable("screen.cubicdreams_fairy_companion.pouch_line", n, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl).getDescription()));
+        }
+        Button pouch = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.pouch", snacks), b -> send(FairyActionPayload.POUCH, ""))
+                .bounds(left + W - 110, top + 93, 100, 18)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(snacks == 0 ? "screen.cubicdreams_fairy_companion.pouch_empty_tip" : "screen.cubicdreams_fairy_companion.pouch_tip").append(inside))).build();
+        pouch.active = snacks > 0;
+        addRenderableWidget(pouch);
         // Focus (Companion 2) and fighting style, for the fairy shown
         int fy = top + 112;
         if (s.known().contains("focus")) {
@@ -685,16 +702,26 @@ public class FairyScreen extends Screen {
         findBox.setMaxLength(48);
         findBox.setValue(findQuery);
         findBox.setHint(Component.translatable("screen.cubicdreams_fairy_companion.find_hint"));
-        findBox.active = explorer() >= 2;
-        findBox.setEditable(explorer() >= 2);
+        // 0.33.0: anyone can search, for items to stop her fetching; biomes, buildings and Sight still need Explorer
+        findBox.active = true;
+        findBox.setEditable(true);
         addRenderableWidget(findBox);
         Button go = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.search"), b -> search()).bounds(x + 224, top + 43, 70, 20).build();
-        go.active = explorer() >= 2;
+        go.active = true;
         addRenderableWidget(go);
         scroll = Mth.clamp(scroll, 0, Math.max(0, findResults.size() - FIND_ROWS));
         for (int row = 0; row < FIND_ROWS && scroll + row < findResults.size(); row++) {
             String line = findResults.get(scroll + row);
             String kind = line.substring(0, Math.max(0, line.indexOf('\t')));
+            if (kind.equals("item")) {
+                String id = line.substring(line.indexOf('\t') + 1);
+                boolean ignored = s.ignore().contains(id);
+                Button nf = Button.builder(Component.translatable(ignored ? "screen.cubicdreams_fairy_companion.fetch_again" : "screen.cubicdreams_fairy_companion.dont_fetch"),
+                        x2 -> send(ignored ? FairyActionPayload.UNIGNORE : FairyActionPayload.IGNORE, id)).bounds(left + W - 100, findY(row), 74, 16).build();
+                nf.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(ignored ? "screen.cubicdreams_fairy_companion.fetch_again_tip" : "screen.cubicdreams_fairy_companion.dont_fetch_tip")));
+                addRenderableWidget(nf);
+                continue;
+            }
             Button b = Button.builder(Component.translatable(kind.equals("block") || kind.equals("group") ? "screen.cubicdreams_fairy_companion.show" : "screen.cubicdreams_fairy_companion.find"),
                     x2 -> send(FairyActionPayload.FIND, line)).bounds(left + W - 76, findY(row), 50, 16).build();
             b.active = s.out();
@@ -741,12 +768,13 @@ public class FairyScreen extends Screen {
         return switch (kind) {
             case "biome" -> Component.translatableWithFallback("biome." + rl.getNamespace() + "." + rl.getPath(), cubicdreams.fairycompanion.entity.FairyExplorer.pretty(rl));
             case "block" -> net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(rl).getName();
+            case "item" -> net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl).getDescription();
             default -> Component.literal(cubicdreams.fairycompanion.entity.FairyExplorer.pretty(rl));
         };
     }
 
     private static int kindColor(String kind) {
-        return switch (kind) { case "biome" -> 0xFF7FD67F; case "group" -> 0xFF9FE8FF; case "structure" -> 0xFFF0C070; default -> 0xFFC0A0F0; };
+        return switch (kind) { case "biome" -> 0xFF7FD67F; case "group" -> 0xFF9FE8FF; case "structure" -> 0xFFF0C070; case "item" -> 0xFFF0A0C8; default -> 0xFFC0A0F0; };
     }
 
     private void renderFind(GuiGraphics g) {
@@ -759,14 +787,12 @@ public class FairyScreen extends Screen {
             g.drawString(font, k, kx, top + 31, explorer() >= i + 2 ? kindColor(kinds[i].equals("sight") ? "block" : kinds[i]) : 0xFF555555, false);
             kx += font.width(k) + 10;
         }
-        if (explorer() < 2) {
-            g.drawWordWrap(font, Component.translatable("screen.cubicdreams_fairy_companion.find_locked"), x, top + 74, W - 20, 0xFFE0A030);
-            return;
-        }
+        g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.kind.items"), kx, top + 31, kindColor("item"), false); // 0.33.0: always
         if (findResults.isEmpty()) {
-            Component msg = findFor.isEmpty() ? Component.translatable("screen.cubicdreams_fairy_companion.find_intro")
-                    : Component.translatable("screen.cubicdreams_fairy_companion.find_nothing", findFor);
-            g.drawWordWrap(font, msg, x, top + 74, W - 20, 0xFFA0A0A0);
+            Component msg = !findFor.isEmpty() ? Component.translatable("screen.cubicdreams_fairy_companion.find_nothing", findFor)
+                    : explorer() < 2 ? Component.translatable("screen.cubicdreams_fairy_companion.find_items_only")
+                    : Component.translatable("screen.cubicdreams_fairy_companion.find_intro");
+            g.drawWordWrap(font, msg, x, top + 74, W - 20, explorer() < 2 && findFor.isEmpty() ? 0xFFE0A030 : 0xFFA0A0A0);
             return;
         }
         for (int row = 0; row < FIND_ROWS && scroll + row < findResults.size(); row++) {

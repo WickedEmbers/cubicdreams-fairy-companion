@@ -58,6 +58,7 @@ public final class FairyTree {
         // Companion
         FETCH(Branch.COMPANION, 1),
         FOCUS(Branch.COMPANION, 2),
+        PLANTING(Branch.COMPANION, 2), // 0.33.0: saplings, small flowers and seeds lying on the ground
         FARM_HELP(Branch.COMPANION, 3),
         HELPING_HAND(Branch.COMPANION, 3),
         TIDY(Branch.COMPANION, 4),

@@ -148,7 +148,13 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue ZAP_DAMAGE = B.comment("Spark shots (Sting, Combat tier 3): damage per shot before fighting-style and arch-enemy bonuses (magic damage; 2 = one heart). Wild fairies and Swarm spirits do half.").defineInRange("spells.zapDamage", 3.0, 0.5, 40.0);
     public static final ModConfigSpec.IntValue ZAP_COST = B.comment("Sparkle per spark shot.").defineInRange("spells.zapSparkle", 5, 0, 1000);
     public static final ModConfigSpec.IntValue ZAP_INTERVAL = B.comment("Ticks between spark shots (20 = one second), before fighting-style changes.").defineInRange("spells.zapInterval", 30, 5, 400);
-    public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Server-wide switch for farm help (Companion tier 3): harvesting, shearing, milking, planting saplings, growth dust.").define("spells.harvestAllowed", true);
+    public static final ModConfigSpec.BooleanValue HARVEST = B.comment("Server-wide switch for farm help: planting saplings, flowers and seeds (Companion 2); harvesting, shearing, milking, growth dust (Companion 3).").define("spells.harvestAllowed", true);
+
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> HANDS_OFF = B
+            .comment("0.33.0: items fairies never plant, eat, wish for or take as treats: a mod id (all its items), an item id, or \"#tag\".",
+                    "Mystical Agriculture's seeds are in the common seeds tag but are far too precious to eat or plant on a whim.")
+            .defineListAllowEmpty("general.handsOff", List.of("mysticalagriculture", "mysticalagradditions", "mysticalcustomization", "#cubicdreams_fairy_companion:hands_off"),
+                    () -> "mysticalagriculture", o -> o instanceof String s && !s.isBlank());
 
     // ---- hazards and explorer (phase 4)
     public static final ModConfigSpec.IntValue FEATHERFALL_COST = B.comment("Sparkle per Featherfall (Slow Falling once you've fallen 3+ blocks, 2+ from tier 3; Hazards tier 2).").defineInRange("hazards.featherfallSparkle", 6, 0, 1000);
@@ -417,7 +423,7 @@ public final class Config {
             List.of(0, 0, 0, 6, 4), "Hex (Combat 4): seconds between two debuffs; each cast puts one debuff (slowness, weakness, brittle) on one monster.");
     public static final ModConfigSpec.IntValue HEX_COST = B.comment("Sparkle per Hex debuff.").defineInRange("combat.hexSparkle", 4, 0, 1000);
     public static final ModConfigSpec.IntValue HEX_TICKS = B.comment("How long a Hex debuff lasts, in ticks.").defineInRange("combat.hexTicks", 160, 20, 2400);
-    public static final ModConfigSpec.IntValue SWARM_SPIRITS = B.comment("Swarm (Combat 5 ultimate): how many spirit fairies burst in.").defineInRange("combat.swarmSpirits", 16, 1, 64);
+    public static final ModConfigSpec.IntValue SWARM_SPIRITS = B.comment("Swarm (Combat 5 ultimate): how many wild fairies come to help (0.33.0: real wild fairies; afterwards 1 or 2 stay around, the rest fly off).").defineInRange("combat.swarmSpirits", 12, 1, 16);
     public static final ModConfigSpec.IntValue SWARM_SECONDS = B.comment("Swarm: how long the spirits stay.").defineInRange("combat.swarmSeconds", 6, 1, 30);
     public static final ModConfigSpec.DoubleValue SWARM_HEALTH = B.comment("0.28.0 Swarm rule 1: it fires when you're below this share of your health and a monster is after you (or just hit you).")
             .defineInRange("combat.swarmHealth", 0.6, 0.05, 1.0);
@@ -436,6 +442,9 @@ public final class Config {
     public static final ModConfigSpec.IntValue ARCH_JOY_SMALL = B.comment("Arch enemy: happiness for kills in between.").defineInRange("combat.archJoySmall", 3, 0, 100);
     public static final ModConfigSpec.IntValue ARCH_JOY_MINUTES = B.comment("Arch enemy: minutes between two full happiness boosts (so a mob farm can't pay for Focus).")
             .defineInRange("combat.archJoyMinutes", 5, 0, 1440);
+    public static final ModConfigSpec.IntValue ARCH_SEASONED_WINS = B.comment("0.33.0 (T4): wins over her arch enemy (at least 30 s apart) until she's a seasoned hunter of it:",
+                    "pokes 25% stronger against it, and one free change of arch enemy (any Combat tier, no wait). 0 = never.")
+            .defineInRange("combat.archSeasonedWins", 25, 0, 1000);
     public static final ModConfigSpec.DoubleValue ARCH_DAMAGE = B.comment("Arch enemy: damage and attack-speed multiplier against it from Combat 4.").defineInRange("combat.archDamage", 1.5, 1.0, 10.0);
 
     // ---- Fairy house, circles, grave watch

@@ -2,6 +2,26 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.33.0 (2026-12-09): the items put on hold, and fixes from the 0.32.1 play-test
+
+**Change**.
+- **Seasoned hunter (T4):** after 25 wins over her arch enemy (at most one counted every 30 s), she becomes a seasoned hunter of it: a chat message, a chime, her pokes hit it 25% harder, and she may pick a new arch enemy once, at any Combat tier and without the day's wait. Picking a new one starts the count again. Setting `combat.archSeasonedWins` (25; 0 = off).
+- **Planting from Companion 2:** saplings, small flowers and seeds lying still near you (8 blocks, more from Companion 3) are planted where they can grow; seeds only grow on farmland. Half of them are left for her and the other half brought to you, as with saplings before. Before, only saplings, from Companion 3. New ability "Planting" (switch it off in Toggles); farm help no longer lists saplings.
+- **Don't fetch, in the Find tab:** the search now also lists items, for everyone (no Explorer needed). An item row has **Don't fetch** (or **Fetch again** if it's on the list already); it's the same list as the Fetch tab. Items come after biomes, buildings and blocks so they don't crowd them out.
+- **Thistledown throw from Combat 4:** she lifts the monster until it's a block above anything around it (tree tops; at most 4 s), then throws it 3 to 5 blocks away from you, over a drop of 4 or more blocks if there is one that way. Never back toward you, never a boss.
+- **Swarm with real wild fairies:** 12 wild fairies come (`combat.swarmSpirits`, now 1 to 16, default 12; it was 16 spirit lights). While they swarm they can't be hurt, caught or befriended and are never saved. Afterwards 1 or 2 stay as ordinary wild fairies you can befriend (only where wild fairies are on); the others flutter up and vanish.
+- **Snack pouch:** sneak + right-click her with a treat (flower, berry, sweets, fruit, seeds) to put it in her pouch: 3 kinds, up to 16 each. When her sparkle drops under 40% or her happiness under 40 she nibbles one (at most every 30 s). The **Snack pouch** button on her Fairy tab shows what's in it and gives it all back.
+- **Shun status effects:** breaking a natural heart stone now shows two effects with a countdown: **Fairy Wrath** (the minute wild fairies attack you) and **Shunned by Fairies** (the whole shun, 15 minutes by default). Hover them in your inventory for what they mean. Milk doesn't remove them, and they come back after death or logging in while the shun lasts.
+
+**Fix**.
+- **Mystical Agriculture seeds:** they're in the common seeds tag, so fairies wished for them, took them as treats, and 0.33.0 would have planted them. New setting `general.handsOff`: items fairies never plant, eat, wish for or take as treats (a mod id, an item id or `#tag`). Default: Mystical Agriculture, Mystical Agradditions, Mystical Customization and the new item tag `cubicdreams_fairy_companion:hands_off`. A favourite item that is now hands-off is picked again.
+- **Fly-away-and-back loop:** the debug log showed her flying to an egg she couldn't reach, giving up after 6 s, coming back and trying again every few seconds. An item she can't reach is now left alone for a minute (the debug log says "gives up on … couldn't reach it").
+- **Magelight:** when the spot at a monster's eyes is taken (often by a fairy's own light right beside you), its light goes just above or at its feet instead of not at all.
+- **Tests:** two older tests that failed now and then are steadier (one re-scheduled itself in a way the test framework drops).
+
+- **Minor deviations:** planting reaches 8 blocks at Companion 2 because the farm radius setting starts at tier 3; the pouch holds treats only (no honey bottles, which would leave a bottle); the swarm sound is unchanged until you've listened to the fairy-only samples; the shun icons were drawn by `tools/make_effect_icons.py`. The network protocol is now **"13"** (the menu carries her pouch), so 0.33.0 clients and servers only talk to 0.33.0.
+- **New code:** `entity/FairyPouch`, `NewTests` (9 tests); changes in `FairyArch`, `FairyCombat`, `FairySwarm`, `WildFairyEntity`, `FairyTraining`, `FairyEntity`, `FairyExplorer`, `FairyWishes`, `FairyFavourite`, `FairyShun`, `effect/FairyEffects`, `client/FairyScreen`, `client/ClientTooltips`, `net/FairyActionPayload` (IGNORE, POUCH), `net/FairyMenuPayload`, `net/FairyNetwork`, `Config`, `FairyTree` (PLANTING). New settings: `combat.archSeasonedWins` (25), `general.handsOff` (list above); `combat.swarmSpirits` default 12, range 1 to 16.
+
 ### 0.32.1 (2026-12-09): fixes from the 0.30.0 play-test
 
 **Fix**.

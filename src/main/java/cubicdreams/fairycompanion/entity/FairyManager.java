@@ -752,7 +752,7 @@ public final class FairyManager {
             FairyHelpers.tick(sp);
             if (t % 10 == 0) {
                 FairyTrails.tick(sp);
-                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyMoments.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyMoonGift.tickSecond(sp); FairyBond.tickSecond(sp); }
+                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyMoments.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyMoonGift.tickSecond(sp); FairyBond.tickSecond(sp); FairyPouch.tickSecond(sp); }
                 ensure(sp);
                 if (t % 20 == 0) checkWarnings(sp);
             }
@@ -767,6 +767,7 @@ public final class FairyManager {
             if (t % 20 == 11) forEachOut(sp, f -> FairyArch.check(sp));
             if (t % 2 == 0) FairySwarm.tick(sp);
             FairyCombat.tickCrit(sp); // 0.31.0 (T1)
+            FairyCombat.tickFlings(sp); // 0.33.0: Thistledown throws from Combat 4
             if (t % 20 == 13) FairyFlight.tickSecond(sp); // 0.31.0 (T3)
         });
         // 0.31.0 (T1): your critical hit, followed up by her spark

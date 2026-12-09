@@ -50,6 +50,7 @@ public final class FairyShun {
         keep.putLong(KEY, now + Config.SHUN_MINUTES.get() * 1200L);
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG, keep);
         HOSTILE.put(p.getUUID(), now + HOSTILE_TICKS);
+        showEffects(p);
         // its residents leave the circle for good (and join in)
         for (WildFairyEntity w : level.getEntitiesOfClass(WildFairyEntity.class, new AABB(at).inflate(32),
                 w -> w.getRole() == WildFairyEntity.Role.CIRCLE && at.equals(w.getHome())))
@@ -76,7 +77,9 @@ public final class FairyShun {
      * zap, poke or push you, about a heart a second in all, never below one heart. While shunned, circles push you out.
  */
     public static void tickSecond(ServerPlayer p) {
-        if (!shunned(p) || p.isCreative() || p.isSpectator()) { HOSTILE.remove(p.getUUID()); return; }
+        if (!shunned(p)) { HOSTILE.remove(p.getUUID()); clearEffects(p); return; }
+        showEffects(p); // 0.33.0: the icons follow the state (back after milk, death or logging in)
+        if (p.isCreative() || p.isSpectator()) { HOSTILE.remove(p.getUUID()); return; }
         ServerLevel level = p.serverLevel();
         HeartStoneBlockEntity c = HeartStoneBlockEntity.circleNear(level, p.blockPosition());
         if (c != null) c.pushOut(p);
@@ -105,6 +108,29 @@ public final class FairyShun {
         if (dmg > 0) p.hurt(level.damageSources().indirectMagic(w, w), dmg);
     }
 
+    /**
+     * 0.33.0: the two status icons with their countdowns, Fairy Wrath (the hostile minute) and Shunned by Fairies. Put on
+     * again whenever they are missing or more than 2 s off.
+ */
+    static void showEffects(ServerPlayer p) {
+        long now = p.level().getGameTime();
+        show(p, cubicdreams.fairycompanion.effect.FairyEffects.SHUNNED, (int) (until(p) - now));
+        show(p, cubicdreams.fairycompanion.effect.FairyEffects.FAIRY_WRATH, hostile(p) ? (int) (HOSTILE.get(p.getUUID()) - now) : 0);
+    }
+
+    private static void show(ServerPlayer p, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> e, int ticks) {
+        var have = p.getEffect(e);
+        if (ticks <= 0) { if (have != null) p.removeEffect(e); return; }
+        if (have != null && Math.abs(have.getDuration() - ticks) <= 40) return;
+        if (have != null) p.removeEffect(e);
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(e, ticks, 0, false, false, true));
+    }
+
+    static void clearEffects(ServerPlayer p) {
+        if (p.hasEffect(cubicdreams.fairycompanion.effect.FairyEffects.SHUNNED)) p.removeEffect(cubicdreams.fairycompanion.effect.FairyEffects.SHUNNED);
+        if (p.hasEffect(cubicdreams.fairycompanion.effect.FairyEffects.FAIRY_WRATH)) p.removeEffect(cubicdreams.fairycompanion.effect.FairyEffects.FAIRY_WRATH);
+    }
+
     public static void forget(ServerPlayer p) { HOSTILE.remove(p.getUUID()); }
     public static void forgetAll() { HOSTILE.clear(); }
 
@@ -114,6 +140,7 @@ public final class FairyShun {
         keep.remove(KEY);
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG, keep);
         HOSTILE.remove(p.getUUID());
+        if (p instanceof ServerPlayer sp) clearEffects(sp);
     }
 
     static Component[] none() { return new Component[6]; }

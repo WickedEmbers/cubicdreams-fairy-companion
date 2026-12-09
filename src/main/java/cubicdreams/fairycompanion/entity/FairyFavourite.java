@@ -36,7 +36,7 @@ public final class FairyFavourite {
     public static String of(ServerPlayer p, FairyProfile q) {
         if (!on()) return "";
         String id = q.extra(KEY);
-        if (!id.isEmpty()) return id;
+        if (!id.isEmpty() && !handsOffId(id)) return id; // 0.33.0: one picked before the hands-off list is picked again
         String picked = pickFor(q.id());
         FairyManager.updateFairy(p, q.id(), x -> x.withExtra(KEY, picked));
         return picked;
@@ -47,6 +47,11 @@ public final class FairyFavourite {
         RandomSource r = RandomSource.create(id.getMostSignificantBits() ^ id.getLeastSignificantBits());
         FairyWishes.Group[] all = FairyWishes.Group.values();
         return key(all[r.nextInt(all.length)].example(r));
+    }
+
+    private static boolean handsOffId(String id) {
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        return rl != null && BuiltInRegistries.ITEM.containsKey(rl) && FairyWishes.handsOff(new ItemStack(BuiltInRegistries.ITEM.get(rl)));
     }
 
     public static String key(ItemStack s) { return BuiltInRegistries.ITEM.getKey(s.getItem()).toString(); }

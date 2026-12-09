@@ -58,6 +58,12 @@ public final class FairyArch {
         return id == null ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
     }
 
+    /** 0.33.0 (T4): a seasoned hunter of her current arch enemy (25 wins over it). */
+    public static boolean seasoned(FairyProfile f) { return !f.extra("enemy").isEmpty() && f.extra("enemy").equals(f.extra("seasoned")); }
+
+    /** Wins over her current arch enemy so far (they count at most every 30 s). */
+    public static int wins(FairyProfile f) { try { return Integer.parseInt(f.extra("archwins")); } catch (NumberFormatException e) { return 0; } }
+
     public static boolean isEnemy(FairyProfile f, Entity e) {
         EntityType<?> t = enemy(f);
         return t != null && e.getType() == t;
@@ -87,16 +93,17 @@ public final class FairyArch {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         FairyProfile f = d.profile(fairy);
         if (f == null) return null;
-        if (f.tier(FairyTree.Branch.COMBAT) < 4) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.need_tier");
+        boolean free = "1".equals(f.extra("freechange")); // T4: a seasoned hunter may pick a new enemy once, any tier, no wait
+        if (f.tier(FairyTree.Branch.COMBAT) < 4 && !free) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.need_tier");
         long now = p.server.overworld().getGameTime();
-        if (!f.ready("enemy", now)) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.wait", (f.timer("enemy") - now) / 1200 + 1);
+        if (!free && !f.ready("enemy", now)) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.wait", (f.timer("enemy") - now) / 1200 + 1);
         Vec3 eye = p.getEyePosition(), end = eye.add(p.getViewVector(1F).scale(32));
         var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p.level(), p, eye, end,
                 p.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1), e -> e instanceof Mob && e.isAlive());
         if (hit == null || !(hit.getEntity() instanceof Mob mob)) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.look");
         if (!allowed(mob.getType())) return FairyVoice.msg("message.cubicdreams_fairy_companion.arch.not_allowed", mob.getType().getDescription());
         String id = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
-        FairyManager.updateFairy(p, fairy, q -> q.withExtra("enemy", id).withTimer("enemy", now + 24000));
+        FairyManager.updateFairy(p, fairy, q -> q.withExtra("enemy", id).withTimer("enemy", now + 24000).withExtra("freechange", "").withExtra("archwins", ""));
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.arch.changed", FairyManager.displayName(f.name()),
                 mob.getType().getDescription()), true);
         FairyEntity e = FairyManager.entityOf(p, fairy);
@@ -186,6 +193,7 @@ public final class FairyArch {
                     return big ? n.withTimer("archjoy", now + Config.ARCH_JOY_MINUTES.get() * 1200L) : n;
                 });
                 f.react(FairyEntity.Reaction.LEVEL_UP);
+                countWin(p, f, q, dead, now);
                 if (big) {
                     f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.7F, 1.5F);
                     f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.7F, 2.0F);
@@ -193,6 +201,23 @@ public final class FairyArch {
                 }
             }
         }
+    }
+
+    /** T4: counts a win (at most every 30 s); at {@code combat.archSeasonedWins} she becomes a seasoned hunter of that enemy. */
+    static void countWin(ServerPlayer p, FairyEntity f, FairyProfile q, LivingEntity dead, long now) {
+        int need = Config.ARCH_SEASONED_WINS.get();
+        if (need <= 0 || seasoned(q) || !q.ready("archwin", now)) return;
+        int wins = wins(q) + 1;
+        boolean done = wins >= need;
+        FairyManager.updateFairy(p, q.id(), x -> {
+            FairyProfile n = x.withExtra("archwins", Integer.toString(wins)).withTimer("archwin", now + 600);
+            return done ? n.withExtra("seasoned", x.extra("enemy")).withExtra("freechange", "1") : n;
+        });
+        if (!done) return;
+        p.sendSystemMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.arch.seasoned", f.getDisplayName(), dead.getType().getDescription(), need));
+        f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.8F, 1.0F);
+        if (f.level() instanceof net.minecraft.server.level.ServerLevel sl)
+            FairyFx.particles(sl, ParticleTypes.TOTEM_OF_UNDYING, f.getX(), f.getY() + 0.3, f.getZ(), 20, 0.3, 0.3, 0.3, 0.2);
     }
 
     public static void forget(UUID key) { WARNED.remove(key); WARNED_MOB.remove(key); }

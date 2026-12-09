@@ -36,6 +36,14 @@ public final class FairyEffects {
             () -> new Plain(MobEffectCategory.HARMFUL, 0x8A8F99)
                     .addAttributeModifier(Attributes.ARMOR, FairyCompanion.id("effect.brittle"), -0.33, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 
+    /**
+     * 0.33.0: the shun after breaking a natural heart stone, shown as two effects with a countdown. They only show the
+     * state, which FairyShun keeps (and puts back if milk or death took the icon away): Fairy Wrath for the minute the wild
+     * fairies fight you, Shunned by Fairies for the whole shun (15 minutes by default). Milk doesn't cure them.
+ */
+    public static final DeferredHolder<MobEffect, MobEffect> FAIRY_WRATH = EFFECTS.register("fairy_wrath", () -> new Shown(0xE0506E));
+    public static final DeferredHolder<MobEffect, MobEffect> SHUNNED = EFFECTS.register("shunned", () -> new Shown(0xB8AECB));
+
     /** The visible mark for each vanilla effect a fairy gives (does nothing itself; the hidden vanilla effect does the work). */
     public static final java.util.Map<Holder<MobEffect>, DeferredHolder<MobEffect, MobEffect>> MARKS = new java.util.LinkedHashMap<>();
     public static final DeferredHolder<MobEffect, MobEffect> FAIRY_NIGHT_VISION = mark("fairy_night_vision", net.minecraft.world.effect.MobEffects.NIGHT_VISION, 0xB8C8FF);
@@ -71,6 +79,12 @@ public final class FairyEffects {
 
 
     public static void register(IEventBus modBus) { EFFECTS.register(modBus); }
+
+    /** A harmful effect that only shows a state; nothing cures it but time. */
+    private static final class Shown extends MobEffect {
+        Shown(int color) { super(MobEffectCategory.HARMFUL, color); }
+        @Override public void fillEffectCures(java.util.Set<net.neoforged.neoforge.common.EffectCure> cures, net.minecraft.world.effect.MobEffectInstance i) {}
+    }
 
     /** MobEffect's constructor is protected. */
     private static final class Plain extends MobEffect {

@@ -22,7 +22,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
     public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
             GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
             FIND_QUERY = 14, FIND = 15, SPAWNER = 16, OUT = 18, REST = 19, VIEW = 20, BIG_JOB = 22, FOCUS = 23, RESET = 24, STYLE = 25,
-            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31;
+            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31, IGNORE = 32, POUCH = 33;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
@@ -100,6 +100,16 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 p.setData(FairyCompanion.FAIRY_DATA, d.withIgnored(id, true));
             }
             case UNIGNORE -> p.setData(FairyCompanion.FAIRY_DATA, d.withIgnored(a.arg, false));
+            case POUCH -> cubicdreams.fairycompanion.entity.FairyPouch.giveBack(p, pid); // 0.33.0: the snack pouch, back to you
+            case IGNORE -> { // 0.33.0: "Don't fetch" on an item found in the Find tab
+                var rl = net.minecraft.resources.ResourceLocation.tryParse(a.arg);
+                if (rl == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) return;
+                if (!d.ignore().contains(rl.toString()) && d.ignore().size() >= FairyData.MAX_IGNORE) {
+                    p.displayClientMessage(Component.translatable("screen.cubicdreams_fairy_companion.ignore_full", FairyData.MAX_IGNORE).withStyle(ChatFormatting.RED), true);
+                    return;
+                }
+                p.setData(FairyCompanion.FAIRY_DATA, d.withIgnored(rl.toString(), true));
+            }
             case FIND_QUERY -> { FairyFindPayload.send(p, a.arg, cubicdreams.fairycompanion.entity.FairyExplorer.search(p, a.arg)); return; }
             case FIND -> {
                 String[] kv = a.arg.split("\t", 2);

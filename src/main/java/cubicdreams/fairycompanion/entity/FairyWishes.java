@@ -36,7 +36,7 @@ public final class FairyWishes {
 
         public String key() { return name().toLowerCase(Locale.ROOT); }
 
-        public boolean has(ItemStack s) { return !s.isEmpty() && s.is(tag) && !isIron(s) && !s.is(Items.WITHER_ROSE); } // a wither rose is in the vanilla flower tag
+        public boolean has(ItemStack s) { return !s.isEmpty() && s.is(tag) && !isIron(s) && !s.is(Items.WITHER_ROSE) && !handsOff(s); } // a wither rose is in the vanilla flower tag
 
         /** Everything in the group (the tag), for the thought bubble; the fallback if the tag is empty. */
         public List<Item> items() {
@@ -64,6 +64,22 @@ public final class FairyWishes {
     }
 
     /** Anything made of iron (by name or common tag): fairies can't stand it. */
+    /**
+     * 0.33.0: items on the {@code general.handsOff} list (Mystical Agriculture's seeds by default) are never planted,
+     * eaten, wished for or taken as treats, even when another mod puts them in a tag fairies like.
+ */
+    public static boolean handsOff(ItemStack s) {
+        if (s.isEmpty()) return false;
+        var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem());
+        for (String e : cubicdreams.fairycompanion.Config.HANDS_OFF.get()) {
+            if (e.startsWith("#")) {
+                var t = net.minecraft.resources.ResourceLocation.tryParse(e.substring(1));
+                if (t != null && s.is(TagKey.create(Registries.ITEM, t))) return true;
+            } else if (e.contains(":") ? e.equals(id.toString()) : e.equals(id.getNamespace())) return true;
+        }
+        return false;
+    }
+
     public static boolean isIron(ItemStack s) {
         if (s.isEmpty()) return false;
         if (s.is(net.neoforged.neoforge.common.Tags.Items.INGOTS_IRON) || s.is(net.neoforged.neoforge.common.Tags.Items.NUGGETS_IRON)

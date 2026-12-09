@@ -2042,12 +2042,12 @@ public final class FairyGameTests {
         ServerPlayer p = player(h, 8, 0, 8);
         teach(p, FairyTree.Branch.EXPLORER, 2);
         summon(p);
-        var r = cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "diamond");
+        var r = cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "diamond").stream().filter(x -> !x.startsWith("item\t")).toList(); // 0.33.0: items for everyone
         h.assertTrue(r.isEmpty(), "Biomes only at tier 2: " + r);
         h.assertTrue(cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "plains").contains("biome\tminecraft:plains"), "plains is a biome");
         teach(p, FairyTree.Branch.EXPLORER, 3);
         h.assertTrue(cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "village_plains").contains("structure\tminecraft:village_plains"), "buildings at tier 3");
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "diamond").isEmpty(), "no Sight yet");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "diamond").stream().allMatch(x -> x.startsWith("item\t")), "no Sight yet");
         teach(p, FairyTree.Branch.EXPLORER, 4);
         r = cubicdreams.fairycompanion.entity.FairyExplorer.search(p, "diamond");
         h.assertTrue(r.contains("block\tminecraft:diamond_ore") && r.contains("block\tminecraft:diamond_block"), "Sight finds blocks at tier 4: " + r);
@@ -2771,6 +2771,7 @@ public final class FairyGameTests {
         h.setBlock(chest, Blocks.CHEST);
         var be = (net.minecraft.world.level.block.entity.ChestBlockEntity) h.getBlockEntity(chest);
         be.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ROTTEN_FLESH, 3));
+        noRandomPranks(p); // 0.33.0: a random second prank got in the way about 1 run in 10, as in the test above (0.32.0, X2)
         h.runAfterDelay(2, () -> cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.RUMMAGE));
         keepTraining(h, p);
         h.runAfterDelay(90, () -> {
@@ -2944,23 +2945,25 @@ public final class FairyGameTests {
 
     // ------------------------------------------------------------------ 0.19.0: personality
 
-    @GameTest(template = ARENA, timeoutTicks = 200)
+    @GameTest(template = ARENA, timeoutTicks = 300) // 0.33.0: 200 ran out about 1 run in 4 when she was busy at the start
     public static void idleBehavioursFitWhatIsAround(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
         h.setBlock(new BlockPos(10, 0, 8), Blocks.POPPY);
         var sheep = h.spawnWithNoFreeWill(EntityType.SHEEP, new BlockPos(6, 0, 8));
-        // she may be busy for a moment (a warning about a neighbouring test's monster): wait until she's free
+        // she may be busy for a moment (a warning about a neighbouring test's monster): wait until she's free.
+        // 0.33.0: each retry is a new Runnable; the test framework keys its timers by the Runnable, so scheduling the same one
+        // again from inside it was dropped when the framework then removed the entry, and the test timed out (1 run in 4).
         Runnable[] start = new Runnable[1];
         int[] tries = {0};
         start[0] = () -> {
             FairyEntity f = FairyManager.get(p);
-            if (!f.canWork() && ++tries[0] < 60) { h.runAfterDelay(2, start[0]); return; }
+            if (!f.canWork() && ++tries[0] < 60) { h.runAfterDelay(2, () -> start[0].run()); return; }
             h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.BEE), "no bee, no bee chase");
             h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.HUM), "humming needs a second fairy");
             // 0.32.0 (X2): play() can refuse for a tick while she finishes something of her own: try again
-            if (!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.SNIFF) && ++tries[0] < 60) { h.runAfterDelay(2, start[0]); return; }
+            if (!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.SNIFF) && ++tries[0] < 60) { h.runAfterDelay(2, () -> start[0].run()); return; }
             h.assertTrue(f.isPlaying(), "she sniffs the poppy");
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.RIDE), "she rides the sheep");
             h.runAfterDelay(48, () -> {

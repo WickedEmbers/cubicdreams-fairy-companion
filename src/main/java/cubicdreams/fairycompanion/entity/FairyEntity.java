@@ -374,6 +374,10 @@ public class FairyEntity extends PathfinderMob {
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if (isTreat(stack) && player.isShiftKeyDown() && !stack.is(Items.HONEY_BOTTLE)) { // 0.33.0: into her snack pouch
+            if (!level().isClientSide) FairyPouch.fill((ServerPlayer) player, this, stack);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (isTreat(stack)) {
             if (!level().isClientSide) feedTreat((ServerPlayer) player, stack);
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -404,6 +408,7 @@ public class FairyEntity extends PathfinderMob {
      * berries, and seeds befriending groups too (food only; never shiny, golden, colourful or soft things, never iron).
  */
     public static boolean isTreat(ItemStack s) {
+        if (FairyWishes.handsOff(s)) return false; // 0.33.0: Mystical Agriculture seeds and the like
         return s.is(net.minecraft.tags.ItemTags.FLOWERS) || s.is(Items.SWEET_BERRIES) || s.is(Items.GLOW_BERRIES)
                 || s.is(Items.SUGAR) || s.is(Items.HONEY_BOTTLE) || s.is(Items.HONEYCOMB)
                 || FairyWishes.Group.SWEETS.has(s) || FairyWishes.Group.FRUIT.has(s) || FairyWishes.Group.SEEDS.has(s);
@@ -422,6 +427,13 @@ public class FairyEntity extends PathfinderMob {
         updateSelf(owner, q -> q.withSparkle((float) (q.currentSparkle() + Config.SPARKLE_TREAT.get())).withHappiness(q.happiness() + 3));
         playSound(FairyCompanion.SOUND_EAT.get(), 0.6F, 1.4F + random.nextFloat() * 0.3F);
         burst(ParticleTypes.HAPPY_VILLAGER, 6);
+        react(Reaction.EAT);
+    }
+
+    /** 0.33.0: the sound, sparkles and little dance of a snack from her pouch (the profile is changed by FairyPouch). */
+    void snackFx() {
+        playSound(FairyCompanion.SOUND_EAT.get(), 0.5F, 1.4F + random.nextFloat() * 0.3F);
+        burst(ParticleTypes.HAPPY_VILLAGER, 4);
         react(Reaction.EAT);
     }
 
@@ -1518,14 +1530,14 @@ public class FairyEntity extends PathfinderMob {
     public net.minecraft.world.entity.item.ItemEntity findFetchable(ServerPlayer owner) {
         int r = (int) Config.byTier(Config.FETCH_RADIUS.get(), tier(FairyTree.Branch.COMPANION));
         List<String> ignore = owner.getData(FairyCompanion.FAIRY_DATA).ignore();
-        // saplings are left a while for a fairy with farm help to plant them (she only brings them if none can)
+        // saplings, small flowers and seeds are left a while for a fairy with Planting (Companion 2) to plant them (she only brings them if none can)
         boolean planter = planterOut(owner);
         List<net.minecraft.world.entity.item.ItemEntity> items = level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                 owner.getBoundingBox().inflate(r), it -> it.isAlive() && !it.hasPickUpDelay() && resting(it)
                         && it.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4 && it.getAge() > 20
                         && it.getOwner() == null && (it.getTarget() == null || it.getTarget().equals(owner.getUUID()))
-                        && it.distanceToSqr(owner) > 3 * 3
-                        && !(planter && it.getAge() < SAPLING_WAIT && it.getItem().is(net.minecraft.tags.ItemTags.SAPLINGS) && leftForPlanting(it))
+                        && it.distanceToSqr(owner) > 3 * 3 && !gaveUpOn(it)
+                        && !(planter && it.getAge() < SAPLING_WAIT && FairyTraining.plantableItem(it.getItem()) && leftForPlanting(it))
                         && !ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())
                         && level().getBlockState(it.blockPosition()).getBlock() != Blocks.HOPPER
                         && level().getBlockState(it.blockPosition().below()).getBlock() != Blocks.HOPPER);
@@ -1539,20 +1551,32 @@ public class FairyEntity extends PathfinderMob {
         return best;
     }
 
-    /** Ticks a sapling is left on the ground for planting before a fetching fairy brings it to you. */
+    /** 0.33.0: items she couldn't reach, and until when (game time) she leaves them alone. */
+    private final java.util.Map<java.util.UUID, Long> gaveUp = new java.util.HashMap<>();
+    public static final int GIVE_UP_TICKS = 1200;
+    private boolean gaveUpOn(net.minecraft.world.entity.item.ItemEntity it) {
+        Long until = gaveUp.get(it.getUUID());
+        if (until == null) return false;
+        if (until > level().getGameTime()) return true;
+        gaveUp.remove(it.getUUID());
+        return false;
+    }
+
+    /** Ticks a sapling (flower, seed) is left on the ground for planting before a fetching fairy brings it to you. */
     public static final int SAPLING_WAIT = 300;
 
     /**
-     * A coin flip per dropped sapling (not every sapling is planted): half are left for a fairy with farm help to plant,
+     * A coin flip per dropped sapling, flower or seed (not every sapling is planted): half are left for a fairy with Planting,
      * the other half are brought to you. Fixed by the item's id, so every fairy agrees and it doesn't change from tick to tick.
  */
     public static boolean leftForPlanting(net.minecraft.world.entity.item.ItemEntity it) { return (it.getUUID().getLeastSignificantBits() & 1) == 0; }
 
     private static boolean planterOut(ServerPlayer owner) {
+        if (!Config.HARVEST.get()) return false;
         var data = owner.getData(FairyCompanion.FAIRY_DATA);
         for (FairyEntity f : FairyManager.all(owner)) {
             var q = data.profile(f.getProfileId());
-            if (q != null && q.has(FairyTree.Ability.FARM_HELP)) return true;
+            if (q != null && q.has(FairyTree.Ability.PLANTING)) return true;
         }
         return false;
     }
@@ -1563,7 +1587,8 @@ public class FairyEntity extends PathfinderMob {
         if (it.hasPickUpDelay()) return "pickup delay";
         if (it.getAge() <= 20) return "just dropped";
         if (it.getOwner() != null) return "thrown by a player";
-        if (it.getAge() < SAPLING_WAIT && it.getItem().is(net.minecraft.tags.ItemTags.SAPLINGS) && leftForPlanting(it) && planterOut(owner)) return "a sapling left for planting";
+        if (gaveUpOn(it)) return "couldn't reach it, leaves it a minute";
+        if (it.getAge() < SAPLING_WAIT && FairyTraining.plantableItem(it.getItem()) && leftForPlanting(it) && planterOut(owner)) return "left for planting";
         if (it.getTarget() != null && !it.getTarget().equals(owner.getUUID())) return "meant for someone else";
         if (ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())) return "on the ignore list";
         if (it.isInWater() && !resting(it)) return "in running water";
@@ -1588,7 +1613,16 @@ public class FairyEntity extends PathfinderMob {
         ItemStack carried = getCarried();
         if (carried.isEmpty()) {
             var it = fetchTarget;
-            if (it == null || !it.isAlive() || it.hasPickUpDelay() || stateTicks > 120) { fetchTarget = null; fetchCooldown = 40; setState(State.FOLLOW); return; }
+            if (it == null || !it.isAlive() || it.hasPickUpDelay() || stateTicks > 120) {
+                // 0.33.0: one she couldn't reach in 6 s is left alone for a minute (the fly-away-and-back loop: an egg out of reach)
+                if (it != null && it.isAlive() && stateTicks > 120) {
+                    if (gaveUp.size() > 32) gaveUp.values().removeIf(t -> t <= level().getGameTime());
+                    gaveUp.put(it.getUUID(), level().getGameTime() + GIVE_UP_TICKS);
+                    if (cubicdreams.fairycompanion.FairyLog.on()) cubicdreams.fairycompanion.FairyLog.log(owner, "fetch", "gives up on %s for a minute (%s): couldn't reach it",
+                            net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()), cubicdreams.fairycompanion.FairyLog.at(it, owner));
+                }
+                fetchTarget = null; fetchCooldown = 40; setState(State.FOLLOW); return;
+            }
             Vec3 t = it.position().add(0, 0.3, 0);
             flyTo(t, 2.0 * baseSpeed());
             if (position().distanceToSqr(t) < 0.9) {

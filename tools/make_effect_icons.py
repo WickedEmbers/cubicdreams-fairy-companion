@@ -84,3 +84,26 @@ blessing(); steady(); ethereal(); brittle()
 for name, rgb in (("fairy_night_vision", (184, 200, 255)), ("fairy_featherfall", (247, 240, 224)), ("fairy_fire_ward", (255, 176, 112)),
                   ("fairy_air", (159, 224, 255)), ("fairy_ward", (249, 200, 216)), ("fairy_hearts", (255, 216, 107)), ("fairy_bloom", (247, 160, 200))):
     frame(name, rgb)
+
+# 0.33.0: the two shun effects. A pair of fairy wings; Fairy Wrath hot pink with sparks, Shunned grey-lavender with a red slash.
+WINGS = ["..................", "..................", "..###........###..", ".#####......#####.", ".######....######.", ".#######..#######.",
+         "..######.########.", "..#######.######..", "...#####.##.####..", "....####.##.###...", "...#####.##.####..", "..######....#####.",
+         "..#####......####.", "...###........##..", "..................", "..................", "..................", ".................."]
+def wings(name, fill, edge, body, extra):
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load()
+    for y, row in enumerate(WINGS):
+        for x, c in enumerate(row):
+            if c != "#": continue
+            e = any(not (0 <= x + dx < S and 0 <= y + dy < S) or WINGS[y + dy][x + dx] != "#" for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            px[x, y] = edge if e else fill
+    for y in range(6, 11): px[9, y] = body
+    extra(px)
+    im.save(f"{out}/{name}.png")
+def sparks(px):
+    for p in ((8, 1), (10, 1), (9, 0), (2, 15), (15, 15), (9, 15), (9, 16)): px[p] = (255, 230, 120, 255)
+def slash(px):
+    for i in range(13):
+        for dx in (0, 1):
+            if 2 + i + dx < S: px[2 + i + dx, 2 + i] = (200, 40, 50, 255)
+wings("fairy_wrath", (235, 80, 110, 255), (140, 20, 50, 255), (255, 230, 120, 255), sparks)
+wings("shunned", (200, 190, 220, 255), (110, 100, 130, 255), (230, 230, 240, 255), slash)

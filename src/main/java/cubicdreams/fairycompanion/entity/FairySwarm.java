@@ -25,11 +25,14 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Swarm, the Combat ultimate: about 16 spirit fairies burst in for a few seconds, each doing a random fairy
- * action (zap, lift and drop, heal you, charm), then vanish. One Swarm per player at a time. No sparkle; a cooldown per fairy.
+ * Swarm, the Combat ultimate: 12 wild fairies (combat.swarmSpirits, up to 16) burst in for a few seconds, each
+ * doing a random fairy action (zap, lift and drop, heal you, charm). One Swarm per player at a time. No sparkle; a cooldown
+ * per fairy.
  * <p>
- * The spirits are not entities: they are points the server moves and draws with particles, so nothing can hurt them,
- * nothing can target them, nothing is saved and nothing is left behind if the server stops mid-swarm.
+ * 0.33.0: they are real wild fairies. The server still moves them (each follows her spirit point), and while they
+ * swarm they can't be hurt, caught or befriended and are never saved, so a server that stops mid-swarm leaves nothing
+ * behind. When it ends, 1 or 2 stay as ordinary wild fairies you can befriend (if wild fairies are on) and the rest
+ * flutter off and vanish.
  */
 public final class FairySwarm {
     public enum Act { ZAP, LIFT, HEAL, CHARM }
@@ -42,6 +45,7 @@ public final class FairySwarm {
         final double phase;
         /** 0.31.0 (T2): her place in the ring above you before they dive. */
         double ring;
+        @Nullable WildFairyEntity body; // 0.33.0: the real wild fairy flying this spirit
         Spirit(Vec3 pos, Act act, double phase, int wait) { this.pos = pos; this.act = act; this.phase = phase; this.wait = wait; }
     }
 
@@ -88,6 +92,15 @@ public final class FairySwarm {
         }
         SWARMS.put(p.getUUID(), s);
         ServerLevel level = p.serverLevel();
+        for (Spirit sp : s.spirits) {
+            WildFairyEntity w = FairyCompanion.WILD_FAIRY.get().create(level);
+            if (w == null) continue;
+            w.moveTo(sp.pos.x, sp.pos.y, sp.pos.z, rnd.nextFloat() * 360F, 0);
+            w.setColor(WildFairyEntity.PALETTE[rnd.nextInt(WildFairyEntity.PALETTE.length)]);
+            w.getTrait();
+            w.swarmAt(sp.pos);
+            if (level.addFreshEntity(w)) sp.body = w;
+        }
         cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.5, f.getZ(), 40, 0.8, 0.8, 0.8, 0.15);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.NEUTRAL, 1.0F, 1.6F);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.2F);
@@ -161,7 +174,7 @@ public final class FairySwarm {
                 Vec3 step = goal.subtract(sp.pos);
                 double len = step.length();
                 sp.pos = len > 1.2 ? sp.pos.add(step.scale(1.2 / len)) : goal;
-                cubicdreams.fairycompanion.entity.FairyFx.particles(level, new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
+                show(level, sp, rgb, now);
             }
             if (s.gatherUntil - now <= 2) level.playSound(null, p.getX(), p.getY() + 3, p.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.6F);
             return;
@@ -182,12 +195,18 @@ public final class FairySwarm {
             double len = step.length();
             double fly = diving ? 2.2 : 1.4; // the dive is fast
             sp.pos = len > fly ? sp.pos.add(step.scale(fly / len)) : goal;
-            cubicdreams.fairycompanion.entity.FairyFx.particles(level, new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
+            show(level, sp, rgb, now);
             if (now % 4 == 0) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 1, 0, 0, 0, 0);
             if (--sp.wait > 0 || len > 2.5) continue;
             sp.wait = 10 + p.getRandom().nextInt(10);
             act(p, s, sp, target, level);
         }
+    }
+
+    /** Moves her wild fairy to the spirit's point (or, if she has none, draws the point as before). */
+    private static void show(ServerLevel level, Spirit sp, Vector3f rgb, long now) {
+        if (sp.body != null && sp.body.isAlive()) { sp.body.swarmAt(sp.pos); return; }
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
     }
 
     /** Arch enemy first (Combat 5), then what's after you, spread out over the monsters. */
@@ -232,9 +251,28 @@ public final class FairySwarm {
     private static void end(ServerPlayer p, Swarm s) {
         SWARMS.remove(p.getUUID());
         ServerLevel level = p.serverLevel();
-        for (Spirit sp : s.spirits) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 3, 0.1, 0.1, 0.1, 0.05);
+        // 1 or 2 stay as ordinary wild fairies (only where wild fairies are on); the rest flutter off
+        int stay = Config.WILD_FAIRIES.get() ? 1 + p.getRandom().nextInt(2) : 0;
+        for (Spirit sp : s.spirits) {
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 3, 0.1, 0.1, 0.1, 0.05);
+            if (sp.body == null || !sp.body.isAlive()) continue;
+            if (stay > 0 && level.noCollision(sp.body)) { stay--; sp.body.swarmStay(); }
+            else sp.body.swarmScatter();
+        }
     }
 
-    public static void forget(ServerPlayer p) { SWARMS.remove(p.getUUID()); }
+    /** The wild fairies of a Swarm in progress (tests). */
+    public static List<WildFairyEntity> bodies(ServerPlayer p) {
+        Swarm s = SWARMS.get(p.getUUID());
+        return s == null ? List.of() : s.spirits.stream().map(x -> x.body).filter(b -> b != null && b.isAlive()).toList();
+    }
+
+    /** Ends a player's Swarm now (they left, or a test): every fairy of it leaves. */
+    public static void forget(ServerPlayer p) {
+        Swarm s = SWARMS.remove(p.getUUID());
+        if (s != null) for (Spirit sp : s.spirits) if (sp.body != null && sp.body.isAlive()) sp.body.discard();
+    }
+    /** Ends it the regular way, as when its time is up (tests). */
+    public static void finish(ServerPlayer p) { Swarm s = SWARMS.get(p.getUUID()); if (s != null) end(p, s); }
     public static void forgetAll() { SWARMS.clear(); DAZED.clear(); }
 }

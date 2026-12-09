@@ -119,8 +119,14 @@ public final class FairyExplorer {
                 if (id.toString().contains(q) && !b.defaultBlockState().isAir()) hits.add(new String[]{"block", id.toString()});
             }
         }
+        // 0.33.0: items, for everyone (Fetch is Companion 1): a "Don't fetch" button sits on these rows
+        for (var it : BuiltInRegistries.ITEM) {
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(it);
+            if (it != net.minecraft.world.item.Items.AIR && id.toString().contains(q)) hits.add(new String[]{"item", id.toString()});
+        }
         // the closest matches first: the path equal to the query, then starting with it, then the shortest
-        hits.sort(Comparator.<String[]>comparingInt(h -> rank(h[1], q)).thenComparingInt(h -> h[1].length()));
+        // 0.33.0: items after what she can find, so they don't crowd out biomes, buildings and blocks
+        hits.sort(Comparator.<String[]>comparingInt(h -> rank(h[1], q) + (h[0].equals("item") ? 3 : 0)).thenComparingInt(h -> h[1].length()));
         for (String[] h : hits) { if (out.size() >= MAX_RESULTS) break; out.add(h[0] + "\t" + h[1]); }
         return out;
     }

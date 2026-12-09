@@ -88,7 +88,17 @@ public class WildFairyEntity extends PathfinderMob {
     public Role getRole() { return role; }
     @Nullable public BlockPos getHome() { return home; }
     @Nullable public java.util.UUID getOwnerId() { return owner; }
-    public boolean isFree() { return role == Role.WILD || role == Role.CIRCLE; }
+    public boolean isFree() { return (role == Role.WILD || role == Role.CIRCLE) && swarmTicks <= 0; }
+
+    /** 0.33.0: ticks left flying in a Swarm (FairySwarm moves her; renewed while it lasts). Not saved: a Swarm never outlives the server. */
+    private int swarmTicks;
+    public boolean isSwarming() { return swarmTicks > 0; }
+    /** Flies with a Swarm to here (called every 2 ticks while it lasts). */
+    public void swarmAt(Vec3 at) { swarmTicks = 6; moveTo(at.x, at.y, at.z, getYRot(), getXRot()); setDeltaMovement(Vec3.ZERO); }
+    /** The Swarm is over: she stays here as an ordinary wild fairy. */
+    public void swarmStay() { swarmTicks = 0; home = blockPosition(); wanderIn = 0; }
+    /** The Swarm is over: she flutters up and away and is gone, no sad sound. */
+    public void swarmScatter() { swarmTicks = 0; leaveIn = 20 + random.nextInt(30); }
 
     /** Makes this fairy a circle resident, a house stand-in or a grave guard around {@code at}. */
     public void setRole(Role r, BlockPos at, @Nullable java.util.UUID ownerId) {
@@ -562,6 +572,10 @@ public class WildFairyEntity extends PathfinderMob {
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (home == null) home = blockPosition();
+        if (swarmTicks > 0) { // 0.33.0: in a Swarm; if it stops renewing her (server hiccup), she just leaves
+            if (--swarmTicks == 0) swarmScatter();
+            return;
+        }
         if (leaveIn >= 0) { // flutter up and away, then vanish in a puff
             if (fleeFrom != null) { // storming off: away from you, far and fast
                 Vec3 away = position().subtract(fleeFrom).multiply(1, 0, 1);

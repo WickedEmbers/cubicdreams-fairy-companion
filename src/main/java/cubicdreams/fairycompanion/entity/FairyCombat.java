@@ -169,7 +169,8 @@ public final class FairyCombat {
             f.engage(target);
             // Pokes (0.24.0, "pokes for tiny damage"): free, from Combat 1, never the killing blow
             if (fight && after(target, p) && now >= m.nextPoke && target.getHealth() > target.getMaxHealth() * 0.25F && f.distanceToSqr(target) < 4 * 4) {
-                float dmg = Math.min(Config.POKE_DAMAGE.get().floatValue() * (1 + 0.25F * (tier - 1)), target.getHealth() - target.getMaxHealth() * 0.25F);
+                float seasoned = FairyArch.seasoned(prof) && FairyArch.isEnemy(prof, target) ? 1.25F : 1F; // 0.33.0 (T4)
+                float dmg = Math.min(Config.POKE_DAMAGE.get().floatValue() * (1 + 0.25F * (tier - 1)) * seasoned, target.getHealth() - target.getMaxHealth() * 0.25F);
                 var keep = target.getDeltaMovement(); // a poke doesn't shove it (that's Meddle's push)
                 if (dmg > 0 && target.hurt(level.damageSources().indirectMagic(f, p), dmg)) {
                     target.setDeltaMovement(keep);
@@ -353,10 +354,84 @@ public final class FairyCombat {
         if (FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.THISTLEDOWN_COST.get())) {
             // grows with each tier: 1 s up at tier 2, then higher and longer
             int ticks = 20 + 10 * (tier - 2), amp = tier >= 5 ? 2 : tier >= 3 ? 1 : 0;
+            if (tier >= 4) { // 0.33.0: from Combat 4 she lifts it clear of the trees around it, then throws it
+                ticks = Math.max(ticks, liftTicks(p.serverLevel(), target, amp));
+                FLINGS.add(new Fling(p.getUUID(), target.getUUID(), now + ticks, throwTo(p.serverLevel(), target.blockPosition(), p.position())));
+            }
             target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, ticks, amp), f);
             f.castOn(target, FairyEntity.Spell.LIFT);
             m.nextThistle = now + Math.round(FairySpells.cooldown(p, Config.THISTLEDOWN_COOLDOWN.get(), tier) * styleMult(style, 1.2, 0.7));
         } else m.nextThistle = now + 100;
+    }
+
+    /** 0.33.0: a monster lifted by Thistledown (Combat 4+), to be thrown toward {@code to} when the lift ends. */
+    record Fling(UUID owner, UUID mob, long at, Vec3 to) {}
+    private static final List<Fling> FLINGS = new java.util.ArrayList<>();
+
+    /** How long to lift it so it ends a block above anything solid right around it (tree tops), at most 4 s. */
+    public static int liftTicks(ServerLevel level, Mob mob, int amp) {
+        BlockPos b = mob.blockPosition();
+        int top = 0;
+        for (int dy = 1; dy <= 12; dy++)
+            for (BlockPos q : BlockPos.betweenClosed(b.offset(-1, dy, -1), b.offset(1, dy, 1)))
+                if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty() || level.getBlockState(q).is(net.minecraft.tags.BlockTags.LEAVES)) top = dy;
+        double rise = Math.max(3, top + 1 - mob.getBbHeight() + 1); // its feet a block over the top
+        double speed = 0.05 * (amp + 1) * 0.9; // levitation's climbing speed per tick, a little under its top speed
+        return (int) Math.min(80, Math.ceil(rise / speed) + 5);
+    }
+
+    /**
+     * Where to throw it: 3 to 5 blocks further from you; toward a drop of 4 or more blocks if there is one that way, so the
+     * fall does the work. Never back toward you.
+ */
+    public static Vec3 throwTo(ServerLevel level, BlockPos from, Vec3 you) {
+        Vec3 away = Vec3.atBottomCenterOf(from).subtract(you).multiply(1, 0, 1);
+        away = away.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : away.normalize();
+        Vec3 best = null;
+        double bestScore = -1;
+        for (int a = 0; a < 16; a++) {
+            double ang = a * Math.PI / 8;
+            Vec3 dir = new Vec3(Math.cos(ang), 0, Math.sin(ang));
+            double dot = dir.dot(away);
+            if (dot < 0.2) continue; // not toward you, nor along you
+            for (int d = 3; d <= 5; d++) {
+                BlockPos q = BlockPos.containing(from.getX() + 0.5 + dir.x * d, from.getY(), from.getZ() + 0.5 + dir.z * d);
+                int depth = 0;
+                while (depth < 24 && level.getBlockState(q.below(depth + 1)).getCollisionShape(level, q.below(depth + 1)).isEmpty()
+                        && level.getFluidState(q.below(depth + 1)).isEmpty()) depth++;
+                if (depth >= 4 && level.getBlockState(q).getCollisionShape(level, q).isEmpty()) {
+                    double score = depth + dot * 4;
+                    if (score > bestScore) { bestScore = score; best = Vec3.atBottomCenterOf(q); }
+                    break;
+                }
+            }
+        }
+        return best != null ? best : Vec3.atBottomCenterOf(from).add(away.scale(4));
+    }
+
+    /** Every tick: a lifted monster whose time is up is thrown, a puff of fluff behind it. */
+    public static void tickFlings(ServerPlayer p) {
+        if (FLINGS.isEmpty()) return;
+        long now = p.serverLevel().getGameTime();
+        FLINGS.removeIf(fl -> {
+            if (now > fl.at() + 200) return true; // stale (its player left)
+            if (!fl.owner().equals(p.getUUID()) || now < fl.at()) return false;
+            if (p.serverLevel().getEntity(fl.mob()) instanceof Mob mob && mob.isAlive()) fling(mob, fl.to());
+            return true;
+        });
+    }
+
+    /** Throws it so it lands near {@code to}: in the air a monster keeps about 91% of its sideways speed each tick. */
+    static void fling(Mob mob, Vec3 to) {
+        mob.removeEffect(MobEffects.LEVITATION);
+        Vec3 d = to.subtract(mob.position()).multiply(1, 0, 1);
+        double len = d.length();
+        if (len < 0.5) return;
+        double v = Math.min(1.0, len * 0.09 / 0.75); // about 3/4 of its sideways run happens before it lands
+        mob.setDeltaMovement(d.scale(v / len).add(0, 0.25, 0));
+        mob.hurtMarked = true;
+        if (mob.level() instanceof ServerLevel sl)
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.WHITE_ASH, mob.getX(), mob.getY() + 0.5, mob.getZ(), 12, 0.3, 0.3, 0.3, 0.02);
     }
 
     // ------------------------------------------------------------------ Meddle
@@ -496,8 +571,15 @@ public final class FairyCombat {
             if (want.size() >= MAX_LIGHTS) break;
             BlockPos at = BlockPos.containing(mob.getEyePosition());
             BlockPos had = m.lights.get(mob.getUUID());
-            if (had != null && had.equals(at)) { want.put(mob.getUUID(), had); continue; }
-            if (FairyLights.place(level, at, 10)) want.put(mob.getUUID(), at.immutable());
+            // 0.33.0: when its eye spot is taken (often by a fairy's own light right beside you), the spot above or its feet
+            BlockPos[] spots = {at, at.above(), mob.blockPosition()};
+            if (had != null && java.util.Arrays.asList(spots).contains(had) && level.getBlockState(had).is(net.minecraft.world.level.block.Blocks.LIGHT)) {
+                want.put(mob.getUUID(), had);
+                continue;
+            }
+            BlockPos put = null;
+            for (BlockPos c : spots) if (FairyLights.place(level, c, 10)) { put = c.immutable(); break; }
+            if (put != null) want.put(mob.getUUID(), put);
             else if (had != null && level.getBlockState(had).is(net.minecraft.world.level.block.Blocks.LIGHT)) want.put(mob.getUUID(), had);
         }
         for (var e : m.lights.entrySet()) if (!e.getValue().equals(want.get(e.getKey()))) FairyLights.remove(level, e.getValue());

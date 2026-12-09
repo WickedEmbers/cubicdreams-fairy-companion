@@ -65,8 +65,8 @@ import java.util.UUID;
  *       tosses out junk, nibbles your apples, pokes you. Every tier makes pranks rarer (20/35/50/70/85% fewer); from tier 4 a
  *       happy fairy plays no mean pranks; in Focus none at all.</li>
  *   <li>1 Curious: fetches items lying near you (in {@link FairyEntity}, radius by tier).</li>
- *   <li>2 Dutiful: Focus ({@link FairyFocus}).</li>
- *   <li>3 Helpful: farm help (harvest and replant, shear, milk into a bucket you carry, plant saplings, growth dust) and the
+ *   <li>2 Dutiful: Focus ({@link FairyFocus}); planting saplings, small flowers and seeds lying near you (0.33.0).</li>
+ *   <li>3 Helpful: farm help (harvest and replant, shear, milk into a bucket you carry, growth dust) and the
  *       Helping hand (extra drops when you dig, chop or mine).</li>
  *   <li>4 Tidy: thrown items go into a chest that already holds them; doors and gates you left open get closed (never
  *       trapdoors); she cleans up her own prank mess. Helping hand: a low enchantment on gear you craft by hand.</li>
@@ -148,6 +148,9 @@ public final class FairyTraining {
         if (willing) {
             if (me.has(FairyTree.Ability.TIDY) && now >= m.nextTidy && tidy(p, f, m, level, now)) return;
             if (me.has(FairyTree.Ability.CLOSE_DOORS) && now >= m.nextDoors && closeDoors(p, f, m, level, now)) return;
+            // 0.33.0: planting (saplings, small flowers, seeds) from Companion 2, before the rest of the farm help
+            if (me.has(FairyTree.Ability.PLANTING) && Config.HARVEST.get() && grief && now >= m.nextSapling
+                    && plant(p, f, m, level, now, Math.max(8, farmRadius(tier)))) return; // farmRadius starts at tier 3: 8 blocks before that
             if (me.has(FairyTree.Ability.FARM_HELP) && Config.HARVEST.get() && grief && farmHelp(p, f, m, level, now, tier)) return;
         }
         if (!focus && Config.PRANKS.get() && now >= m.nextPrankCheck && !p.isSleeping()) maybePrank(p, f, m, level, me, tier, now);
@@ -167,7 +170,6 @@ public final class FairyTraining {
         }
         if (now >= m.nextShear && shear(p, f, m, now, r)) return true;
         if (now >= m.nextMilk && milk(p, f, m, now, r)) return true;
-        if (now >= m.nextSapling && sapling(p, f, m, level, now, r)) return true;
         return now >= m.nextDust && growthDust(p, f, m, level, now, r);
     }
 
@@ -214,21 +216,36 @@ public final class FairyTraining {
         });
     }
 
-    /** Plants a sapling lying on the ground near you where it lies, if it can grow there and isn't crowding another tree. */
-    private static boolean sapling(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, int r) {
+    /**
+     * 0.33.0: what she plants where it lies: saplings, small flowers and seeds (the {@code c:seeds} tag). Only items that
+     * place a block; seeds only grow on farmland, which their own block already demands.
+ */
+    public static boolean plantableItem(ItemStack s) {
+        return s.getItem() instanceof BlockItem && !FairyWishes.handsOff(s) && (s.is(ItemTags.SAPLINGS) || s.is(ItemTags.SMALL_FLOWERS) || s.is(net.neoforged.neoforge.common.Tags.Items.SEEDS));
+    }
+
+    /** Where an item lying on the ground would be planted: the block it rests in (above farmland, which is not a full block). */
+    public static BlockPos plantSpot(ItemEntity it) { return BlockPos.containing(it.getX(), it.getY() + 0.2, it.getZ()); }
+
+    /**
+     * Plants a sapling, small flower or seed lying still on the ground near you where it lies, if it can grow there (and a
+     * sapling isn't crowding another tree). From Companion 2 (0.33.0; before, only saplings, from Companion 3).
+ */
+    static boolean plant(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, int r) {
         m.nextSapling = now + 100;
         for (ItemEntity it : level.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(r),
-                e -> e.isAlive() && e.onGround() && e.getAge() > 100 && e.getItem().is(ItemTags.SAPLINGS) && e.getItem().getItem() instanceof BlockItem
+                e -> e.isAlive() && e.onGround() && e.getAge() > 100 && plantableItem(e.getItem())
                         && FairyEntity.leftForPlanting(e))) { // the other half are brought to you
-            BlockPos at = it.blockPosition();
+            BlockPos at = plantSpot(it);
             BlockState plant = ((BlockItem) it.getItem().getItem()).getBlock().defaultBlockState();
             if (!plantable(level, at, plant)) continue;
+            m.nextSapling = now + 40; // the next one soon after: they are only left for her 15 s before they're fetched
             return f.startWork(() -> it.isAlive() ? Vec3.atBottomCenterOf(at).add(0, 0.6, 0) : null, 120, () -> {
                 if (!it.isAlive() || !plantable(level, at, plant)) return;
                 it.getItem().shrink(1);
                 if (it.getItem().isEmpty()) it.discard();
                 level.setBlock(at, plant, Block.UPDATE_ALL);
-                level.playSound(null, at, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.8F, 1.2F);
+                level.playSound(null, at, plant.getSoundType(level, at, f).getPlaceSound(), SoundSource.BLOCKS, 0.8F, 1.2F);
                 level.gameEvent(f, GameEvent.BLOCK_PLACE, at);
                 FairyManager.jobXp(p, 1);
             });
@@ -236,8 +253,9 @@ public final class FairyTraining {
         return false;
     }
 
-    private static boolean plantable(ServerLevel level, BlockPos at, BlockState plant) {
+    static boolean plantable(ServerLevel level, BlockPos at, BlockState plant) {
         if (!level.getBlockState(at).canBeReplaced() || !level.getFluidState(at).isEmpty() || !plant.canSurvive(level, at)) return false;
+        if (!plant.is(BlockTags.SAPLINGS)) return true; // flowers and crops may stand close together
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 2, 2))) {
             BlockState s = level.getBlockState(q);
             if (s.is(BlockTags.SAPLINGS) || s.is(BlockTags.LOGS)) return false; // give every tree room to grow
