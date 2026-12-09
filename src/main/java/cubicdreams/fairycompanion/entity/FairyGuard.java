@@ -142,25 +142,25 @@ public final class FairyGuard {
         int ticks = (int) (Config.byTier(Config.FORETHOUGHT_SECONDS.get(), tier) * 20 * focus);
         long cd = FairySpells.cooldown(p, Config.byTier(Config.HAZARD_COOLDOWN.get(), tier));
         if (now >= m.nextFire && !p.hasEffect(MobEffects.FIRE_RESISTANCE) && !p.fireImmune() && lavaWithin(p, 4)) {
-            return cast(p, f, MobEffects.FIRE_RESISTANCE, ticks, "message.cubicdreams_fairy_companion.forethought_fire", () -> m.nextFire = now + cd, () -> m.nextFire = now + 20);
+            return cast(p, f, MobEffects.FIRE_RESISTANCE, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_fire", f.getDisplayName()), () -> m.nextFire = now + cd, () -> m.nextFire = now + 20);
         }
         if (now >= m.nextBreath && p.isUnderWater() && !p.canBreatheUnderwater() && !p.hasEffect(MobEffects.WATER_BREATHING)) {
-            return cast(p, f, MobEffects.WATER_BREATHING, ticks, "message.cubicdreams_fairy_companion.forethought_water", () -> m.nextBreath = now + cd, () -> m.nextBreath = now + 20);
+            return cast(p, f, MobEffects.WATER_BREATHING, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_water", f.getDisplayName()), () -> m.nextBreath = now + cd, () -> m.nextBreath = now + 20);
         }
         if (now >= m.nextReady && !p.hasEffect(MobEffects.SLOW_FALLING) && p.onGround() && FairyManager.dropNear(p)) {
-            return cast(p, f, MobEffects.SLOW_FALLING, Math.min(ticks, 200), "message.cubicdreams_fairy_companion.forethought_drop", () -> m.nextReady = now + cd, () -> m.nextReady = now + 20);
+            return cast(p, f, MobEffects.SLOW_FALLING, Math.min(ticks, 200), FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_drop", f.getDisplayName()), () -> m.nextReady = now + cd, () -> m.nextReady = now + 20);
         }
         if (now >= m.nextSight && !p.hasEffect(MobEffects.NIGHT_VISION) && inDarkCave(p)) {
-            return cast(p, f, MobEffects.NIGHT_VISION, ticks, "message.cubicdreams_fairy_companion.forethought_dark", () -> m.nextSight = now + cd, () -> m.nextSight = now + 100);
+            return cast(p, f, MobEffects.NIGHT_VISION, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_dark", f.getDisplayName()), () -> m.nextSight = now + cd, () -> m.nextSight = now + 100);
         }
         return false;
     }
 
-    private static boolean cast(ServerPlayer p, FairyEntity f, Holder<MobEffect> effect, int ticks, String msg, Runnable ok, Runnable failed) {
+    private static boolean cast(ServerPlayer p, FairyEntity f, Holder<MobEffect> effect, int ticks, Component msg, Runnable ok, Runnable failed) {
         if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, 6)) {
             FairyBlessing.give(p, effect, ticks, 0, f);
             f.castOn(p, FairyEntity.Spell.SHIELD);
-            say(p, Component.translatable(msg, f.getDisplayName()));
+            say(p, msg); // 0.32.1: picked by FairyVoice (three wordings, .0 to .2); a bare key showed as raw text
             ok.run();
         } else failed.run();
         return true;

@@ -379,8 +379,10 @@ public final class Config {
             .defineInRange("companion.bigJobMaxBlocks", 64, 1, 512);
     public static final ModConfigSpec.IntValue BIG_JOB_RANGE = B.comment("Big job: only blocks within this many blocks of you when you start count.")
             .defineInRange("companion.bigJobRange", 16, 4, 48);
-    public static final ModConfigSpec.IntValue BIG_JOB_COOLDOWN = B.comment("Big job: minutes of cooldown, counted from when the job finishes. No sparkle.")
+    public static final ModConfigSpec.IntValue BIG_JOB_COOLDOWN = B.comment("Big job: the longest rest in minutes (0.32.1: the rest grows with the blocks done, see bigJobBlocksPerMinute), counted from when the job finishes. No sparkle.")
             .defineInRange("companion.bigJobCooldownMinutes", 15, 0, 1440);
+    public static final ModConfigSpec.IntValue BIG_JOB_BLOCKS_PER_MINUTE = B.comment("0.32.1: Big job rest is one minute per this many blocks (started), at least 1 minute, at most bigJobCooldownMinutes.")
+            .defineInRange("companion.bigJobBlocksPerMinute", 4, 1, 64);
     public static final ModConfigSpec.DoubleValue BIG_JOB_SPEED = B.comment("Big job: blocks per second per fairy.")
             .defineInRange("companion.bigJobBlocksPerSecond", 1.0, 0.1, 10.0);
 

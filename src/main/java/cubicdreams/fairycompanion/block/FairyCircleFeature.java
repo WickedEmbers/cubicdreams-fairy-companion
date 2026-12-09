@@ -23,24 +23,43 @@ import net.minecraft.world.level.material.Fluids;
  * @param radius ring radius in blocks
  * @param height how tall each ring piece is (standing stones are 2 or 3)
  * @param water  ring pieces go on still water (lily pads) where there's water
+ * @param spaced 0.32.1 (F6): surface circles keep apart. The world is cut into regions of {@link #SPACING} by {@link #SPACING}
+ *               chunks, and each region has one chunk (picked from the world seed, away from the region's far edges) where a
+ *               circle may appear, so two circles are always at least {@code SPACING - SEPARATION + 1} chunks apart. That
+ *               chunk replaced the old 1-in-128 chance per chunk, so circles are about as common as before. Cave circles
+ *               (dripstone, lush, amethyst) keep their old chance.
  */
 public class FairyCircleFeature extends Feature<FairyCircleFeature.Config> {
-    public record Config(BlockStateProvider ring, int radius, int height, boolean water) implements FeatureConfiguration {
+    public record Config(BlockStateProvider ring, int radius, int height, boolean water, boolean spaced) implements FeatureConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockStateProvider.CODEC.fieldOf("ring").forGetter(Config::ring),
                 Codec.intRange(2, 6).optionalFieldOf("radius", 3).forGetter(Config::radius),
                 Codec.intRange(1, 3).optionalFieldOf("height", 1).forGetter(Config::height),
-                Codec.BOOL.optionalFieldOf("water", false).forGetter(Config::water)
+                Codec.BOOL.optionalFieldOf("water", false).forGetter(Config::water),
+                Codec.BOOL.optionalFieldOf("spaced", true).forGetter(Config::spaced)
         ).apply(i, Config::new));
     }
 
     public FairyCircleFeature(Codec<Config> codec) { super(codec); }
+
+    public static final int SPACING = 12, SEPARATION = 6;
+    /** Test hook: game tests place circles where they like. */
+    public static boolean spacingOff;
+
+    /** Whether this chunk is its region's one chunk for a surface circle (see {@code spaced}). */
+    public static boolean circleChunk(long seed, int chunkX, int chunkZ) {
+        int rx = Math.floorDiv(chunkX, SPACING), rz = Math.floorDiv(chunkZ, SPACING);
+        net.minecraft.world.level.levelgen.WorldgenRandom r = new net.minecraft.world.level.levelgen.WorldgenRandom(new net.minecraft.world.level.levelgen.LegacyRandomSource(0L));
+        r.setLargeFeatureWithSalt(seed, rx, rz, 0x5FA1C0DE);
+        return chunkX == rx * SPACING + r.nextInt(SPACING - SEPARATION) && chunkZ == rz * SPACING + r.nextInt(SPACING - SEPARATION);
+    }
 
     @Override
     public boolean place(FeaturePlaceContext<Config> ctx) {
         WorldGenLevel level = ctx.level();
         RandomSource rnd = ctx.random();
         Config cfg = ctx.config();
+        if (cfg.spaced() && !spacingOff && !circleChunk(level.getSeed(), ctx.origin().getX() >> 4, ctx.origin().getZ() >> 4)) return false;
         BlockPos centre = floor(level, ctx.origin(), false);
         if (centre == null) return false;
         level.setBlock(centre, FairyBlocks.HEART_STONE.get().defaultBlockState(), 2);

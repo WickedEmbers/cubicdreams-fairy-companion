@@ -1,6 +1,18 @@
 # CubicDreams - Fairy Companion: changelog
 
-Every version, newest first. The README keeps only the last 3 entries (since 0.30.0).
+Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
+
+### 0.32.1 (2026-12-09): fixes from the 0.30.0 play-test
+
+**Fix**.
+- **F1, raw text:** the four Forethought lines (heat, bubble gills, thistledown ready, fairy eyes) showed as `message.cubicdreams_fairy_companion.forethought_…`. They got three wordings in 0.29.0 but were still sent the old way; now `FairyVoice` picks one. A new test reads the mod's source and checks that every message key in it has text (or is a family that `FairyVoice` picks from), so this can't slip through again.
+- **F2, giant mushroom piles:** growth dust (Companion 3) used bone meal on any plant it works on, mushrooms included, which turned the mushroom rings of circles into piles of giant mushrooms. It now only helps crops (modded ones too), melon and pumpkin stems, sweet berries and cocoa; never mushrooms, saplings, moss or grass, and nothing within a fairy circle.
+- **F3, edge highlight:** the outline of a dangerous drop now follows the rim up and down a block and across short shallow stretches, up to 16 spots, so a long ravine edge is marked as a whole. Before, it stopped at the first step and often marked one block. A drop that ends in water still doesn't count (landing in water doesn't hurt).
+- **F4, Big job rest:** one minute per started 4 blocks (1 to 4 blocks: 1 minute; 5 to 8: 2; and so on), at most 15 minutes. Before, always 15. New setting `companion.bigJobBlocksPerMinute` (4); `companion.bigJobCooldownMinutes` (15) is now the longest rest.
+- **F5, "Ring" button:** now **Fairy ring**, with the tooltip "Fairy ring: she teleports you there". It stays second, after Guide or Find; the button is a little wider.
+- **F6, circles close together:** surface circles now keep apart. The world is cut into regions of 12 by 12 chunks, each with one chunk (picked from the world seed) where a circle may appear, so two are always at least 7 chunks (about 110 blocks) apart. That replaced the 1-in-128 chance per chunk, so they're about as common as before (1 in 144 chunks). Cave circles (dripstone, lush, amethyst) keep their old chance. Only new chunks are affected; circles already in a world stay.
+- **Minor deviation:** none beyond the above. No network change (protocol stays "12"); 0.32.0 and 0.32.1 can connect, but use the same jar.
+- **Code:** `FairyGuard` (Forethought), `FairyTraining.growable`/`restMinutes`, `FairyManager.dropEdge` (rewritten), `FairyCircleFeature` (`spaced`, `circleChunk`, test hook `spacingOff`), `client/FairyScreen` (button width), 8 placed-feature files (chance 1) and 3 cave configured features (`"spaced": false`), language file (6 lines changed). New tests in `FixTests` (6).
 
 ### 0.32.0 (2026-12-09): performance, claims and settings (creative sweep, build 4 of 4)
 

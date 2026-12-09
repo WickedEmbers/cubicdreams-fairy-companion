@@ -1694,7 +1694,9 @@ public final class FairyGameTests {
             h.assertTrue(f != null, "circle kind " + kind + " should load");
         }
         BlockPos c = h.absolutePos(new BlockPos(8, 0, 8));
+        cubicdreams.fairycompanion.block.FairyCircleFeature.spacingOff = true; // circles only spawn in their region chunk in real worlds (0.32.1)
         reg.get(FairyCompanion.id("fairy_circle_stones")).place(h.getLevel(), h.getLevel().getChunkSource().getGenerator(), h.getLevel().random, c);
+        cubicdreams.fairycompanion.block.FairyCircleFeature.spacingOff = false;
         h.assertTrue(h.getLevel().getBlockState(c).is(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get()), "a heart stone in the middle");
         h.assertTrue(((cubicdreams.fairycompanion.block.HeartStoneBlockEntity) h.getLevel().getBlockEntity(c)) != null, "with its block entity");
         int ring = 0;
@@ -3172,7 +3174,9 @@ public final class FairyGameTests {
         for (BlockPos q : BlockPos.betweenClosed(new BlockPos(1, -1, 1), new BlockPos(15, -1, 15))) h.setBlock(q, Blocks.GRASS_BLOCK);
         var reg = h.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE);
         BlockPos c = h.absolutePos(new BlockPos(8, 0, 8));
+        cubicdreams.fairycompanion.block.FairyCircleFeature.spacingOff = true; // circles only spawn in their region chunk in real worlds (0.32.1)
         reg.get(FairyCompanion.id("fairy_circle_mushroom")).place(h.getLevel(), h.getLevel().getChunkSource().getGenerator(), h.getLevel().random, c);
+        cubicdreams.fairycompanion.block.FairyCircleFeature.spacingOff = false;
         int ring = 0, bad = 0;
         for (BlockPos q : BlockPos.betweenClosed(c.offset(-5, 0, -5), c.offset(5, 0, 5))) {
             var st = h.getLevel().getBlockState(q);

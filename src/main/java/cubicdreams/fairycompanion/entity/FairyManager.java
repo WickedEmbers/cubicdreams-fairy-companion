@@ -500,7 +500,7 @@ public final class FairyManager {
         h.activeLava = lava != null;
         h.lastOutline = now;
         // the whole pool or the whole edge, not just one block (0.24.0)
-        h.outline = lava != null ? lavaPool(p.level(), spot, 16) : dropEdge(p.level(), spot, 8);
+        h.outline = lava != null ? lavaPool(p.level(), spot, 16) : dropEdge(p.level(), spot, 16);
         f.warnHazard(p, spot, FairyVoice.warn(f, lava != null ? "message.cubicdreams_fairy_companion.warn_lava" : "message.cubicdreams_fairy_companion.warn_drop",
                 lava != null ? spot.distToCenterSqr(p.position()) <= 3.5 * 3.5 : p.isSprinting(),
                 FairyTrails.where(p, net.minecraft.world.phys.Vec3.atCenterOf(spot))));
@@ -595,20 +595,38 @@ public final class FairyManager {
     /** The open drop spots along the same edge as this one (same level, each a drop of hazardDropHeight or more), up to {@code max}. */
     public static java.util.List<net.minecraft.core.BlockPos> dropEdge(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos start, int max) {
         int need = cubicdreams.fairycompanion.Config.HAZARD_DROP_HEIGHT.get();
-        return flood(start, max, 0, q -> {
-            // an edge spot: open at feet level with solid ground beside it, so the outline follows the rim rather than filling the chasm
-            if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) return false;
-            boolean rim = false;
+        // 0.32.1 (F3): walk along the rim (open spots with ground beside them), one block up or down to follow a sloping edge, and
+        // across short stretches where the fall is shallow, so a long ravine edge is marked as a whole and not just the one
+        // block she measured. Only the deep spots are marked.
+        java.util.function.Predicate<net.minecraft.core.BlockPos> rim = q -> {
+            if (!level.isInWorldBounds(q) || !level.getBlockState(q).getCollisionShape(level, q).isEmpty() || !level.getFluidState(q).isEmpty()) return false;
+            if (level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty() == false) return false; // ground under it: not over the drop
             for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                var n = q.relative(dir);
-                if (!level.getBlockState(n.below()).getCollisionShape(level, n.below()).isEmpty()) { rim = true; break; }
+                var n = q.relative(dir); // a spot you could stand on beside it: open, with ground under it
+                if (level.getBlockState(n).getCollisionShape(level, n).isEmpty() && !level.getBlockState(n.below()).getCollisionShape(level, n.below()).isEmpty()) return true;
             }
-            if (!rim) return false;
+            return false;
+        };
+        java.util.function.Predicate<net.minecraft.core.BlockPos> deep = q -> {
             int fall = 0;
             var c = q;
             while (fall <= need && level.isInWorldBounds(c) && level.getBlockState(c).getCollisionShape(level, c).isEmpty() && level.getFluidState(c).isEmpty()) { fall++; c = c.below(); }
             return fall > need || !level.isInWorldBounds(c);
-        });
+        };
+        java.util.List<net.minecraft.core.BlockPos> out = new java.util.ArrayList<>(java.util.List.of(start));
+        java.util.ArrayDeque<net.minecraft.core.BlockPos> queue = new java.util.ArrayDeque<>(out);
+        java.util.Set<net.minecraft.core.BlockPos> seen = new java.util.HashSet<>(out);
+        while (!queue.isEmpty() && out.size() < max) {
+            var q = queue.poll();
+            for (int y = -1; y <= 1; y++)
+                for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    var n = q.relative(dir).above(y);
+                    if (Math.abs(n.getX() - start.getX()) + Math.abs(n.getZ() - start.getZ()) > max || !seen.add(n) || !rim.test(n)) continue;
+                    queue.add(n);
+                    if (deep.test(n)) { out.add(n); if (out.size() >= max) return out; }
+                }
+        }
+        return out;
     }
 
     /** Breadth-first from {@code start} through horizontal neighbours (and up to {@code dy} up or down), nearest first. */

@@ -20,6 +20,7 @@
     },
     "radius": 3,
     "height": 1,
-    "water": false
+    "water": false,
+    "spaced": false
   }
 }

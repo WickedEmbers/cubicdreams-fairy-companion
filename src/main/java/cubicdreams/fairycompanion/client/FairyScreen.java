@@ -598,7 +598,7 @@ public class FairyScreen extends Screen {
             addRenderableWidget(guide);
             if (!pl.key().startsWith("pet:")) {
                 Button ring = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.ring"), b -> { send(FairyActionPayload.RING, "place:" + pl.key()); onClose(); })
-                        .bounds(left + W - 136, y, 50, 16).build();
+                        .bounds(left + W - 148, y, 62, 16).build(); // 0.32.1: wider for "Fairy ring"
                 ring.active = s.out() && pl.known() && s.explorerOut() >= 3 && s.ringWait() == 0;
                 ring.setTooltip(net.minecraft.client.gui.components.Tooltip.create(ringTip(3)));
                 addRenderableWidget(ring);
@@ -647,7 +647,7 @@ public class FairyScreen extends Screen {
             int color = pl.known() ? (pl.mark() ? 0xFFE0E0E0 : 0xFFF0E0A0) : 0xFF707070;
             int nameW = pl.where().isEmpty() ? W - 100 : 104;
             g.drawString(font, net.minecraft.locale.Language.getInstance().getVisualOrder(font.substrByWidth(pl.label(), nameW)), x, y + 4, color, false);
-            if (!pl.where().isEmpty()) g.drawString(font, font.plainSubstrByWidth(pl.where(), W - 256), x + 110, y + 4, 0xFF8A8A9A, false);
+            if (!pl.where().isEmpty()) g.drawString(font, font.plainSubstrByWidth(pl.where(), W - 268), x + 110, y + 4, 0xFF8A8A9A, false);
             else if (!pl.known()) g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.place_unknown"), x + 110, y + 4, 0xFF606060, false);
         }
         if (!s.wayfinder())
@@ -702,7 +702,7 @@ public class FairyScreen extends Screen {
             int need = cubicdreams.fairycompanion.entity.FairyExplorer.ringTier(kind);
             if (kind.equals("biome") || kind.equals("structure")) {
                 Button ring = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.ring"), x2 -> { send(FairyActionPayload.RING, line.replace('\t', ':')); onClose(); })
-                        .bounds(left + W - 128, findY(row), 50, 16).build();
+                        .bounds(left + W - 140, findY(row), 62, 16).build(); // 0.32.1: wider for "Fairy ring"
                 ring.active = s.out() && s.explorerOut() >= need && s.ringWait() == 0;
                 ring.setTooltip(net.minecraft.client.gui.components.Tooltip.create(ringTip(need)));
                 addRenderableWidget(ring);

@@ -245,6 +245,17 @@ public final class FairyTraining {
         return true;
     }
 
+    /**
+     * 0.32.1 (F2): growth dust only helps farm plants along: crops (modded ones too, they extend {@code CropBlock}), melon
+     * and pumpkin stems, sweet berries and cocoa. Before, any plant bone meal works on counted, and mushrooms near a circle
+     * grew into piles of giant mushrooms; saplings, moss and grass are left alone too.
+ */
+    public static boolean growable(BlockState s) {
+        var b = s.getBlock();
+        return b instanceof net.minecraft.world.level.block.CropBlock || b instanceof net.minecraft.world.level.block.StemBlock
+                || b instanceof net.minecraft.world.level.block.SweetBerryBushBlock || b instanceof net.minecraft.world.level.block.CocoaBlock;
+    }
+
     private static boolean growthDust(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, long now, int r) {
         m.nextDust = now + 20L * Config.GROWTH_DUST_SECONDS.get();
         if (FairyManager.sparkle(p) < Config.GROWTH_DUST_COST.get()) return false;
@@ -252,8 +263,9 @@ public final class FairyTraining {
         int seen = 0;
         for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -2, -r), c.offset(r, 2, r))) {
             BlockState s = level.getBlockState(q);
-            if (s.getBlock() instanceof BonemealableBlock b && !(s.getBlock() instanceof net.minecraft.world.level.block.GrassBlock)
-                    && !s.is(NEVER_TOUCH) && b.isValidBonemealTarget(level, q, s) && level.random.nextInt(++seen) == 0) pick = q.immutable();
+            if (s.getBlock() instanceof BonemealableBlock b && growable(s)
+                    && !s.is(NEVER_TOUCH) && b.isValidBonemealTarget(level, q, s) && level.random.nextInt(++seen) == 0
+                    && cubicdreams.fairycompanion.block.HeartStoneBlockEntity.circleNear(level, q) == null) pick = q.immutable();
         }
         if (pick == null) return false;
         BlockPos at = pick;
@@ -462,14 +474,21 @@ public final class FairyTraining {
         if (job == null) return;
         for (UUID k : FairyManager.keys(p)) { Memory o = MEMORY.get(k); if (o != null) o.breaking = null; }
         long now = p.server.overworld().getGameTime();
-        long cd = FairySpells.cooldown(p, Config.BIG_JOB_COOLDOWN.get() * 60.0);
+        int minutes = restMinutes(job.done);
+        long cd = FairySpells.cooldown(p, minutes * 60.0);
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         for (FairyEntity f : FairyManager.all(p)) {
             FairyProfile q = d.profile(f.getProfileId());
             if (q != null && q.has(FairyTree.Ability.BIG_JOB)) FairyManager.updateFairy(p, q.id(), x -> x.withTimer("bigjob", now + cd));
         }
         p.displayClientMessage(FairyVoice.msg(stopped ? "message.cubicdreams_fairy_companion.big_job_stopped" : "message.cubicdreams_fairy_companion.big_job_done",
-                job.done, Config.BIG_JOB_COOLDOWN.get()), true);
+                job.done, minutes), true);
+    }
+
+    /** 0.32.1 (F4): the rest after a Big job grows with the work: one minute per started {@code bigJobBlocksPerMinute} blocks, at least 1, at most {@code bigJobCooldownMinutes}. */
+    public static int restMinutes(int blocks) {
+        int per = Math.max(1, Config.BIG_JOB_BLOCKS_PER_MINUTE.get());
+        return Math.max(1, Math.min(Config.BIG_JOB_COOLDOWN.get(), (blocks + per - 1) / per));
     }
 
     /** The stop key also stops a Big job. */
