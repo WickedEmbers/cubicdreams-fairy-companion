@@ -2,6 +2,13 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.33.1 (2026-12-09): all fairy keys on Y
+
+**Change**.
+- **Keys:** **Shift+Y** opens the fairy menu (it had no key before) and **Ctrl+Y** starts a Big job (was Shift+Y). Y still stops everything. The Big job texts in the menu now say Ctrl+Y. A game that has already saved its keys keeps the old ones: press **Reset** on the three Fairy Companion keys under Controls.
+- **Tools:** `tools/render_fairy_sounds.py` renders the fairy-only listening samples (chime, bell and amethyst only, pitch only upward).
+- **Minor deviation:** none. Protocol stays "13"; nothing saved changes.
+
 ### 0.33.0 (2026-12-09): the items put on hold, and fixes from the 0.32.1 play-test
 
 **Change**.

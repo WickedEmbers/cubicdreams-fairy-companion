@@ -14,18 +14,19 @@ import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
-/** The stop key (default Y), Big job (Shift+Y) and an optional menu key (unbound by default). Both are in Options, Controls, "CubicDreams - Fairy Companion". */
+/** The stop key (Y), the menu (Shift+Y) and Big job (Ctrl+Y), all on Y (0.33.1). All three are in Options, Controls, "CubicDreams - Fairy Companion". */
 public final class ClientKeys {
     private ClientKeys() {}
 
     public static final String CATEGORY = "key.categories.cubicdreams_fairy_companion";
     public static final KeyMapping STOP = new KeyMapping("key.cubicdreams_fairy_companion.stop", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
-    /** Big job (Companion 5): Shift+Y by default. NeoForge's key modifiers keep plain Y (stop) from firing with it. */
+    /** Big job (Companion 5): Ctrl+Y by default (0.33.1; was Shift+Y). NeoForge's key modifiers keep plain Y (stop) from firing with it. */
     public static final KeyMapping BIG_JOB = new KeyMapping("key.cubicdreams_fairy_companion.big_job", KeyConflictContext.IN_GAME,
-            net.neoforged.neoforge.client.settings.KeyModifier.SHIFT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
+            net.neoforged.neoforge.client.settings.KeyModifier.CONTROL, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
+    /** The fairy menu: Shift+Y by default (0.33.1; was unbound). */
     public static final KeyMapping MENU = new KeyMapping("key.cubicdreams_fairy_companion.menu", KeyConflictContext.IN_GAME,
-            InputConstants.UNKNOWN, CATEGORY);
+            net.neoforged.neoforge.client.settings.KeyModifier.SHIFT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
 
     @EventBusSubscriber(modid = FairyCompanion.MODID, value = Dist.CLIENT)
     public static final class Registration {

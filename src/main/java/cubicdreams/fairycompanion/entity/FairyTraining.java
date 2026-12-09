@@ -70,7 +70,7 @@ import java.util.UUID;
  *       Helping hand (extra drops when you dig, chop or mine).</li>
  *   <li>4 Tidy: thrown items go into a chest that already holds them; doors and gates you left open get closed (never
  *       trapdoors); she cleans up her own prank mess. Helping hand: a low enchantment on gear you craft by hand.</li>
- *   <li>5 Big job (Shift+Y): every fairy out takes apart the connected group of the block you point at.</li>
+ *   <li>5 Big job (Ctrl+Y): every fairy out takes apart the connected group of the block you point at.</li>
  * </ul>
  * Below 25% happiness (outside Focus) she won't help with chores. Guard rails as before: only blocks in the data tags,
  * powered doors left alone, on a server pranks only near your bed or marked places, tossed junk never despawns.
@@ -354,7 +354,7 @@ public final class FairyTraining {
 
     public static boolean bigJobRunning(ServerPlayer p) { return JOBS.containsKey(p.getUUID()); }
 
-    /** Shift+Y: starts a Big job on the block you look at, or stops the one running. */
+    /** Ctrl+Y: starts a Big job on the block you look at, or stops the one running. */
     public static void bigJob(ServerPlayer p) {
         if (JOBS.containsKey(p.getUUID())) { finishJob(p, true); return; }
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
