@@ -40,6 +40,8 @@ public final class FairySwarm {
         final Act act;
         int wait;
         final double phase;
+        /** 0.31.0 (T2): her place in the ring above you before they dive. */
+        double ring;
         Spirit(Vec3 pos, Act act, double phase, int wait) { this.pos = pos; this.act = act; this.phase = phase; this.wait = wait; }
     }
 
@@ -47,7 +49,7 @@ public final class FairySwarm {
         final List<Spirit> spirits = new ArrayList<>();
         final UUID fairy;
         final int color;
-        long until;
+        long until, gatherUntil;
         boolean healed;
         Swarm(UUID fairy, int color) { this.fairy = fairy; this.color = color; }
     }
@@ -57,6 +59,11 @@ public final class FairySwarm {
     private FairySwarm() {}
 
     public static boolean active(ServerPlayer p) { return SWARMS.containsKey(p.getUUID()); }
+    /** 0.31.0 (T2): ticks the spirits spend ringing above you before they dive in. */
+    public static final int GATHER_TICKS = 30;
+    public static boolean gathering(ServerPlayer p) { Swarm s = SWARMS.get(p.getUUID()); return s != null && p.level().getGameTime() < s.gatherUntil; }
+    /** Where the spirits are (tests). */
+    public static List<Vec3> spiritPositions(ServerPlayer p) { Swarm s = SWARMS.get(p.getUUID()); return s == null ? List.of() : s.spirits.stream().map(x -> x.pos).toList(); }
 
     public static int spirits(ServerPlayer p) { Swarm s = SWARMS.get(p.getUUID()); return s == null ? 0 : s.spirits.size(); }
 
@@ -66,14 +73,18 @@ public final class FairySwarm {
         if (active(p) || !prof.ready("swarm", now)) return false;
         FairyManager.updateFairy(p, prof.id(), q -> q.withTimer("swarm", now + Config.SWARM_COOLDOWN.get() * 1200L));
         Swarm s = new Swarm(prof.id(), f.getColor());
-        s.until = p.level().getGameTime() + Config.SWARM_SECONDS.get() * 20L;
+        long gather = Config.SWARM_GATHER.get() ? GATHER_TICKS : 0; // 0.31.0 (T2): they gather in a ring above you first
+        s.gatherUntil = p.level().getGameTime() + gather;
+        s.until = s.gatherUntil + Config.SWARM_SECONDS.get() * 20L;
         var rnd = p.getRandom();
         int n = Config.SWARM_SPIRITS.get();
         Act[] acts = Act.values();
         for (int i = 0; i < n; i++) {
             double a = i * Math.PI * 2 / n;
             Vec3 at = f.position().add(Math.cos(a) * 1.5, 0.5 + rnd.nextDouble(), Math.sin(a) * 1.5);
-            s.spirits.add(new Spirit(at, acts[rnd.nextInt(acts.length)], rnd.nextDouble() * Math.PI * 2, 6 + rnd.nextInt(14)));
+            Spirit sp = new Spirit(at, acts[rnd.nextInt(acts.length)], rnd.nextDouble() * Math.PI * 2, 6 + rnd.nextInt(14));
+            sp.ring = a;
+            s.spirits.add(sp);
         }
         SWARMS.put(p.getUUID(), s);
         ServerLevel level = p.serverLevel();
@@ -142,8 +153,21 @@ public final class FairySwarm {
         long now = level.getGameTime();
         if (now >= s.until || !p.isAlive() || s.spirits.isEmpty()) { end(p, s); return; }
         FairyProfile prof = p.getData(FairyCompanion.FAIRY_DATA).profile(s.fairy);
-        List<Mob> foes = FairyCombat.foes(p, 24);
         Vector3f rgb = new Vector3f(((s.color >> 16) & 255) / 255F, ((s.color >> 8) & 255) / 255F, (s.color & 255) / 255F);
+        if (now < s.gatherUntil) { // a spinning ring of spirits overhead, then they dive in together
+            for (Spirit sp : s.spirits) {
+                double a = sp.ring + now * 0.18;
+                Vec3 goal = p.position().add(Math.cos(a) * 2.2, 3.2 + 0.15 * Math.sin(now * 0.3 + sp.ring * 3), Math.sin(a) * 2.2);
+                Vec3 step = goal.subtract(sp.pos);
+                double len = step.length();
+                sp.pos = len > 1.2 ? sp.pos.add(step.scale(1.2 / len)) : goal;
+                level.sendParticles(new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
+            }
+            if (s.gatherUntil - now <= 2) level.playSound(null, p.getX(), p.getY() + 3, p.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.6F);
+            return;
+        }
+        List<Mob> foes = FairyCombat.foes(p, 24);
+        boolean diving = now < s.gatherUntil + 16;
         for (Spirit sp : s.spirits) {
             Mob target = sp.target != null && level.getEntity(sp.target) instanceof Mob m && m.isAlive() && foes.contains(m) ? m : null;
             if (target == null && sp.act != Act.HEAL) {
@@ -156,7 +180,8 @@ public final class FairySwarm {
             goal = goal.add(Math.cos(ang) * 0.9, Math.sin(ang * 1.3) * 0.3, Math.sin(ang) * 0.9);
             Vec3 step = goal.subtract(sp.pos);
             double len = step.length();
-            sp.pos = len > 1.4 ? sp.pos.add(step.scale(1.4 / len)) : goal;
+            double fly = diving ? 2.2 : 1.4; // the dive is fast
+            sp.pos = len > fly ? sp.pos.add(step.scale(fly / len)) : goal;
             level.sendParticles(new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
             if (now % 4 == 0) level.sendParticles(ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 1, 0, 0, 0, 0);
             if (--sp.wait > 0 || len > 2.5) continue;

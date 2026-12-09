@@ -157,14 +157,18 @@ public final class FairyManager {
     public static void befriend(ServerPlayer p, int color) { befriend(p, color, ""); }
 
     /** 0.27.0: {@code love} (an item id, may be empty) becomes her favourite thing. */
-    public static void befriend(ServerPlayer p, int color, String love) {
+    public static void befriend(ServerPlayer p, int color, String love) { befriend(p, color, love, null); }
+
+    /** 0.31.0 (W1): {@code trait} (may be null: random) is the trait she had in the wild. */
+    public static void befriend(ServerPlayer p, int color, String love, @javax.annotation.Nullable FairyProfile.Trait trait) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (d.roster().size() >= FairyData.MAX_ROSTER) {
             p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.roster_full", FairyData.MAX_ROSTER), false);
             return;
         }
         boolean first = d.firstProfile() == null;
-        FairyProfile made = FairyProfile.create(p.getRandom()).withColor(color).withExtra("enemy", FairyArch.randomEnemy(p.getRandom()));
+        FairyProfile made0 = FairyProfile.create(p.getRandom());
+        FairyProfile made = (trait == null ? made0 : made0.withTrait(trait)).withColor(color).withExtra("enemy", FairyArch.randomEnemy(p.getRandom()));
         FairyProfile np = love.isEmpty() ? made : made.withExtra(FairyFavourite.KEY, love);
         d = d.withNewFairy(np);
         if (first) d = d.withSummoned(true);
@@ -312,7 +316,7 @@ public final class FairyManager {
             FairyEntity f = entityOf(p, prof.id());
             double refill = cubicdreams.fairycompanion.Config.SPARKLE_REFILL.get() * FairyTraits.refill(prof.traitEnum(), p.serverLevel());
             if (f != null) refill *= (f.isPerched() ? 2 : 1) * moon;
-            else if (home) refill *= 2;   // the fairy house
+            else if (home) refill *= 2 + 0.2 * FairyHouse.comfort(p);   // the fairy house; 0.31.0 (W6): cosier with decorations
             if (FairySpells.exhausted(prof, p.server.overworld().getGameTime())) refill = 0; // 0.24.0: after a Rekindle
             FairyProfile next = prof.withSparkle(prof.currentSparkle() + (float) refill);
             next = FairyFocus.checkHide(p, FairyFocus.tickSecond(p, next));
@@ -326,7 +330,7 @@ public final class FairyManager {
                 int iron = FairyWishes.ironPieces(p); // 0.26.0: iron bothers her, but never below 50 from that alone
                 if (iron >= 2 && h > 50) h = Math.max(50, h - iron / 2);
                 next = next.withHappiness(h);
-            } else if (minute && home) next = next.withHappiness(next.happiness() + 2);
+            } else if (minute && home) next = next.withHappiness(next.happiness() + 2 + FairyHouse.comfort(p) / 2);
             FairyProfile n = next;
             d = d.withProfile(prof.id(), x -> n);
             if (f != null) f.syncProfile(n);
@@ -742,6 +746,12 @@ public final class FairyManager {
             if (t % 10 == 1) forEachOut(sp, f -> FairyTraining.check(sp));
             if (t % 20 == 11) forEachOut(sp, f -> FairyArch.check(sp));
             if (t % 2 == 0) FairySwarm.tick(sp);
+            FairyCombat.tickCrit(sp); // 0.31.0 (T1)
+            if (t % 20 == 13) FairyFlight.tickSecond(sp); // 0.31.0 (T3)
+        });
+        // 0.31.0 (T1): your critical hit, followed up by her spark
+        bus.addListener((net.neoforged.neoforge.event.entity.player.CriticalHitEvent e) -> {
+            if (e.isCriticalHit() && e.getEntity() instanceof ServerPlayer sp && e.getTarget() instanceof net.minecraft.world.entity.LivingEntity le) FairyCombat.criticalHit(sp, le);
         });
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
@@ -778,7 +788,7 @@ public final class FairyManager {
             FAIRIES.clear();
         });
         bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
- FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); });
+ FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

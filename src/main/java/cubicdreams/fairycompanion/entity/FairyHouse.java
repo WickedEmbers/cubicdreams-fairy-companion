@@ -29,6 +29,17 @@ public final class FairyHouse {
         return l != null && !l.isEmpty();
     }
 
+    /** 0.31.0 (W6): the cosiest of this player's loaded houses (kinds of decoration around it, 0 to 5). */
+    public static int comfort(ServerPlayer p) {
+        if (!Config.HOUSE_DECORATIONS.get()) return 0;
+        int best = 0;
+        for (GlobalPos g : houses(p)) {
+            ServerLevel lv = p.server.getLevel(g.dimension());
+            if (lv != null && lv.isLoaded(g.pos()) && lv.getBlockEntity(g.pos()) instanceof FairyHouseBlockEntity be) best = Math.max(best, be.comfort());
+        }
+        return best;
+    }
+
     public static List<GlobalPos> houses(ServerPlayer p) {
         return FairyWorldData.get(p.server).houses.getOrDefault(p.getUUID(), List.of());
     }

@@ -47,6 +47,7 @@ public final class FairyGameTests {
         h.getLevel().addNewPlayer(p);
         Config.RELIABILITY.set(java.util.List.of(1.0, 1.0, 1.0, 1.0, 1.0)); // spells always work, except in the "fizzle" batch
         Config.WILD_FAIRIES.set(false); // naturally spawned wild fairies would meddle with the monsters of other tests
+        cubicdreams.fairycompanion.block.HeartStoneBlockEntity.DRAW_RANGE = 8; // 0.31.0 (X2): a circle only draws in the fairies of its own test
         return p;
     }
 
@@ -1678,7 +1679,7 @@ public final class FairyGameTests {
             h.assertTrue(z.getTarget() != p, "and stops chasing you");
             h.setBlock(stone, Blocks.AIR); // a stone left behind keeps spawning residents that meddle with other tests
             // 0.27.0: only the circle's own fairies, not one another test is taming nearby
-            h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(stone)).inflate(40), wf -> wf.getFriend() == null).forEach(e -> e.discard());
+            h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(stone)).inflate(8), wf -> wf.getFriend() == null).forEach(e -> e.discard());
             finishMobs(h, p, z);
         });
     }
@@ -2123,18 +2124,18 @@ public final class FairyGameTests {
     private static final net.minecraft.world.InteractionHand MAIN = net.minecraft.world.InteractionHand.MAIN_HAND;
 
     /** Forget what this player gave fairies (the gossip), for a clean test. */
-    private static void forgetGifts(ServerPlayer p) {
+    static void forgetGifts(ServerPlayer p) {
         var keep = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
         keep.remove("cubicdreams_fairy_companion_gifts");
         p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, keep);
     }
 
-    private static void offer(ServerPlayer p, cubicdreams.fairycompanion.entity.WildFairyEntity w, ItemStack s) {
+    static void offer(ServerPlayer p, cubicdreams.fairycompanion.entity.WildFairyEntity w, ItemStack s) {
         p.setItemInHand(MAIN, s);
         w.interact(p, MAIN);
     }
 
-    private static String id(net.minecraft.world.item.Item i) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).toString(); }
+    static String id(net.minecraft.world.item.Item i) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).toString(); }
 
     /** 0.28.0: a group a round, never twice, five exact wishes of it; only those win the round, each round has its own clock. */
     @GameTest(template = ARENA, timeoutTicks = 300)
@@ -3187,7 +3188,7 @@ public final class FairyGameTests {
         int second = be.residents();
         boolean in = be.isInside(p);
         double r = be.radius();
-        for (var w : h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(40), wf -> wf.getFriend() == null)) w.discard(); // 0.27.0: not one another test is taming
+        for (var w : h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(8), wf -> wf.getFriend() == null)) w.discard(); // 0.27.0: not one another test is taming
         clearArena(h);
         h.assertTrue(first >= 4 && first <= 7, "4 to 6 fairies at once (plus the usual newcomer): " + first);
         h.assertTrue(second <= first + 1, "the crowd only comes once: " + first + " then " + second);
@@ -3313,6 +3314,7 @@ public final class FairyGameTests {
         ServerPlayer p = player(h, 8, 0, 8);
         Config.WILD_ROUND_MINUTES.set(5);
         var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(10, 2, 8));
+        wild.setTrait(cubicdreams.fairycompanion.data.FairyProfile.Trait.DILIGENT); // 0.31.0: a Bold fairy's round is longer
         wild.befriendBy(p);
         var t = new net.minecraft.nbt.CompoundTag();
         wild.addAdditionalSaveData(t);

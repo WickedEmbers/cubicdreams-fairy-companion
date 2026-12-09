@@ -66,6 +66,9 @@ public final class FairyCombat {
         final java.util.Set<UUID> lit = new java.util.HashSet<>();
         long nextHex;
         @Nullable UUID current;
+        /** 0.31.0 (T1): the monster her follow-up spark is for, when it lands, and when the next one may come. */
+        @Nullable UUID critTarget;
+        long critAt, nextCrit;
         long hopAt, nextThistle, nextPush, nextFizzle, nextLure, nextWild, nextOutline, nextSting, nextPoke;
         @Nullable UUID lured; long lureUntil; Vec3 lureSpot = Vec3.ZERO;
         final Map<UUID, BlockPos> lights = new HashMap<>();
@@ -89,6 +92,36 @@ public final class FairyCombat {
     }
 
     // ------------------------------------------------------------------ the check
+
+    /**
+     * 0.31.0 (T1): your critical hit on a monster: the fairy out who knows Sting (Combat 3) follows it up with a small spark
+     * half a second later (after the hit's own invulnerability), at most every 2 seconds, for half a Sting's sparkle.
+ */
+    public static void criticalHit(ServerPlayer p, LivingEntity target) {
+        if (!Config.CRIT_SPARK.get() || !Config.COMBAT.get() || !(target instanceof Mob mob) || !(mob instanceof Enemy || after(mob, p)) || mob.getType().is(NEVER_TARGET)) return;
+        Memory m = MEMORY.computeIfAbsent(FairyManager.key(p), k -> new Memory());
+        long now = p.serverLevel().getGameTime();
+        if (now < m.nextCrit) return;
+        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+        if (FairyManager.get(p) == null || data.tier(FairyTree.Branch.COMBAT) < 3) return;
+        m.nextCrit = now + 40;
+        m.critTarget = mob.getUUID();
+        m.critAt = now + 11;
+    }
+
+    /** Lands a follow-up spark that's due (checked every tick with the other per-player work). */
+    public static void tickCrit(ServerPlayer p) {
+        Memory m = MEMORY.get(FairyManager.key(p));
+        if (m == null || m.critTarget == null || p.serverLevel().getGameTime() < m.critAt) return;
+        UUID id = m.critTarget;
+        m.critTarget = null;
+        FairyEntity f = FairyManager.get(p);
+        if (f == null || f.isStopped() || !(p.serverLevel().getEntity(id) instanceof Mob mob) || !mob.isAlive() || mob.distanceToSqr(f) > 16 * 16) return;
+        if (!FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.ZAP_COST.get() * 0.5F)) return;
+        f.castOn(mob, FairyEntity.Spell.ZAP);
+        p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, mob.getX(), mob.getY() + mob.getBbHeight() * 0.6, mob.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
+        mob.hurt(p.serverLevel().damageSources().indirectMagic(f, p), (float) (Config.ZAP_DAMAGE.get() * 0.6 * FairyFocus.mult(p)));
+    }
 
     public static void check(ServerPlayer p) {
         Memory m = MEMORY.computeIfAbsent(FairyManager.key(p), k -> new Memory());

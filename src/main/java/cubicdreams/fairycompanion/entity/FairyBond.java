@@ -326,7 +326,8 @@ public final class FairyBond {
     static boolean mayTalk(ServerPlayer p, FairyEntity f) {
         if (!FairyChatter.important()) return false;
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
-        return q != null && q.has(FairyTree.Ability.CHATTER) && !f.isSulking() && !f.isStopped() && !FairyFocus.hiding(q);
+        return q != null && q.has(FairyTree.Ability.CHATTER) && !f.isSulking() && !f.isStopped() && !FairyFocus.hiding(q)
+                && !(cubicdreams.fairycompanion.Config.FOCUS_VISIBLE.get() && FairyFocus.on(q)); // 0.31.0 (T5)
     }
 
     public static void registerEvents(IEventBus bus) {

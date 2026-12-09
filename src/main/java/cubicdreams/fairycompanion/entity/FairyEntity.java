@@ -93,6 +93,8 @@ public class FairyEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> STEADY = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
     /** 0.27.0: her favourite item id, so your client knows a click with it is a gift (and doesn't eat or place it). */
     private static final EntityDataAccessor<String> FAVOURITE = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.STRING);
+    /** 0.31.0 (T5): Focus is on, so she glows with a slow pulse. */
+    private static final EntityDataAccessor<Boolean> FOCUSED = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.BOOLEAN);
 
     @Nullable private UUID ownerId;
     private UUID profileId = new UUID(0, 0);
@@ -197,6 +199,7 @@ public class FairyEntity extends PathfinderMob {
         builder.define(ALERT, 0);
         builder.define(STEADY, 0);
         builder.define(FAVOURITE, "");
+        builder.define(FOCUSED, false);
     }
 
     // ------------------------------------------------------------------ ownership and data
@@ -238,12 +241,15 @@ public class FairyEntity extends PathfinderMob {
         if (entityData.get(COLOR) != p.color() && alertTicks <= 0) entityData.set(COLOR, p.color());
         String fav = FairyFavourite.on() ? p.extra(FairyFavourite.KEY) : "";
         if (!fav.equals(entityData.get(FAVOURITE))) entityData.set(FAVOURITE, fav);
+        boolean focus = Config.FOCUS_VISIBLE.get() && FairyFocus.on(p);
+        if (focus != entityData.get(FOCUSED)) entityData.set(FOCUSED, focus);
         float f = Math.round(p.sparkleFraction() * 50) / 50F; // 2% steps, so refilling doesn't send an update every second
         if (entityData.get(SPARKLE) != f) entityData.set(SPARKLE, f);
     }
 
     public UUID getProfileId() { return profileId; }
     public float getSparkle() { return entityData.get(SPARKLE); }
+    public boolean isFocused() { return entityData.get(FOCUSED); }
     public int getHappiness() { return happiness; }
 
     /** The player's data for this fairy's owner (empty data when the owner is offline). */
@@ -714,6 +720,15 @@ public class FairyEntity extends PathfinderMob {
     // ------------------------------------------------------------------ following
 
     private void tickFollow(ServerPlayer owner, double dist) {
+        Vec3 slot = FairyFlight.slot(owner, this); // 0.31.0 (T3): a V behind you while you fly with an elytra
+        if (slot != null) {
+            Vec3 to = slot.subtract(position());
+            // elytra flight is faster than her wings: she keeps up by gliding most of the way each tick
+            if (to.lengthSqr() > 0.04) setPos(position().add(to.scale(to.lengthSqr() > 64 ? 1.0 : 0.5)));
+            setDeltaMovement(owner.getDeltaMovement());
+            getLookControl().setLookAt(owner, 30F, 30F);
+            return;
+        }
         double radius = Config.FOLLOW_RADIUS.get() * FairyBond.followScale(this); // 0.30.0 (B6): a Shy fairy stays close in thunder
         Mood mood = getMood();
         if (isLookedAt(owner, dist)) {

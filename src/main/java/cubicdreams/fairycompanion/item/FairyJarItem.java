@@ -41,6 +41,9 @@ public class FairyJarItem extends Item {
     public FairyJarItem(Properties props) { super(props); }
 
     public static void setColor(ItemStack stack, int color) { edit(stack, t -> t.putInt("Color", color)); }
+    /** 0.31.0 (W1): her trait, as its key; jars from before have none (she gets one when let out). */
+    public static void setTrait(ItemStack stack, String trait) { edit(stack, t -> t.putString("Trait", trait)); }
+    public static String getTrait(ItemStack stack) { return tag(stack).getString("Trait"); }
 
     /** The world time she was caught. Jars from before 0.28.0 get it the first time they're carried. */
     public static void setCaught(ItemStack stack, long time) { edit(stack, t -> { t.putLong("Caught", time); t.remove("Warned"); t.remove("Taming"); }); }
@@ -110,6 +113,7 @@ public class FairyJarItem extends Item {
         Vec3 at = player.getEyePosition().add(player.getLookAngle());
         f.moveTo(at.x, at.y, at.z, 0, 0);
         f.setColor(getColor(stack));
+        for (var t : cubicdreams.fairycompanion.data.FairyProfile.Trait.values()) if (t.key().equals(getTrait(stack))) f.setTrait(t);
         sl.addFreshEntity(f);
         return f;
     }
@@ -176,6 +180,11 @@ public class FairyJarItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
         long a = age(stack, ctx.level());
         var gray = net.minecraft.ChatFormatting.GRAY;
+        String trait = getTrait(stack);
+        if (!trait.isEmpty() && Config.WILD_TRAITS.get()) { // 0.31.0 (W1): who she is, and what that means for befriending her
+            tooltip.add(Component.translatable("item.cubicdreams_fairy_companion.fairy_jar.tooltip_trait", Component.translatable("trait.cubicdreams_fairy_companion." + trait)).withStyle(net.minecraft.ChatFormatting.AQUA));
+            tooltip.add(Component.translatable("wild_trait.cubicdreams_fairy_companion." + trait).withStyle(gray));
+        }
         if (a >= 0 && a < befriendTicks())
             tooltip.add(Component.translatable("item.cubicdreams_fairy_companion.fairy_jar.tooltip_befriend", clock(befriendTicks() - a)).withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
         if (a < 0 || a < jarTicks()) {

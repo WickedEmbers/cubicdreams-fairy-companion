@@ -45,6 +45,22 @@ public class HeartStoneBlock extends BaseEntityBlock {
         return super.getDrops(state, params);
     }
 
+    /** 0.31.0 (W3): a Fairy Treat for the circle, or (empty-handed) where you stand with it. */
+    @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                                                   net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+        if (!stack.is(cubicdreams.fairycompanion.FairyCompanion.FAIRY_TREAT.get())) return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp && level.getBlockEntity(pos) instanceof HeartStoneBlockEntity be) be.use(sp, stack);
+        return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+        if (!cubicdreams.fairycompanion.Config.CIRCLE_STANDING.get()) return net.minecraft.world.InteractionResult.PASS;
+        if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp && level.getBlockEntity(pos) instanceof HeartStoneBlockEntity be) be.use(sp, net.minecraft.world.item.ItemStack.EMPTY);
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource r) {
         if (r.nextInt(3) == 0) level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,

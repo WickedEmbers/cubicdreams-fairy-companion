@@ -145,12 +145,13 @@ public final class FairyChatter {
     }
 
     /** Fairies out who may talk: chatter switched on, not sulking, stopped or busy with a warning or a monster. */
-    static List<FairyEntity> talkers(ServerPlayer p) {
+    public static List<FairyEntity> talkers(ServerPlayer p) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         List<FairyEntity> out = new ArrayList<>();
         for (FairyEntity f : FairyManager.all(p)) {
             FairyProfile q = d.profile(f.getProfileId());
             if (q == null || !q.has(FairyTree.Ability.CHATTER) || f.isSulking() || f.isStopped() || FairyFocus.hiding(q)) continue;
+            if (Config.FOCUS_VISIBLE.get() && FairyFocus.on(q)) continue; // 0.31.0 (T5): no idle chatter while she focuses
             var st = f.getState();
             if (st == FairyEntity.State.MONSTER || st == FairyEntity.State.HAZARD || st == FairyEntity.State.ALERT) continue;
             out.add(f);

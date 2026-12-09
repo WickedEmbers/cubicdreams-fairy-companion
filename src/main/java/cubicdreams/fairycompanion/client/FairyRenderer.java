@@ -34,6 +34,13 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         float pulse = Mth.sin(t * speed + fairy.getId());
         // dimmer when sad, sleepy or low on sparkle
         float glow = (mood == FairyEntity.Mood.SLEEPY || mood == FairyEntity.Mood.SAD ? 0.7F : 1.0F) * (0.6F + 0.4F * Mth.clamp(fairy.getSparkle() * 2F, 0F, 1F));
+        float focusScale = 1F;
+        if (fairy.isFocused()) { // 0.31.0 (T5): Focus: a slow, deep pulse (about 4 seconds a beat)
+            float beat = 0.5F + 0.5F * Mth.sin(t * 0.08F);
+            glow *= 0.55F + 0.6F * beat;
+            focusScale = 0.95F + 0.12F * beat;
+            pulse = 0F;
+        }
         float flap = fairy.isPerched() ? t * 0.35F : mood == FairyEntity.Mood.SLEEPY || mood == FairyEntity.Mood.SAD ? t * 0.9F : t * 1.7F;
         float droop = mood == FairyEntity.Mood.SAD ? -0.05F : 0F;
 
@@ -43,7 +50,7 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         pose.pushPose();
         pose.translate(0, fairy.getBbHeight() / 2F + droop, 0);
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
-        drawFairy(pose, buffers, r, g, b, 1F + 0.04F * pulse, glow, flap);
+        drawFairy(pose, buffers, r, g, b, (1F + 0.04F * pulse) * focusScale, glow, flap);
         pose.popPose();
 
         net.minecraft.world.item.ItemStack carried = fairy.getCarried();

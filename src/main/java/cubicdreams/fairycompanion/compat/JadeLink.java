@@ -27,7 +27,24 @@ public class JadeLink implements IWailaPlugin {
 
     @Override public void register(IWailaCommonRegistration r) { r.registerEntityDataProvider(Provider.INSTANCE, FairyEntity.class); }
 
-    @Override public void registerClient(IWailaClientRegistration r) { r.registerEntityComponent(Provider.INSTANCE, FairyEntity.class); }
+    @Override public void registerClient(IWailaClientRegistration r) {
+        r.registerEntityComponent(Provider.INSTANCE, FairyEntity.class);
+        r.registerEntityComponent(Wild.INSTANCE, cubicdreams.fairycompanion.entity.WildFairyEntity.class);
+    }
+
+    /** 0.31.0 (W1): a wild fairy's trait and what it means for befriending her (synced with the entity, no server data). */
+    enum Wild implements IEntityComponentProvider {
+        INSTANCE;
+        @Override public ResourceLocation getUid() { return FairyCompanion.id("wild_fairy"); }
+        @Override
+        public void appendTooltip(ITooltip tip, EntityAccessor a, IPluginConfig config) {
+            if (!(a.getEntity() instanceof cubicdreams.fairycompanion.entity.WildFairyEntity w) || !w.isFree() || !cubicdreams.fairycompanion.Config.WILD_TRAITS.get()) return;
+            var t = w.shownTrait();
+            if (t == null) return;
+            tip.add(Component.translatable("jade.cubicdreams_fairy_companion.trait", Component.translatable("trait.cubicdreams_fairy_companion." + t.key())));
+            tip.add(Component.translatable("wild_trait.cubicdreams_fairy_companion." + t.key()).withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+    }
 
     enum Provider implements IEntityComponentProvider, IServerDataProvider<EntityAccessor> {
         INSTANCE;
