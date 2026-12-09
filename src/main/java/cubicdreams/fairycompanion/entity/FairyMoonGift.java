@@ -65,8 +65,8 @@ public final class FairyMoonGift {
         if (gift.isEmpty()) gift = new ItemStack(net.minecraft.world.item.Items.GLOW_BERRIES, 3); // nothing around at all: something sweet
         f.teleportTo(p.getX() + 0.6, p.getEyeY(), p.getZ() + 0.6);
         if (!p.getInventory().add(gift.copy())) p.drop(gift.copy(), false);
-        level.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.8, p.getZ(), 8, 0.4, 0.3, 0.4, 0);
-        level.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.3, f.getZ(), 16, 0.3, 0.3, 0.3, 0.03);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HEART, p.getX(), p.getY() + 1.8, p.getZ(), 8, 0.4, 0.3, 0.4, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.3, f.getZ(), 16, 0.3, 0.3, 0.3, 0.03);
         level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.NEUTRAL, 0.8F, 1.3F);
         long now = p.server.overworld().getGameTime();
         FairyManager.updateFairy(p, q.id(), x -> x.withTimer(TIMER, now));

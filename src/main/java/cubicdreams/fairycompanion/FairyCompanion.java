@@ -104,6 +104,7 @@ public final class FairyCompanion {
         cubicdreams.fairycompanion.block.FairyBlocks.register(modBus);
         cubicdreams.fairycompanion.net.FairyNetwork.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         modBus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(FAIRY.get(), FairyEntity.createAttributes().build());
             e.put(WILD_FAIRY.get(), cubicdreams.fairycompanion.entity.WildFairyEntity.createAttributes().build());

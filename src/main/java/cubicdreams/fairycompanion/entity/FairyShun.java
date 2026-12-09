@@ -67,7 +67,7 @@ public final class FairyShun {
             FairyChatter.sayNow(p, f, "circle_broken");
         }
         level.playSound(null, at, FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 1.0F, 0.7F);
-        level.sendParticles(ParticleTypes.ANGRY_VILLAGER, at.getX() + 0.5, at.getY() + 1.5, at.getZ() + 0.5, 12, 2, 0.8, 2, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ANGRY_VILLAGER, at.getX() + 0.5, at.getY() + 1.5, at.getZ() + 0.5, 12, 2, 0.8, 2, 0);
         p.displayClientMessage(WildFairyEntity.line(p.getRandom(), "shunned"), true);
     }
 
@@ -93,10 +93,10 @@ public final class FairyShun {
         double x = p.getX(), y = p.getY() + 1.2, z = p.getZ();
         switch (p.getRandom().nextInt(3)) {
             case 0 -> {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 8, 0.2, 0.3, 0.2, 0.05);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, x, y, z, 8, 0.2, 0.3, 0.2, 0.05);
                 level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_ZAP.get(), SoundSource.NEUTRAL, 0.7F, 1.7F);
             }
-            case 1 -> level.sendParticles(ParticleTypes.CRIT, x, y, z, 6, 0.2, 0.2, 0.2, 0.1);
+            case 1 -> cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.CRIT, x, y, z, 6, 0.2, 0.2, 0.2, 0.1);
             default -> {
                 Vec3 push = p.position().subtract(w.position()).multiply(1, 0, 1);
                 if (push.lengthSqr() > 1.0E-4) { p.knockback(0.5, -push.x, -push.z); p.hurtMarked = true; }

@@ -119,7 +119,7 @@ public final class FairyCombat {
         if (f == null || f.isStopped() || !(p.serverLevel().getEntity(id) instanceof Mob mob) || !mob.isAlive() || mob.distanceToSqr(f) > 16 * 16) return;
         if (!FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.ZAP_COST.get() * 0.5F)) return;
         f.castOn(mob, FairyEntity.Spell.ZAP);
-        p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, mob.getX(), mob.getY() + mob.getBbHeight() * 0.6, mob.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(p.serverLevel(), ParticleTypes.ELECTRIC_SPARK, mob.getX(), mob.getY() + mob.getBbHeight() * 0.6, mob.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
         mob.hurt(p.serverLevel().damageSources().indirectMagic(f, p), (float) (Config.ZAP_DAMAGE.get() * 0.6 * FairyFocus.mult(p)));
     }
 
@@ -433,7 +433,7 @@ public final class FairyCombat {
         double jump = tier >= 5 ? 6 : 4;
         foes.stream().filter(e -> e != target && e.isAlive() && e.distanceToSqr(target) < jump * jump)
                 .min(Comparator.comparingDouble(e -> e.distanceToSqr(target))).ifPresent(second -> {
-                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, second.getX(), second.getY() + second.getBbHeight() * 0.6, second.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
+                    cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, second.getX(), second.getY() + second.getBbHeight() * 0.6, second.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
                     second.hurt(level.damageSources().indirectMagic(f, p), dmg * 0.6F);
                 });
     }
@@ -456,7 +456,7 @@ public final class FairyCombat {
         m.nextHex = now + Math.max(10, cd);
         mob.addEffect(new MobEffectInstance(which, Config.HEX_TICKS.get(), 0), f);
         f.castOn(mob, FairyEntity.Spell.CHARM);
-        p.serverLevel().sendParticles(ParticleTypes.GLOW, mob.getX(), mob.getY() + mob.getBbHeight() * 0.7, mob.getZ(), 6,
+        cubicdreams.fairycompanion.entity.FairyFx.particles(p.serverLevel(), ParticleTypes.GLOW, mob.getX(), mob.getY() + mob.getBbHeight() * 0.7, mob.getZ(), 6,
                 mob.getBbWidth() * 0.4, mob.getBbHeight() * 0.3, mob.getBbWidth() * 0.4, 0.01);
         return true;
     }
@@ -572,7 +572,7 @@ public final class FairyCombat {
             double y = Mth.clamp(p.getY() + rnd.nextInt(9) - 4, p.level().getMinBuildHeight(), p.level().getMaxBuildHeight() - 1);
             if (mob.randomTeleport(x, y, z, true)) {
                 mob.setTarget(null);
-                ((ServerLevel) p.level()).sendParticles(ParticleTypes.PORTAL, mob.getX(), mob.getY() + 0.5, mob.getZ(), 30, 0.4, 0.6, 0.4, 0.3);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(((ServerLevel) p.level()), ParticleTypes.PORTAL, mob.getX(), mob.getY() + 0.5, mob.getZ(), 30, 0.4, 0.6, 0.4, 0.3);
                 return true;
             }
         }
@@ -585,7 +585,7 @@ public final class FairyCombat {
             if (now < m.lureUntil && level.getEntity(m.lured) instanceof Mob mob && mob.isAlive()) {
                 mob.setTarget(null);
                 mob.getNavigation().moveTo(m.lureSpot.x, m.lureSpot.y, m.lureSpot.z, 1.1);
-                level.sendParticles(new DustParticleOptions(rgb(f.getColor()), 1.0F), mob.getX(), mob.getY() + mob.getBbHeight() + 0.4, mob.getZ(), 3, 0.2, 0.2, 0.2, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, new DustParticleOptions(rgb(f.getColor()), 1.0F), mob.getX(), mob.getY() + mob.getBbHeight() + 0.4, mob.getZ(), 3, 0.2, 0.2, 0.2, 0);
             } else m.lured = null;
         }
         if (now < m.ringUntil) {
@@ -594,9 +594,9 @@ public final class FairyCombat {
             Vector3f col = rgb(f.getColor());
             for (int i = 0; i < 24; i++) {
                 double a = i * Math.PI * 2 / 24 + now * 0.05;
-                level.sendParticles(new DustParticleOptions(col, 1.2F), c.x + Math.cos(a) * R, c.y + 0.2, c.z + Math.sin(a) * R, 1, 0, 0.05, 0, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, new DustParticleOptions(col, 1.2F), c.x + Math.cos(a) * R, c.y + 0.2, c.z + Math.sin(a) * R, 1, 0, 0.05, 0, 0);
             }
-            level.sendParticles(ParticleTypes.END_ROD, c.x, c.y + 0.3, c.z, 4, R * 0.6, 0.1, R * 0.6, 0.01);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, c.x, c.y + 0.3, c.z, 4, R * 0.6, 0.1, R * 0.6, 0.01);
             for (Mob mob : level.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(c, c).inflate(R, 3, R),
                     e -> e.isAlive() && FairySpells.isFoe(e, p, 64) && e.position().distanceToSqr(c.x, e.getY(), c.z) < R * R)) {
                 if (!isBoss(mob)) {
@@ -611,7 +611,7 @@ public final class FairyCombat {
                     && level.getEntity(m.glamourB) instanceof Mob b && b.isAlive()) {
                 a.setTarget(b);
                 if (b.getTarget() == p) b.setTarget(a);
-                level.sendParticles(ParticleTypes.WITCH, a.getX(), a.getY() + a.getBbHeight() + 0.3, a.getZ(), 2, 0.2, 0.1, 0.2, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.WITCH, a.getX(), a.getY() + a.getBbHeight() + 0.3, a.getZ(), 2, 0.2, 0.1, 0.2, 0);
             } else {
                 if (level.getEntity(m.glamourA) instanceof Mob a && a.isAlive() && a.getTarget() instanceof Mob) a.setTarget(null);
                 m.glamourA = m.glamourB = null;

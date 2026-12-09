@@ -75,7 +75,7 @@ public final class FairyMischief {
         if (pl != null && !pl.isSpectator() && !pl.isCreative() && w.getRandom().nextInt(angry ? 30 : 600) == 0) {
             w.dartTo(pl.getEyePosition());
             if (w.getRandom().nextBoolean()) {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, pl.getX(), pl.getY() + 1.2, pl.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, pl.getX(), pl.getY() + 1.2, pl.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
                 level.playSound(null, pl.blockPosition(), FairyCompanion.SOUND_ZAP.get(), SoundSource.NEUTRAL, 0.5F, 1.9F);
             } else {
                 pl.knockback(0.35, w.getX() - pl.getX(), w.getZ() - pl.getZ());
@@ -105,7 +105,7 @@ public final class FairyMischief {
         var rnd = w.getRandom();
         switch (role) {
             case GRAVE -> { // pure tiny-fairy wrath
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, foe.getX(), foe.getY() + foe.getBbHeight() * 0.6, foe.getZ(), 6, 0.2, 0.3, 0.2, 0.05);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, foe.getX(), foe.getY() + foe.getBbHeight() * 0.6, foe.getZ(), 6, 0.2, 0.3, 0.2, 0.05);
                 foe.hurt(level.damageSources().indirectMagic(w, w), Config.ZAP_DAMAGE.get().floatValue() * 0.5F);
                 if (rnd.nextInt(3) == 0) push(foe, Vec3.atCenterOf(w.getHome()), 0.6);
             }
@@ -118,7 +118,7 @@ public final class FairyMischief {
                 int pick = rnd.nextInt(10);
                 if (pick < 4) push(foe, w.position(), 0.3);
                 else if (pick < 8 && foe.getHealth() > foe.getMaxHealth() * 0.25F) { // never the killing blow
-                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, foe.getX(), foe.getY() + foe.getBbHeight() * 0.6, foe.getZ(), 4, 0.2, 0.3, 0.2, 0.05);
+                    cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, foe.getX(), foe.getY() + foe.getBbHeight() * 0.6, foe.getZ(), 4, 0.2, 0.3, 0.2, 0.05);
                     foe.hurt(level.damageSources().indirectMagic(w, w), Math.min(1F, foe.getHealth() - foe.getMaxHealth() * 0.25F));
                 } else if (pick == 9) lure(foe, w.position(), 6);
             }

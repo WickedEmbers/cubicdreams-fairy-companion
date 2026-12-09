@@ -264,17 +264,22 @@ public class FairyEntity extends PathfinderMob {
     @Nullable public UUID getOwnerId() { return ownerId; }
     public int getColor() { return entityData.get(COLOR); }
 
+    /** Client side (0.32.0, X5): turns one of the three alert colours into this player's own; set by the client setup. */
+    public static java.util.function.IntUnaryOperator ALERT_VIEW = c -> c;
+    /** Client side (0.32.0, X6): true while this player asked for fewer particles. */
+    public static boolean FEWER_PARTICLES = false;
+
     /** Client side: its own colour, or an alert colour that holds and then fades back. */
     public int getDisplayColor(float partialTick) {
         int a = entityData.get(ALERT);
         int base = getColor();
         int steady = entityData.get(STEADY);
-        if (steady != 0) return steady & 0xFFFFFF;
+        if (steady != 0) return ALERT_VIEW.applyAsInt(steady & 0xFFFFFF);
         if (a == 0) return base;
         float age = clientAlertAge + partialTick;
         if (age >= ALERT_HOLD + ALERT_FADE) return base;
         float t = age < ALERT_HOLD ? 1F : 1F - (age - ALERT_HOLD) / ALERT_FADE;
-        return blend(base, a & 0xFFFFFF, t);
+        return blend(base, ALERT_VIEW.applyAsInt(a & 0xFFFFFF), t);
     }
 
     private static int blend(int from, int to, float t) {
@@ -487,7 +492,7 @@ public class FairyEntity extends PathfinderMob {
     /** A spell that didn't work: a puff of grey sparks and a sputter. */
     public void fizzle() {
         if (level() instanceof ServerLevel sl)
-            sl.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.2, getZ(), 8, 0.15, 0.15, 0.15, 0.02);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.SMOKE, getX(), getY() + 0.2, getZ(), 8, 0.15, 0.15, 0.15, 0.02);
         playSound(FairyCompanion.SOUND_FIZZLE.get(), 0.6F, 1.3F + random.nextFloat() * 0.3F);
         jitteryTicks = Math.max(jitteryTicks, 40);
     }
@@ -497,7 +502,7 @@ public class FairyEntity extends PathfinderMob {
         sulkTicks = Math.max(sulkTicks, ticks);
         happyTicks = 0;
         setDeltaMovement(Vec3.ZERO);
-        if (level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.FALLING_WATER, getX(), getY() + 0.2, getZ(), 4, 0.1, 0.05, 0.1, 0);
+        if (level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.FALLING_WATER, getX(), getY() + 0.2, getZ(), 4, 0.1, 0.05, 0.1, 0);
         playSound(FairyCompanion.SOUND_SAD.get(), 0.7F, 0.85F);
     }
 
@@ -553,7 +558,7 @@ public class FairyEntity extends PathfinderMob {
     }
 
     private void burst(ParticleOptions p, int count) {
-        if (level() instanceof ServerLevel sl) sl.sendParticles(p, getX(), getY() + 0.3, getZ(), count, 0.2, 0.2, 0.2, 0.02);
+        if (level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, p, getX(), getY() + 0.3, getZ(), count, 0.2, 0.2, 0.2, 0.02);
     }
 
     // ------------------------------------------------------------------ ticking
@@ -571,6 +576,7 @@ public class FairyEntity extends PathfinderMob {
         Mood mood = getMood();
         int every = mood == Mood.SLEEPY || mood == Mood.SAD ? 8 : mood == Mood.HAPPY || mood == Mood.DANCING ? 2 : 3;
         if (getSparkle() < 0.25F) every *= 2; // low sparkle: fewer sparkles
+        if (FEWER_PARTICLES) every *= 4; // X6
         if (tickCount % every != 0 || isPerched() && random.nextInt(3) != 0) return;
         int c = getDisplayColor(0);
         Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
@@ -760,14 +766,14 @@ public class FairyEntity extends PathfinderMob {
         }
 
         if (mood == Mood.DANCING && tickCount % 10 == 0 && level() instanceof ServerLevel sl)
-            sl.sendParticles(ParticleTypes.NOTE, getX(), getY() + 0.5, getZ(), 1, 0.2, 0.1, 0.2, random.nextDouble());
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.NOTE, getX(), getY() + 0.5, getZ(), 1, 0.2, 0.1, 0.2, random.nextDouble());
 
         if (Config.PERCHING.get() && ownerStillTicks > 80 && random.nextInt((int) Math.round((mood == Mood.SLEEPY ? 20 : 60) / FairyTraits.perchChance(trait()))) == 0) {
             if (random.nextFloat() < 0.65F) { setState(State.PERCH_SHOULDER); return; }
             Vec3 spot = findPerchBlock(owner);
             if (spot != null) { perchPos = spot; flyTo(spot, 1.0); setState(State.PERCH_BLOCK); perchArrived = false; return; }
         }
-        double curiosity = Config.CURIOSITY.get() * FairyTraits.curiosity(trait());
+        double curiosity = Config.curiosity() * FairyTraits.curiosity(trait());
         if (curiosity > 0) {
             curiosityCooldown -= (int) Math.max(1, Math.round(curiosity));
             if (curiosityCooldown <= 0) {
@@ -895,7 +901,7 @@ public class FairyEntity extends PathfinderMob {
         Vec3 p = owner.getEyePosition().add(Math.cos(a) * r, -0.6 + stateTicks * 0.04, Math.sin(a) * r);
         getMoveControl().setWantedPosition(p.x, p.y, p.z, 3.0);
         if (stateTicks % 3 == 0 && level() instanceof ServerLevel sl)
-            sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.2, getZ(), 1, 0.05, 0.05, 0.05, 0.01);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, getX(), getY() + 0.2, getZ(), 1, 0.05, 0.05, 0.05, 0.01);
     }
 
     // ------------------------------------------------------------------ curiosity
@@ -942,7 +948,7 @@ public class FairyEntity extends PathfinderMob {
         // a little dip down to "touch" it
         getMoveControl().setWantedPosition(target.x, target.y - 0.45, target.z, 1.2);
         playSound(FairyCompanion.SOUND_BOOP.get(), 0.45F, 1.4F + random.nextFloat() * 0.6F);
-        if (level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.WAX_OFF, target.x, target.y - 0.3, target.z, 2, 0.15, 0.1, 0.15, 0.0);
+        if (level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.WAX_OFF, target.x, target.y - 0.3, target.z, 2, 0.15, 0.1, 0.15, 0.0);
         if (curiousBlock != null && level().getBlockState(curiousBlock).is(Blocks.CHEST) && !chestOpened
                 && ChestBlockEntity.getOpenCount(level(), curiousBlock) == 0) {
             level().blockEvent(curiousBlock, Blocks.CHEST, 1, 1); // lid animation only; inventory untouched
@@ -1106,7 +1112,7 @@ public class FairyEntity extends PathfinderMob {
                 Vec3 step = to.subtract(position()).scale(1 / 6.0);
                 for (int i = 1; i <= 6; i++) {
                     Vec3 p = position().add(step.scale(i));
-                    sl.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+                    cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
                 }
             }
         }
@@ -1182,7 +1188,7 @@ public class FairyEntity extends PathfinderMob {
         int every = hazardDistance < 2 ? 3 : hazardDistance < 4 ? 6 : 10;
         int chime = hazardDistance < 2 ? 20 : hazardDistance < 4 ? 40 : 80;
         if (stateTicks % every == 0 && level() instanceof ServerLevel sl)
-            sl.sendParticles(new DustParticleOptions(rgb(ALERT_HAZARD), 1.0F), getX(), getY() + 0.1, getZ(), 6, 0.2, 0.2, 0.2, 0);
+            FairyFx.alertDust(sl, ALERT_HAZARD, 1.0F, getX(), getY() + 0.1, getZ(), 6, 0.2, 0.2, 0.2);
         if (stateTicks % chime == 0) playSound(FairyCompanion.SOUND_ALERT.get(), 0.5F, 1.3F);
     }
 
@@ -1257,8 +1263,8 @@ public class FairyEntity extends PathfinderMob {
         Vec3 over = m.position().add(0, m.getBbHeight() + 0.7 + Math.sin(stateTicks * 0.4) * 0.15, 0);
         flyTo(isFreeAt(over) ? over : approachSpot(owner.getEyePosition(), m.getEyePosition()), 3.2);
         if (stateTicks % 4 == 0 && level() instanceof ServerLevel sl) {
-            sl.sendParticles(new DustParticleOptions(rgb(ALERT_MONSTER), 1.2F), m.getX(), m.getY() + m.getBbHeight() * 0.6, m.getZ(), 4,
-                    m.getBbWidth() * 0.5, m.getBbHeight() * 0.35, m.getBbWidth() * 0.5, 0);
+            FairyFx.alertDust(sl, ALERT_MONSTER, 1.2F, m.getX(), m.getY() + m.getBbHeight() * 0.6, m.getZ(), 4,
+                    m.getBbWidth() * 0.5, m.getBbHeight() * 0.35, m.getBbWidth() * 0.5);
             if (stateTicks % 16 == 0) playSound(FairyCompanion.SOUND_ALERT.get(), 0.6F, 1.5F);
         }
     }
@@ -1275,8 +1281,8 @@ public class FairyEntity extends PathfinderMob {
         Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
         Vec3 from = position().add(0, 0.15, 0), to = Vec3.atCenterOf(at);
         Vec3 step = to.subtract(from).scale(1 / 8.0);
-        for (int i = 1; i <= 8; i++) { Vec3 q = from.add(step.scale(i)); sl.sendParticles(new DustParticleOptions(rgb, 0.7F), q.x, q.y, q.z, 1, 0.02, 0.02, 0.02, 0); }
-        sl.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 6, 0.2, 0.2, 0.2, 0.02);
+        for (int i = 1; i <= 8; i++) { Vec3 q = from.add(step.scale(i)); cubicdreams.fairycompanion.entity.FairyFx.particles(sl, new DustParticleOptions(rgb, 0.7F), q.x, q.y, q.z, 1, 0.02, 0.02, 0.02, 0); }
+        cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, to.x, to.y, to.z, 6, 0.2, 0.2, 0.2, 0.02);
         playSound(FairyCompanion.SOUND_CHIME.get(), 0.4F, 1.7F + random.nextFloat() * 0.2F);
     }
 
@@ -1288,57 +1294,57 @@ public class FairyEntity extends PathfinderMob {
         Vec3 step = to.subtract(from).scale(1 / 10.0);
         if (spell != Spell.POKE) for (int i = 1; i <= 10; i++) { // a poke is her own body, no sparkles between
             Vec3 p = from.add(step.scale(i));
-            sl.sendParticles(new DustParticleOptions(rgb, 0.8F), p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, new DustParticleOptions(rgb, 0.8F), p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0);
         }
         switch (spell) {
             case POKE -> { // she darts in and bumps it (0.24.0)
                 pokeTicks = 6;
-                sl.sendParticles(ParticleTypes.CRIT, to.x, to.y, to.z, 6, 0.2, 0.2, 0.2, 0.15);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.CRIT, to.x, to.y, to.z, 6, 0.2, 0.2, 0.2, 0.15);
                 playSound(FairyCompanion.SOUND_BOOP.get(), 0.7F, 1.3F + random.nextFloat() * 0.4F);
             }
             case PUSH -> { // Meddle: a shove you can see and hear
-                sl.sendParticles(ParticleTypes.POOF, to.x, to.y, to.z, 12, 0.3, 0.3, 0.3, 0.05);
-                sl.sendParticles(new DustParticleOptions(rgb, 1.2F), to.x, to.y, to.z, 10, 0.4, 0.4, 0.4, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.POOF, to.x, to.y, to.z, 12, 0.3, 0.3, 0.3, 0.05);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, new DustParticleOptions(rgb, 1.2F), to.x, to.y, to.z, 10, 0.4, 0.4, 0.4, 0);
                 playSound(FairyCompanion.SOUND_BOOP.get(), 1.0F, 0.9F);
             }
             case HEAL -> {
-                sl.sendParticles(ParticleTypes.HEART, to.x, to.y + 0.3, to.z, 4, 0.3, 0.3, 0.3, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, to.x, to.y + 0.3, to.z, 4, 0.3, 0.3, 0.3, 0);
                 playSound(FairyCompanion.SOUND_HEAL.get(), 0.9F, 1.3F);
                 happyTicks = Math.max(happyTicks, 60);
             }
             case SHIELD -> {
-                sl.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 16, 0.5, 0.6, 0.5, 0.02);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, to.x, to.y, to.z, 16, 0.5, 0.6, 0.5, 0.02);
                 playSound(FairyCompanion.SOUND_SHIELD.get(), 0.5F, 1.8F);
             }
             case ZAP -> {
-                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, to.x, to.y, to.z, 12, 0.25, 0.3, 0.25, 0.1);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.ELECTRIC_SPARK, to.x, to.y, to.z, 12, 0.25, 0.3, 0.25, 0.1);
                 playSound(FairyCompanion.SOUND_ZAP.get(), 0.8F, 1.6F + random.nextFloat() * 0.3F);
                 jitteryTicks = Math.max(jitteryTicks, 60);
             }
             case LIFT -> { // thistledown: a puff of white fluff under it
-                sl.sendParticles(ParticleTypes.WHITE_ASH, to.x, target.getY() + 0.1, to.z, 30, 0.5, 0.2, 0.5, 0.02);
-                sl.sendParticles(ParticleTypes.CLOUD, to.x, target.getY() + 0.1, to.z, 6, 0.3, 0.05, 0.3, 0.01);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.WHITE_ASH, to.x, target.getY() + 0.1, to.z, 30, 0.5, 0.2, 0.5, 0.02);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.CLOUD, to.x, target.getY() + 0.1, to.z, 6, 0.3, 0.05, 0.3, 0.01);
                 playSound(FairyCompanion.SOUND_WEE.get(), 0.6F, 1.5F + random.nextFloat() * 0.3F);
             }
             case FIZZLE -> {
-                sl.sendParticles(ParticleTypes.LARGE_SMOKE, to.x, to.y, to.z, 10, 0.3, 0.3, 0.3, 0.02);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.LARGE_SMOKE, to.x, to.y, to.z, 10, 0.3, 0.3, 0.3, 0.02);
                 playSound(FairyCompanion.SOUND_FIZZLE.get(), 0.9F, 0.9F);
             }
             case LURE -> {
-                sl.sendParticles(ParticleTypes.NOTE, to.x, to.y + 0.6, to.z, 3, 0.3, 0.2, 0.3, random.nextDouble());
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.NOTE, to.x, to.y + 0.6, to.z, 3, 0.3, 0.2, 0.3, random.nextDouble());
                 playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.7F, 1.6F);
             }
             case CHARM -> { // glamour: confused, it turns on another monster
-                sl.sendParticles(ParticleTypes.WITCH, to.x, to.y + 0.3, to.z, 16, 0.3, 0.4, 0.3, 0.05);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.WITCH, to.x, to.y + 0.3, to.z, 16, 0.3, 0.4, 0.3, 0.05);
                 playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.8F, 1.2F);
             }
             case WHISK -> {
-                sl.sendParticles(ParticleTypes.PORTAL, to.x, to.y, to.z, 40, 0.4, 0.6, 0.4, 0.3);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.PORTAL, to.x, to.y, to.z, 40, 0.4, 0.6, 0.4, 0.3);
                 playSound(FairyCompanion.SOUND_WEE.get(), 0.9F, 1.0F);
             }
             case RING -> playSound(FairyCompanion.SOUND_CHIME.get(), 1.0F, 0.8F);
             case HEARTS -> {
-                sl.sendParticles(ParticleTypes.CHERRY_LEAVES, to.x, to.y, to.z, 20, 0.5, 0.6, 0.5, 0.0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.CHERRY_LEAVES, to.x, to.y, to.z, 20, 0.5, 0.6, 0.5, 0.0);
                 playSound(FairyCompanion.SOUND_SHIELD.get(), 0.5F, 1.4F);
             }
         }
@@ -1350,8 +1356,8 @@ public class FairyEntity extends PathfinderMob {
         teleportToOwner(owner);
         int c = getColor();
         Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
-        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, owner.getX(), owner.getY() + 1, owner.getZ(), 60, 0.6, 0.8, 0.6, 0.4);
-        sl.sendParticles(new DustParticleOptions(rgb, 1.5F), owner.getX(), owner.getY() + 1, owner.getZ(), 40, 0.8, 1.0, 0.8, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.TOTEM_OF_UNDYING, owner.getX(), owner.getY() + 1, owner.getZ(), 60, 0.6, 0.8, 0.6, 0.4);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(sl, new DustParticleOptions(rgb, 1.5F), owner.getX(), owner.getY() + 1, owner.getZ(), 40, 0.8, 1.0, 0.8, 0);
         sl.playSound(null, owner.blockPosition(), FairyCompanion.SOUND_REVIVE.get(), SoundSource.PLAYERS, 1.0F, 1.3F);
         react(Reaction.LEVEL_UP);
     }
@@ -1697,9 +1703,9 @@ public class FairyEntity extends PathfinderMob {
         boolean bright = et >= 2; // 0.26.2: from Explorer 2 she guides faster and her trail is easier to see
         if (tickCount % (bright ? 2 : 3) == 0 && level() instanceof ServerLevel sl) {
             int c = getColor();
-            sl.sendParticles(new DustParticleOptions(new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), bright ? 1.4F : 1.0F),
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, new DustParticleOptions(new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), bright ? 1.4F : 1.0F),
                     getX(), getY() + 0.15, getZ(), 1, 0.05, 0.05, 0.05, 0.0);
-            if (tickCount % (bright ? 8 : 15) == 0) sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 0.15, getZ(), 1, 0.02, 0.02, 0.02, 0.0);
+            if (tickCount % (bright ? 8 : 15) == 0) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, getX(), getY() + 0.15, getZ(), 1, 0.02, 0.02, 0.02, 0.0);
         }
         if (stateTicks % 40 == 0) {
             int blocks = (int) Math.round(Math.sqrt(distH * distH + dy * dy));

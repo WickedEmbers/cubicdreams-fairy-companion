@@ -102,7 +102,7 @@ public final class FairyTrips {
         FairyEntity e = FairyManager.entityOf(p, fairy);
         if (e != null) {
             e.playSound(FairyCompanion.SOUND_WEE.get(), 0.8F, 1.4F);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, e.getX(), e.getY() + 0.3, e.getZ(), 16, 0.3, 0.5, 0.3, 0.1);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, net.minecraft.core.particles.ParticleTypes.END_ROD, e.getX(), e.getY() + 0.3, e.getZ(), 16, 0.3, 0.5, 0.3, 0.1);
         }
         FairyManager.updateFairy(p, fairy, x -> n);
         FairyManager.ensure(p);

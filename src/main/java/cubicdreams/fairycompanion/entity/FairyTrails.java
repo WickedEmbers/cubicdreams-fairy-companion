@@ -64,10 +64,12 @@ public final class FairyTrails {
             double len = Math.min(d.length(), 24);
             if (len < 1.2) continue;
             Vec3 dir = d.normalize();
-            Vector3f c = new Vector3f(((t.rgb >> 16) & 255) / 255F, ((t.rgb >> 8) & 255) / 255F, (t.rgb & 255) / 255F);
+            int rgb = FairyFx.color(p, t.rgb); // in this player's own alert colours (X5)
+            Vector3f c = new Vector3f(((rgb >> 16) & 255) / 255F, ((rgb >> 8) & 255) / 255F, (rgb & 255) / 255F);
             DustParticleOptions dust = new DustParticleOptions(c, 0.6F);
             double phase = (now / 10 % 2) * 0.3; // the dots shift a little each time, so the trail seems to flow
-            for (double s = 0.8 + phase; s < len - 0.4; s += 0.6) {
+            double gap = FairyFx.fewer(p) ? 1.2 : 0.6; // fewer particles: dots twice as far apart, the trail still shows the way (X6)
+            for (double s = 0.8 + phase; s < len - 0.4; s += gap) {
                 Vec3 q = from.add(dir.scale(s));
                 p.serverLevel().sendParticles(p, dust, true, q.x, q.y, q.z, 1, 0.03, 0.03, 0.03, 0);
             }

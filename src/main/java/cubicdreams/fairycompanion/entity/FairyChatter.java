@@ -140,7 +140,7 @@ public final class FairyChatter {
     }
 
     private static long interval(ServerPlayer p) {
-        int m = Config.CHATTER_MINUTES.get();
+        int m = Config.chatterMinutes();
         return m * 1200L + p.getRandom().nextInt(m * 1200 + 1);
     }
 
@@ -232,7 +232,7 @@ public final class FairyChatter {
             case "place_magical", "place_end_islands" -> ParticleTypes.ENCHANT;
             default -> ParticleTypes.END_ROD;
         };
-        if (f.level() instanceof ServerLevel sl) sl.sendParticles(p, f.getX(), f.getY() + 0.2, f.getZ(), 5, 0.15, 0.15, 0.15, 0.01);
+        if (f.level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, p, f.getX(), f.getY() + 0.2, f.getZ(), 5, 0.15, 0.15, 0.15, 0.01);
     }
 
     // ------------------------------------------------------------------ chatter
@@ -398,7 +398,7 @@ public final class FairyChatter {
         while (st.shown.size() > 12) st.shown.removeFirst();
         boolean gibberish = key.contains(".gibberish.");
         f.playSound(gibberish ? FairyCompanion.SOUND_GIGGLE.get() : FairyCompanion.SOUND_HAPPY.get(), 0.35F, 1.4F + f.getRandom().nextFloat() * 0.3F);
-        if (gibberish && f.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.25, f.getZ(), 4, 0.1, 0.1, 0.1, 0.01);
+        if (gibberish && f.level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.25, f.getZ(), 4, 0.1, 0.1, 0.1, 0.01);
         if (cubicdreams.fairycompanion.FairyLog.on()) cubicdreams.fairycompanion.FairyLog.log(p, "chatter", "%s says %s", f.getDisplayName().getString(), key);
     }
 
@@ -496,7 +496,7 @@ public final class FairyChatter {
         FairyEntity me = f;
         FairyProfile q = d.profile(me.getProfileId());
         me.startWork(() -> p.getEyePosition().add(p.getLookAngle().scale(0.7)), 80, () -> {
-            if (me.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.HEART, me.getX(), me.getY() + 0.2, me.getZ(), 4, 0.2, 0.2, 0.2, 0);
+            if (me.level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, me.getX(), me.getY() + 0.2, me.getZ(), 4, 0.2, 0.2, 0.2, 0);
             say(p, me, "cheer", args(p, me, null));
             if (q.happiness() >= 50 && p.getRandom().nextBoolean()) {
                 ItemStack gift = FairyLife.pickGift(p, me, q, p.getData(FairyCompanion.FAIRY_DATA));

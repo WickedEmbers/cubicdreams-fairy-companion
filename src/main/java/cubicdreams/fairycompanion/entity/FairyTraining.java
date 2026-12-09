@@ -173,16 +173,13 @@ public final class FairyTraining {
 
     @Nullable
     private static BlockPos ripeCrop(ServerLevel level, BlockPos c, int r) {
-        BlockPos best = null;
-        double bestD = Double.MAX_VALUE;
-        for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -2, -r), c.offset(r, 2, r))) {
-            BlockState s = level.getBlockState(q);
-            if (FairyEntity.ripe(s) && !s.is(NEVER_TOUCH)) {
-                double d = q.distSqr(c);
-                if (d < bestD) { bestD = d; best = q.immutable(); }
-            }
-        }
-        return best;
+        BlockPos[] best = {null};
+        double[] bestD = {Double.MAX_VALUE};
+        FairyScan.box(level, c.offset(-r, -2, -r), c.offset(r, 2, r), s -> FairyEntity.ripe(s) && !s.is(NEVER_TOUCH), (q, s) -> { // 0.32.0 (X1)
+            double d = q.distSqr(c);
+            if (d < bestD[0]) { bestD[0] = d; best[0] = q.immutable(); }
+        });
+        return best[0];
     }
 
     private static boolean shear(ServerPlayer p, FairyEntity f, Memory m, long now, int r) {
@@ -532,7 +529,7 @@ public final class FairyTraining {
         ItemEntity pick = l.get(p.getRandom().nextInt(l.size()));
         ItemStack more = pick.getItem().copyWithCount(1 + p.getRandom().nextInt(2));
         e.getDrops().add(new ItemEntity(e.getLevel(), pick.getX(), pick.getY(), pick.getZ(), more));
-        e.getLevel().sendParticles(ParticleTypes.HAPPY_VILLAGER, pick.getX(), pick.getY() + 0.3, pick.getZ(), 6, 0.25, 0.25, 0.25, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(e.getLevel(), ParticleTypes.HAPPY_VILLAGER, pick.getX(), pick.getY() + 0.3, pick.getZ(), 6, 0.25, 0.25, 0.25, 0);
         e.getLevel().playSound(null, e.getPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6F, 1.8F);
     }
 
@@ -680,7 +677,7 @@ public final class FairyTraining {
      * then fewer for every Companion tier (20/35/50/70/85%). 0 = never.
  */
     public static double prankMinutes(FairyProfile me, int tier) {
-        double base = Config.PRANK_MINUTES.get();
+        double base = Config.prankMinutes();
         if (base <= 0) return 0;
         double cut = tier <= 0 ? 0 : Config.byTier(Config.PRANK_REDUCTION.get(), tier) / 100.0;
         if (cut >= 1) return 0;
@@ -706,8 +703,21 @@ public final class FairyTraining {
         return prank(p, f, mem(p), p.serverLevel(), want, true, true);
     }
 
+    /** Runs a prank's block search with land claims checked for {@code p} (0.32.0, X1). */
+    @Nullable
+    private static Prank claimed(ServerPlayer p, java.util.function.Supplier<Prank> run) {
+        ServerPlayer was = CLAIMANT.get();
+        CLAIMANT.set(p);
+        try { return run.get(); } finally { CLAIMANT.set(was); }
+    }
+
     @Nullable
     private static Prank prank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want, boolean mean, boolean happyFirst) {
+        return claimed(p, () -> prankAt(p, f, m, level, want, mean, happyFirst));
+    }
+
+    @Nullable
+    private static Prank prankAt(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want, boolean mean, boolean happyFirst) {
         boolean home = atHome(p);
         List<Prank> order = new ArrayList<>(List.of(Prank.values()));
         java.util.Collections.shuffle(order, new java.util.Random(level.random.nextLong()));
@@ -759,14 +769,19 @@ public final class FairyTraining {
     private static BlockPos nearest(ServerLevel level, BlockPos c, int r, java.util.function.BiPredicate<BlockPos, BlockState> ok) {
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
+        ServerPlayer claimant = CLAIMANT.get();
         for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -2, -r), c.offset(r, 3, r))) {
             double d = q.distSqr(c);
             if (d >= bestD) continue;
             BlockState s = level.getBlockState(q);
-            if (ok.test(q, s)) { best = q.immutable(); bestD = d; }
+            // 0.32.0 (X1): a prank's block must be one you could change yourself (land claims)
+            if (ok.test(q, s) && (claimant == null || FairyClaims.mayChange(claimant, q))) { best = q.immutable(); bestD = d; }
         }
         return best;
     }
+
+    /** The player a prank is for, while it looks for its block (land claims are checked for them). */
+    private static final ThreadLocal<ServerPlayer> CLAIMANT = new ThreadLocal<>();
 
     private static boolean door(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level) {
         BlockPos pos = nearest(level, p.blockPosition(), 6, (q, s) -> s.is(PRANK_DOORS) && !s.is(NEVER_TOUCH)
@@ -866,7 +881,7 @@ public final class FairyTraining {
             Component name = food.getHoverName();
             ItemStack one = food.copyWithCount(1);
             food.shrink(1);
-            ((ServerLevel) p.level()).sendParticles(new ItemParticleOption(ParticleTypes.ITEM, one), f.getX(), f.getY() + 0.2, f.getZ(), 8, 0.1, 0.1, 0.1, 0.05);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(((ServerLevel) p.level()), new ItemParticleOption(ParticleTypes.ITEM, one), f.getX(), f.getY() + 0.2, f.getZ(), 8, 0.1, 0.1, 0.1, 0.05);
             f.playSound(FairyCompanion.SOUND_EAT.get(), 0.7F, 1.4F);
             f.jingle();
             p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.nibble", f.getDisplayName(), name), true);
@@ -901,7 +916,7 @@ public final class FairyTraining {
             BlockState s = level.getBlockState(pos);
             if (!s.hasProperty(BlockStateProperties.LIT) || !s.getValue(BlockStateProperties.LIT)) return;
             level.setBlock(pos, s.setValue(BlockStateProperties.LIT, false), Block.UPDATE_ALL);
-            level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, 8, 0.1, 0.1, 0.1, 0.01);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, 8, 0.1, 0.1, 0.1, 0.01);
             level.playSound(null, pos, SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 1.0F);
             f.jingle();
             p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.candle", f.getDisplayName(), s.getBlock().getName()), true);
@@ -909,7 +924,7 @@ public final class FairyTraining {
                 BlockState now = level.getBlockState(pos);
                 if (now.getBlock() != s.getBlock() || now.getValue(BlockStateProperties.LIT)) return;
                 level.setBlock(pos, now.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
-                level.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, 4, 0.05, 0.05, 0.05, 0.005);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, 4, 0.05, 0.05, 0.05, 0.005);
                 level.playSound(null, pos, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
             });
         });
@@ -934,7 +949,7 @@ public final class FairyTraining {
         return f.startWork(() -> p.getEyePosition().add(p.getLookAngle().scale(0.5)), 100, () -> {
             p.setDeltaMovement(p.getDeltaMovement().add(0, 0.3, 0));
             p.hurtMarked = true;
-            ((ServerLevel) p.level()).sendParticles(ParticleTypes.SNEEZE, p.getX(), p.getEyeY(), p.getZ(), 6, 0.1, 0.05, 0.1, 0.03);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(((ServerLevel) p.level()), ParticleTypes.SNEEZE, p.getX(), p.getEyeY(), p.getZ(), 6, 0.1, 0.05, 0.1, 0.03);
             p.level().playSound(null, p.blockPosition(), SoundEvents.PANDA_SNEEZE, SoundSource.PLAYERS, 0.6F, 1.2F);
             f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.5F);
             p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.prank.tickle", f.getDisplayName()), true);

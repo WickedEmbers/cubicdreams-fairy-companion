@@ -10,7 +10,7 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("11"); // 11: 0.30.0 menu sends the bond line
+            var r = e.registrar("12"); // 12: 0.32.0 the client sends its display settings
             r.playToClient(HighlightPayload.TYPE, HighlightPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientHighlights.accept(p)));
             r.playToClient(FairyMenuPayload.TYPE, FairyMenuPayload.CODEC,
@@ -23,6 +23,8 @@ public final class FairyNetwork {
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientWaypoints.accept(p)));
             r.playToServer(FairyActionPayload.TYPE, FairyActionPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> { if (ctx.player() instanceof ServerPlayer sp) FairyActionPayload.handle(p, sp); }));
+            r.playToServer(PrefsPayload.TYPE, PrefsPayload.CODEC,
+                    (p, ctx) -> ctx.enqueueWork(() -> { if (ctx.player() instanceof ServerPlayer sp) cubicdreams.fairycompanion.entity.FairyFx.set(sp, p); }));
         });
     }
 }

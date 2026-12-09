@@ -439,8 +439,9 @@ public final class FairyManager {
         int EXPLOSIVE_RADIUS = explosiveRadius(p);
         h.explosivesSeen.removeIf(q -> q.distSqr(feet) > (EXPLOSIVE_RADIUS + 16) * (EXPLOSIVE_RADIUS + 16));
         java.util.List<net.minecraft.core.BlockPos> found = new java.util.ArrayList<>();
-        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(feet.offset(-EXPLOSIVE_RADIUS, -EXPLOSIVE_RADIUS, -EXPLOSIVE_RADIUS), feet.offset(EXPLOSIVE_RADIUS, EXPLOSIVE_RADIUS, EXPLOSIVE_RADIUS)))
-            if (p.level().getBlockState(q).is(EXPLOSIVES)) found.add(q.immutable());
+        // 0.32.0 (X1): up to 33×33×33 blocks every second; sections without explosives are skipped
+        FairyScan.box(p.level(), feet.offset(-EXPLOSIVE_RADIUS, -EXPLOSIVE_RADIUS, -EXPLOSIVE_RADIUS), feet.offset(EXPLOSIVE_RADIUS, EXPLOSIVE_RADIUS, EXPLOSIVE_RADIUS),
+                s -> s.is(EXPLOSIVES), (q, s) -> found.add(q.immutable()));
         if (found.isEmpty()) return;
         cubicdreams.fairycompanion.net.HighlightPayload.send(p, cubicdreams.fairycompanion.net.HighlightPayload.OUTLINE, FairyEntity.ALERT_HAZARD, 30, found);
         net.minecraft.core.BlockPos fresh = found.stream().filter(q -> !h.explosivesSeen.contains(q))
@@ -531,8 +532,9 @@ public final class FairyManager {
         net.minecraft.core.BlockPos feet = p.blockPosition(), best = null;
         double bestD = Double.MAX_VALUE;
         // from 4 below the feet: a lava pit sunk into the ground counts too, not just lava at your own level
-        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(feet.offset(-r, -4, -r), feet.offset(r, 1, r))) {
-            if (!p.level().getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) continue;
+        java.util.List<net.minecraft.core.BlockPos> lava = new java.util.ArrayList<>(); // 0.32.0 (X1): sections without lava are skipped
+        FairyScan.box(p.level(), feet.offset(-r, -4, -r), feet.offset(r, 1, r), s -> s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA), (q, s) -> lava.add(q.immutable()));
+        for (net.minecraft.core.BlockPos q : lava) {
             if (q.getY() < feet.getY() && !openAbove(p.level(), q, feet.getY())) continue; // lava under the floor isn't a danger
             Vec3 to = new Vec3(q.getX() + 0.5 - p.getX(), 0, q.getZ() + 0.5 - p.getZ());
             double d = to.length();
@@ -758,7 +760,7 @@ public final class FairyManager {
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
             for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyBond.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp);
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyBond.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp); FairyFx.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
@@ -788,7 +790,7 @@ public final class FairyManager {
             FAIRIES.clear();
         });
         bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
- FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); });
+ FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyFx.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

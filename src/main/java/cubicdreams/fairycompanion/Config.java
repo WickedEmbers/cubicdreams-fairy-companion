@@ -246,6 +246,27 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue ELYTRA_FORMATION = B.comment("0.31.0: while you fly with an elytra, your fairies fly in a V behind you.").define("companion.elytraFormation", true);
     public static final ModConfigSpec.BooleanValue ELYTRA_BOOST = B.comment("0.31.0: with Hazards 2, a fairy gives you a small push while you glide, once a minute, when you're slowing down.").define("hazards.elytraBoost", true);
     public static final ModConfigSpec.BooleanValue FOCUS_VISIBLE = B.comment("0.31.0: in Focus a fairy glows with a slow pulse and doesn't chatter while idle (warnings and reactions still come).").define("companion.focusVisible", true);
+    public enum Preset { CALM, NORMAL, CHAOTIC }
+    public static final ModConfigSpec.EnumValue<Preset> PRESET = B
+            .comment("0.32.0: how lively fairies are overall. CALM: pranks a third as often, chatter half as often, half as curious.",
+                     "NORMAL: as set below. CHAOTIC: pranks twice as often, chatter more often, half again as curious.",
+                     "Only settings still at their default follow the preset: a value you changed yourself always wins.")
+            .defineEnum("general.preset", Preset.NORMAL);
+
+    /** {@code value}, scaled by the preset when it is still at its default. */
+    private static double preset(ModConfigSpec.ConfigValue<? extends Number> v, double calm, double chaotic) {
+        double x = v.get().doubleValue();
+        if (x != v.getDefault().doubleValue()) return x;
+        return switch (PRESET.get()) { case CALM -> x * calm; case CHAOTIC -> x * chaotic; case NORMAL -> x; };
+    }
+    /** Average minutes between pranks, after the preset. */
+    public static double prankMinutes() { return preset(PRANK_MINUTES, 3.0, 0.5); }
+    /** Minutes between chatter, after the preset (at least 1). */
+    public static int chatterMinutes() { return Math.max(1, (int) Math.round(preset(CHATTER_MINUTES, 2.0, 0.6))); }
+    /** How curious, after the preset. */
+    public static double curiosity() { return preset(CURIOSITY, 0.5, 1.5); }
+
+    public static final ModConfigSpec.BooleanValue RESPECT_CLAIMS = B.comment("0.32.0: pranks only change blocks you could break yourself (asks land-claim mods such as FTB Chunks through the normal block-break event, without breaking anything).").define("general.respectClaims", true);
     public static final ModConfigSpec.IntValue WILD_STRIKES = B.comment("Wrong gifts (anything not on her wish list) before a fairy you're befriending flies off. Iron sends her off at once.").defineInRange("wild.wrongGifts", 3, 1, 20);
     public static final ModConfigSpec.BooleanValue IRON_BOTHERS = B.comment("Whether fairies mind iron you wear or hold: wild ones keep 2 blocks away plus 2 per piece, yours lose a little happiness (never below 50) and grumble now and then.").define("wild.ironBothers", true);
     public static final ModConfigSpec.IntValue WILD_GIFT_MEMORY = B.comment("How many of your latest gifts that won a round fairies remember (fairies gossip): those are left out of new wish lists.").defineInRange("wild.giftMemory", 10, 0, 100);

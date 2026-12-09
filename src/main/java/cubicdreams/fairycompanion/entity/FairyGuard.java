@@ -108,7 +108,7 @@ public final class FairyGuard {
                 && p.getAirSupply() < p.getMaxAirSupply() / 3) {
             if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.AIR_BUBBLE_COST.get())) {
                 p.setAirSupply(p.getMaxAirSupply());
-                level.sendParticles(ParticleTypes.BUBBLE, p.getX(), p.getEyeY(), p.getZ(), 30, 0.3, 0.3, 0.3, 0.1);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.BUBBLE, p.getX(), p.getEyeY(), p.getZ(), 30, 0.3, 0.3, 0.3, 0.1);
                 f.castOn(p, FairyEntity.Spell.SHIELD);
                 say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.air_bubble", f.getDisplayName()));
                 m.nextAir = now + FairySpells.cooldown(p, cd);
@@ -168,9 +168,7 @@ public final class FairyGuard {
 
     private static boolean lavaWithin(ServerPlayer p, int r) {
         BlockPos feet = p.blockPosition();
-        for (BlockPos q : BlockPos.betweenClosed(feet.offset(-r, -2, -r), feet.offset(r, 1, r)))
-            if (p.level().getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
-        return false;
+        return FairyScan.any(p.level(), feet.offset(-r, -2, -r), feet.offset(r, 1, r), s -> s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)); // 0.32.0 (X1)
     }
 
     /** Underground (no sky) and dark around you. */
@@ -258,14 +256,14 @@ public final class FairyGuard {
             if (now >= g.until) {
                 if (!l.isLoaded(g.pos)) return false; // try again once it's loaded (the start-up cleanup covers crashes)
                 cubicdreams.fairycompanion.data.FairyLights.remove(l, g.pos);
-                l.sendParticles(ParticleTypes.END_ROD, g.pos.getX() + 0.5, g.pos.getY() + 0.5, g.pos.getZ() + 0.5, 4, 0.2, 0.2, 0.2, 0.01);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(l, ParticleTypes.END_ROD, g.pos.getX() + 0.5, g.pos.getY() + 0.5, g.pos.getZ() + 0.5, 4, 0.2, 0.2, 0.2, 0.01);
                 return true;
             }
             if (l.isLoaded(g.pos)) {
                 int c = g.color;
-                l.sendParticles(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 0.8F),
+                cubicdreams.fairycompanion.entity.FairyFx.particles(l, new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 0.8F),
                         g.pos.getX() + 0.5, g.pos.getY() + 0.5, g.pos.getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0);
-                l.sendParticles(ParticleTypes.GLOW, g.pos.getX() + 0.5, g.pos.getY() + 0.5, g.pos.getZ() + 0.5, 1, 0.15, 0.15, 0.15, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(l, ParticleTypes.GLOW, g.pos.getX() + 0.5, g.pos.getY() + 0.5, g.pos.getZ() + 0.5, 1, 0.15, 0.15, 0.15, 0);
             }
             return false;
         });
@@ -318,10 +316,10 @@ public final class FairyGuard {
         var dust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 1.4F);
         for (int i = 0; i < 48; i++) {
             double a = i * Math.PI / 8, h = i * 0.06, r = 1.2 - i * 0.015;
-            level.sendParticles(dust, at.x + Math.cos(a) * r, at.y + h, at.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, dust, at.x + Math.cos(a) * r, at.y + h, at.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
         }
-        level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1, at.z, 24, 0.5, 0.8, 0.5, 0.08);
-        level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 0.2, at.z, 16, 0.6, 0.1, 0.6, 0.05);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, at.x, at.y + 1, at.z, 24, 0.5, 0.8, 0.5, 0.08);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.CLOUD, at.x, at.y + 0.2, at.z, 16, 0.6, 0.1, 0.6, 0.05);
     }
 
     // ------------------------------------------------------------------ snacks

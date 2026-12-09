@@ -66,7 +66,7 @@ public final class FairyLife {
             if (sl.getBlockState(q).is(IRON)) { iron = true; break; }
         if (!iron) return false;
         NEXT_SNEEZE.put(f.getProfileId(), sl.getGameTime() + 900 + f.getRandom().nextInt(600)); // 45 to 75 s
-        sl.sendParticles(ParticleTypes.SNEEZE, f.getX(), f.getY() + 0.15, f.getZ(), 4, 0.05, 0.05, 0.05, 0.02);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.SNEEZE, f.getX(), f.getY() + 0.15, f.getZ(), 4, 0.05, 0.05, 0.05, 0.02);
         f.playSound(SoundEvents.PANDA_SNEEZE, 0.4F, 1.9F + f.getRandom().nextFloat() * 0.2F);
         return true;
     }

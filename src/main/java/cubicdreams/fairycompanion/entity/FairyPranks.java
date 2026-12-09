@@ -114,7 +114,7 @@ public final class FairyPranks {
         return f.startWork(() -> Vec3.atCenterOf(pos).add(0, 0.7, 0), 120, () -> {
             if (!level.getBlockState(pos).is(Blocks.FLOWER_POT)) return;
             level.setBlock(pos, potted.defaultBlockState(), Block.UPDATE_ALL);
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5, 6, 0.2, 0.2, 0.2, 0.01);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5, 6, 0.2, 0.2, 0.2, 0.01);
             level.playSound(null, pos, SoundEvents.AZALEA_PLACE, SoundSource.BLOCKS, 0.7F, 1.4F);
             f.jingle();
             Block plant = potted instanceof FlowerPotBlock fp ? fp.getPotted() : potted;
@@ -163,7 +163,7 @@ public final class FairyPranks {
             @Override public Vec3 at(int t) {
                 if (!placed) { // poof: gone, and already in her hiding spot
                     placed = true;
-                    level.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.2, 0.2, 0.2, 0.05);
+                    cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.2, 0.2, 0.2, 0.05);
                     f.setPos(spot.x, spot.y, spot.z);
                     f.setInvisible(true);
                 }
@@ -184,7 +184,7 @@ public final class FairyPranks {
             }
             @Override public void end() {
                 f.setInvisible(false);
-                level.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.2, 0.2, 0.2, 0.05);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.2, 0.2, 0.2, 0.05);
                 f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.7F, 1.6F);
                 lastSeekEnd = how[0].isEmpty() ? (f.isStopped() ? "giveup" : "timeout") : how[0];
                 String key = switch (how[0]) {
@@ -233,7 +233,7 @@ public final class FairyPranks {
             }
             @Override public void tick(int t) {
                 if (t % 30 == 0 && f.level() instanceof ServerLevel sl)
-                    sl.sendParticles(ParticleTypes.NOTE, f.getX(), f.getY() + 0.4, f.getZ(), 1, 0, 0, 0, 0.5);
+                    cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.NOTE, f.getX(), f.getY() + 0.4, f.getZ(), 1, 0, 0, 0, 0.5);
             }
             @Override public void end() {
                 f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.5F);
@@ -252,7 +252,7 @@ public final class FairyPranks {
 
     static boolean dye(ServerPlayer p, FairyEntity f, ServerLevel level, FairyTraining.Memory m) {
         if (!FairyManager.mayGrief(level, f)) return false;
-        Sheep sheep = level.getEntitiesOfClass(Sheep.class, p.getBoundingBox().inflate(10), s -> s.isAlive() && s.getColor() == DyeColor.WHITE)
+        Sheep sheep = level.getEntitiesOfClass(Sheep.class, p.getBoundingBox().inflate(10), s -> s.isAlive() && s.getColor() == DyeColor.WHITE && FairyClaims.mayChange(p, s.blockPosition()))
                 .stream().min(java.util.Comparator.comparingDouble(s -> s.distanceToSqr(p))).orElse(null);
         if (sheep == null) return false;
         DyeColor[] all = DyeColor.values();
@@ -260,7 +260,7 @@ public final class FairyPranks {
         return f.startWork(() -> sheep.isAlive() ? sheep.position().add(0, sheep.getBbHeight() + 0.3, 0) : null, 160, () -> {
             if (!sheep.isAlive() || sheep.getColor() != DyeColor.WHITE) return;
             sheep.setColor(c);
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, sheep.getX(), sheep.getY() + 1, sheep.getZ(), 8, 0.4, 0.3, 0.4, 0.01);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, sheep.getX(), sheep.getY() + 1, sheep.getZ(), 8, 0.4, 0.3, 0.4, 0.01);
             level.playSound(null, sheep.blockPosition(), SoundEvents.DYE_USE, SoundSource.NEUTRAL, 0.8F, 1.3F);
             f.jingle();
             p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.prank.dye", f.getDisplayName(),

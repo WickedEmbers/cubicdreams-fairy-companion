@@ -87,7 +87,7 @@ public final class FairyFavourite {
         FairyManager.updateFairy(p, q.id(), x -> (tired ? x : x.withSparkle(x.currentSparkle() + SPARKLE))
                 .withHappiness(Math.min(100, x.happiness() + JOY)).withExtra(AT, Long.toString(now)));
         if (p.level() instanceof net.minecraft.server.level.ServerLevel sl)
-            sl.sendParticles(ParticleTypes.HEART, f.getX(), f.getY() + 0.4, f.getZ(), 10, 0.3, 0.3, 0.3, 0);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, f.getX(), f.getY() + 0.4, f.getZ(), 10, 0.3, 0.3, 0.3, 0);
         f.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.8F, 1.5F);
         f.react(FairyEntity.Reaction.EAT);
         p.displayClientMessage(WildFairyEntity.line(p.getRandom(), "favourite", f.getDisplayName(), what), true);

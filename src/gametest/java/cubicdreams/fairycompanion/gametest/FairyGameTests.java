@@ -57,7 +57,8 @@ public final class FairyGameTests {
         if (d.leaderProfile() == null) d = d.withFairy(p.getRandom());
         p.setData(FairyCompanion.FAIRY_DATA, d.withLeader(q -> {
             while (q.tier(b) < tier) q = q.addBonusPoints(1).learn(b);
-            return q;
+            // 0.32.0 (X2): a random arch enemy that happens to be the test's monster changed the routine (about 1 run in 10)
+            return b == FairyTree.Branch.COMBAT ? q.withExtra("enemy", "minecraft:enderman") : q;
         }));
         FairyEntity f = FairyManager.get(p);
         if (f != null) f.syncProfile(p.getData(FairyCompanion.FAIRY_DATA).leaderProfile());
@@ -1823,6 +1824,11 @@ public final class FairyGameTests {
                 net.minecraft.core.GlobalPos.of(p.level().dimension(), p.blockPosition())));
     }
 
+    /** Only the prank a test forces: random ones wait (forced pranks ignore this timer). */
+    static void noRandomPranks(ServerPlayer p) {
+        FairyManager.updateLeader(p, q -> q.withTimer("noprank", p.server.overworld().getGameTime() + 99999));
+    }
+
     static void keepTraining(GameTestHelper h, ServerPlayer p) {
         h.onEachTick(() -> { if (h.getTick() % 10 == 0 && p.isAlive() && !p.isRemoved()) cubicdreams.fairycompanion.entity.FairyTraining.check(p); });
     }
@@ -1837,6 +1843,7 @@ public final class FairyGameTests {
         h.setBlock(door, Blocks.OAK_DOOR.defaultBlockState());
         h.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.HALF,
                 net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        noRandomPranks(p); // 0.32.0 (X2): a random prank right after kept her busy past the shutting
         boolean[] started = {false};
         h.onEachTick(() -> { // she may be off being curious for a moment (another test can raise curiosity): try until she's free
             if (!started[0] && h.getTick() >= 2 && h.getTick() < 60)
@@ -1864,7 +1871,12 @@ public final class FairyGameTests {
         var be = (net.minecraft.world.level.block.entity.ChestBlockEntity) h.getBlockEntity(chest);
         be.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND));
         be.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ROTTEN_FLESH, 3));
-        h.runAfterDelay(2, () -> cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.RUMMAGE));
+        noRandomPranks(p); // 0.32.0 (X2): a random prank (a chest shuffle, a second rummage) got in the way about 1 run in 20
+        boolean[] started = {false};
+        h.onEachTick(() -> {
+            if (!started[0] && h.getTick() >= 2 && h.getTick() < 40 && FairyManager.get(p) != null)
+                started[0] = cubicdreams.fairycompanion.entity.FairyTraining.prank(p, FairyManager.get(p), cubicdreams.fairycompanion.entity.FairyTraining.Prank.RUMMAGE) != null;
+        });
         keepTraining(h, p);
         h.runAfterDelay(150, () -> {
             h.assertTrue(be.getItem(1).getCount() == 2 && be.getItem(0).getCount() == 1, "one rotten flesh tossed, the diamond untouched: " + be.getItem(0) + " " + be.getItem(1));
@@ -2945,7 +2957,9 @@ public final class FairyGameTests {
             if (!f.canWork() && ++tries[0] < 60) { h.runAfterDelay(2, start[0]); return; }
             h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.BEE), "no bee, no bee chase");
             h.assertTrue(!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.HUM), "humming needs a second fairy");
-            h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.SNIFF) && f.isPlaying(), "she sniffs the poppy");
+            // 0.32.0 (X2): play() can refuse for a tick while she finishes something of her own: try again
+            if (!cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.SNIFF) && ++tries[0] < 60) { h.runAfterDelay(2, start[0]); return; }
+            h.assertTrue(f.isPlaying(), "she sniffs the poppy");
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyPersonality.idle(p, f, cubicdreams.fairycompanion.entity.FairyPersonality.Idle.RIDE), "she rides the sheep");
             h.runAfterDelay(48, () -> {
                 h.assertTrue(f.position().subtract(sheep.position()).horizontalDistance() < 0.5 && Math.abs(f.getY() - sheep.getY() - sheep.getBbHeight()) < 0.8, "on its back: " + f.position() + " sheep " + sheep.position());

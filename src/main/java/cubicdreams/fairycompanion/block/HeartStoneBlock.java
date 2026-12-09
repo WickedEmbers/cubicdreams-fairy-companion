@@ -63,7 +63,7 @@ public class HeartStoneBlock extends BaseEntityBlock {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource r) {
-        if (r.nextInt(3) == 0) level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,
+        if (r.nextInt(cubicdreams.fairycompanion.entity.FairyEntity.FEWER_PARTICLES ? 12 : 3) == 0) level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,
                 pos.getX() + 0.5 + (r.nextDouble() - 0.5) * 0.6, pos.getY() + 0.7, pos.getZ() + 0.5 + (r.nextDouble() - 0.5) * 0.6, 0, 0.02, 0);
     }
 }

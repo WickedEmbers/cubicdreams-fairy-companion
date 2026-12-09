@@ -70,7 +70,7 @@ public final class FairyBlessing {
         });
         // attacking, breaking, placing or using anything ends it
         bus.addListener((AttackEntityEvent e) -> endEthereal(e.getEntity()));
-        bus.addListener((BlockEvent.BreakEvent e) -> endEthereal(e.getPlayer()));
+        bus.addListener((BlockEvent.BreakEvent e) -> { if (!cubicdreams.fairycompanion.entity.FairyClaims.asking()) endEthereal(e.getPlayer()); });
         bus.addListener((BlockEvent.EntityPlaceEvent e) -> { if (e.getEntity() instanceof Player p) endEthereal(p); });
         bus.addListener((PlayerInteractEvent.RightClickBlock e) -> endEthereal(e.getEntity()));
         bus.addListener((PlayerInteractEvent.RightClickItem e) -> endEthereal(e.getEntity()));

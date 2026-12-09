@@ -112,7 +112,7 @@ public final class FairyRequests {
         NEXT.put(p.getUUID(), now + COOLDOWN);
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.help_" + kind), false);
         level.playSound(null, asker.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.NEUTRAL, 0.7F, 1.2F);
-        level.sendParticles(ParticleTypes.NOTE, asker.getX(), asker.getY() + 0.6, asker.getZ(), 2, 0.2, 0.1, 0.2, 0.5);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.NOTE, asker.getX(), asker.getY() + 0.6, asker.getZ(), 2, 0.2, 0.1, 0.2, 0.5);
         return asker;
     }
 
@@ -165,7 +165,7 @@ public final class FairyRequests {
         } else if (w.request.equals("lost") || w.request.equals("web")) {
             if (w.stuckAt == null && w.reqStone != null && w.position().distanceToSqr(Vec3.atCenterOf(w.reqStone)) > 10 * 10)
                 w.goToward(Vec3.atCenterOf(w.reqStone).add(0, 1.5, 0), 0.8);
-            if (w.stuckAt != null && now % 40 < 10) level.sendParticles(ParticleTypes.CLOUD, w.getX(), w.getY() + 0.3, w.getZ(), 1, 0.15, 0.1, 0.15, 0.005);
+            if (w.stuckAt != null && now % 40 < 10) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.CLOUD, w.getX(), w.getY() + 0.3, w.getZ(), 1, 0.15, 0.1, 0.15, 0.005);
         }
     }
 
@@ -179,7 +179,7 @@ public final class FairyRequests {
     /** The cobweb is gone: the stuck fairy is free, and her friend thanks whoever she asked. */
     private static void freed(ServerLevel level, WildFairyEntity stuck) {
         stuck.stuckAt = null;
-        level.sendParticles(ParticleTypes.HEART, stuck.getX(), stuck.getY() + 0.4, stuck.getZ(), 4, 0.2, 0.2, 0.2, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HEART, stuck.getX(), stuck.getY() + 0.4, stuck.getZ(), 4, 0.2, 0.2, 0.2, 0);
         WildFairyEntity asker = null;
         if (stuck.reqStone != null)
             for (WildFairyEntity w : level.getEntitiesOfClass(WildFairyEntity.class, new net.minecraft.world.phys.AABB(stuck.reqStone).inflate(40),
@@ -201,7 +201,7 @@ public final class FairyRequests {
         BlockPos stone = w.reqStone;
         clear(w);
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.help_thanks"), false);
-        level.sendParticles(ParticleTypes.HEART, w.getX(), w.getY() + 0.4, w.getZ(), 6, 0.3, 0.3, 0.3, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HEART, w.getX(), w.getY() + 0.4, w.getZ(), 6, 0.3, 0.3, 0.3, 0);
         level.playSound(null, w.blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, 1.4F);
         give(p, new ItemStack(FairyCompanion.FAIRY_TREAT.get()));
         give(p, new ItemStack(level.random.nextBoolean() ? Items.GLOWSTONE_DUST : Items.AMETHYST_SHARD, 2 + level.random.nextInt(3)));

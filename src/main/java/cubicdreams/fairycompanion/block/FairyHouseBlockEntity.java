@@ -82,21 +82,24 @@ public class FairyHouseBlockEntity extends BlockEntity {
     /** Counts the kinds of decoration around the house; the owner hears about it when it gets cosier. */
     public void measureComfort(ServerLevel level) {
         boolean[] kinds = new boolean[5];
-        for (BlockPos q : BlockPos.betweenClosed(worldPosition.offset(-COMFORT_RANGE, -2, -COMFORT_RANGE), worldPosition.offset(COMFORT_RANGE, 4, COMFORT_RANGE))) {
-            BlockState s = level.getBlockState(q);
-            if (s.isAir()) continue;
-            if (s.is(net.minecraft.tags.BlockTags.FLOWERS) || s.is(net.minecraft.tags.BlockTags.FLOWER_POTS) || s.is(net.minecraft.tags.BlockTags.SAPLINGS)) kinds[0] = true;
-            else if (s.is(net.minecraft.world.level.block.Blocks.LANTERN) || s.is(net.minecraft.world.level.block.Blocks.SOUL_LANTERN) || s.is(net.minecraft.tags.BlockTags.CANDLES)
-                    || s.is(net.minecraft.world.level.block.Blocks.GLOWSTONE) || s.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN) || s.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT)) kinds[1] = true;
-            else if (s.is(net.neoforged.neoforge.common.Tags.Blocks.BOOKSHELVES) || s.is(net.minecraft.world.level.block.Blocks.CHISELED_BOOKSHELF) || s.is(net.minecraft.world.level.block.Blocks.LECTERN)) kinds[2] = true;
-            else if (s.is(net.minecraft.tags.BlockTags.WOOL_CARPETS) || s.is(net.minecraft.tags.BlockTags.WOOL)) kinds[3] = true;
-            else if (s.is(net.minecraft.tags.BlockTags.BANNERS)) kinds[4] = true;
-        }
+        cubicdreams.fairycompanion.entity.FairyScan.box(level, worldPosition.offset(-COMFORT_RANGE, -2, -COMFORT_RANGE), worldPosition.offset(COMFORT_RANGE, 4, COMFORT_RANGE), s -> !s.isAir() && decoration(s) >= 0,
+                (q, s) -> kinds[decoration(s)] = true);
         int n = 0;
         for (boolean k : kinds) if (k) n++;
         if (comfort >= 0 && n > comfort && owner != null && level.getPlayerByUUID(owner) instanceof ServerPlayer p && p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition)) < 32 * 32)
             p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.house_cosier"), true);
         comfort = n;
+    }
+
+    /** Which kind of decoration a block is (0 to 4), or -1. */
+    private static int decoration(BlockState s) {
+        if (s.is(net.minecraft.tags.BlockTags.FLOWERS) || s.is(net.minecraft.tags.BlockTags.FLOWER_POTS) || s.is(net.minecraft.tags.BlockTags.SAPLINGS)) return 0;
+        if (s.is(net.minecraft.world.level.block.Blocks.LANTERN) || s.is(net.minecraft.world.level.block.Blocks.SOUL_LANTERN) || s.is(net.minecraft.tags.BlockTags.CANDLES)
+                || s.is(net.minecraft.world.level.block.Blocks.GLOWSTONE) || s.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN) || s.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT)) return 1;
+        if (s.is(net.neoforged.neoforge.common.Tags.Blocks.BOOKSHELVES) || s.is(net.minecraft.world.level.block.Blocks.CHISELED_BOOKSHELF) || s.is(net.minecraft.world.level.block.Blocks.LECTERN)) return 2;
+        if (s.is(net.minecraft.tags.BlockTags.WOOL_CARPETS) || s.is(net.minecraft.tags.BlockTags.WOOL)) return 3;
+        if (s.is(net.minecraft.tags.BlockTags.BANNERS)) return 4;
+        return -1;
     }
 
     // ------------------------------------------------------------------ 0.31.0 (W5): chores near the house
@@ -162,7 +165,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     private boolean harvest(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
-        for (BlockPos q : BlockPos.betweenClosed(worldPosition.offset(-CHORE_RANGE, -2, -CHORE_RANGE), worldPosition.offset(CHORE_RANGE, 2, CHORE_RANGE))) {
+        List<BlockPos> ripe = new java.util.ArrayList<>(); // 0.32.0 (X1): sections without a ripe crop are skipped
+        cubicdreams.fairycompanion.entity.FairyScan.box(level, worldPosition.offset(-CHORE_RANGE, -2, -CHORE_RANGE), worldPosition.offset(CHORE_RANGE, 2, CHORE_RANGE),
+                s -> s.getBlock() instanceof net.minecraft.world.level.block.CropBlock cb && cb.isMaxAge(s), (q, s) -> ripe.add(q.immutable()));
+        for (BlockPos q : ripe) {
             BlockState s = level.getBlockState(q);
             if (!(s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop) || !crop.isMaxAge(s)) continue;
             List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(s, level, q, null);
@@ -173,7 +179,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
                 if (!d.isEmpty()) store(c, d);
             }
             level.setBlock(q, crop.getStateForAge(0), 3);
-            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, q.getX() + 0.5, q.getY() + 0.5, q.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, q.getX() + 0.5, q.getY() + 0.5, q.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0);
             w.dartTo(net.minecraft.world.phys.Vec3.atCenterOf(q).add(0, 0.8, 0));
             harvested++;
             return true;
@@ -269,7 +275,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         be.shown.entrySet().removeIf(e -> {
             var x = level.getEntity(e.getValue());
             if (want.contains(e.getKey()) && x != null && x.isAlive()) return false;
-            if (x != null) { level.sendParticles(ParticleTypes.END_ROD, x.getX(), x.getY(), x.getZ(), 6, 0.2, 0.2, 0.2, 0.05); x.discard(); }
+            if (x != null) { cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, x.getX(), x.getY(), x.getZ(), 6, 0.2, 0.2, 0.2, 0.05); x.discard(); }
             return true;
         });
         // and add the missing ones, popping out of the house

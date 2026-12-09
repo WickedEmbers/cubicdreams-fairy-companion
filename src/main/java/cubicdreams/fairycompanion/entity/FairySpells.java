@@ -148,7 +148,7 @@ public final class FairySpells {
                     for (LivingEntity e : hurt) {
                         e.heal((float) (e.getMaxHealth() * pct));
                         bloom(e, f, tier);
-                        p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, e.getX(), e.getY() + e.getBbHeight() + 0.3, e.getZ(), 3, 0.3, 0.2, 0.3, 0);
+                        cubicdreams.fairycompanion.entity.FairyFx.particles(p.serverLevel(), net.minecraft.core.particles.ParticleTypes.HEART, e.getX(), e.getY() + e.getBbHeight() + 0.3, e.getZ(), 3, 0.3, 0.2, 0.3, 0);
                     }
                     f.castOn(p, FairyEntity.Spell.HEARTS);
                     songNotes(p, r);
@@ -255,7 +255,7 @@ public final class FairySpells {
         var level = p.serverLevel();
         for (int i = 0; i < 16; i++) {
             double a = i * Math.PI / 8;
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.NOTE, p.getX() + Math.cos(a) * r * 0.5, p.getY() + 1.5, p.getZ() + Math.sin(a) * r * 0.5, 1, 0, 0, 0, i / 16.0);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, net.minecraft.core.particles.ParticleTypes.NOTE, p.getX() + Math.cos(a) * r * 0.5, p.getY() + 1.5, p.getZ() + Math.sin(a) * r * 0.5, 1, 0, 0, 0, i / 16.0);
         }
     }
 

@@ -161,8 +161,8 @@ public final class FairyArch {
     /** Angry little puffs and a hiss. */
     static void fume(FairyEntity f) {
         if (!(f.level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
-        sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, f.getX(), f.getY() + 0.4, f.getZ(), 2, 0.2, 0.1, 0.2, 0);
-        sl.sendParticles(ParticleTypes.SMOKE, f.getX(), f.getY() + 0.2, f.getZ(), 4, 0.1, 0.1, 0.1, 0.01);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.ANGRY_VILLAGER, f.getX(), f.getY() + 0.4, f.getZ(), 2, 0.2, 0.1, 0.2, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.SMOKE, f.getX(), f.getY() + 0.2, f.getZ(), 4, 0.1, 0.1, 0.1, 0.01);
         f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.CAT_HISS, SoundSource.NEUTRAL, 0.35F, 1.9F);
     }
 

@@ -146,7 +146,7 @@ public final class FairyPals {
                 return p.position().add(Math.cos(ang) * 1.6, 2.4 + 0.2 * Math.sin(t * 0.2), Math.sin(ang) * 1.6);
             }
             @Override public void tick(int t) {
-                if (t % 20 == 0 && f.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.HEART, f.getX(), f.getY() + 0.3, f.getZ(), 1, 0, 0, 0, 0);
+                if (t % 20 == 0 && f.level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, f.getX(), f.getY() + 0.3, f.getZ(), 1, 0, 0, 0, 0);
             }
             @Override public double speed() { return 1.8; }
         };

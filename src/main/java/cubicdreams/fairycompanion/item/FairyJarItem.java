@@ -160,8 +160,8 @@ public class FairyJarItem extends Item {
                 sl.playSound(null, player.blockPosition(), SoundEvents.BOTTLE_EMPTY, SoundSource.PLAYERS, 0.8F, 1.6F);
             } else {
                 healFully(player);
-                sl.sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.2, player.getZ(), 8, 0.4, 0.4, 0.4, 0);
-                sl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 12, 0.4, 0.6, 0.4, 0.02);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, player.getX(), player.getY() + 1.2, player.getZ(), 8, 0.4, 0.4, 0.4, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 12, 0.4, 0.6, 0.4, 0.02);
                 sl.playSound(null, player.blockPosition(), FairyCompanion.SOUND_HEAL.get(), SoundSource.PLAYERS, 0.9F, 1.4F);
                 WildFairyEntity f = spawnBy(sl, player, stack);
                 if (f != null) f.zoomOff(); // she flies off happy

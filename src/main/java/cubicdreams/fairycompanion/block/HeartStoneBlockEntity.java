@@ -157,7 +157,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
             if (angry() || cubicdreams.fairycompanion.entity.FairyShun.shunned(p)) { p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.circle_angry"), true); return true; }
             held.consume(1, p);
             addStanding(p, TREAT, true);
-            sl.sendParticles(ParticleTypes.HEART, worldPosition.getX() + 0.5, worldPosition.getY() + 1.2, worldPosition.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, worldPosition.getX() + 0.5, worldPosition.getY() + 1.2, worldPosition.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0);
             sl.playSound(null, worldPosition, FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.7F, 1.5F);
             p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.circle_treat"), true);
             return true;
@@ -185,7 +185,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         var drop = new net.minecraft.world.entity.item.ItemEntity(sl, worldPosition.getX() + 0.5, worldPosition.getY() + 0.9, worldPosition.getZ() + 0.5, gift);
         drop.setDeltaMovement(0, 0.1, 0);
         sl.addFreshEntity(drop);
-        sl.sendParticles(ParticleTypes.END_ROD, worldPosition.getX() + 0.5, worldPosition.getY() + 1, worldPosition.getZ() + 0.5, 10, 0.3, 0.3, 0.3, 0.03);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, worldPosition.getX() + 0.5, worldPosition.getY() + 1, worldPosition.getZ() + 0.5, 10, 0.3, 0.3, 0.3, 0.03);
         p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.circle_offering"), false);
     }
 
@@ -221,7 +221,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
                 w -> w.isAlive() && w.getRole() == WildFairyEntity.Role.CIRCLE && worldPosition.equals(w.getHome()) && w.getRequest().isEmpty() && !w.isStuck());
         for (int i = 0; i < dancers.size(); i++)
             if (!dancers.get(i).isRingDancing()) dancers.get(i).ringDance(c, i * Math.PI * 2 / dancers.size(), RING, 400);
-        if (level.random.nextInt(3) == 0) level.sendParticles(ParticleTypes.NOTE, c.x, c.y + 1.2, c.z, 1, 0.8, 0.3, 0.8, 0.5);
+        if (level.random.nextInt(3) == 0) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.NOTE, c.x, c.y + 1.2, c.z, 1, 0.8, 0.3, 0.8, 0.5);
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator()) continue;
             double d = Math.sqrt(p.position().subtract(c).horizontalDistanceSqr());
@@ -245,7 +245,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         watching.remove(p.getUUID());
         cubicdreams.fairycompanion.effect.FairyBlessing.give(p, net.minecraft.world.effect.MobEffects.NIGHT_VISION, 6000, 0, null);
         cubicdreams.fairycompanion.effect.FairyBlessing.give(p, net.minecraft.world.effect.MobEffects.SLOW_FALLING, 6000, 0, null);
-        level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1.2, p.getZ(), 20, 0.5, 0.6, 0.5, 0.03);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, p.getX(), p.getY() + 1.2, p.getZ(), 20, 0.5, 0.6, 0.5, 0.03);
         level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.NEUTRAL, 0.9F, 1.3F);
         p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.dance_blessing"), false);
         addStanding(p, 5, false);
@@ -254,7 +254,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         WildFairyEntity w = dancers.get(level.random.nextInt(dancers.size()));
         p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.dance_befriend"), false);
         FairyManager.befriend(p, w.getColor(), "", Config.WILD_TRAITS.get() ? w.getTrait() : null);
-        level.sendParticles(ParticleTypes.HEART, w.getX(), w.getY() + 0.3, w.getZ(), 8, 0.3, 0.3, 0.3, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HEART, w.getX(), w.getY() + 0.3, w.getZ(), 8, 0.3, 0.3, 0.3, 0);
         w.discard();
         residents--;
     }
@@ -287,7 +287,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         be.notice(level, now % 20 < 5);
         if (now % 20 < 5) { be.restore(level); be.dance(level); }
         if (now % 1200 < 5 && Config.CIRCLE_REQUESTS.get()) be.maybeRequest(level, now);
-        if (now % 10 < 5) level.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1, 0.3, 0.3, 0.3, 0.01);
+        if (now % 10 < 5) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 1, 0.3, 0.3, 0.3, 0.01);
     }
 
     /** Everything at once, ignoring the timers (tests). */
@@ -336,7 +336,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         w.finalizeSpawn(level, level.getCurrentDifficultyAt(worldPosition), MobSpawnType.STRUCTURE, null);
         w.setRole(WildFairyEntity.Role.CIRCLE, worldPosition, null);
         level.addFreshEntity(w);
-        level.sendParticles(ParticleTypes.END_ROD, w.getX(), w.getY(), w.getZ(), 12, 0.3, 0.3, 0.3, 0.05);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, w.getX(), w.getY(), w.getZ(), 12, 0.3, 0.3, 0.3, 0.05);
         if (loud) level.playSound(null, worldPosition, FairyCompanion.SOUND_CHIME.get(), SoundSource.AMBIENT, 0.6F, 1.6F);
         residents++;
     }
@@ -392,15 +392,15 @@ public class HeartStoneBlockEntity extends BlockEntity {
             if (m.getTarget() instanceof Player) m.setTarget(null);
             m.knockback(strength, c.x - m.getX(), c.z - m.getZ());
             m.hurtMarked = true;
-            level.sendParticles(ParticleTypes.END_ROD, m.getX(), m.getY() + m.getBbHeight() * 0.6, m.getZ(), 4, 0.2, 0.2, 0.2, 0.02);
-            level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY() + 0.3, m.getZ(), 3, 0.2, 0.1, 0.2, 0.01);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, m.getX(), m.getY() + m.getBbHeight() * 0.6, m.getZ(), 4, 0.2, 0.2, 0.2, 0.02);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.POOF, m.getX(), m.getY() + 0.3, m.getZ(), 3, 0.2, 0.1, 0.2, 0.01);
             if (level.random.nextInt(4) == 0) // a soft chime now and then, not on every push
                 level.playSound(null, m.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.AMBIENT, 0.4F, 1.9F);
         }
         for (AbstractArrow a : level.getEntitiesOfClass(AbstractArrow.class, box, a -> a.isAlive() && a.getOwner() instanceof Enemy
                 && a.getDeltaMovement().lengthSqr() > 0.05 && a.position().distanceToSqr(c) < r * r)) {
             if (level.random.nextDouble() < 0.15 * residents) {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, a.getX(), a.getY(), a.getZ(), 6, 0.1, 0.1, 0.1, 0.05);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, a.getX(), a.getY(), a.getZ(), 6, 0.1, 0.1, 0.1, 0.05);
                 a.discard();
             }
         }
@@ -461,7 +461,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         away = away.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : away.normalize();
         p.knockback(0.9, -away.x, -away.z);
         p.hurtMarked = true;
-        sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, p.getX(), p.getY() + 1.6, p.getZ(), 2, 0.3, 0.2, 0.3, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.ANGRY_VILLAGER, p.getX(), p.getY() + 1.6, p.getZ(), 2, 0.3, 0.2, 0.3, 0);
         if (sl.getGameTime() % 60 < 20) p.displayClientMessage(cubicdreams.fairycompanion.entity.WildFairyEntity.line(p.getRandom(), "circle_out"), true);
     }
 
@@ -485,7 +485,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
             if (!(e.getEntity() instanceof ServerPlayer p) || !(e.getLevel() instanceof ServerLevel sl) || !e.getPlacedBlock().is(net.minecraft.tags.BlockTags.FLOWERS)) return;
             for (HeartStoneBlockEntity be : stonesNear(sl, e.getPos(), 6)) if (!be.angry()) {
                 be.addStanding(p, FLOWER, true);
-                sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, e.getPos().getX() + 0.5, e.getPos().getY() + 0.6, e.getPos().getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HAPPY_VILLAGER, e.getPos().getX() + 0.5, e.getPos().getY() + 0.6, e.getPos().getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0);
             }
         });
         // no monster spawns inside a sanctuary
@@ -497,7 +497,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         });
         // breaking a natural stone turns the fairies on you; a block next to a stone angers the circle; your own built stone is yours to move
         bus.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> {
-            if (!(e.getLevel() instanceof ServerLevel sl) || !(e.getPlayer() instanceof ServerPlayer p) || p.isCreative()) return;
+            if (!(e.getLevel() instanceof ServerLevel sl) || !(e.getPlayer() instanceof ServerPlayer p) || p.isCreative() || cubicdreams.fairycompanion.entity.FairyClaims.asking()) return;
             if (sl.getBlockEntity(e.getPos()) instanceof HeartStoneBlockEntity be) {
                 if (!be.natural) return; // a crafted stone: pick it up and move it, no hard feelings
                 ANGRY.put(e.getPos().immutable(), sl.getGameTime() + Math.max(ANGER_TICKS, Config.SHUN_MINUTES.get() * 1200L));
@@ -512,7 +512,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
                 if (sl.getBlockState(e.getPos()).isAir()) continue;
                 ANGRY.put(q.immutable(), sl.getGameTime() + ANGER_TICKS);
                 sl.playSound(null, q, FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 1.0F, 0.9F);
-                sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, q.getX() + 0.5, q.getY() + 1.5, q.getZ() + 0.5, 8, 1.5, 0.6, 1.5, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.ANGRY_VILLAGER, q.getX() + 0.5, q.getY() + 1.5, q.getZ() + 0.5, 8, 1.5, 0.6, 1.5, 0);
                 p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.circle_broken"), true);
                 if (sl.getBlockEntity(q) instanceof HeartStoneBlockEntity hs) hs.addStanding(p, BREAK, false);
                 for (FairyEntity f : FairyManager.all(p)) {

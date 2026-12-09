@@ -384,10 +384,10 @@ public final class FairyExplorer {
         var brown = new net.minecraft.core.particles.ItemParticleOption(net.minecraft.core.particles.ParticleTypes.ITEM, new ItemStack(net.minecraft.world.item.Items.BROWN_MUSHROOM));
         for (int i = 0; i < 16; i++) {
             double a = Math.PI * 2 * i / 16, x = at.x + Math.cos(a) * 1.6, z = at.z + Math.sin(a) * 1.6;
-            level.sendParticles(i % 2 == 0 ? red : brown, x, at.y + 0.1, z, 3, 0.05, 0.02, 0.05, 0.02);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, x, at.y + 0.3, z, 2, 0.05, 0.4, 0.05, 0.01);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, i % 2 == 0 ? red : brown, x, at.y + 0.1, z, 3, 0.05, 0.02, 0.05, 0.02);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, net.minecraft.core.particles.ParticleTypes.END_ROD, x, at.y + 0.3, z, 2, 0.05, 0.4, 0.05, 0.01);
         }
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR, at.x, at.y + 1, at.z, 40, 1.2, 0.8, 1.2, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR, at.x, at.y + 1, at.z, 40, 1.2, 0.8, 1.2, 0);
         level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.3F);
         level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.CHORUS_FRUIT_TELEPORT, net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.2F);
     }

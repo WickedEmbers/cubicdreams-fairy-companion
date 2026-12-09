@@ -72,8 +72,8 @@ public final class FairyHelpers {
         FairyEntity f = FairyManager.best(p, null, FairyTree.Ability.FISH_BITE);
         if (f == null) return;
         ServerLevel level = p.serverLevel();
-        level.sendParticles(ParticleTypes.END_ROD, hook.getX(), hook.getY() + 0.4, hook.getZ(), 10, 0.15, 0.25, 0.15, 0.03);
-        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, hook.getX(), hook.getY() + 0.3, hook.getZ(), 4, 0.2, 0.1, 0.2, 0);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, hook.getX(), hook.getY() + 0.4, hook.getZ(), 10, 0.15, 0.25, 0.15, 0.03);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, hook.getX(), hook.getY() + 0.3, hook.getZ(), 4, 0.2, 0.1, 0.2, 0);
         f.playSound(FairyCompanion.SOUND_DISCOVER.get(), 0.9F, 1.8F);
         f.flashColor(FairyEntity.ALERT_FIND);
     }
@@ -108,7 +108,7 @@ public final class FairyHelpers {
         Vec3 d = to.subtract(from);
         for (int i = 1; i <= 6; i++) {
             Vec3 q = from.add(d.scale(i / 6.0));
-            level.sendParticles(ParticleTypes.END_ROD, q.x, q.y + 0.3, q.z, 1, 0.05, 0.05, 0.05, 0);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, q.x, q.y + 0.3, q.z, 1, 0.05, 0.05, 0.05, 0);
         }
     }
 
@@ -133,7 +133,7 @@ public final class FairyHelpers {
             a.setDeltaMovement(side.scale(p.getRandom().nextBoolean() ? 0.3 : -0.3).add(0, 0.2, 0));
             a.hasImpulse = true;
             ServerLevel level = p.serverLevel();
-            level.sendParticles(ParticleTypes.CRIT, a.getX(), a.getY(), a.getZ(), 8, 0.1, 0.1, 0.1, 0.2);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.CRIT, a.getX(), a.getY(), a.getZ(), 8, 0.1, 0.1, 0.1, 0.2);
             trail(level, f.position(), a.position());
             f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.9F, 1.9F);
             return true;
@@ -163,8 +163,8 @@ public final class FairyHelpers {
         p.resetFallDistance();
         p.hurtMarked = true;
         ServerLevel level = p.serverLevel();
-        level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() - 0.1, p.getZ(), 10, 0.25, 0.05, 0.25, 0.02);
-        level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() - 0.1, p.getZ(), 3, 0.2, 0.02, 0.2, 0.01);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, p.getX(), p.getY() - 0.1, p.getZ(), 10, 0.25, 0.05, 0.25, 0.02);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.CLOUD, p.getX(), p.getY() - 0.1, p.getZ(), 3, 0.2, 0.02, 0.2, 0.01);
         f.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.6F, 1.6F + used * 0.08F);
         return true;
     }

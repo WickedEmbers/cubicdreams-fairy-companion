@@ -88,7 +88,7 @@ public final class FairySwarm {
         }
         SWARMS.put(p.getUUID(), s);
         ServerLevel level = p.serverLevel();
-        level.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.5, f.getZ(), 40, 0.8, 0.8, 0.8, 0.15);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.5, f.getZ(), 40, 0.8, 0.8, 0.8, 0.15);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.NEUTRAL, 1.0F, 1.6F);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.2F);
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.wild.swarm", f.getDisplayName()), true);
@@ -112,7 +112,7 @@ public final class FairySwarm {
             m.setDeltaMovement(0, Math.min(0, m.getDeltaMovement().y), 0);
             m.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 9, false, false));
             if (m instanceof net.minecraft.world.entity.monster.Creeper c) c.setSwellDir(-1);
-            level.sendParticles(ParticleTypes.CRIT, m.getX(), m.getY() + m.getBbHeight() + 0.3, m.getZ(), 8, 0.3, 0.1, 0.3, 0.05);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.CRIT, m.getX(), m.getY() + m.getBbHeight() + 0.3, m.getZ(), 8, 0.3, 0.1, 0.3, 0.05);
         }
     }
 
@@ -137,7 +137,7 @@ public final class FairySwarm {
                 m.setDeltaMovement(0, Math.min(0, m.getDeltaMovement().y), 0);
                 if (l.getGameTime() % 6 == 0) {
                     double a = l.getGameTime() * 0.5;
-                    l.sendParticles(ParticleTypes.CRIT, m.getX() + Math.cos(a) * 0.4, m.getY() + m.getBbHeight() + 0.3, m.getZ() + Math.sin(a) * 0.4, 1, 0, 0, 0, 0);
+                    cubicdreams.fairycompanion.entity.FairyFx.particles(l, ParticleTypes.CRIT, m.getX() + Math.cos(a) * 0.4, m.getY() + m.getBbHeight() + 0.3, m.getZ() + Math.sin(a) * 0.4, 1, 0, 0, 0, 0);
                 }
                 return false;
             }
@@ -161,7 +161,7 @@ public final class FairySwarm {
                 Vec3 step = goal.subtract(sp.pos);
                 double len = step.length();
                 sp.pos = len > 1.2 ? sp.pos.add(step.scale(1.2 / len)) : goal;
-                level.sendParticles(new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
             }
             if (s.gatherUntil - now <= 2) level.playSound(null, p.getX(), p.getY() + 3, p.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.6F);
             return;
@@ -182,8 +182,8 @@ public final class FairySwarm {
             double len = step.length();
             double fly = diving ? 2.2 : 1.4; // the dive is fast
             sp.pos = len > fly ? sp.pos.add(step.scale(fly / len)) : goal;
-            level.sendParticles(new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
-            if (now % 4 == 0) level.sendParticles(ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 1, 0, 0, 0, 0);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
+            if (now % 4 == 0) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 1, 0, 0, 0, 0);
             if (--sp.wait > 0 || len > 2.5) continue;
             sp.wait = 10 + p.getRandom().nextInt(10);
             act(p, s, sp, target, level);
@@ -208,23 +208,23 @@ public final class FairySwarm {
                 if (s.healed && p.getHealth() >= p.getMaxHealth()) return;
                 p.heal(Math.max(1F, p.getMaxHealth() * 0.03F));
                 s.healed = true;
-                level.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.8, p.getZ(), 1, 0.3, 0.1, 0.3, 0);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HEART, p.getX(), p.getY() + 1.8, p.getZ(), 1, 0.3, 0.1, 0.3, 0);
             }
             case ZAP -> {
                 if (target == null) return;
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 6, 0.2, 0.3, 0.2, 0.05);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 6, 0.2, 0.3, 0.2, 0.05);
                 target.hurt(level.damageSources().indirectMagic(by, p), Config.ZAP_DAMAGE.get().floatValue() * 0.5F);
             }
             case LIFT -> {
                 if (target == null || target.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES) || target.hasEffect(MobEffects.LEVITATION)) return;
                 target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 20, 1), by);
-                level.sendParticles(ParticleTypes.WHITE_ASH, target.getX(), target.getY() + 0.1, target.getZ(), 12, 0.4, 0.1, 0.4, 0.02);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.WHITE_ASH, target.getX(), target.getY() + 0.1, target.getZ(), 12, 0.4, 0.1, 0.4, 0.02);
             }
             case CHARM -> {
                 if (target == null) return;
                 if (target.getTarget() == p) target.setTarget(null);
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1), by);
-                level.sendParticles(ParticleTypes.WITCH, target.getX(), target.getY() + target.getBbHeight() + 0.2, target.getZ(), 6, 0.2, 0.2, 0.2, 0.02);
+                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.WITCH, target.getX(), target.getY() + target.getBbHeight() + 0.2, target.getZ(), 6, 0.2, 0.2, 0.2, 0.02);
             }
         }
     }
@@ -232,7 +232,7 @@ public final class FairySwarm {
     private static void end(ServerPlayer p, Swarm s) {
         SWARMS.remove(p.getUUID());
         ServerLevel level = p.serverLevel();
-        for (Spirit sp : s.spirits) level.sendParticles(ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 3, 0.1, 0.1, 0.1, 0.05);
+        for (Spirit sp : s.spirits) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, sp.pos.x, sp.pos.y, sp.pos.z, 3, 0.1, 0.1, 0.1, 0.05);
     }
 
     public static void forget(ServerPlayer p) { SWARMS.remove(p.getUUID()); }

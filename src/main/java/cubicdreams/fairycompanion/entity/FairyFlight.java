@@ -60,7 +60,7 @@ public final class FairyFlight {
         Vec3 look = p.getLookAngle();
         p.setDeltaMovement(p.getDeltaMovement().add(look.x * PUSH, look.y * PUSH + 0.15, look.z * PUSH));
         p.hurtMarked = true; // sends the new motion to the client
-        p.serverLevel().sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 0.5, p.getZ(), 14, 0.4, 0.3, 0.4, 0.08);
+        cubicdreams.fairycompanion.entity.FairyFx.particles(p.serverLevel(), ParticleTypes.END_ROD, p.getX(), p.getY() + 0.5, p.getZ(), 14, 0.4, 0.3, 0.4, 0.08);
         p.serverLevel().playSound(null, f.getX(), f.getY(), f.getZ(), FairyCompanion.SOUND_WEE.get(), SoundSource.NEUTRAL, 0.7F, 1.4F);
     }
 }

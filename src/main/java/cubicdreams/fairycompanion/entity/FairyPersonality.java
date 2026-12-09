@@ -66,7 +66,7 @@ public final class FairyPersonality {
             if (now >= NEXT_VISIT.getOrDefault(id, 0L) && p.getRandom().nextInt(90) == 0 && visitHouse(p, f, q)) { NEXT_VISIT.put(id, now + 12000); return; }
             long due = NEXT_IDLE.computeIfAbsent(id, k -> now + 400 + p.getRandom().nextInt(800));
             if (now < due) continue;
-            NEXT_IDLE.put(id, now + (long) ((400 + p.getRandom().nextInt(800)) / Math.max(0.25, Config.CURIOSITY.get())));
+            NEXT_IDLE.put(id, now + (long) ((400 + p.getRandom().nextInt(800)) / Math.max(0.25, Config.curiosity())));
             if (idle(p, f, q)) return; // one new behaviour a second is plenty
         }
     }
@@ -97,7 +97,7 @@ public final class FairyPersonality {
                     if (t % 80 == 40) f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.3F, 1.8F);
                     if (t % 80 == 70) f.playSound(rnd.nextBoolean() ? FairyCompanion.SOUND_GIGGLE.get() : FairyCompanion.SOUND_HAPPY.get(), 0.3F, 1.5F + rnd.nextFloat() * 0.3F);
                     if (t == 110 && sneeze) {
-                        level.sendParticles(ParticleTypes.SNEEZE, f.getX(), f.getY() + 0.15, f.getZ(), 4, 0.05, 0.05, 0.05, 0.02);
+                        cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.SNEEZE, f.getX(), f.getY() + 0.15, f.getZ(), 4, 0.05, 0.05, 0.05, 0.02);
                         f.playSound(SoundEvents.PANDA_SNEEZE, 0.4F, 2.0F);
                     }
                 }, 1.0), span(rnd));
@@ -125,8 +125,8 @@ public final class FairyPersonality {
                 // splash, shake dry, and again: rounds of 80 ticks, 8 to 28 s
                 yield f.play(routine(t -> t % 80 < 50 ? at.add(0, -0.25 * Math.abs(Math.sin(t * 0.25)), 0) : at.add(0, 0.6, 0), t -> {
                     int u = t % 80;
-                    if (u < 50 && u % 12 == 6) { level.sendParticles(ParticleTypes.SPLASH, at.x, at.y - 0.2, at.z, 8, 0.2, 0.05, 0.2, 0.1); f.playSound(SoundEvents.GENERIC_SPLASH, 0.15F, 1.9F); }
-                    if (u == 65) { level.sendParticles(ParticleTypes.FALLING_WATER, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.25, 0.1, 0.25, 0); f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.7F); }
+                    if (u < 50 && u % 12 == 6) { cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.SPLASH, at.x, at.y - 0.2, at.z, 8, 0.2, 0.05, 0.2, 0.1); f.playSound(SoundEvents.GENERIC_SPLASH, 0.15F, 1.9F); }
+                    if (u == 65) { cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.FALLING_WATER, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.25, 0.1, 0.25, 0); f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.7F); }
                 }, 1.0), rounds(rnd, 80));
             }
             case SNOWFLAKES -> {
@@ -134,13 +134,13 @@ public final class FairyPersonality {
                 if (!level.isRaining() || !level.canSeeSky(at.above()) || !level.getBiome(at).value().coldEnoughToSnow(at)) yield false;
                 Vec3 c = p.getEyePosition();
                 yield f.play(routine(t -> c.add(Math.sin(t * 0.15) * 1.5, 0.5 + 0.6 * Math.sin(t * 0.4), Math.cos(t * 0.11) * 1.5), t -> {
-                    if (t % 15 == 0) { level.sendParticles(ParticleTypes.SNOWFLAKE, f.getX(), f.getY() + 0.3, f.getZ(), 3, 0.1, 0.1, 0.1, 0); f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.25F, 2.0F); }
+                    if (t % 15 == 0) { cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.SNOWFLAKE, f.getX(), f.getY() + 0.3, f.getZ(), 3, 0.1, 0.1, 0.1, 0); f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.25F, 2.0F); }
                 }, 1.3), span(rnd));
             }
             case NAP -> {
                 if (f.ownerStillTicks() < 200 || !(f.getMood() == FairyEntity.Mood.SLEEPY || rnd.nextInt(3) == 0)) yield false;
                 yield f.play(routine(t -> p.isAlive() && f.ownerStillTicks() > 0 ? p.getEyePosition().add(0, 0.5, 0) : null, t -> {
-                    if (t % 40 == 20) level.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.3, f.getZ(), 1, 0.05, 0.05, 0.05, 0.005);
+                    if (t % 40 == 20) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.3, f.getZ(), 1, 0.05, 0.05, 0.05, 0.005);
                 }, 1.0), 600);
             }
             case CAT -> {
@@ -234,7 +234,7 @@ public final class FairyPersonality {
             long wait = now + ticks + 4800 + f.getRandom().nextInt(2400);
             if (e instanceof FairyEntity fe) {
                 FairyEntity.Routine r = routine(t -> dance(centre, phase, t), t -> {
-                    if (t % 50 == 25 && fe.level() instanceof ServerLevel sl) { sl.sendParticles(ParticleTypes.HEART, fe.getX(), fe.getY() + 0.3, fe.getZ(), 1, 0.1, 0.1, 0.1, 0); fe.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.4F + fe.getRandom().nextFloat() * 0.4F); }
+                    if (t % 50 == 25 && fe.level() instanceof ServerLevel sl) { cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, fe.getX(), fe.getY() + 0.3, fe.getZ(), 1, 0.1, 0.1, 0.1, 0); fe.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.35F, 1.4F + fe.getRandom().nextFloat() * 0.4F); }
                 }, 1.6);
                 if (fe.play(r, ticks)) NEXT_PLAYDATE.put(fe.getProfileId(), wait);
             } else if (e instanceof WildFairyEntity w) {
@@ -290,7 +290,7 @@ public final class FairyPersonality {
     }
 
     private static void pop(FairyEntity f) {
-        if (f.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.2, 0.2, 0.2, 0.05);
+        if (f.level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.2, f.getZ(), 10, 0.2, 0.2, 0.2, 0.05);
         f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.4F, 1.9F);
     }
 
@@ -316,7 +316,7 @@ public final class FairyPersonality {
                     return spot.add(0, 0.04 * Math.sin(t * 0.05), 0);
                 }
                 @Override public void tick(int t) {
-                    if (!home && t % 60 == 30 && f.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.END_ROD, f.getX(), f.getY() + 0.3, f.getZ(), 1, 0.05, 0.05, 0.05, 0.004);
+                    if (!home && t % 60 == 30 && f.level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.3, f.getZ(), 1, 0.05, 0.05, 0.05, 0.004);
                 }
                 @Override public void end() { if (f.isInvisible()) { f.setInvisible(false); pop(f); } }
                 @Override public double speed() { return 0.8; }

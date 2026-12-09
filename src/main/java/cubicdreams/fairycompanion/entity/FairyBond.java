@@ -71,7 +71,7 @@ public final class FairyBond {
         FairyEntity f = FairyManager.entityOf(p, q.id());
         if (f != null) {
             f.jingle();
-            if (f.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.HEART, f.getX(), f.getY() + 0.3, f.getZ(), 8, 0.3, 0.3, 0.3, 0.02);
+            if (f.level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, f.getX(), f.getY() + 0.3, f.getZ(), 8, 0.3, 0.3, 0.3, 0.02);
             speak(p, f, "milestone_" + top, Component.literal(Integer.toString(top)));
         }
         return top;

@@ -35,13 +35,15 @@ public final class ClientHighlights {
 
     private ClientHighlights() {}
 
+    private static int view(int rgb) { return cubicdreams.fairycompanion.entity.FairyEntity.ALERT_VIEW.applyAsInt(rgb); }
+
     public static void accept(HighlightPayload p) {
         long now = now();
         if (p.style() == HighlightPayload.ENTITIES) {
             for (int id : p.entities()) {
                 ENTITIES.removeIf(m -> m.id == id);
-                ENTITIES.add(new EntityMark(id, p.color(), now + p.ticks(), p.ticks()));
-                cubicdreams.fairycompanion.GlowMarks.set(id, p.color()); // monsters glow like with a Spectral arrow (see the mixins)
+                ENTITIES.add(new EntityMark(id, view(p.color()), now + p.ticks(), p.ticks()));
+                cubicdreams.fairycompanion.GlowMarks.set(id, view(p.color())); // monsters glow like with a Spectral arrow (see the mixins)
             }
             return;
         }
@@ -49,7 +51,7 @@ public final class ClientHighlights {
         List<Mark> into = p.style() == HighlightPayload.FLOOR ? FLOORS : OUTLINES;
         for (BlockPos b : p.blocks()) {
             into.removeIf(m -> m.pos.equals(b));
-            into.add(new Mark(b, p.color(), now + p.ticks(), p.ticks()));
+            into.add(new Mark(b, view(p.color()), now + p.ticks(), p.ticks()));
         }
     }
 
