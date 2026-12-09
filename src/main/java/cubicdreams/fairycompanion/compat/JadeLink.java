@@ -57,6 +57,7 @@ public class JadeLink implements IWailaPlugin {
             FairyProfile q = owner.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
             if (q == null) return;
             tag.putString("fc_trait", q.trait());
+            if (cubicdreams.fairycompanion.entity.FairyKnacks.active(q)) tag.putBoolean("fc_knack", true); // 0.38.0
             tag.putInt("fc_happy", q.happiness());
             tag.putInt("fc_sparkle", Math.round(q.currentSparkle()));
             tag.putInt("fc_sparkle_max", Math.round(q.maxSparkle()));
@@ -68,6 +69,8 @@ public class JadeLink implements IWailaPlugin {
             CompoundTag t = a.getServerData();
             if (!t.contains("fc_happy")) return;
             tip.add(Component.translatable("jade.cubicdreams_fairy_companion.trait", Component.translatable("trait.cubicdreams_fairy_companion." + t.getString("fc_trait"))));
+            if (t.getBoolean("fc_knack")) tip.add(Component.translatable("jade.cubicdreams_fairy_companion.knack",
+                    Component.translatable("knack.cubicdreams_fairy_companion." + t.getString("fc_trait"))).withStyle(net.minecraft.ChatFormatting.GRAY));
             tip.add(Component.translatable("jade.cubicdreams_fairy_companion.happiness", t.getInt("fc_happy")));
             tip.add(Component.translatable("jade.cubicdreams_fairy_companion.sparkle", t.getInt("fc_sparkle"), t.getInt("fc_sparkle_max")));
             Component fav = cubicdreams.fairycompanion.entity.FairyFavourite.name(t.getString("fc_fav")); // 0.27.0

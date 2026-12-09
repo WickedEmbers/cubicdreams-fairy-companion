@@ -372,7 +372,7 @@ public final class FairyTraining {
                     : FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_wait", (readyAt - now + 1199) / 1200), true);
             return;
         }
-        if (!(p.pick(p.blockInteractionRange(), 0, false) instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+        if (!(p.pick(Config.BIG_JOB_REACH.get(), 0, false) instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_point"), true);
             return;
         }
@@ -398,7 +398,7 @@ public final class FairyTraining {
             for (BlockPos n : BlockPos.betweenClosed(q.offset(-1, -1, -1), q.offset(1, 1, 1))) {
                 if (seen.size() > max * 30) break;
                 BlockPos ni = n.immutable();
-                if (seen.contains(ni) || !level.isLoaded(ni) || ni.distSqr(p.blockPosition()) > (double) range * range) continue;
+                if (seen.contains(ni) || !level.isLoaded(ni) || ni.distSqr(start) > (double) range * range) continue;
                 seen.add(ni);
                 if (level.getBlockState(ni).is(s.getBlock()) && level.mayInteract(p, ni)) open.add(ni);
             }
@@ -448,13 +448,19 @@ public final class FairyTraining {
         return true;
     }
 
+    /** True while a Big job asks protection mods about a block, so it doesn't count as your own mining (0.38.0 XP). */
+    private static boolean breaking;
+    public static boolean breaking() { return breaking; }
+
     /** Breaks one block with plain drops (no tool, no Fortune), puts them at your feet and replants trees. */
     private static void takeApart(ServerPlayer p, FairyEntity f, Job job, BlockPos pos) {
         ServerLevel level = job.level;
         BlockState s = level.getBlockState(pos);
         if (!s.is(job.block) || !level.mayInteract(p, pos)) return;
         var ev = new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, s, p);
-        if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(ev).isCanceled()) return; // claim and protection mods
+        breaking = true;
+        try { if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(ev).isCanceled()) return; } // claim and protection mods
+        finally { breaking = false; }
         List<ItemStack> drops = Block.getDrops(s, level, pos, null, f, ItemStack.EMPTY);
         level.levelEvent(2001, pos, Block.getId(s)); // break particles and sound
         level.removeBlock(pos, false);
@@ -492,9 +498,11 @@ public final class FairyTraining {
         if (job == null) return;
         for (UUID k : FairyManager.keys(p)) { Memory o = MEMORY.get(k); if (o != null) o.breaking = null; }
         long now = p.server.overworld().getGameTime();
-        int minutes = restMinutes(job.done);
-        long cd = FairySpells.cooldown(p, minutes * 60.0);
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        int helpers = 0;
+        for (FairyEntity f : FairyManager.all(p)) { FairyProfile q = d.profile(f.getProfileId()); if (q != null && q.has(FairyTree.Ability.BIG_JOB)) helpers++; }
+        int minutes = restMinutes(job.done, helpers);
+        long cd = FairySpells.cooldown(p, minutes * 60.0);
         for (FairyEntity f : FairyManager.all(p)) {
             FairyProfile q = d.profile(f.getProfileId());
             if (q != null && q.has(FairyTree.Ability.BIG_JOB)) FairyManager.updateFairy(p, q.id(), x -> x.withTimer("bigjob", now + cd));
@@ -504,9 +512,14 @@ public final class FairyTraining {
     }
 
     /** 0.32.1 (F4): the rest after a Big job grows with the work: one minute per started {@code bigJobBlocksPerMinute} blocks, at least 1, at most {@code bigJobCooldownMinutes}. */
-    public static int restMinutes(int blocks) {
+    public static int restMinutes(int blocks) { return restMinutes(blocks, 1); }
+
+    /** 0.38.0 (review): the more fairies helped, the shorter the rest: the 1-helper rest divided by helpers (rounded up), 1 to 15 minutes. */
+    public static int restMinutes(int blocks, int helpers) {
         int per = Math.max(1, Config.BIG_JOB_BLOCKS_PER_MINUTE.get());
-        return Math.max(1, Math.min(Config.BIG_JOB_COOLDOWN.get(), (blocks + per - 1) / per));
+        int one = (blocks + per - 1) / per;
+        int h = Math.max(1, helpers);
+        return Math.max(1, Math.min(Config.BIG_JOB_COOLDOWN.get(), (one + h - 1) / h));
     }
 
     /** The stop key also stops a Big job. */
@@ -568,6 +581,19 @@ public final class FairyTraining {
         e.getDrops().add(new ItemEntity(e.getLevel(), pick.getX(), pick.getY(), pick.getZ(), more));
         cubicdreams.fairycompanion.entity.FairyFx.particles(e.getLevel(), ParticleTypes.HAPPY_VILLAGER, pick.getX(), pick.getY() + 0.3, pick.getZ(), 6, 0.25, 0.25, 0.25, 0);
         e.getLevel().playSound(null, e.getPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6F, 1.8F);
+        helped(p, new net.minecraft.world.phys.Vec3(pick.getX(), pick.getY() + 0.3, pick.getZ()));
+    }
+
+    /** 0.38.0 (review topic 7): you see who helped: a sparkle where it happened and a giggle from the helping fairy. */
+    static void helped(ServerPlayer p, net.minecraft.world.phys.Vec3 at) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        for (FairyEntity f : FairyManager.all(p)) {
+            FairyProfile q = d.profile(f.getProfileId());
+            if (q == null || !q.has(FairyTree.Ability.HELPING_HAND)) continue;
+            cubicdreams.fairycompanion.entity.FairyFx.particles(p.serverLevel(), ParticleTypes.END_ROD, at.x, at.y, at.z, 8, 0.3, 0.3, 0.3, 0.02);
+            f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.5F + f.getRandom().nextFloat() * 0.2F);
+            return;
+        }
     }
 
     /** Hand-crafted gear: now and then a low-level enchantment, never a curse. Only crafting by hand (no fake players). */
@@ -597,6 +623,7 @@ public final class FairyTraining {
         for (var c : choices) target.enchant(c.enchantment, c.level);
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.helping_enchant", target.getHoverName()), true);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6F, 1.4F);
+        helped(p, p.position().add(0, 1.2, 0));
         return true;
     }
 

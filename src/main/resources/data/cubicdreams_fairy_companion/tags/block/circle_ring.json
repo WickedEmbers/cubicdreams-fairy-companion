@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:allium", "minecraft:amethyst_cluster", "minecraft:azure_bluet", "minecraft:bamboo", "minecraft:blue_orchid",
+    "minecraft:brown_mushroom", "minecraft:red_mushroom", "minecraft:cobblestone", "minecraft:mossy_cobblestone", "minecraft:dead_bush",
+    "minecraft:dripstone_block", "minecraft:pointed_dripstone", "minecraft:flowering_azalea", "minecraft:ice", "minecraft:packed_ice",
+    "minecraft:snow_block", "minecraft:lily_of_the_valley", "minecraft:moss_carpet", "minecraft:oxeye_daisy", "minecraft:pink_petals",
+    "minecraft:lily_pad"
+  ]
+}

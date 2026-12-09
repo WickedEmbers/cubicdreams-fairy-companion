@@ -17,8 +17,8 @@ import java.util.UUID;
 /**
  * 0.33.0: her snack pouch. Three slots of up to {@link #SLOT_SIZE} treats each (flowers, berries, sweets, fruit,
  * seeds: anything {@link FairyEntity#isTreat} takes), for her own snacks only. Sneak + right-click her with a treat to fill
- * it; when her sparkle or happiness runs low she nibbles one (at most every 30 s). The Snack pouch button on her Fairy tab
- * gives them all back. Kept in her profile as {@code extra "pouch"}: "id*count|id*count".
+ * it; when her sparkle runs low she nibbles one (at most every 30 s). 0.38.0 (review): the pouch refills **sparkle
+ * only**, never happiness: happiness has to come from you. The Snack pouch button on her Fairy tab gives them all back. Kept in her profile as {@code extra "pouch"}: "id*count|id*count".
  */
 public final class FairyPouch {
     private FairyPouch() {}
@@ -77,20 +77,20 @@ public final class FairyPouch {
         return true;
     }
 
-    /** Once a second: a fairy out whose sparkle or happiness is low nibbles a snack from her pouch. */
+    /** Once a second: a fairy out whose sparkle is low nibbles a snack from her pouch (0.38.0: sparkle only). */
     public static void tickSecond(ServerPlayer p) {
         long now = p.server.overworld().getGameTime();
         for (FairyEntity e : FairyManager.all(p)) {
             FairyProfile f = p.getData(FairyCompanion.FAIRY_DATA).profile(e.getProfileId());
             if (f == null || f.extra(KEY).isEmpty() || !f.ready("pouchsnack", now)) continue;
-            if (f.sparkleFraction() >= 0.4F && f.happiness() >= 40) continue;
+            if (f.sparkleFraction() >= 0.4F) continue;
             List<ItemStack> l = read(f);
             if (l.isEmpty()) continue;
             ItemStack one = l.get(0).copyWithCount(1);
             l.get(0).shrink(1);
             if (l.get(0).isEmpty()) l.remove(0);
             FairyManager.updateFairy(p, f.id(), q -> q.withExtra(KEY, write(l)).withTimer("pouchsnack", now + SNACK_TICKS)
-                    .withSparkle((float) (q.currentSparkle() + Config.SPARKLE_TREAT.get())).withHappiness(Math.min(100, q.happiness() + 3)));
+                    .withSparkle((float) (q.currentSparkle() + Config.SPARKLE_TREAT.get())));
             e.snackFx();
             say(e, FairyVoice.msg(e, "message.cubicdreams_fairy_companion.pouch_snack", one.getHoverName()));
         }

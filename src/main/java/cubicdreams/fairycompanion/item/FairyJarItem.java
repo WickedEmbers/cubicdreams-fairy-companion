@@ -67,11 +67,7 @@ public class FairyJarItem extends Item {
         return level == null || !t.contains("Caught") ? -1 : Math.max(0, level.getGameTime() - t.getLong("Caught"));
     }
 
-    public static long befriendTicks() { return Config.JAR_BEFRIEND_SECONDS.get() * 20L; }
     public static long jarTicks() { return Config.JAR_MINUTES.get() * 1200L; }
-
-    /** Whether letting her go now starts befriending. */
-    public static boolean canBefriend(ItemStack stack, Level level) { long a = age(stack, level); return a >= 0 && a < befriendTicks(); }
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
@@ -80,8 +76,7 @@ public class FairyJarItem extends Item {
         if (a < 0) { setCaught(stack, level.getGameTime()); return; }
         if (a >= jarTicks()) { escape(sl, p, stack); return; }
         int warned = tag(stack).getInt("Warned");
-        long left = jarTicks() - a, window = befriendTicks() - a;
-        if ((warned & 1) == 0 && window <= 300 && window > 0) { warn(sl, p, stack, warned | 1, "jar_window", 1.0F); return; }
+        long left = jarTicks() - a;
         if ((warned & 2) == 0 && left <= 1200 && left > 300) { warn(sl, p, stack, warned | 2, "jar_restless", 0.7F); return; }
         if ((warned & 4) == 0 && left <= 300) warn(sl, p, stack, warned | 6, "jar_restless_more", 1.0F);
     }
@@ -124,9 +119,12 @@ public class FairyJarItem extends Item {
                 || p.getActiveEffects().stream().anyMatch(e -> e.getEffect().value().getCategory() == MobEffectCategory.HARMFUL);
     }
 
-    /** Her healing (0.28.0): full health, every harmful effect gone, the fire out. Hunger stays food's job. */
+    /**
+     * Her healing: every harmful effect gone, the fire out, and (0.38.0, review: was full health) half your max health back.
+     * Hunger stays food's job. The cleanse is what makes a jar special; the Healing tree stays the stronger healer.
+ */
     public static void healFully(Player p) {
-        p.setHealth(p.getMaxHealth());
+        p.heal(p.getMaxHealth() * (float) (double) Config.JAR_HEAL_SHARE.get());
         p.getActiveEffects().stream().filter(e -> e.getEffect().value().getCategory() == MobEffectCategory.HARMFUL)
                 .map(MobEffectInstance::getEffect).toList().forEach(p::removeEffect);
         p.clearFire();
@@ -143,17 +141,9 @@ public class FairyJarItem extends Item {
         if (level instanceof ServerLevel sl) {
             if (age(stack, level) < 0) setCaught(stack, level.getGameTime());
             if (release) {
-                boolean befriend = canBefriend(stack, level);
+                // 0.38.0 (review): no befriending from a jar any more (befriend her in the open); let out, she's off
                 WildFairyEntity f = spawnBy(sl, player, stack);
-                if (f != null && befriend && cubicdreams.fairycompanion.block.HeartStoneBlockEntity.shunned(player)) {
-                    player.displayClientMessage(WildFairyEntity.line(player.getRandom(), "shunned"), false);
-                    f.zoomOff();
-                } else if (f != null && befriend) { // she stays where you let her go and makes her wishes
-                    f.befriendBy(player);
-                    player.displayClientMessage(WildFairyEntity.line(player.getRandom(), "wish_first", f.askName()), false);
-                    if (Config.WILD_ROUND_MINUTES.get() > 0) // in her words, no numbers (0.25.0)
-                        player.displayClientMessage(WildFairyEntity.line(player.getRandom(), "wish_timer"), false);
-                } else if (f != null) { // too late to be friends: she's off
+                if (f != null) {
                     player.displayClientMessage(WildFairyEntity.line(player.getRandom(), "jar_too_late"), true);
                     f.zoomOff();
                 }
@@ -185,8 +175,6 @@ public class FairyJarItem extends Item {
             tooltip.add(Component.translatable("item.cubicdreams_fairy_companion.fairy_jar.tooltip_trait", Component.translatable("trait.cubicdreams_fairy_companion." + trait)).withStyle(net.minecraft.ChatFormatting.AQUA));
             tooltip.add(Component.translatable("wild_trait.cubicdreams_fairy_companion." + trait).withStyle(gray));
         }
-        if (a >= 0 && a < befriendTicks())
-            tooltip.add(Component.translatable("item.cubicdreams_fairy_companion.fairy_jar.tooltip_befriend", clock(befriendTicks() - a)).withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
         if (a < 0 || a < jarTicks()) {
             long left = a < 0 ? jarTicks() : jarTicks() - a;
             tooltip.add(Component.translatable(left <= 1200 ? "item.cubicdreams_fairy_companion.fairy_jar.tooltip_restless" : "item.cubicdreams_fairy_companion.fairy_jar.tooltip_heal",

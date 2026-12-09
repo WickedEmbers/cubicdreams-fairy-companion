@@ -169,7 +169,7 @@ public final class FairyManager {
         boolean first = d.firstProfile() == null;
         FairyProfile made0 = FairyProfile.create(p.getRandom());
         FairyProfile made = (trait == null ? made0 : made0.withTrait(trait)).withColor(color);
-        made = FairyArch.firstEnemy(made, p.getRandom());
+        made = FairyArch.firstEnemy(made, p.serverLevel(), p.blockPosition(), p.getRandom()); // 0.38.0: from where you befriended her
         FairyProfile np = love.isEmpty() ? made : made.withExtra(FairyFavourite.KEY, love);
         d = d.withNewFairy(np);
         if (first) d = d.withSummoned(true);
@@ -254,8 +254,6 @@ public final class FairyManager {
     }
 
     private static final Map<UUID, Progress> PROGRESS = new HashMap<>();
-    /** Job XP earned in the current 10-minute window, per fairy: [window start, xp]. */
-    private static final Map<UUID, long[]> JOB_XP = new HashMap<>();
 
     /** Gives the acting fairy XP and announces new tree points. */
     public static void addXp(ServerPlayer player, int amount) {
@@ -281,21 +279,16 @@ public final class FairyManager {
         if (f != null) f.react(FairyEntity.Reaction.LEVEL_UP);
     }
 
-    /** XP for doing a job (fetching, a warning, a find, a spell), capped per fairy per 10 minutes so it can't be farmed. */
+    /** XP for doing a job (fetching, a warning, a find, a spell) for the acting fairy; 0.38.0: shares the together cap ({@link FairyXp}). */
     public static void jobXp(ServerPlayer player, int amount) {
         FairyProfile lead = player.getData(FairyCompanion.FAIRY_DATA).leaderProfile();
-        if (lead == null) return;
-        long now = player.server.overworld().getGameTime();
-        long[] w = JOB_XP.computeIfAbsent(lead.id(), k -> new long[]{now, 0});
-        if (now - w[0] >= 12000) { w[0] = now; w[1] = 0; }
-        amount = (int) Math.round(amount * FairyTraits.jobXp(lead.traitEnum()));
-        int allowed = (int) Math.min(amount, cubicdreams.fairycompanion.Config.JOB_XP_CAP.get() - w[1]);
-        if (allowed <= 0) return;
-        w[1] += allowed;
-        addXp(player, allowed);
+        if (lead != null) FairyXp.earn(player, lead.id(), FairyXp.Source.JOB, amount);
     }
 
     /** Once a second per player: trips, activity, sparkle refill and (once a minute) happiness and fairy XP. Public for the tests. */
+    /** 0.38.0: the happiness a fairy parked at home drifts toward, and how many minutes per point she sinks above it. */
+    public static int HOME_HAPPINESS = 50, HOME_SINK_MINUTES = 5;
+
     public static void tickSecond(ServerPlayer p) {
         tickAway(p);
         Progress pr = PROGRESS.computeIfAbsent(p.getUUID(), k -> new Progress());
@@ -331,10 +324,18 @@ public final class FairyManager {
                 int iron = FairyWishes.ironPieces(p); // 0.26.0: iron bothers her, but never below 50 from that alone
                 if (iron >= 2 && h > 50) h = Math.max(50, h - iron / 2);
                 next = next.withHappiness(h);
-            } else if (minute && home) next = next.withHappiness(next.happiness() + 2 + FairyHouse.comfort(p) / 2);
+            } else if (minute && home) {
+                // 0.38.0 (review): home pulls her toward a content 50 from both sides. Below, she cheers up (faster when
+                // it's cosy); above, she slowly misses you (1 point every 5 minutes). Above 50 takes you.
+                int h = next.happiness();
+                if (h < HOME_HAPPINESS) h = Math.min(HOME_HAPPINESS, h + 2 + FairyHouse.comfort(p) / 2);
+                else if (h > HOME_HAPPINESS && p.server.overworld().getGameTime() / 1200 % HOME_SINK_MINUTES == 0) h--;
+                next = next.withHappiness(h);
+            }
             FairyProfile n = next;
             d = d.withProfile(prof.id(), x -> n);
             if (f != null) f.syncProfile(n);
+            if (f != null && out.contains(prof.id())) FairyKnacks.tickSecond(p, f, n); // 0.38.0: trait knacks before the real ability
         }
         p.setData(FairyCompanion.FAIRY_DATA, d);
         if (minute && active) {
@@ -342,10 +343,10 @@ public final class FairyManager {
             for (UUID id : out) {
                 FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(id);
                 if (q == null) continue;
-                int xp = cubicdreams.fairycompanion.Config.XP_PER_MINUTE.get();
-                if (bestSpent - q.spentPoints() >= 5) xp = (int) Math.ceil(xp * 1.5);
-                int fxp = xp;
-                Acting.as(id, () -> addXp(p, fxp));
+                double xp = cubicdreams.fairycompanion.Config.XP_PER_MINUTE.get();
+                if (bestSpent - q.spentPoints() >= 5) xp *= 1.5;
+                FairyEntity e = entityOf(p, id);
+                FairyXp.earn(p, id, FairyXp.Source.TIME, xp, e != null && e.distanceToSqr(p) <= 36);
             }
         }
         FairyEntity first = get(p);
@@ -491,7 +492,8 @@ public final class FairyManager {
         if (now < h.quietUntil) return;
 
         int radius = (int) cubicdreams.fairycompanion.Config.byTier(cubicdreams.fairycompanion.Config.HAZARD_RADIUS.get(), p.getData(FairyCompanion.FAIRY_DATA).tier(FairyTree.Branch.HAZARDS));
-        boolean noFire = p.fireImmune() || p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE);
+        boolean noFire = p.fireImmune() || p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)
+                || !p.getData(FairyCompanion.FAIRY_DATA).has(FairyTree.Ability.LAVA); // 0.38.0: lava from Hazards 2
         net.minecraft.core.BlockPos lava = noFire ? null : nearbyLava(p, move, 3);
         // further out (the tier's radius), once a second: lava you're heading towards
         if (lava == null && !noFire && radius > 3 && p.tickCount % 20 == 0 && move.lengthSqr() > 0.04) lava = nearbyLava(p, move, radius);
@@ -725,7 +727,7 @@ public final class FairyManager {
     }
 
     /** A monster that is targeting you, or an angry neutral mob (enderman, piglin, wolf ...) that is angry at you. */
-    private static boolean isHostileTo(net.minecraft.world.entity.Mob m, ServerPlayer p) {
+    static boolean isHostileTo(net.minecraft.world.entity.Mob m, ServerPlayer p) {
         if (m.getTarget() == p) return true;
         return m instanceof net.minecraft.world.entity.NeutralMob n && n.isAngryAt(p);
     }
@@ -737,7 +739,7 @@ public final class FairyManager {
     }
 
     /** Behind you, or somewhere you can't see it (round a corner, through a wall). */
-    private static boolean sneaky(ServerPlayer p, net.minecraft.world.entity.Mob m) {
+    static boolean sneaky(ServerPlayer p, net.minecraft.world.entity.Mob m) {
         return behind(p, m) || !p.hasLineOfSight(m);
     }
 
@@ -751,6 +753,7 @@ public final class FairyManager {
     public static void registerEvents(IEventBus bus) {
         FairyTraining.registerEvents(bus);
         FairyArch.registerEvents(bus);
+        FairyXp.registerEvents(bus);
         FairyMemories.registerEvents(bus);
         FairyMoments.registerEvents(bus);
         FairyBond.registerEvents(bus);
@@ -760,9 +763,10 @@ public final class FairyManager {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
             int t = sp.tickCount;
             FairyHelpers.tick(sp);
+            FairyExplorer.tickSearch(sp); // 0.38.0: biome searches, a little every tick
             if (t % 10 == 0) {
                 FairyTrails.tick(sp);
-                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyMoments.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyMoonGift.tickSecond(sp); FairyBond.tickSecond(sp); FairyPouch.tickSecond(sp); }
+                if (t % 20 == 0) { tickSecond(sp); FairyGrave.tickSecond(sp); FairyTrips.tickSecond(sp); FairyChatter.tickSecond(sp); FairyMoments.tickSecond(sp); FairyPersonality.tickSecond(sp); FairyShun.tickSecond(sp); FairyCircleWrath.tickSecond(sp); if (t % 100 == 0) FairyXp.checkDiscoveries(sp); FairyMoonGift.tickSecond(sp); FairyBond.tickSecond(sp); FairyPouch.tickSecond(sp); }
                 ensure(sp);
                 if (t % 20 == 0) checkWarnings(sp);
             }
@@ -788,8 +792,8 @@ public final class FairyManager {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); HISS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
-            for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyBond.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp); FairyFx.forget(sp);
+            for (UUID k : keys) { FairyArch.forget(k); FairyKnacks.forget(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyCircleWrath.forget(sp); FairyXp.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyBond.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp); FairyFx.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
@@ -818,7 +822,7 @@ public final class FairyManager {
             FAIRIES.values().forEach(m -> m.values().forEach(FairyEntity::vanish));
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); HISS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
+        bus.addListener((ServerStoppedEvent e) -> { FairyCircleWrath.forgetAll(); FairyXp.forgetAll(); FairyKnacks.forgetAll(); WildFairyEntity.forgetScares(); FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); HISS_WARNED.clear(); PROGRESS.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
  FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyFx.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {

@@ -58,22 +58,23 @@ public final class Config {
 
     // ---- the skill tree
     public static final ModConfigSpec.IntValue STARTING_POINTS = B
-            .comment("Tree points a new fairy starts with (so it can learn its first tier right away).")
-            .defineInRange("tree.startingPoints", 1, 0, 25);
+            .comment("Tree points a new fairy starts with. 0.38.0: none; she earns her first point in her first half hour or so.")
+            .defineInRange("tree.newFairyPoints", 0, 0, 25);
     public static final ModConfigSpec.IntValue POINT_BASE = B
-            .comment("Fairy XP for the first earned point. Each further point costs 'pointStep' more.",
-                     "The fairy earns XP from time together (1 per minute) and from doing its jobs.",
-                     "With the defaults, all 25 points take roughly 5,800 fairy XP: a long playthrough.")
-            .defineInRange("tree.pointBase", 40, 1, 100000);
+            .comment("Fairy XP for the first earned point. Each further point costs 'pointXpStep' more.",
+                     "She earns XP from time together, her jobs, fights, discoveries and your own work, faster when happy and at night.",
+                     "With the defaults, all 25 points take 4,600 fairy XP: about 16 hours for a player who keeps busy.")
+            .defineInRange("tree.firstPointXp", 100, 1, 100000);
     public static final ModConfigSpec.IntValue POINT_STEP = B
             .comment("Extra fairy XP for each further point.")
-            .defineInRange("tree.pointStep", 16, 0, 100000);
+            .defineInRange("tree.pointXpStep", 7, 0, 100000);
     public static final ModConfigSpec.IntValue XP_PER_MINUTE = B
             .comment("Fairy XP for every minute it spends out with you (only while you are active, not AFK).")
             .defineInRange("tree.xpPerMinute", 1, 0, 1000);
-    public static final ModConfigSpec.IntValue JOB_XP_CAP = B
-            .comment("Most fairy XP its jobs (fetching, warnings, finds, spells) can earn in 10 minutes, so nothing can be farmed.")
-            .defineInRange("tree.jobXpPer10Minutes", 20, 0, 100000);
+    public static final ModConfigSpec.IntValue TOGETHER_XP_CAP = B
+            .comment("Most raw fairy XP per fairy in 10 minutes from things done together: her jobs, fights, discoveries and your work",
+                     "(placing lights, building, mining, picking up, fighting). Happiness and night still multiply it. Time and bosses don't count.")
+            .defineInRange("tree.togetherXpPer10Minutes", 30, 0, 100000);
     public static final ModConfigSpec.ConfigValue<List<? extends Double>> RELIABILITY = B
             .comment("Chance that an ability works, by the tier its branch has reached (1 to 5). Focus adds to it.",
                      "A failed try shows as a fizzle; an emergency ability tries again after about a second. Rekindle's sacrifice never fails.")
@@ -219,15 +220,14 @@ public final class Config {
             .comment("Whether wild fairies appear (at night anywhere in the Overworld, more in flower forests, meadows, cherry groves and sunflower plains, and at any time in caves).")
             .define("wild.spawn", true);
     public static final ModConfigSpec.DoubleValue WILD_SPAWN_CHANCE = B
-            .comment("Chance that a natural wild-fairy spawn try succeeds. Each success brings a group (wild.groupMin to wild.groupMax).",
-                     "Lower = rarer. 0.125 is about five times rarer than 0.21.0.")
-            .defineInRange("wild.spawnChance", 0.125, 0.0, 1.0);
+            .comment("Chance that a natural wild-fairy spawn try succeeds. Each success brings a group (wild.groupMin to wild.largestGroup).",
+                     "Lower = rarer. 0.38.0 (review): 0.25, twice as many at night as before (was 0.125, key wild.spawnChance).")
+            .defineInRange("wild.nightSpawnChance", 0.25, 0.0, 1.0);
     public static final ModConfigSpec.DoubleValue WILD_FULL_MOON = B
             .comment("On full-moon nights wild fairies spawn this many times as often, and fairy circles fill this many times faster. 1 = no boost.")
             .defineInRange("wild.fullMoonBoost", 3.0, 1.0, 10.0);
     public static final ModConfigSpec.IntValue WILD_GROUP_MIN = B.comment("Smallest group of wild fairies that spawns together (1 = some fly alone).").defineInRange("wild.groupMin", 1, 1, 8);
-    public static final ModConfigSpec.IntValue WILD_GROUP_MAX = B.comment("Largest group of wild fairies that spawns together.").defineInRange("wild.groupMax", 3, 1, 8);
-    public static final ModConfigSpec.IntValue WILD_STRAY_MAX = B.comment("0.36.0: most stray wild fairies (not circle, house or grave fairies) within 64 blocks of a natural spawn. No new strays spawn while this many are about, and a group is cut to fit. On a full-moon night the limit is multiplied by wild.fullMoonBoost.").defineInRange("wild.strayMax", 3, 1, 16);
+    public static final ModConfigSpec.IntValue WILD_GROUP_MAX = B.comment("Largest group of wild fairies that spawns together. 0.38.0: 2 (was 3, key wild.groupMax).").defineInRange("wild.largestGroup", 2, 1, 8);
     public static final ModConfigSpec.DoubleValue WILD_ALONE_CHANCE = B.comment("Chance that a spawn is a single fairy instead of a group.").defineInRange("wild.aloneChance", 0.15, 0.0, 1.0);
     public static final ModConfigSpec.BooleanValue WILD_HEAL = B.comment("Whether a wild fairy heals a hurt player who comes close (once, then it flies away).").define("wild.healOnTouch", true);
     public static final ModConfigSpec.BooleanValue BOTTLE_STARTS_FAIRY = B
@@ -235,7 +235,7 @@ public final class Config {
                      "catch a wild fairy in a glass bottle, release it (sneak + use the jar) and grant its wishes.")
             .define("wild.bottleStartsFairy", false);
     public static final ModConfigSpec.IntValue CIRCLE_SPACING = B.comment("0.35.0: how rare natural fairy circles are, like vanilla villages (34, or about 68 with Sparse Structures): one possible spot per this many by this many chunks, at least half that apart. Many spots stay empty when the biome or ground doesn't suit. Only affects chunks generated after the change.").defineInRange("wild.circleSpacing", 24, 8, 128);
-    public static final ModConfigSpec.IntValue CIRCLE_FAIRIES = B.comment("0.35.0: how many wild fairies live at a natural circle at most. The first time a player comes near, it already has a crowd of about half to two thirds of this.").defineInRange("wild.circleFairies", 16, 4, 24);
+    public static final ModConfigSpec.IntValue CIRCLE_FAIRIES = B.comment("0.35.0: how many wild fairies live at a natural circle at most. The first time a player comes near, it already has a crowd of about half to two thirds of this. 0.38.0: 24 (was 16, key wild.circleFairies); the sanctuary is 1 block per fairy.").defineInRange("wild.circleCrowd", 24, 4, 24);
     public static final ModConfigSpec.BooleanValue GUIDE_FROM_CIRCLE = B.comment("0.34.0: the first time a player steps into a fairy circle, its fairies give them \"A Fairy's Guide to Fairies\" (once per player). A book and a Fairy Treat craft another either way.").define("wild.guideFromCircle", true);
     public static final ModConfigSpec.IntValue GIFT_MINUTES = B
             .comment("Average minutes between gifts from a very happy fairy (happiness 100). Less happy fairies bring them less often;",
@@ -285,15 +285,24 @@ public final class Config {
             .comment("0.28.0: minutes a released fairy waits for each wish; the clock starts again when a round is won. She warns you one",
                      "minute before, then flies off. 0 = no limit.")
             .defineInRange("wild.roundMinutes", 5, 0, 600);
-    public static final ModConfigSpec.IntValue JAR_BEFRIEND_SECONDS = B
-            .comment("0.28.0: seconds after catching a fairy in which releasing her (sneak + use the jar) starts befriending. Later she just flies off.")
-            .defineInRange("wild.jarBefriendSeconds", 60, 5, 3600);
+    public static final ModConfigSpec.DoubleValue JAR_HEAL_SHARE = B
+            .comment("0.38.0 (review): share of your max health a fairy in a jar heals (she also cures every harmful effect and puts out fire).",
+                     "Was a full heal. 0.38.0 also removed wild.jarBefriendSeconds: befriending starts by right-clicking a wild fairy with an empty hand.")
+            .defineInRange("wild.jarHealShare", 0.5, 0.05, 1.0);
     public static final ModConfigSpec.IntValue JAR_MINUTES = B
             .comment("0.28.0: minutes a fairy stays in a jar, ready to heal you fully (use the jar). Then she pops out, pokes you and flies off.")
             .defineInRange("wild.jarMinutes", 15, 1, 600);
     public static final ModConfigSpec.IntValue SHUN_MINUTES = B
-            .comment("0.28.0: breaking a natural fairy circle's heart stone: minutes no fairy befriends you, the circles push you out and angry fairies pester you.")
-            .defineInRange("wild.shunMinutes", 15, 0, 600);
+            .comment("0.28.0: breaking a natural fairy circle's heart stone: minutes no fairy befriends you, the circles push you out and angry fairies pester you.",
+                     "0.38.0 (review): 30 (was 15, key wild.shunMinutes). Each further crime while shunned adds this much again, up to wild.shunMostMinutes.")
+            .defineInRange("wild.shunLength", 30, 0, 600);
+    public static final ModConfigSpec.IntValue SHUN_MAX_MINUTES = B
+            .comment("0.38.0: the longest a shun can stack up to, in minutes.")
+            .defineInRange("wild.shunMostMinutes", 120, 0, 6000);
+    public static final ModConfigSpec.DoubleValue SWARM_STING = B
+            .comment("0.38.0: the most damage per second a swarm of angry fairies does to you (a hostile circle, or the minute after you break a heart stone).",
+                     "Half a point per fairy within 6 blocks, up to this. No health floor: run!")
+            .defineInRange("wild.swarmSting", 3.0, 0.0, 100.0);
 
     public static final ModConfigSpec.BooleanValue NO_GRIEF = B
             .comment("No-grief mode: when true, fairies follow the mobGriefing game rule and protection mods that use it, so harvesting,",
@@ -307,8 +316,9 @@ public final class Config {
 
     // ================================================================== 1.0
     public static final ModConfigSpec.IntValue MAX_OUT = B
-            .comment("How many fairies a player can have out at once (1 to 5). Each one is her own companion with her own skills.")
-            .defineInRange("general.maxOut", 5, 1, 5);
+            .comment("How many fairies a player can have out at once (1 to 5). Each one is her own companion with her own skills.",
+                     "0.38.0: default 4 (was 5, key general.maxOut), a middle ground between noise and a working crowd.")
+            .defineInRange("general.fairiesOut", 4, 1, 5);
     public static final ModConfigSpec.IntValue RESET_MINUTES = B
             .comment("Minutes between two tree resets of the same fairy (the Reset button in her Tree tab).")
             .defineInRange("tree.resetMinutes", 60, 0, 100000);
@@ -328,24 +338,33 @@ public final class Config {
     }
 
     // ---- Healing and protection
-    public static final ModConfigSpec.ConfigValue<List<? extends Double>> DEWDROP_PERCENT = doubles("healing.dewdropPercent",
-            List.of(5.0, 8.0, 11.0, 14.0, 18.0), "Dewdrop heal in percent of max health, by Healing tier 1 to 5. Free.");
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> DEWDROP_COOLDOWN = ints("healing.dewdropCooldown",
-            List.of(60, 45, 35, 25, 20), "Seconds between Dewdrops, by Healing tier 1 to 5.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Double>> DEWDROP_PERCENT = doubles("healing.dewdropHealPercent",
+            List.of(5.0, 7.0, 9.0, 10.0, 12.0), "Dewdrop heal in percent of max health, by Healing tier 1 to 5. Free. (0.38.0: was 5 to 18)");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> DEWDROP_COOLDOWN = ints("healing.dewdropSeconds",
+            List.of(60, 50, 45, 35, 30), "Seconds between Dewdrops, by Healing tier 1 to 5. (0.38.0: was 60 to 20)");
     public static final ModConfigSpec.IntValue BALM_SPARKLE = B.comment("Sparkle Petal Balm costs (puts out fire, cures poison; more from tier 3).")
             .defineInRange("healing.balmSparkle", 10, 0, 1000);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> BALM_COOLDOWN = ints("healing.balmCooldown",
             List.of(30, 30, 20, 20, 15), "Seconds between Balms, by Healing tier 1 to 5.");
     public static final ModConfigSpec.IntValue WARD_SPARKLE = B.comment("Sparkle Petal ward costs (a shield as a fight starts).")
             .defineInRange("healing.wardSparkle", 12, 0, 1000);
-    public static final ModConfigSpec.IntValue WARD_COOLDOWN = B.comment("Seconds between Petal wards.")
-            .defineInRange("healing.wardCooldown", 40, 1, 3600);
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> WARD_SECONDS = ints("healing.wardSeconds",
-            List.of(8, 8, 12, 15, 20), "How long Petal ward lasts, by Healing tier 1 to 5.");
+    public static final ModConfigSpec.IntValue WARD_COOLDOWN = B.comment("Seconds between Petal wards (0.38.0: was 40).")
+            .defineInRange("healing.wardCooldownSeconds", 90, 1, 3600);
+    public static final ModConfigSpec.IntValue WARD_SECONDS = B.comment("How long Petal ward (Resistance I) lasts, in seconds. 0.38.0: the same at every tier; hearts, steadiness",
+                    "and explosion protection are now their own abilities (Rooted, Petal hearts, Blast guard).")
+            .defineInRange("healing.wardLengthSeconds", 15, 1, 600);
+    public static final ModConfigSpec.IntValue ROOTED_COOLDOWN = B.comment("0.38.0: seconds between Rooted (Healing 3: knockback resistance when a fight starts near a drop, lava or deep water).")
+            .defineInRange("healing.rootedCooldownSeconds", 90, 1, 3600);
+    public static final ModConfigSpec.IntValue HEARTS_COOLDOWN = B.comment("0.38.0: seconds between Petal hearts (Healing 4: two golden hearts when you drop below half health in a fight).")
+            .defineInRange("healing.petalHeartsCooldownSeconds", 120, 1, 3600);
+    public static final ModConfigSpec.IntValue BLAST_COOLDOWN = B.comment("0.38.0: seconds between Blast guards (Healing 4: explosions hurt half as much when a creeper hisses or TNT is lit near you).")
+            .defineInRange("healing.blastGuardCooldownSeconds", 60, 1, 3600);
+    public static final ModConfigSpec.IntValue REKINDLE_LOCK = B.comment("0.38.0: after any of your fairies Rekindles you, no other can for this many minutes.")
+            .defineInRange("healing.rekindleLockMinutes", 10, 0, 1440);
     public static final ModConfigSpec.IntValue HEARTSONG_SPARKLE = B.comment("Sparkle Heartsong (group heal, Healing 3) costs.")
             .defineInRange("healing.heartsongSparkle", 20, 0, 1000);
-    public static final ModConfigSpec.IntValue HEARTSONG_COOLDOWN = B.comment("Seconds between Heartsongs.")
-            .defineInRange("healing.heartsongCooldown", 45, 1, 3600);
+    public static final ModConfigSpec.IntValue HEARTSONG_COOLDOWN = B.comment("Seconds between Heartsongs (0.38.0: was 45).")
+            .defineInRange("healing.heartsongCooldownSeconds", 60, 1, 3600);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HEARTSONG_RADIUS = ints("healing.heartsongRadius",
             List.of(8, 8, 8, 12, 16), "Heartsong radius in blocks, by Healing tier 1 to 5 (it starts at tier 3).");
     public static final ModConfigSpec.ConfigValue<List<? extends Double>> HEARTSONG_PERCENT = doubles("healing.heartsongPercent",
@@ -390,20 +409,24 @@ public final class Config {
             .defineInRange("companion.closeDoorSeconds", 8, 1, 600);
     public static final ModConfigSpec.IntValue BIG_JOB_MAX = B.comment("Big job: most blocks in one job (the connected group of the block you point at).")
             .defineInRange("companion.bigJobMaxBlocks", 64, 1, 512);
-    public static final ModConfigSpec.IntValue BIG_JOB_RANGE = B.comment("Big job: only blocks within this many blocks of you when you start count.")
+    public static final ModConfigSpec.IntValue BIG_JOB_REACH = B.comment("0.38.0: Big job: how far (blocks) you can point at the block to start it (in plain sight).")
+            .defineInRange("companion.bigJobReach", 32, 4, 64);
+    public static final ModConfigSpec.IntValue BIG_JOB_RANGE = B.comment("Big job: only blocks within this many blocks of the block you point at count (0.38.0: of the block, was of you).")
             .defineInRange("companion.bigJobRange", 16, 4, 48);
     public static final ModConfigSpec.IntValue BIG_JOB_COOLDOWN = B.comment("Big job: the longest rest in minutes (0.32.1: the rest grows with the blocks done, see bigJobBlocksPerMinute), counted from when the job finishes. No sparkle.")
             .defineInRange("companion.bigJobCooldownMinutes", 15, 0, 1440);
-    public static final ModConfigSpec.IntValue BIG_JOB_BLOCKS_PER_MINUTE = B.comment("0.32.1: Big job rest is one minute per this many blocks (started), at least 1 minute, at most bigJobCooldownMinutes.")
+    public static final ModConfigSpec.IntValue BIG_JOB_BLOCKS_PER_MINUTE = B.comment("0.32.1: Big job rest is one minute per this many blocks (started), at least 1 minute, at most bigJobCooldownMinutes.",
+            "0.38.0: divided by the number of fairies who helped (more fairies, shorter rest).")
             .defineInRange("companion.bigJobBlocksPerMinute", 4, 1, 64);
     public static final ModConfigSpec.DoubleValue BIG_JOB_SPEED = B.comment("Big job: blocks per second per fairy.")
             .defineInRange("companion.bigJobBlocksPerSecond", 1.0, 0.1, 10.0);
 
     // ---- Explorer
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FIND_BIOME_RADIUS = ints("explorer.biomeRadius",
-            List.of(2048, 2048, 3072, 3072, 4096), "How far (blocks) a biome search reaches, by Explorer tier. Bigger searches take longer.");
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FIND_STRUCTURE_RADIUS = ints("explorer.structureRadiusChunks",
-            List.of(48, 48, 48, 64, 80), "How far (chunks) a building search reaches, by Explorer tier (from 3). Bigger searches take longer.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FIND_BIOME_RADIUS = ints("explorer.biomeSearchBlocks",
+            List.of(3000, 4000, 6000, 8000, 10000), "How far (blocks) a biome search reaches, by Explorer tier. 0.38.0: the search runs a little every tick,",
+            "so a big one takes a few seconds (she shows she's searching) instead of freezing the server.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FIND_STRUCTURE_RADIUS = ints("explorer.structureSearchChunks",
+            List.of(64, 64, 64, 80, 100), "How far (chunks) a building search reaches, by Explorer tier (from 3). Bigger searches take longer.");
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> SIGHT_RADIUS = ints("explorer.sightRadius",
             List.of(0, 0, 0, 24, 32), "Sight (Explorer 4): how far (blocks) she highlights a group or block through walls (loaded chunks only).");
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> RING_MINUTES = ints("explorer.fairyRingCooldownMinutes",
@@ -420,8 +443,8 @@ public final class Config {
             List.of(20, 30, 30, 36, 40), "Lights in the dark: about how many lights one fairy makes in 10 minutes of darkness, by Hazards tier (more when happy).");
     public static final ModConfigSpec.IntValue LIGHTS_MAX = B.comment("Most temporary fairy lights per player at once. Each lasts at most a minute.")
             .defineInRange("hazards.lightsMax", 6, 0, 32);
-    public static final ModConfigSpec.IntValue SAFE_HAVEN_SECONDS = B.comment("Seconds between two Safe havens of the same fairy (no sparkle; it's an emergency).")
-            .defineInRange("hazards.safeHavenCooldown", 120, 1, 3600);
+    public static final ModConfigSpec.IntValue SAFE_HAVEN_SECONDS = B.comment("Seconds between two Safe havens of the same fairy (no sparkle; it's an emergency). 0.38.0: 10 minutes (was 2).")
+            .defineInRange("hazards.safeHavenCooldownSeconds", 600, 1, 7200);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> MORSEL_SECONDS = ints("hazards.morselCooldown",
             List.of(300, 300, 300, 180, 120), "Seconds between morsels she brings when you're low on health or food, by Hazards tier (from 3).");
 
@@ -432,8 +455,8 @@ public final class Config {
     public static final ModConfigSpec.IntValue HEX_TICKS = B.comment("How long a Hex debuff lasts, in ticks.").defineInRange("combat.hexTicks", 160, 20, 2400);
     public static final ModConfigSpec.IntValue SWARM_SPIRITS = B.comment("Swarm (Combat 5 ultimate): how many wild fairies come to help (0.33.0: real wild fairies; afterwards 1 or 2 stay around, the rest fly off).").defineInRange("combat.swarmSpirits", 12, 1, 16);
     public static final ModConfigSpec.IntValue SWARM_SECONDS = B.comment("Swarm: how long the spirits stay.").defineInRange("combat.swarmSeconds", 6, 1, 30);
-    public static final ModConfigSpec.DoubleValue SWARM_HEALTH = B.comment("0.28.0 Swarm rule 1: it fires when you're below this share of your health and a monster is after you (or just hit you).")
-            .defineInRange("combat.swarmHealth", 0.6, 0.05, 1.0);
+    public static final ModConfigSpec.DoubleValue SWARM_HEALTH = B.comment("0.28.0 Swarm rule 1: it fires when you're below this share of your health and a monster is after you (or just hit you). 0.38.0: 0.35 (was 0.6).")
+            .defineInRange("combat.swarmBelowHealth", 0.35, 0.05, 1.0);
     public static final ModConfigSpec.IntValue SWARM_CROWD = B.comment("0.28.0 Swarm rule 2: it fires when this many monsters are after you within swarmCrowdRadius.")
             .defineInRange("combat.swarmCrowd", 6, 1, 100);
     public static final ModConfigSpec.IntValue SWARM_CROWD_RADIUS = B.comment("0.28.0 Swarm rule 2: blocks around you counted for the crowd.").defineInRange("combat.swarmCrowdRadius", 8, 2, 32);
@@ -441,7 +464,7 @@ public final class Config {
             List.of(5, 20), "0.28.0 Swarm rule 3: seconds a boss (tag c:bosses) fights near you before the Swarm comes, picked at random between the two numbers. Rules 1 and 2 don't wait.");
     public static final ModConfigSpec.IntValue SWARM_DAZE = B.comment("0.28.0: seconds every monster within 24 blocks is dazed (can't move or attack) when the Swarm bursts in. 0 = off.")
             .defineInRange("combat.swarmDazeSeconds", 1, 0, 10);
-    public static final ModConfigSpec.IntValue SWARM_COOLDOWN = B.comment("Swarm: minutes of cooldown per fairy. No sparkle.").defineInRange("combat.swarmCooldownMinutes", 10, 0, 1440);
+    public static final ModConfigSpec.IntValue SWARM_COOLDOWN = B.comment("Swarm: minutes of cooldown. 0.38.0: shared by all your fairies (one Swarm per player per cooldown). No sparkle.").defineInRange("combat.swarmCooldownMinutes", 10, 0, 1440);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ARCH_SENSE = ints("combat.archEnemySense",
             List.of(24, 32, 32, 48, 64), "Nemesis (was arch enemy): how far (blocks, through walls) she senses her nemesis, by Combat tier (24 below Combat 1).");
     public static final ModConfigSpec.IntValue ARCH_JOY = B.comment("Nemesis: happiness when it dies in a fight she or you took part in (at most once per archJoyMinutes).")

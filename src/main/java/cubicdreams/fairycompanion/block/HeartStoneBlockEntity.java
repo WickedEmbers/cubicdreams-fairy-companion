@@ -54,7 +54,7 @@ import java.util.Set;
 public class HeartStoneBlockEntity extends BlockEntity {
     /** How far free wild fairies are drawn in from (tests use a small range, so circles don't take other tests' fairies). */
     public static int DRAW_RANGE = 32;
-    public static final int MAX_BUILT = 6, MAX_RADIUS = 10, ANGER_TICKS = 6000;
+    public static final int MAX_BUILT = 6, MAX_RADIUS = 24, ANGER_TICKS = 6000;
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE = new HashMap<>();
     private static final Map<BlockPos, Long> ANGRY = new HashMap<>();
     /** Players inside each sanctuary at the last check, for the step-in and step-out lines. */
@@ -71,13 +71,18 @@ public class HeartStoneBlockEntity extends BlockEntity {
     /** 0.35.0: a natural circle holds up to {@code wild.circleFairies} (16; was 10). */
     public static int maxNatural() { return Config.CIRCLE_FAIRIES.get(); }
     public int maxResidents() { return natural ? maxNatural() : MAX_BUILT; }
-    public double radius() { return residents == 0 ? 0 : Math.min(MAX_RADIUS, 4 + residents); }
-    /** 0.31.0 (W3): the sanctuary as this player has it: 1 block more per standing level (Welcome, Friend, Beloved). */
-    public double radiusFor(Player p) { double r = radius(); return r <= 0 ? 0 : r + level(standing(p)); }
+    /**
+     * 0.38.0 (review): the sanctuary is 1 block per resident (1 fairy, 1 block; 24 fairies, 24 blocks); a built circle tops
+     * out at {@link #MAX_BUILT}. Standing no longer adds radius: a circle that likes you fills up faster, so it grows by itself.
+ */
+    public double radius() { return residents == 0 ? 0 : Math.min(natural ? MAX_RADIUS : MAX_BUILT, residents); }
+    public double radiusFor(Player p) { return radius(); }
     /** The largest sanctuary anyone has here (no monster spawns inside it). */
-    public double reach() { double r = radius(); return r <= 0 ? 0 : r + bestLevel; }
+    public double reach() { return radius(); }
     public boolean isNatural() { return natural; }
     public boolean angry() { return level != null && ANGRY.getOrDefault(worldPosition, 0L) > level.getGameTime(); }
+    /** 0.38.0: angry (cold: no sanctuary, no wishes) until this game time, unless already angry for longer. */
+    public void anger(long until) { ANGRY.merge(worldPosition.immutable(), until, Math::max); }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) {
@@ -505,24 +510,20 @@ public class HeartStoneBlockEntity extends BlockEntity {
             if (sl.getBlockEntity(e.getPos()) instanceof HeartStoneBlockEntity be) {
                 if (!be.natural) return; // a crafted stone: pick it up and move it, no hard feelings
                 ANGRY.put(e.getPos().immutable(), sl.getGameTime() + Math.max(ANGER_TICKS, Config.SHUN_MINUTES.get() * 1200L));
+                if (cubicdreams.fairycompanion.entity.FairyShun.shunned(p)) { cubicdreams.fairycompanion.entity.FairyShun.crime(p, sl); be.resetStanding(p); return; }
                 cubicdreams.fairycompanion.entity.FairyShun.broke(p, sl, e.getPos().immutable());
                 be.resetStanding(p);
                 return;
             }
+            // 0.38.0 (review): a warning first, hostile on the second within a minute; a ring piece at once
             Set<BlockPos> s = ACTIVE.get(sl.dimension());
-            if (s == null) return;
+            if (s == null || sl.getBlockState(e.getPos()).isAir()) return;
             for (BlockPos q : s) {
-                if (q.distSqr(e.getPos()) > 4 * 4) continue;
-                if (sl.getBlockState(e.getPos()).isAir()) continue;
-                ANGRY.put(q.immutable(), sl.getGameTime() + ANGER_TICKS);
-                sl.playSound(null, q, FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 1.0F, 0.9F);
-                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.ANGRY_VILLAGER, q.getX() + 0.5, q.getY() + 1.5, q.getZ() + 0.5, 8, 1.5, 0.6, 1.5, 0);
-                p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.circle_broken"), true);
-                if (sl.getBlockEntity(q) instanceof HeartStoneBlockEntity hs) hs.addStanding(p, BREAK, false);
-                for (FairyEntity f : FairyManager.all(p)) {
-                    FairyManager.updateFairy(p, f.getProfileId(), x -> x.withHappiness(Math.max(0, x.happiness() - 10)));
-                    f.playSound(FairyCompanion.SOUND_SAD.get(), 0.7F, 1.2F);
-                }
+                if (q.distSqr(e.getPos()) > 7 * 7 || !(sl.getBlockEntity(q) instanceof HeartStoneBlockEntity hs)) continue;
+                boolean ring = cubicdreams.fairycompanion.entity.FairyCircleWrath.ringPiece(sl, hs, e.getPos());
+                if (!ring && q.distSqr(e.getPos()) > 4 * 4) continue;
+                if (hs.angry()) return; // already cold; the swarm (if any) is on its way
+                cubicdreams.fairycompanion.entity.FairyCircleWrath.offence(p, hs, "break", ring);
                 return;
             }
         });

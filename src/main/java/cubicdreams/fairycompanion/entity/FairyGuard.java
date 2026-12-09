@@ -122,6 +122,10 @@ public final class FairyGuard {
                 m.warnedHealth = true;
                 f.alert(p, FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_health", hp < 0.15F));
             } else if (hp > 0.6F) m.warnedHealth = false;
+        }
+        // Morsel (0.38.0: its own ability at Hazards 3)
+        if (playing && data.has(FairyTree.Ability.MORSEL)) {
+            float hp = p.getHealth() / p.getMaxHealth();
             if (now >= m.nextSnack && (p.getFoodData().getFoodLevel() <= 6 || hp < 0.4F)) {
                 m.nextSnack = now + FairySpells.cooldown(p, Config.byTier(Config.MORSEL_SECONDS.get(), tier));
                 if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.SNACK_COST.get())) snack(p, f, level, tier >= 4 ? 2 : 1);
@@ -150,9 +154,7 @@ public final class FairyGuard {
         if (now >= m.nextReady && !p.hasEffect(MobEffects.SLOW_FALLING) && p.onGround() && FairyManager.dropNear(p)) {
             return cast(p, f, MobEffects.SLOW_FALLING, Math.min(ticks, 200), FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_drop", f.getDisplayName()), () -> m.nextReady = now + cd, () -> m.nextReady = now + 20);
         }
-        if (now >= m.nextSight && !p.hasEffect(MobEffects.NIGHT_VISION) && inDarkCave(p)) {
-            return cast(p, f, MobEffects.NIGHT_VISION, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_dark", f.getDisplayName()), () -> m.nextSight = now + cd, () -> m.nextSight = now + 100);
-        }
+        // 0.38.0 (review topic 9): no more night vision in dark caves; her lights and dark spots cover the dark
         return false;
     }
 

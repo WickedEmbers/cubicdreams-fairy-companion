@@ -30,8 +30,6 @@ public final class FairyTraits {
         return switch (t) { case DILIGENT -> 0.75; case CHEEKY -> 1.2; default -> 1.0; };
     }
 
-    public static double jobXp(Trait t) { return t == Trait.DILIGENT ? 1.5 : 1.0; }
-
     public static double curiosity(Trait t) { return t == Trait.DILIGENT ? 0.5 : t == Trait.CHEEKY ? 1.3 : 1.0; }
 
     public static double combatRadius(Trait t) {

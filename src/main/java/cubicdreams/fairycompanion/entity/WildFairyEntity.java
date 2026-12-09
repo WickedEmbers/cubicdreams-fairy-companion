@@ -138,18 +138,10 @@ public class WildFairyEntity extends PathfinderMob {
         boolean night = level instanceof ServerLevel sl ? sl.isNight() : level.getSkyDarken() >= 4;
         // 0.28.0: a fairy house only draws fairies that are already about; it no longer makes more spawn
         double chance = Config.WILD_SPAWN_CHANCE.get() * (fullMoonNight(level) ? Config.WILD_FULL_MOON.get() : 1.0);
-        return (night || underground) && random.nextDouble() < chance && strayRoom(level, pos) > 0;
+        // 0.38.0 (review): no nearby limit any more; the
+        // game's own AMBIENT mob cap and despawning far away keep the numbers in check
+        return (night || underground) && random.nextDouble() < chance;
     }
-
-    /** 0.36.0: away from circles only 1 to 3 strays at a time. How many more may spawn near {@code pos}. */
-    public static int strayRoom(ServerLevelAccessor level, BlockPos pos) {
-        int near = level.getEntitiesOfClass(WildFairyEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(STRAY_RANGE, 48, STRAY_RANGE),
-                w -> w.role == Role.WILD && !w.isRemoved()).size();
-        int max = Config.WILD_STRAY_MAX.get(); // a full moon keeps its crowd: the cap grows with wild.fullMoonBoost
-        if (fullMoonNight(level)) max = (int) Math.round(max * Config.WILD_FULL_MOON.get());
-        return max - near;
-    }
-    public static final int STRAY_RANGE = 64;
 
     /** A full moon and night in the Overworld (moon phase 0): wild fairies are out in force. */
     public static boolean fullMoonNight(net.minecraft.world.level.LevelAccessor level) {
@@ -365,8 +357,13 @@ public class WildFairyEntity extends PathfinderMob {
     public static final int LINES = 3;
     public static final String[] VOICE = {"wish_first", "wish_timer", "wish_resume", "wish_hurry", "wish_gave_up", "wish_next", "wish_last",
             "wish_love", "wish_neutral", "wish_iron", "wish_last_chance", "wish_leave", "wish_no_bottle",
-            "wish_treat", "wish_treat_again", "wish_iron_worn", "wish_won", "shunned", "jar_window", "jar_restless", "jar_restless_more",
-            "jar_escape", "jar_too_late", "circle_out", "wish_shy_run", "wish_cheeky_fake", "wish_dreamy_forgot"};
+            "wish_treat", "wish_treat_again", "wish_iron_worn", "wish_won", "shunned", "jar_restless", "jar_restless_more",
+            "jar_escape", "jar_too_late", "circle_out", "wish_shy_run", "wish_cheeky_fake", "wish_dreamy_forgot",
+            // 0.38.0 (review): befriending starts with an empty-handed right-click; walking away ends it
+            "befriend_start", "befriend_start_cheeky", "befriend_start_shy", "befriend_start_bold", "befriend_start_dreamy", "befriend_start_diligent",
+            "befriend_where", "befriend_left", "befriend_iron",
+            // 0.38.0: circle warnings, the swarm and the shun
+            "circle_warn_break", "circle_warn_bottle", "circle_warn_catch", "circle_swarm", "circle_swarm_gone", "shun_longer"};
     public static net.minecraft.network.chat.Component line(RandomSource r, String key, Object... args) {
         return FairyVoice.msg("message.cubicdreams_fairy_companion." + key + "." + r.nextInt(LINES), args);
     }
@@ -380,6 +377,7 @@ public class WildFairyEntity extends PathfinderMob {
             if (--ponderTicks == 0) { if (f == null) ponderTicks = 20; else decide(sl, f); } // waits for you to come back online
             return;
         }
+        if (f != null && tickCount % 10 == 0 && walkedAway(f)) return;
         if (group != null && tickCount % 40 == 0) showWish(); // the thought bubble shows her wishes in turn
         if (tickCount % 5 == 0 && f instanceof net.minecraft.server.level.ServerPlayer sp) react(sl, sp);
         int limit = roundTicks();
@@ -390,6 +388,69 @@ public class WildFairyEntity extends PathfinderMob {
         if (outTicks < limit) return;
         if (f != null) sayOne(f, "wish_gave_up");
         flyOff();
+    }
+
+    /** 0.38.0 (review): blocks at which she calls after you, and past which befriending ends. */
+    public static double CALL_AFTER = 12, GIVE_UP = 24;
+    private boolean calledAfter;
+
+    /**
+     * 0.38.0 (review): she stays where you met her. Past {@link #CALL_AFTER} blocks she calls after you once; past
+     * {@link #GIVE_UP} the befriending ends and she flies off (not a strike). Room to sort your bag or grab something nearby.
+ */
+    private boolean walkedAway(Player f) {
+        double d = f.level() == level() ? f.distanceTo(this) : Double.MAX_VALUE;
+        if (d > GIVE_UP) { sayOne(f, "befriend_left"); flyOff(); return true; }
+        if (d > CALL_AFTER && !calledAfter) { calledAfter = true; sayOne(f, "befriend_where"); playSound(FairyCompanion.SOUND_SAD.get(), 0.6F, 1.6F); }
+        else if (d <= CALL_AFTER - 2) calledAfter = false;
+        return false;
+    }
+
+    /**
+     * 0.38.0 (review): walk up with an empty hand and no iron and right-click her: she stops, looks you over and makes her
+     * demand. Replaces the jar's one-minute window. @return true if she started (or answered why she won't).
+ */
+    public boolean startBefriending(net.minecraft.server.level.ServerPlayer p) {
+        if (friend != null || isLeaving() || !isFree() || !request.isEmpty() || ponderTicks > 0) return false;
+        if (cubicdreams.fairycompanion.block.HeartStoneBlockEntity.shunned(p)) { sayOne(p, "shunned"); flyOff(); return true; }
+        if (cubicdreams.fairycompanion.block.HeartStoneBlockEntity.angryNear((ServerLevel) level(), blockPosition())) {
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.circle_angry"), true);
+            return true;
+        }
+        if (Config.IRON_BOTHERS.get() && FairyWishes.ironPieces(p) > 0) { sayOne(p, "befriend_iron"); return true; }
+        if (role == Role.CIRCLE) leaveCircle(); // she leaves the circle for you
+        home = blockPosition();
+        calledAfter = false;
+        befriendBy(p);
+        String voice = Config.WILD_TRAITS.get() ? "befriend_start_" + getTrait().key() : "befriend_start";
+        sayOne(p, voice, askName());
+        if (Config.WILD_ROUND_MINUTES.get() > 0) sayOne(p, "wish_timer"); // in her words, no numbers (0.25.0)
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.7F, 1.7F);
+        if (level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.5, getZ(), 3, 0.2, 0.1, 0.2, 0);
+        return true;
+    }
+
+    /**
+     * 0.38.0 (review): catching one in a jar startles the rest. Free wild fairies within {@link #SCATTER_RANGE} dart off in
+     * random directions, and every wild fairy keeps {@link #SCARE_DISTANCE} blocks from you for {@link #SCARE_TICKS}, so you
+     * can't fill several jars from one group.
+ */
+    public static double SCATTER_RANGE = 16, SCARE_DISTANCE = 12;
+    public static long SCARE_TICKS = 2400;
+    private static final java.util.Map<java.util.UUID, Long> SCARED_OF = new java.util.HashMap<>();
+    public static void scare(Player p) { SCARED_OF.put(p.getUUID(), p.level().getGameTime() + SCARE_TICKS); }
+    public static boolean scares(Player p) { Long t = SCARED_OF.get(p.getUUID()); return t != null && t > p.level().getGameTime(); }
+    public static void forgetScares() { SCARED_OF.clear(); }
+
+    private void scatterFrom(Player p) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        for (WildFairyEntity w : sl.getEntitiesOfClass(WildFairyEntity.class, getBoundingBox().inflate(SCATTER_RANGE), w -> w != this && w.role == Role.WILD && w.friend == null && !w.isLeaving())) {
+            double a = w.random.nextDouble() * Math.PI * 2;
+            w.goTo(w.position().add(Math.cos(a) * 10, 1 + w.random.nextDouble() * 2, Math.sin(a) * 10), 1.8);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.POOF, w.getX(), w.getY() + 0.3, w.getZ(), 3, 0.1, 0.1, 0.1, 0.01);
+        }
+        sl.playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.8F, 1.9F);
+        scare(p);
     }
 
     /**
@@ -473,7 +534,7 @@ public class WildFairyEntity extends PathfinderMob {
         Player near = null;
         double gap = 0;
         for (Player p : level().players()) {
-            double r = FairyWishes.ironDistance(p);
+            double r = Math.max(FairyWishes.ironDistance(p), friend == null && scares(p) ? SCARE_DISTANCE : 0); // 0.38.0: after a catch
             if (r == 0 || p.isSpectator()) continue;
             double d = p.distanceTo(this);
             if (d < r && r - d > gap) { gap = r - d; near = p; }
@@ -552,7 +613,6 @@ public class WildFairyEntity extends PathfinderMob {
         RandomSource r = getRandom();
         int min = Config.WILD_GROUP_MIN.get(), max = Math.max(min, Config.WILD_GROUP_MAX.get());
         int n = r.nextDouble() < Config.WILD_ALONE_CHANCE.get() ? 1 : min + r.nextInt(max - min + 1);
-        n = Math.min(n, strayRoom(level, blockPosition())); // 0.36.0: she counts too once added, so room 1 = her alone
         SPAWNING_GROUP.set(true);
         try {
             for (int i = 1; i < n; i++) {
@@ -835,19 +895,26 @@ public class WildFairyEntity extends PathfinderMob {
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) grant(sp, held);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if (held.isEmpty() && hand == InteractionHand.MAIN_HAND && friend == null) { // 0.38.0: befriending starts here
+            if (level().isClientSide) return InteractionResult.SUCCESS;
+            return player instanceof net.minecraft.server.level.ServerPlayer sp && startBefriending(sp) ? InteractionResult.CONSUME : InteractionResult.PASS;
+        }
         if (!held.is(Items.GLASS_BOTTLE) || isLeaving() || !Config.WILD_CATCHING.get()) return InteractionResult.PASS;
         if (friend != null) { // once released, she won't go back in (0.25.0)
             if (!level().isClientSide) sayOne(player, "wish_no_bottle");
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp && !FairyCircleWrath.mayCatch(sp, this))
+            return InteractionResult.sidedSuccess(false); // 0.38.0: a circle's fairy dodges and warns you first
         if (!level().isClientSide) {
             ItemStack jar = new ItemStack(FairyCompanion.FAIRY_JAR.get());
             cubicdreams.fairycompanion.item.FairyJarItem.setColor(jar, getColor());
             cubicdreams.fairycompanion.item.FairyJarItem.setTrait(jar, getTrait().key()); // 0.31.0: her trait goes with her
-            cubicdreams.fairycompanion.item.FairyJarItem.setCaught(jar, level().getGameTime()); // 0.28.0: her minute to befriend starts now
+            cubicdreams.fairycompanion.item.FairyJarItem.setCaught(jar, level().getGameTime()); // her 15 minutes as a healer start now
             if (!player.getAbilities().instabuild) held.shrink(1);
             if (!player.getInventory().add(jar)) player.drop(jar, false);
             level().playSound(null, blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 0.8F, 1.6F);
+            scatterFrom(player); // 0.38.0: the others take fright
             discard();
         }
         return InteractionResult.sidedSuccess(level().isClientSide);

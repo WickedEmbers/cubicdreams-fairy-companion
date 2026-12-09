@@ -23,9 +23,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Breaking a natural fairy circle's heart stone (0.28.0). For one minute the wild fairies within 32 blocks turn on you
- * (about a heart a second in all, never below one heart); for wild.shunMinutes no fairy befriends you, every fairy in a jar
- * you carry pops out and leaves, and every fairy circle pushes you out. Your own fairies are hurt by it and say so.
+ * Breaking a natural fairy circle's heart stone (0.28.0; 0.38.0 review). For one minute a swarm of wild fairies follows
+ * you wherever you go (no distance limit, no health floor: see {@link FairyCircleWrath#sting}); then for wild.shunLength
+ * (30 minutes) no fairy befriends you, every fairy in a jar you carry pops out and leaves, wild fairies play many more tricks
+ * on you, your own fairies berate you now and then, and every fairy circle repels you the way it repels monsters. Getting
+ * into a circle anyway makes it hostile and resets the timer; every further crime against the fairies adds 30 minutes, up to
+ * wild.shunMostMinutes (2 hours). Your own fairies lose {@link #HAPPINESS_LOSS} happiness for each crime.
  * The time is kept with the player (it survives logging out and dying).
  */
 public final class FairyShun {
@@ -35,6 +38,10 @@ public final class FairyShun {
     /** The one minute the fairies fight you, per player (game time). Not saved: logging out ends it. */
     private static final Map<UUID, Long> HOSTILE = new HashMap<>();
     public static final int HOSTILE_TICKS = 1200;
+    /** 0.38.0 (): what each crime costs your own fairies (was 25). */
+    public static int HAPPINESS_LOSS = 40;
+    /** About how often (seconds) one of your fairies tells you off while you're shunned. */
+    public static int BERATE_SECONDS = 240;
 
     /** Until when (game time) no fairy befriends this player. */
     public static long until(Player p) { return p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getLong(KEY); }
@@ -49,6 +56,7 @@ public final class FairyShun {
         CompoundTag keep = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         keep.putLong(KEY, now + Config.SHUN_MINUTES.get() * 1200L);
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG, keep);
+
         HOSTILE.put(p.getUUID(), now + HOSTILE_TICKS);
         showEffects(p);
         // its residents leave the circle for good (and join in)
@@ -63,7 +71,7 @@ public final class FairyShun {
         }
         // your own fairies take it hard
         for (FairyEntity f : FairyManager.all(p)) {
-            FairyManager.updateFairy(p, f.getProfileId(), x -> x.withHappiness(Math.max(0, x.happiness() - 25)));
+            FairyManager.updateFairy(p, f.getProfileId(), x -> x.withHappiness(Math.max(0, x.happiness() - HAPPINESS_LOSS)));
             f.playSound(FairyCompanion.SOUND_SAD.get(), 0.8F, 1.1F);
             FairyChatter.sayNow(p, f, "circle_broken");
         }
@@ -71,6 +79,38 @@ public final class FairyShun {
         cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ANGRY_VILLAGER, at.getX() + 0.5, at.getY() + 1.5, at.getZ() + 0.5, 12, 2, 0.8, 2, 0);
         p.displayClientMessage(WildFairyEntity.line(p.getRandom(), "shunned"), true);
     }
+
+    private static void setUntil(Player p, long until) {
+        CompoundTag keep = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        keep.putLong(KEY, until);
+        p.getPersistentData().put(Player.PERSISTED_NBT_TAG, keep);
+    }
+
+    /**
+     * 0.38.0 (review): another crime against the fairies while shunned (a heart stone or ring piece broken, a circle
+     * fairy caught after the warning, a circle made hostile): 30 more minutes, up to wild.shunMostMinutes from now, and your
+     * own fairies lose heart again. Nothing happens if you aren't shunned.
+ */
+    public static void crime(ServerPlayer p, ServerLevel level) {
+        if (!shunned(p)) return;
+        long now = level.getGameTime(), most = now + Config.SHUN_MAX_MINUTES.get() * 1200L;
+        setUntil(p, Math.min(most, until(p) + Config.SHUN_MINUTES.get() * 1200L));
+        showEffects(p);
+        for (FairyEntity f : FairyManager.all(p)) {
+            FairyManager.updateFairy(p, f.getProfileId(), x -> x.withHappiness(Math.max(0, x.happiness() - HAPPINESS_LOSS)));
+            f.playSound(FairyCompanion.SOUND_SAD.get(), 0.8F, 1.1F);
+        }
+        p.displayClientMessage(WildFairyEntity.line(p.getRandom(), "shun_longer"), true);
+    }
+
+    /** Breaking into a circle while shunned: the timer starts again (never shorter than it was). */
+    static void resetTimer(ServerPlayer p, ServerLevel level) {
+        setUntil(p, Math.max(until(p), level.getGameTime() + Config.SHUN_MINUTES.get() * 1200L));
+        showEffects(p);
+    }
+
+    /** How many tricks a shunned player gets from wild fairies compared with anyone else. */
+    public static int TRICK_BOOST = 10;
 
     /**
      * Once a second for every player: during the hostile minute, up to three wild fairies within 32 blocks dart at you and
@@ -82,30 +122,25 @@ public final class FairyShun {
         if (p.isCreative() || p.isSpectator()) { HOSTILE.remove(p.getUUID()); return; }
         ServerLevel level = p.serverLevel();
         HeartStoneBlockEntity c = HeartStoneBlockEntity.circleNear(level, p.blockPosition());
-        if (c != null) c.pushOut(p);
+        if (c != null) {
+            // 0.38.0: got in anyway (a pearl, an elytra, a push)? Hostile, and the timer starts again
+            double r = c.radius();
+            if (r > 0 && !c.angry() && p.position().distanceToSqr(Vec3.atCenterOf(c.getBlockPos())) < r * r * 0.36) {
+                FairyCircleWrath.hostile(level, c, p);
+                resetTimer(p, level);
+            } else c.pushOut(p);
+        }
+        // 0.38.0: your own fairies tell you off now and then
+        if (p.getRandom().nextInt(BERATE_SECONDS) == 0) {
+            List<FairyEntity> mine = FairyManager.all(p);
+            if (!mine.isEmpty()) FairyChatter.sayNow(p, mine.get(p.getRandom().nextInt(mine.size())), "shun_berate");
+        }
         if (!hostile(p)) return;
-        List<WildFairyEntity> near = level.getEntitiesOfClass(WildFairyEntity.class, p.getBoundingBox().inflate(32),
+        // 0.38.0 (review): the swarm follows you for the whole minute, wherever you run
+        List<WildFairyEntity> near = level.getEntitiesOfClass(WildFairyEntity.class, p.getBoundingBox().inflate(48),
                 w -> w.isAlive() && w.isFree() && w.getFriend() == null);
         near.sort(Comparator.comparingDouble(w -> w.distanceToSqr(p)));
-        int n = Math.min(3, near.size());
-        if (n == 0) return;
-        for (int i = 0; i < n; i++) near.get(i).dartTo(p.getEyePosition());
-        WildFairyEntity w = near.get(0);
-        if (w.distanceToSqr(p) > 6 * 6) return; // they have to get to you first
-        float dmg = Math.min(2.0F, p.getHealth() - 2.0F); // never below one heart
-        double x = p.getX(), y = p.getY() + 1.2, z = p.getZ();
-        switch (p.getRandom().nextInt(3)) {
-            case 0 -> {
-                cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, x, y, z, 8, 0.2, 0.3, 0.2, 0.05);
-                level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_ZAP.get(), SoundSource.NEUTRAL, 0.7F, 1.7F);
-            }
-            case 1 -> cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.CRIT, x, y, z, 6, 0.2, 0.2, 0.2, 0.1);
-            default -> {
-                Vec3 push = p.position().subtract(w.position()).multiply(1, 0, 1);
-                if (push.lengthSqr() > 1.0E-4) { p.knockback(0.5, -push.x, -push.z); p.hurtMarked = true; }
-            }
-        }
-        if (dmg > 0) p.hurt(level.damageSources().indirectMagic(w, w), dmg);
+        FairyCircleWrath.sting(level, p, near.subList(0, Math.min(8, near.size())));
     }
 
     /**

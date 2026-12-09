@@ -41,7 +41,8 @@ import java.util.WeakHashMap;
  *   <li><b>Menace to monsters:</b> they dart at a hostile mob nearby (one chasing a player first), make it glow, nudge it,
  *       poke it (wild ones never below a quarter of its health, so the kill stays yours) and now and then lure it off.
  *       House stand-ins glow, push and lure (never one that is fighting you) and warn you; grave guards zap without limit.</li>
- *   <li><b>Mischief with players</b> (free fairies): rarely a harmless zap or a little push. Never damage.</li>
+ *   <li><b>Mischief with players</b> (free fairies): rarely a zap or a little push, never damage. 0.38.0: monsters first (3 in
+ *       4 when one is about), 15 s per fairy between tricks, and a calm fairy's push never kills on its own ({@link #safePush}).</li>
  *   <li><b>Brats around your things</b> (free fairies): rarely open a door (it closes again) or peek into a chest or barrel.
  *       Nothing is moved. Off with {@code general.noGrief}.</li>
  * </ul>
@@ -54,6 +55,38 @@ public final class FairyMischief {
     private static final List<Undo> UNDO = new ArrayList<>();
 
     private FairyMischief() {}
+
+    /** 0.38.0 (review): ticks a wild fairy waits after a trick on a player (15 s). Proportional: 20 fairies are a pile. */
+    public static long TRICK_COOLDOWN = 300;
+    private static final Map<WildFairyEntity, Long> NEXT_TRICK = new WeakHashMap<>();
+    static boolean trickReady(WildFairyEntity w, long now) { Long t = NEXT_TRICK.get(w); return t == null || t <= now; }
+
+    /**
+     * 0.38.0 (review, the hard line): whether a push (knockback away from a fairy at {@code dx, dz} relative to the player) is
+     * safe: no lava, fire or void within the few blocks it carries you, and no drop there that would kill you outright
+     * (fall damage counted as blocks fallen minus 3, against health plus absorption). Off a pillar into the monsters is fine.
+ */
+    public static boolean safePush(ServerLevel level, Player p, double dx, double dz) {
+        double len = Math.sqrt(dx * dx + dz * dz);
+        Vec3 dir = len < 1.0E-4 ? new Vec3(1, 0, 0) : new Vec3(-dx / len, 0, -dz / len); // knockback pushes away from her
+        float life = p.getHealth() + p.getAbsorptionAmount();
+        for (double step = 0.5; step <= 3.0; step += 0.5) {
+            BlockPos at = BlockPos.containing(p.position().add(dir.scale(step)));
+            int fall = 0;
+            BlockPos q = at;
+            while (true) {
+                BlockState st = level.getBlockState(q);
+                if (st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || st.is(net.minecraft.tags.BlockTags.FIRE)) return false;
+                if (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) break; // water breaks a fall
+                if (!st.getCollisionShape(level, q).isEmpty() && q != at) break; // ground
+                if (q.getY() <= level.getMinBuildHeight()) return false; // the void
+                q = q.below();
+                if (++fall > 64) return false;
+            }
+            if (fall - 1 - 3 >= life) return false;
+        }
+        return true;
+    }
 
     static boolean busy(WildFairyEntity w) { Long t = BUSY.get(w); return t != null && t > w.level().getGameTime(); }
 
@@ -70,11 +103,18 @@ public final class FairyMischief {
         }
         if (!w.isFree()) return;
         boolean angry = HeartStoneBlockEntity.angryNear(level, w.blockPosition());
-        // mischief with players: rare, harmless; much more often around a circle someone broke
+        // mischief with players: rare; much more often around a circle someone broke
         Player pl = level.getNearestPlayer(w, 5);
-        if (pl != null && !pl.isSpectator() && !pl.isCreative() && w.getRandom().nextInt(angry ? 30 : 600) == 0) {
+        boolean shunned = pl != null && FairyShun.shunned(pl); // 0.38.0: you broke a heart stone, and they all know
+        if (shunned) angry = true; // no safety line for the shunned either
+        if (pl != null && !pl.isSpectator() && !pl.isCreative() && trickReady(w, now)
+                && w.getRandom().nextInt(shunned ? 600 / FairyShun.TRICK_BOOST : angry ? 30 : 600) == 0) {
+            // 0.38.0 (review): monsters first. With one about, she'd rather pick on it 3 times in 4
+            if (!angry && foe != null && w.getRandom().nextInt(4) != 0) { BUSY.put(w, now + 30); menace(w, level, foe, role, now); return; }
+            NEXT_TRICK.put(w, now + TRICK_COOLDOWN);
             w.dartTo(pl.getEyePosition());
-            if (w.getRandom().nextBoolean()) {
+            // the hard line (0.38.0): a calm fairy's push never kills on its own; an angry circle doesn't care
+            if (w.getRandom().nextBoolean() || !angry && !safePush(level, pl, w.getX() - pl.getX(), w.getZ() - pl.getZ())) {
                 cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, pl.getX(), pl.getY() + 1.2, pl.getZ(), 8, 0.2, 0.3, 0.2, 0.05);
                 level.playSound(null, pl.blockPosition(), FairyCompanion.SOUND_ZAP.get(), SoundSource.NEUTRAL, 0.5F, 1.9F);
             } else {

@@ -8,6 +8,7 @@ import cubicdreams.fairycompanion.data.FairyProfile;
 import cubicdreams.fairycompanion.data.FairyTree;
 import cubicdreams.fairycompanion.effect.FairyBlessing;
 import cubicdreams.fairycompanion.effect.FairyEffects;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,7 +47,7 @@ import java.util.UUID;
  */
 public final class FairySpells {
     private static final class Memory {
-        long nextDew, nextBalm, nextWard, nextSong;
+        long nextDew, nextBalm, nextWard, nextSong, nextRoot, nextHearts, nextBlast;
     }
 
     private static final Map<UUID, Memory> MEMORY = new HashMap<>();
@@ -160,7 +161,18 @@ public final class FairySpells {
             }
         }
 
-        // 3. Petal ward: a fight is starting (a monster close and after you, or one just hurt you)
+        // 3. Blast guard (tier 4): a creeper hisses or TNT is lit near you
+        if (data.has(FairyTree.Ability.BLAST_GUARD) && now >= m.nextBlast && blastComing(p) && !p.hasEffect(FairyEffects.STEADY)) {
+            if (attempt(p, f, FairyTree.Branch.HEALING, Config.WARD_SPARKLE.get() / 2F)) {
+                FairyBlessing.give(p, FairyEffects.STEADY, (int) Math.round(100 * focus), 1, f);
+                f.castOn(p, FairyEntity.Spell.SHIELD);
+                say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.blast_guard", f.getDisplayName()));
+                m.nextBlast = now + cooldown(p, Config.BLAST_COOLDOWN.get());
+            } else m.nextBlast = now + 10;
+            return;
+        }
+
+        // 4. Petal ward: a fight is starting (a monster close and after you, or one just hurt you). 0.38.0: Resistance I only.
         LivingEntity attacker = recentAttacker(p);
         boolean fight = attacker != null || closeChaser(p, 8) != null;
         if (data.has(FairyTree.Ability.WARD) && now >= m.nextWard && fight && !FairyBlessing.has(p, MobEffects.DAMAGE_RESISTANCE)) {
@@ -168,12 +180,35 @@ public final class FairySpells {
                 List<LivingEntity> to = new ArrayList<>();
                 to.add(p);
                 if (tier >= 4) to.addAll(friends(p, 8, 1.01F).stream().filter(e -> e != p && closeChaser(e, 8) != null).limit(3).toList());
-                int ticks = (int) Math.round(Config.byTier(Config.WARD_SECONDS.get(), tier) * 20 * focus);
-                for (LivingEntity e : to) ward(e, f, tier, ticks);
+                int ticks = (int) Math.round(Config.WARD_SECONDS.get() * 20 * focus);
+                for (LivingEntity e : to) FairyBlessing.give(e, MobEffects.DAMAGE_RESISTANCE, ticks, 0, f);
                 f.castOn(p, FairyEntity.Spell.SHIELD);
-                say(p, FairyVoice.msg(tier >= 4 ? "message.cubicdreams_fairy_companion.ward_hearts" : "message.cubicdreams_fairy_companion.ward", f.getDisplayName()));
+                say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.ward", f.getDisplayName()));
                 m.nextWard = now + cooldown(p, Config.WARD_COOLDOWN.get());
             } else m.nextWard = now + 20;
+            return;
+        }
+
+        // 5. Rooted (tier 3): a fight near a drop, lava or deep water: you stand your ground
+        if (data.has(FairyTree.Ability.ROOTED) && now >= m.nextRoot && fight && !p.hasEffect(FairyEffects.STEADY) && riskyGround(p)) {
+            if (attempt(p, f, FairyTree.Branch.HEALING, Config.WARD_SPARKLE.get() / 2F)) {
+                FairyBlessing.give(p, FairyEffects.STEADY, (int) Math.round(Config.WARD_SECONDS.get() * 20 * focus), 0, f);
+                f.castOn(p, FairyEntity.Spell.SHIELD);
+                say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.rooted", f.getDisplayName()));
+                m.nextRoot = now + cooldown(p, Config.ROOTED_COOLDOWN.get());
+            } else m.nextRoot = now + 20;
+            return;
+        }
+
+        // 6. Petal hearts (tier 4): below half health in a fight: two golden hearts
+        if (data.has(FairyTree.Ability.PETAL_HEARTS) && now >= m.nextHearts && fight && p.getHealth() < p.getMaxHealth() * 0.5F
+                && p.getAbsorptionAmount() <= 0) {
+            if (attempt(p, f, FairyTree.Branch.HEALING, Config.WARD_SPARKLE.get())) {
+                FairyBlessing.give(p, MobEffects.ABSORPTION, (int) Math.round(600 * focus), 0, f);
+                f.castOn(p, FairyEntity.Spell.HEARTS);
+                say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.ward_hearts", f.getDisplayName()));
+                m.nextHearts = now + cooldown(p, Config.HEARTS_COOLDOWN.get());
+            } else m.nextHearts = now + 20;
             return;
         }
 
@@ -226,11 +261,25 @@ public final class FairySpells {
         }
     }
 
-    /** Petal ward: armour (Resistance), from tier 3 steadier (knockback), from tier 4 explosion protection and Petal hearts. */
-    private static void ward(LivingEntity e, FairyEntity f, int tier, int ticks) {
-        FairyBlessing.give(e, MobEffects.DAMAGE_RESISTANCE, ticks, tier >= 5 ? 1 : 0, f);
-        if (tier >= 3) FairyBlessing.give(e, FairyEffects.STEADY, ticks, tier >= 4 ? 1 : 0, f);
-        if (tier >= 4) FairyBlessing.give(e, MobEffects.ABSORPTION, ticks * 2, tier >= 5 ? 1 : 0, f);
+    /** Rooted: a dangerous drop, lava or deep water within a few blocks. Public for the tests. */
+    public static boolean riskyGround(ServerPlayer p) {
+        if (FairyManager.dropNear(p)) return true;
+        var level = p.level();
+        BlockPos feet = p.blockPosition();
+        for (BlockPos q : BlockPos.betweenClosed(feet.offset(-3, -2, -3), feet.offset(3, 1, 3))) {
+            if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(q.below()).is(net.minecraft.tags.FluidTags.WATER)
+                    && level.getFluidState(q.below(2)).is(net.minecraft.tags.FluidTags.WATER)) return true;
+        }
+        return false;
+    }
+
+    /** Blast guard: a hissing creeper within 6 blocks or lit TNT within 8. Public for the tests. */
+    public static boolean blastComing(ServerPlayer p) {
+        var box = p.getBoundingBox().inflate(8);
+        if (!p.level().getEntitiesOfClass(net.minecraft.world.entity.item.PrimedTnt.class, box, t -> t.distanceToSqr(p) <= 64).isEmpty()) return true;
+        return !p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Creeper.class, box,
+                c -> c.getSwellDir() > 0 && c.distanceToSqr(p) <= 36).isEmpty();
     }
 
     /** Bloom (tier 4+): a heal keeps healing for a few seconds. */
@@ -282,13 +331,35 @@ public final class FairySpells {
             FairyProfile q = data.profile(f.getProfileId());
             if (q != null && q.has(FairyTree.Ability.REKINDLE) && q.ready("revive", now)) { ready = f; break; }
         }
-        if (ready == null) return false;
+        if (ready == null || locked(p, now)) return false;
         revive(p, ready);
+        lock(p, now);
         int minutes = FairyHouse.hasHouse(p) ? Config.EXHAUSTED_HOUSE_MINUTES.get() : Config.EXHAUSTED_MINUTES.get();
         FairyManager.updateFairy(p, ready.getProfileId(), x -> x.withSparkle(0).withReviveReadyAt(now + minutes * 1200L));
         p.sendSystemMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.revived", ready.getDisplayName(), minutes));
         FairyMoments.rekindled(p, ready);
         return true;
+    }
+
+    private static final String REKINDLED = FairyCompanion.MODID + "_rekindled";
+
+    /** 0.38.0 (review topic 8): one Rekindle per {@code healing.rekindleLockMinutes} for all your fairies together (kept through death). */
+    public static boolean locked(net.minecraft.world.entity.player.Player p, long now) {
+        long at = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).getLong(REKINDLED);
+        return at > 0 && now - at < Config.REKINDLE_LOCK.get() * 1200L && now >= at;
+    }
+
+    /** Test hook: forgets the last Rekindle. */
+    public static void clearLock(net.minecraft.world.entity.player.Player p) {
+        var keep = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        keep.remove(REKINDLED);
+        p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, keep);
+    }
+
+    static void lock(net.minecraft.world.entity.player.Player p, long now) {
+        var keep = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        keep.putLong(REKINDLED, now);
+        p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, keep);
     }
 
     /** Exhausted after a Rekindle: no sparkle refill until then (FairyManager). */

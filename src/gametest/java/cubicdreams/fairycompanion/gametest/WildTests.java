@@ -232,7 +232,7 @@ public final class WildTests {
         for (int i = 0; i < 4; i++) be.use(p, new ItemStack(FairyCompanion.FAIRY_TREAT.get(), 1));
         h.assertTrue(be.standing(p) == 15, "three treats count, the fourth is past today's cap: " + be.standing(p));
         be.addStanding(p, 10, false); // helping a fairy isn't capped
-        h.assertTrue(be.standing(p) == 25 && be.radiusFor(p) == base + 1 && be.reach() == base + 1, "Welcome: one block more sanctuary: " + be.radiusFor(p));
+        h.assertTrue(be.standing(p) == 25 && be.radiusFor(p) == base && be.reach() == base, "0.38.0: standing no longer widens the sanctuary: " + be.radiusFor(p));
         be.addStanding(p, 30, false);
         h.assertTrue(cubicdreams.fairycompanion.block.HeartStoneBlockEntity.level(be.standing(p)) == 2, "a friend at 55");
         at(h, p, 8.5, 9.5); // step in: a greeting and the daily gift

@@ -104,7 +104,9 @@ public class FairyHouseBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------------ 0.31.0 (W5): chores near the house
 
-    public static final int CHORE_RANGE = 8;
+    /** 0.38.0 (review): the crowd counts. Reach: 1 block per fairy at home, at least {@link #CHORE_MIN_RANGE}. */
+    public static final int CHORE_MIN_RANGE = 4, FAIRIES_PER_CHORE = 4;
+    public int choreRange() { return Math.max(CHORE_MIN_RANGE, shown.size()); }
     /** Today's chores, for the note: crops harvested, things picked up, animals fed. */
     private int harvested, pickedUp, fed;
     private long choreDay = -1;
@@ -155,18 +157,25 @@ public class FairyHouseBlockEntity extends BlockEntity {
         if (shown.isEmpty()) return;
         var c = chest(level);
         if (c == null) return;
-        WildFairyEntity helper = null;
-        for (UUID e : shown.values()) if (level.getEntity(e) instanceof WildFairyEntity w && w.isAlive()) { helper = w; break; }
-        if (helper == null) return;
+        java.util.List<WildFairyEntity> helpers = new java.util.ArrayList<>();
+        for (UUID e : shown.values()) if (level.getEntity(e) instanceof WildFairyEntity w && w.isAlive()) helpers.add(w);
+        if (helpers.isEmpty()) return;
         long day = level.getDayTime() / 24000L;
         if (day != choreDay) { choreDay = day; harvested = pickedUp = fed = 0; }
-        boolean did = harvest(level, c, helper) || pickUp(level, c, helper) || feed(level, c, helper);
-        if (did) note(c, helper);
+        // 0.38.0 (review): one chore every 30 s per 4 fairies at home (at least one)
+        int chores = Math.max(1, helpers.size() / FAIRIES_PER_CHORE);
+        WildFairyEntity last = null;
+        for (int i = 0; i < chores; i++) {
+            WildFairyEntity helper = helpers.get(i % helpers.size());
+            if (harvest(level, c, helper) || pickUp(level, c, helper) || feed(level, c, helper)) last = helper;
+            else break; // nothing left to do
+        }
+        if (last != null) note(c, last);
     }
 
     private boolean harvest(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
         List<BlockPos> ripe = new java.util.ArrayList<>(); // 0.32.0 (X1): sections without a ripe crop are skipped
-        cubicdreams.fairycompanion.entity.FairyScan.box(level, worldPosition.offset(-CHORE_RANGE, -2, -CHORE_RANGE), worldPosition.offset(CHORE_RANGE, 2, CHORE_RANGE),
+        cubicdreams.fairycompanion.entity.FairyScan.box(level, worldPosition.offset(-choreRange(), -2, -choreRange()), worldPosition.offset(choreRange(), 2, choreRange()),
                 s -> s.getBlock() instanceof net.minecraft.world.level.block.CropBlock cb && cb.isMaxAge(s), (q, s) -> ripe.add(q.immutable()));
         for (BlockPos q : ripe) {
             BlockState s = level.getBlockState(q);
@@ -188,7 +197,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     private boolean pickUp(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
-        var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(CHORE_RANGE, 3, CHORE_RANGE);
+        var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(choreRange(), 3, choreRange());
         for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box, e -> e.isAlive() && e.getAge() > 200 && !e.hasPickUpDelay())) {
             ItemStack s = e.getItem().copy();
             int before = s.getCount();
@@ -203,7 +212,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     private boolean feed(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
-        var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(CHORE_RANGE, 3, CHORE_RANGE);
+        var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(choreRange(), 3, choreRange());
         var animals = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box, a -> a.isAlive() && a.getAge() == 0 && a.canFallInLove());
         for (var a : animals) {
             long kind = animals.stream().filter(b -> b.getType() == a.getType()).count();

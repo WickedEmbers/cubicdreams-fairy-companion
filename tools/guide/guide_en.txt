@@ -43,17 +43,17 @@ We're small and fuzzy and we glow in every colour you can think of. We have two 
 
 You can't craft one of us. Silly bimbel! You make friends with us.
 
-At night we drift around the Overworld, glowing softly, one to three of us at a time. Look in flower forests, meadows, cherry groves and sunflower plains. In lush caves we're out all day long.
+At night we drift around the Overworld, glowing softly, one or two of us at a time, and lots of little groups. Look in flower forests, meadows, cherry groves and sunflower plains. In lush caves we're out all day long.
 
 We take our colour from where we live: green in the jungle, icy blue in the snow, sandy in the desert, pink among flowers. Some of us are pale, some bright, some deep, and now and then one of us picks a colour all her own!
 
 On a full-moon night there are many, many more of us about. It's our favourite night.
 
-## Step 1: the jar
+## Step 1: say hello
 
-Catch a wild fairy in an empty glass bottle. Now you hold a Fairy Jar with a fairy in it. Be gentle!
+Walk up to a wild fairy with an empty hand and right-click her. "Oh, you want to be friends? Fine, but first..."
 
-Within one minute, sneak and use the jar to let her out. The jar's tooltip counts down, and she reminds you herself.
+She stays where she is while you play her little game. Wander more than twelve blocks off and she calls after you. Past twenty-four, she gives up.
 
 ## Step 2: her wishes
 
@@ -91,7 +91,9 @@ While you befriend a fairy it always wins a round, once each time. Your own fair
 
 ## A jar that heals
 
-Waited past the minute? Then she can't be befriended, but for fifteen minutes she'll heal you fully: health, bad effects and fire.
+Catch a wild fairy in an empty glass bottle and you hold a Fairy Jar. A fairy in a jar can't be befriended, but for fifteen minutes she can heal you: half your health, all bad effects, and fire.
+
+Catching one scares the others. Every wild fairy nearby scatters and keeps away from you for two minutes.
 
 Don't keep her too long, or she pops out by herself!
 
@@ -99,7 +101,7 @@ Don't keep her too long, or she pops out by herself!
 
 Your first fairy comes with a Fairy Bottle. Use it to let your fairies out, and again to call them in to rest.
 
-You can have up to sixteen fairy friends, and five out at once. Each one is her own companion. Isn't that wonderful?
+You can have up to sixteen fairy friends, and four out at once. Each one is her own companion. Isn't that wonderful?
 
 ## How we fly
 
@@ -125,6 +127,10 @@ Happy after petting, treats or being clever. Sleepy at night. Jittery in the Net
 
 Underneath our moods is happiness, from 0 to 100. It grows when you pet us, feed us and spend time with us. Rain, the dark and being ignored make it drop. So does iron.
 
+At the fairy house we settle at a content half. Above that, only you can make us happier.
+
+A happy fairy learns faster too!
+
 Happy fairies bring you little gifts!
 
 A fairy below a quarter happiness won't do chores. At zero she hides in her bottle and won't help at all.
@@ -141,7 +147,7 @@ Our biggest abilities cost no sparkle, but need a long rest.
 
 Flowers, berries, sugar, honey, sweets, fruit and seeds are all yummy treats.
 
-Sneak and right-click your fairy with a treat to fill her snack pouch: three kinds, up to sixteen each. When she runs low she has a nibble by herself.
+Sneak and right-click your fairy with a treat to fill her snack pouch: three kinds, up to sixteen each. When her sparkle runs low she has a nibble by herself. A pouch snack only refills sparkle. It never makes her happier: that has to come from you.
 
 ## Her favourite thing
 
@@ -163,18 +169,20 @@ Red and green look the same to you? Pick other colours in your game's settings f
 
 Each of us is born with a trait, and none of them is the best. We just love differently!
 
-Diligent: learns more from her jobs and plays fewer pranks. Earnest and a bit bossy.
+Diligent: learns more from her jobs and plays fewer pranks. Earnest and a bit bossy. Knack: tidies items to your feet.
 
-Shy: warns you from far away. So gentle.
+Shy: warns you from far away, and learns most close to you. So gentle. Knack: whispers about sneaking monsters.
 
-Bold: fights monsters from further away. Short with her words, never mean.
+Bold: fights monsters from further away, and learns most in a fight. Short with her words, never mean. Knack: pokes monsters after you.
 
-Cheeky: more gifts and far more pranks. Sassy!
+Cheeky: more gifts, far more pranks, and learns most in new places. Sassy! Knack: squeals at deep drops.
 
-Dreamy: a night fairy who talks like a poem.
+Dreamy: a night fairy who talks like a poem, and learns most at night. Knack: tiny heals at night.
+
+A knack works about half the time, and only until she learns the real ability.
 
 ===
-You can see a wild fairy's trait before you befriend her, on her jar's tooltip.
+You can see a wild fairy's trait before you befriend her: just look at her closely.
 
 A shy one darts off if you run. Walk, please! A bold one gives you six minutes a round. A cheeky one hides a trick wish. A dreamy one forgets, once.
 
@@ -206,7 +214,9 @@ Ctrl and Y: a Big job.
 
 ## How we learn
 
-We earn learning points by spending time with you, and a bit more when we help.
+We learn by spending time with you, and much faster when we do things together: her jobs, fights, new places, and your own work, like placing lights, building, mining and picking things up.
+
+Happy fairies learn faster, and everyone learns twice as fast at night in the Overworld. The first points come quickly!
 
 There are five trees, each with five steps. The fifth is an ultimate, a really big ability. Mix trees as you like! Each fairy learns her own way.
 
@@ -224,33 +234,33 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 3 Helpful and Tidy: farm help. She harvests, replants, shears, milks, and sprinkles growth dust. Thrown-away items go in a chest that holds them, and she closes doors you leave open.
 
-4 Helping hand: your digging sometimes gives an extra drop, and things you craft may get a small enchantment.
+4 Helping hand: your digging sometimes gives an extra drop, and things you craft may get a small enchantment. Look for the sparkle and the giggle!
 
-5 Big job: look at a block, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet!
+5 Big job: point at a block up to 32 blocks away, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet! The more fairies helped, the shorter the rest after.
 
 ## Healing tree
 
 1 Dewdrop: a small heal when you're hurt.
 
-2 Petal Balm and Ward: Balm puts out fire and cures poison. Ward is extra armour.
+2 Petal Balm and Ward: Balm puts out fire and cures poison. Ward is a little extra armour as a fight starts.
 
-3 Heartsong: heals you and every friend near you, pets and villagers too.
+3 Heartsong and Rooted: heals you and every friend near you, pets and villagers too. Near a drop or lava, she roots your feet so you can't be knocked off.
 
-4 Bloom: every heal keeps healing a while, and Balm cures every harmful effect.
+4 Bloom, Petal hearts and Blast guard: heals keep healing a while, two golden hearts when you're low, and softer explosions.
 
-5 Rekindle: when you would die, she brings you back! Then she's exhausted for 30 minutes. That's how much we love you.
+5 Rekindle: when you would die, she brings you back! Then she's exhausted for 30 minutes. Only once every ten minutes, whoever does it. That's how much we love you.
 
 ## Hazards tree
 
-1 Warnings and lights: she glows yellow over lava and drops.
+1 Warnings and lights: she glows yellow over deep drops, and shows dark spots while you hold a torch.
 
-2 Featherfall and Air: softer falls, and air when you're drowning.
+2 Lava, Featherfall and Air: lava warnings, softer falls, and air when you're drowning.
 
-3 Watchful: TNT and low health warnings, and a snack when you need it.
+3 Watchful and Morsels: TNT and low health warnings, and a snack when you need it.
 
-4 Forethought: she protects you before lava, big drops, water and dark caves.
+4 Forethought: she protects you before lava, big drops and water.
 
-5 Safe haven: lava, the void or no air? She whisks you back to safe ground!
+5 Safe haven: lava, the void or no air? She whisks you back to safe ground! Once every ten minutes.
 
 ## Combat tree
 
@@ -267,7 +277,7 @@ We never hurt players, pets or villagers. Only monsters!
 5 Swarm: twelve wild fairies come to help.
 
 ===
-The Swarm comes by itself when you need it. Monsters near you are stunned, then the fairies zap, lift and charm them, and heal you. One or two stay afterwards, as wild fairies to befriend!
+The Swarm comes by itself when you need it: when you're very low, or a crowd is after you. Once every ten minutes for all of us together. Monsters near you are stunned, then the fairies zap, lift and charm them, and heal you. One or two stay afterwards, as wild fairies to befriend!
 
 It also unlocks Wild Magic. So exciting!
 
@@ -283,7 +293,7 @@ Trickster: more hexes and throws.
 
 ## Our nemesis
 
-Every fairy hates one kind of monster: her nemesis. Maybe zombies, maybe spiders, maybe something stranger. She huffs at it, goes for it first, and hits it harder. When it's gone, she's so happy!
+Every fairy hates one kind of monster: her nemesis. It's one that lives where you befriended her. Maybe zombies, maybe spiders, maybe something stranger. She huffs at it, goes for it first, and hits it harder. When it's gone, she's so happy!
 
 ## Dreads
 
@@ -297,15 +307,13 @@ If a dread ever defeats you, she loses heart. Most of us drop two stages. A shy 
 
 1 Waypoints: she guides you home, to your bed, and to places you save.
 
-2 Biomes: she finds a kind of landscape for you.
+2 Biomes: she finds a kind of landscape for you, thousands of blocks away. A long search takes her a few seconds.
 
 3 Buildings, and the Fairy ring, which teleports you!
 
 4 Sight: she shows ores, wood or plants through walls.
 
 5 The Fairy ring takes you to buildings she found, and she can fetch things.
-
-Hold a torch and she shows where monsters could spawn.
 
 ## Trips
 
@@ -369,7 +377,7 @@ After a night's sleep, one of us tells you what she dreamt. On special days we h
 
 Wild fairies are little troublemakers with good hearts. They poke and nudge monsters, but never kill them, so the loot stays yours.
 
-Now and then they zap you, just a bit. They might heal you, once, if you're hurt.
+Now and then they play tricks on you, mostly when monsters are about. They might nudge you, but never into lava or off a deadly drop. They might heal you, once, if you're hurt.
 
 ## Fairy circles
 
@@ -387,7 +395,7 @@ Your own fairies recharge faster while you rest there.
 
 Kill monsters near it, plant flowers, give a Fairy Treat to the stone, help its fairies. It will love you more.
 
-Friends of a circle get a bigger safe area, greetings, and a small gift once a day.
+Friends of a circle get greetings and a small gift once a day. The safe area grows with the fairies who live there.
 
 ## Full-moon dance
 
@@ -399,13 +407,15 @@ Sometimes a dancer decides to be yours.
 
 Now and then a circle fairy needs help: a lost keepsake, a friend stuck in a cobweb, or a lost fairy to walk home. You have five minutes. We reward our heroes!
 
-## Don't break a stone
+## Don't mess with us
 
-Breaking blocks next to the heart stone makes the circle angry for five minutes.
+Break a block near the stone, hold out a bottle, or try to catch a circle fairy, and we warn you first. With a smack!
+
+Do it again, or break a piece of the ring, and the whole circle swarms you for a minute. It stings, for real. Run far away!
 
 Breaking a natural heart stone is much, much worse. It's our home! The fairies leave for good.
 
-For one minute, wild fairies attack you. For fifteen minutes, no fairy will be your friend, and every circle pushes you out. Two status icons count it down.
+For half an hour you are shunned. Wild fairies swarm you and play far more tricks, your own fairies scold you, no fairy will be your friend, and every circle pushes you out. Every new crime adds half an hour. Two status icons count it down.
 
 A heart stone you crafted is yours to move, though.
 
@@ -417,7 +427,7 @@ Fairies who aren't out live there, safe and happy.
 
 At home we recharge twice as fast, and we guard your base from monsters.
 
-Put a chest beside the house and we do chores: harvesting, picking up, feeding animals.
+Put a chest beside the house and we do chores: harvesting, picking up, feeding animals. The more of us live there, the further and faster we work.
 
 Decorate it! Flowers, lanterns, carpet. Cosy!
 

@@ -75,7 +75,9 @@ public final class FairySwarm {
     public static boolean call(ServerPlayer p, FairyEntity f, FairyProfile prof) {
         long now = p.server.overworld().getGameTime();
         if (active(p) || !prof.ready("swarm", now)) return false;
-        FairyManager.updateFairy(p, prof.id(), q -> q.withTimer("swarm", now + Config.SWARM_COOLDOWN.get() * 1200L));
+        // 0.38.0 (review topic 10): one Swarm per player per cooldown, so every fairy you have rests together
+        for (FairyProfile q : p.getData(cubicdreams.fairycompanion.FairyCompanion.FAIRY_DATA).roster())
+            FairyManager.updateFairy(p, q.id(), x -> x.withTimer("swarm", now + Config.SWARM_COOLDOWN.get() * 1200L));
         Swarm s = new Swarm(prof.id(), f.getColor());
         long gather = Config.SWARM_GATHER.get() ? GATHER_TICKS : 0; // 0.31.0 (T2): they gather in a ring above you first
         s.gatherUntil = p.level().getGameTime() + gather;

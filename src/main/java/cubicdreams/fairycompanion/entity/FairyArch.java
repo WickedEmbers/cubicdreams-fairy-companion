@@ -101,6 +101,35 @@ public final class FairyArch {
         return f.withExtra("enemy", randomEnemy(random));
     }
 
+    /** 0.38.0 (review topic 12): her nemesis comes from the place you befriended her. */
+    public static FairyProfile firstEnemy(FairyProfile f, net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at, net.minecraft.util.RandomSource random) {
+        return f.withExtra("enemy", homeEnemy(level, at, random));
+    }
+
+    /**
+     * 0.38.0 (review topic 12): a monster that can really spawn where she was befriended: the live monster spawn list of
+     * that biome (with every mod's additions), weighted like the spawns, never a boss or a never_target one. If that biome
+     * has none (a mushroom field), any biome of the dimension; if still none, any monster (0.37.0 rule).
+ */
+    public static String homeEnemy(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at, net.minecraft.util.RandomSource random) {
+        String id = fromSpawns(java.util.List.of(level.getBiome(at)), random);
+        if (id == null) id = fromSpawns(new java.util.ArrayList<>(level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes()), random);
+        return id != null ? id : randomEnemy(random);
+    }
+
+    @javax.annotation.Nullable
+    private static String fromSpawns(java.util.List<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> biomes, net.minecraft.util.RandomSource random) {
+        java.util.List<net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData> l = new java.util.ArrayList<>();
+        for (var b : biomes)
+            for (var s : b.value().getMobSettings().getMobs(MobCategory.MONSTER).unwrap()) if (allowed(s.type)) l.add(s);
+        if (l.isEmpty()) return null;
+        int total = 0;
+        for (var s : l) total += Math.max(1, s.getWeight().asInt());
+        int roll = random.nextInt(total);
+        for (var s : l) { roll -= Math.max(1, s.getWeight().asInt()); if (roll < 0) return BuiltInRegistries.ENTITY_TYPE.getKey(s.type).toString(); }
+        return BuiltInRegistries.ENTITY_TYPE.getKey(l.get(0).type).toString();
+    }
+
     /** 0.37.0: any monster may be her nemesis (modded too, never a boss or a never_target one); zombie if none. */
     public static String randomEnemy(net.minecraft.util.RandomSource random) {
         java.util.List<EntityType<?>> all = BuiltInRegistries.ENTITY_TYPE.stream().filter(FairyArch::allowed).toList();
@@ -170,7 +199,7 @@ public final class FairyArch {
         FairyProfile prof = d.leaderProfile();
         if (f == null || prof == null) return;
         if (enemy(prof) == null) {
-            String id = randomEnemy(p.getRandom());
+            String id = homeEnemy(p.serverLevel(), p.blockPosition(), p.getRandom());
             FairyManager.updateFairy(p, prof.id(), q -> q.withExtra("enemy", id));
             return;
         }

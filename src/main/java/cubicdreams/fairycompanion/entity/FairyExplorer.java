@@ -67,8 +67,115 @@ public final class FairyExplorer {
 
     private FairyExplorer() {}
 
-    public static void forget(UUID player) { NEXT_FIND.remove(player); }
-    public static void forgetAll() { NEXT_FIND.clear(); }
+    public static void forget(UUID player) { NEXT_FIND.remove(player); SEARCHES.remove(player); }
+    public static void forgetAll() { NEXT_FIND.clear(); SEARCHES.clear(); }
+
+    // ------------------------------------------------------------------ 0.38.0: biome searches spread over ticks
+
+    /** Biome samples per tick for one search (each is one climate lookup). Public for the tests. */
+    public static int SAMPLES_PER_TICK = 1000;
+
+    /** A biome search in progress: square rings around where you stood, nearest ring first; done at the first ring with a hit. */
+    private static final class BiomeSearch {
+        final UUID fairy;
+        final ServerLevel level;
+        final java.util.function.Predicate<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> match;
+        final int ox, oz, step, rings;
+        final int[] ys;
+        final java.util.function.Consumer<BlockPos> done;
+        int ring, idx;
+        BlockPos best;
+        double bestD = Double.MAX_VALUE;
+
+        BiomeSearch(ServerPlayer p, UUID fairy, ResourceLocation rl, int radius, java.util.function.Consumer<BlockPos> done) {
+            this.fairy = fairy;
+            this.level = p.serverLevel();
+            var key = ResourceKey.create(Registries.BIOME, rl);
+            this.match = h -> h.is(key);
+            this.ox = p.getBlockX(); this.oz = p.getBlockZ();
+            this.step = radius > 4096 ? 64 : 32;
+            this.rings = Math.max(1, radius / step);
+            this.ys = net.minecraft.util.Mth.outFromOrigin(p.getBlockY(), level.getMinBuildHeight() + 1, level.getMaxBuildHeight(), 64).toArray();
+            this.done = done;
+        }
+
+        /** Runs up to {@code budget} samples. @return true when finished (found or not). */
+        boolean run(int budget) {
+            var src = level.getChunkSource().getGenerator().getBiomeSource();
+            var sampler = level.getChunkSource().randomState().sampler();
+            while (budget > 0) {
+                int count = ring == 0 ? 1 : 8 * ring;
+                if (idx >= count) {
+                    if (best != null || ring >= rings) return true;
+                    ring++; idx = 0; continue;
+                }
+                int dx, dz;
+                if (ring == 0) { dx = 0; dz = 0; }
+                else {
+                    int side = idx / (2 * ring), off = idx % (2 * ring);
+                    switch (side) {
+                        case 0 -> { dx = -ring + off; dz = -ring; }
+                        case 1 -> { dx = ring; dz = -ring + off; }
+                        case 2 -> { dx = ring - off; dz = ring; }
+                        default -> { dx = -ring; dz = ring - off; }
+                    }
+                }
+                idx++;
+                int x = ox + dx * step, z = oz + dz * step;
+                for (int y : ys) {
+                    budget--;
+                    if (match.test(src.getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(x), net.minecraft.core.QuartPos.fromBlock(y), net.minecraft.core.QuartPos.fromBlock(z), sampler))) {
+                        double d = (double) (x - ox) * (x - ox) + (double) (z - oz) * (z - oz);
+                        if (d < bestD) { bestD = d; best = new BlockPos(x, y, z); }
+                        break;
+                    }
+                }
+            }
+            return false;
+        }
+
+        int reach() { return ring * step; }
+    }
+
+    private static final Map<UUID, BiomeSearch> SEARCHES = new HashMap<>();
+
+    public static boolean searching(ServerPlayer p) { return SEARCHES.containsKey(p.getUUID()); }
+
+    /** Starts a biome search; {@code done} gets the spot or null. False if one is already running for this player. */
+    static boolean searchBiome(ServerPlayer p, FairyEntity f, ResourceLocation rl, int radius, java.util.function.Consumer<BlockPos> done) {
+        if (SEARCHES.containsKey(p.getUUID())) return false;
+        SEARCHES.put(p.getUUID(), new BiomeSearch(p, f.getProfileId(), rl, radius, done));
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.find_searching", f.getDisplayName()), true);
+        return true;
+    }
+
+    /** Every tick: runs the player's search a little; once a second she shows she's busy (sparkles, a chime, how far she's looked). */
+    public static void tickSearch(ServerPlayer p) {
+        BiomeSearch s = SEARCHES.get(p.getUUID());
+        if (s == null) return;
+        if (p.isRemoved() || p.serverLevel() != s.level) { SEARCHES.remove(p.getUUID()); return; }
+        boolean finished = s.run(SAMPLES_PER_TICK);
+        FairyEntity f = FairyManager.entityOf(p, s.fairy);
+        if (!finished) {
+            if (p.tickCount % 20 == 0 && f != null) {
+                FairyFx.particles(p.serverLevel(), net.minecraft.core.particles.ParticleTypes.END_ROD, f.getX(), f.getY() + 0.4, f.getZ(), 6, 0.3, 0.3, 0.3, 0.02);
+                f.playSound(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 0.4F, 1.6F);
+                p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.find_searching_far", f.getDisplayName(), s.reach()), true);
+            }
+            return;
+        }
+        SEARCHES.remove(p.getUUID());
+        BlockPos hit = s.best;
+        Acting.as(s.fairy, () -> s.done.accept(hit));
+    }
+
+    /** Test hook: runs a search to the end at once. */
+    public static BlockPos searchNow(ServerPlayer p, ResourceLocation rl, int radius) {
+        BlockPos[] out = new BlockPos[1];
+        BiomeSearch s = new BiomeSearch(p, p.getUUID(), rl, radius, x -> out[0] = x);
+        while (!s.run(Integer.MAX_VALUE / 2)) { }
+        return s.best;
+    }
 
     public static int minTier(Kind k) {
         return switch (k) { case BIOME -> 2; case STRUCTURE -> 3; case BLOCK, GROUP -> 4; };
@@ -185,9 +292,14 @@ public final class FairyExplorer {
             ServerLevel level = p.serverLevel();
             return switch (kind) {
                 case BIOME -> {
-                    BlockPos hit = locate(p, kind, rl, tier);
-                    if (hit == null) yield FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), biomeRadius(tier));
-                    yield FairyPlaces.guide(p, GlobalPos.of(level.dimension(), hit), biomeName(rl), "biome");
+                    // 0.38.0 (review topic 11): spread over ticks, so a 10,000-block search never freezes the server
+                    int radius = biomeRadius(tier);
+                    if (!searchBiome(p, f, rl, radius, hit -> {
+                        Component err = hit == null ? FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), radius)
+                                : FairyPlaces.guide(p, GlobalPos.of(level.dimension(), hit), biomeName(rl), "biome");
+                        if (err != null) p.displayClientMessage(err.copy().withStyle(net.minecraft.ChatFormatting.RED), true);
+                    })) yield FairyVoice.msg("message.cubicdreams_fairy_companion.find_wait");
+                    yield null;
                 }
                 case STRUCTURE -> {
                     BlockPos hit = locate(p, kind, rl, tier);
@@ -362,11 +474,24 @@ public final class FairyExplorer {
             ResourceLocation rl = ResourceLocation.tryParse(what);
             Kind k = kind.equals("biome") ? Kind.BIOME : kind.equals("structure") ? Kind.STRUCTURE : null;
             if (rl == null || k == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown");
-            target = locate(p, k, rl, tier);
-            if (target == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(),
-                    k == Kind.BIOME ? biomeRadius(tier) : structureRadius(tier) * 16);
             label = k == Kind.BIOME ? biomeName(rl) : Component.literal(pretty(rl));
+            if (k == Kind.BIOME) {
+                int radius = biomeRadius(tier);
+                if (!searchBiome(p, f, rl, radius, hit -> {
+                    Component err = hit == null ? FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), radius)
+                            : ringTo(p, f, tier, level, hit, kind, label, now);
+                    if (err != null) p.displayClientMessage(err.copy().withStyle(net.minecraft.ChatFormatting.RED), true);
+                })) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_wait");
+                return null;
+            }
+            target = locate(p, k, rl, tier);
+            if (target == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), structureRadius(tier) * 16);
         }
+        return ringTo(p, f, tier, level, target, kind, label, now);
+    }
+
+    @Nullable
+    private static Component ringTo(ServerPlayer p, FairyEntity f, int tier, ServerLevel level, BlockPos target, String kind, Component label, long now) {
         BlockPos land = safeLanding(level, target, kind.equals("structure") ? 24 : 0);
         if (land == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_no_ground", f.getDisplayName());
         boolean cast = Acting.as(f.getProfileId(), () -> FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, 0));

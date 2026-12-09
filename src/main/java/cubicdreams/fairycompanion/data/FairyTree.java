@@ -69,14 +69,20 @@ public final class FairyTree {
         BALM(Branch.HEALING, 2),
         WARD(Branch.HEALING, 2),
         HEARTSONG(Branch.HEALING, 3),
+        ROOTED(Branch.HEALING, 3),       // 0.38.0 (review topic 8): Petal ward split into its own abilities
         BLOOM(Branch.HEALING, 4),
+        PETAL_HEARTS(Branch.HEALING, 4),
+        BLAST_GUARD(Branch.HEALING, 4),
         REKINDLE(Branch.HEALING, 5),
         // Hazards
-        HAZARDS(Branch.HAZARDS, 1),
+        HAZARDS(Branch.HAZARDS, 1),      // 0.38.0 (review topic 9): drops only at 1, lava at 2, explosives at 3
         LIGHTS(Branch.HAZARDS, 1),
+        DARK_SPOTS(Branch.HAZARDS, 1),   // 0.38.0: was Explorer 1
+        LAVA(Branch.HAZARDS, 2),
         FEATHERFALL(Branch.HAZARDS, 2),
         AIR(Branch.HAZARDS, 2),
         WATCHFUL(Branch.HAZARDS, 3),
+        MORSEL(Branch.HAZARDS, 3),       // 0.38.0: its own ability (was part of Watchful), so it can be switched off
         FORETHOUGHT(Branch.HAZARDS, 4),
         SAFE_HAVEN(Branch.HAZARDS, 5),
         // Combat
@@ -94,7 +100,6 @@ public final class FairyTree {
         WILD_MAGIC(Branch.COMBAT, 5),
         // Explorer
         WAYFINDER(Branch.EXPLORER, 1),
-        DARK_SPOTS(Branch.EXPLORER, 1),
         BIOMES(Branch.EXPLORER, 2),
         TREASURE_HUNTER(Branch.EXPLORER, 2),
         BUILDINGS(Branch.EXPLORER, 3),
