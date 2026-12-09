@@ -1536,7 +1536,7 @@ public class FairyEntity extends PathfinderMob {
                 owner.getBoundingBox().inflate(r), it -> it.isAlive() && !it.hasPickUpDelay() && resting(it)
                         && it.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4 && it.getAge() > 20
                         && it.getOwner() == null && (it.getTarget() == null || it.getTarget().equals(owner.getUUID()))
-                        && it.distanceToSqr(owner) > 3 * 3 && !gaveUpOn(it)
+                        && it.distanceToSqr(owner) > 3 * 3 && !gaveUpOn(it, owner)
                         && !(planter && it.getAge() < SAPLING_WAIT && FairyTraining.plantableItem(it.getItem()) && leftForPlanting(it))
                         && !ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())
                         && level().getBlockState(it.blockPosition()).getBlock() != Blocks.HOPPER
@@ -1551,13 +1551,17 @@ public class FairyEntity extends PathfinderMob {
         return best;
     }
 
-    /** 0.33.0: items she couldn't reach, and until when (game time) she leaves them alone. */
-    private final java.util.Map<java.util.UUID, Long> gaveUp = new java.util.HashMap<>();
-    public static final int GIVE_UP_TICKS = 1200;
-    private boolean gaveUpOn(net.minecraft.world.entity.item.ItemEntity it) {
-        Long until = gaveUp.get(it.getUUID());
-        if (until == null) return false;
-        if (until > level().getGameTime()) return true;
+    /**
+     * 0.33.0: items she couldn't reach, until when (game time) she leaves them alone, and where you stood when she gave up.
+     * 0.34.0: once you've moved {@link #GIVE_UP_MOVE} blocks from there she tries again, since a new spot may open a way.
+ */
+    private record GaveUp(long until, Vec3 ownerAt) {}
+    private final java.util.Map<java.util.UUID, GaveUp> gaveUp = new java.util.HashMap<>();
+    public static final int GIVE_UP_TICKS = 1200, GIVE_UP_MOVE = 8;
+    private boolean gaveUpOn(net.minecraft.world.entity.item.ItemEntity it, ServerPlayer owner) {
+        GaveUp g = gaveUp.get(it.getUUID());
+        if (g == null) return false;
+        if (g.until() > level().getGameTime() && owner.position().distanceToSqr(g.ownerAt()) < GIVE_UP_MOVE * GIVE_UP_MOVE) return true;
         gaveUp.remove(it.getUUID());
         return false;
     }
@@ -1587,7 +1591,7 @@ public class FairyEntity extends PathfinderMob {
         if (it.hasPickUpDelay()) return "pickup delay";
         if (it.getAge() <= 20) return "just dropped";
         if (it.getOwner() != null) return "thrown by a player";
-        if (gaveUpOn(it)) return "couldn't reach it, leaves it a minute";
+        if (gaveUpOn(it, owner)) return "couldn't reach it, leaves it a minute or until you move " + GIVE_UP_MOVE + " blocks";
         if (it.getAge() < SAPLING_WAIT && FairyTraining.plantableItem(it.getItem()) && leftForPlanting(it) && planterOut(owner)) return "left for planting";
         if (it.getTarget() != null && !it.getTarget().equals(owner.getUUID())) return "meant for someone else";
         if (ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())) return "on the ignore list";
@@ -1616,9 +1620,9 @@ public class FairyEntity extends PathfinderMob {
             if (it == null || !it.isAlive() || it.hasPickUpDelay() || stateTicks > 120) {
                 // 0.33.0: one she couldn't reach in 6 s is left alone for a minute (the fly-away-and-back loop: an egg out of reach)
                 if (it != null && it.isAlive() && stateTicks > 120) {
-                    if (gaveUp.size() > 32) gaveUp.values().removeIf(t -> t <= level().getGameTime());
-                    gaveUp.put(it.getUUID(), level().getGameTime() + GIVE_UP_TICKS);
-                    if (cubicdreams.fairycompanion.FairyLog.on()) cubicdreams.fairycompanion.FairyLog.log(owner, "fetch", "gives up on %s for a minute (%s): couldn't reach it",
+                    if (gaveUp.size() > 32) gaveUp.values().removeIf(g -> g.until() <= level().getGameTime());
+                    gaveUp.put(it.getUUID(), new GaveUp(level().getGameTime() + GIVE_UP_TICKS, owner.position()));
+                    if (cubicdreams.fairycompanion.FairyLog.on()) cubicdreams.fairycompanion.FairyLog.log(owner, "fetch", "gives up on %s for a minute or until you move " + GIVE_UP_MOVE + " blocks (%s): couldn't reach it",
                             net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()), cubicdreams.fairycompanion.FairyLog.at(it, owner));
                 }
                 fetchTarget = null; fetchCooldown = 40; setState(State.FOLLOW); return;

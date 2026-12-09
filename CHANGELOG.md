@@ -2,6 +2,16 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.34.0 (2026-12-09): the fairy guidebook, and another try after you move
+
+**Change**.
+- **A Fairy's Guide to Fairies:** a new book, written as if by a fairy (Pipwhistle) who adores fairies. It covers befriending, the jar, treats and the pouch, moods, happiness and sparkle, traits, the menu and keys, all five trees, fighting style and arch enemy, trips, helpers, pranks, the bond, wild fairies, circles, the house, grave watch and the fairy words (76 pages). The first time you step into a fairy circle's safe area, a circle fairy gives it to you (once per player, kept through death). Lost it? A book and a Fairy Treat craft another. Use it to read it in the normal book screen. The pages are language keys read when you open it, so every copy always shows the guide for the version you run, and the title page names that version. Setting `wild.guideFromCircle` (true).
+- **Fetch retry:** an item she couldn't reach (left alone for a minute since 0.33.0) is tried again as soon as you've moved 8 blocks from where you stood when she gave up, since a new spot may open a way. Standing still keeps the minute, so the fly-back-and-forth loop can't come back. The debug log says "gives up on … for a minute or until you move 8 blocks".
+
+- **How the guide is kept up to date:** its text lives in `tools/guide/guide_en.txt`; `tools/build_guide_lang.py` lays it out on book pages exactly the way the book wraps text (the real font widths, 114 px, 14 lines) and writes the page keys; `tools/check_guide_pages.py` checks every page fits. It's updated with every feature change from now on.
+- **Minor deviations:** the craft recipe for a replacement copy wasn't asked for, but without it a lost book would be gone for good; the book uses the vanilla book screen rather than a custom one (no extra code to break on updates); the pages are written in plain ASCII so every letter's width is known.
+- **New code:** `item/FairyGuideItem` (with `giveOnce`), `client/ClientGuide`; attachment `got_guide`; changes in `FairyEntity` (the give-up record keeps where you stood), `HeartStoneBlockEntity.notice`, `ClientTooltips`, `Config`. New item texture from `tools/make_item_textures.py`. Two new tests, and the unreachable-item test checks the retry. Protocol stays "13".
+
 ### 0.33.1 (2026-12-09): all fairy keys on Y
 
 **Change**.

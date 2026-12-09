@@ -1,4 +1,4 @@
-"""Generates the Fairy Treat item texture (0.24.0): a little pink macaron with a cream filling and a sparkle. Original pixel
+"""Generates item textures: the Fairy Treat (0.24.0), a pink macaron, and the fairy guide (0.34.0), a lilac book. Original pixel
 art, deterministic. Usage: python3 -I tools/make_item_textures.py src/main/resources/assets/cubicdreams_fairy_companion/textures/item"""
 import sys
 from PIL import Image
@@ -21,3 +21,21 @@ shell(9, 12, (255, 170, 210), (200, 100, 150))     # bottom shell
 for x, y in ((5, 5), (6, 5), (9, 10), (10, 10)): px[x, y] = (255, 215, 235, 255)  # shine
 for x, y, a in ((12, 1, 255), (11, 1, 160), (13, 1, 160), (12, 0, 160), (12, 2, 160)): px[x, y] = (255, 250, 200, a)  # sparkle
 im.save(f"{out}/fairy_treat.png")
+
+# 0.34.0: the fairy guide, a little lilac book with gold-edged pages, a glowing fairy on the cover and a sparkle.
+im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load()
+cover, dark, spine = (190, 140, 230), (110, 70, 160), (140, 90, 190)
+for y in range(2, 15):
+    for x in range(3, 14):
+        px[x, y] = (*cover, 255)
+    px[3, y] = (*spine, 255); px[4, y] = (*spine, 255)
+for x in range(3, 14): px[x, 2] = (*dark, 255); px[x, 14] = (*dark, 255)
+for y in range(2, 15): px[13, y] = (*dark, 255); px[2, y] = (*dark, 255)
+for y in range(3, 14): px[14, y] = (255, 240, 200, 255)   # page edges
+for y in range(4, 14, 3): px[14, y] = (225, 200, 150, 255)
+for x, y, c in ((8, 7, (255, 255, 230)), (7, 7, (255, 230, 250)), (9, 7, (255, 230, 250)), (8, 6, (255, 230, 250)), (8, 8, (255, 230, 250)),
+                (6, 6, (210, 240, 255)), (10, 6, (210, 240, 255))):  # a glowing fairy with two little wings
+    px[x, y] = (*c, 255)
+for x in range(6, 11): px[x, 11] = (240, 200, 90, 255)     # a gold title line
+for x, y, a in ((12, 0, 255), (11, 0, 150), (13, 0, 150), (12, 1, 150)): px[x, y] = (255, 250, 200, a)  # sparkle
+im.save(f"{out}/fairy_guide.png")

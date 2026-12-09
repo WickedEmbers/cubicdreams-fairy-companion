@@ -9,7 +9,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
-/** Every item the mod adds says what it does (0.28.0). The bottle and the jar write their own; these three get one here. */
+/** Every item the mod adds says what it does (0.28.0). The bottle and the jar write their own; these get one here. */
 @EventBusSubscriber(modid = FairyCompanion.MODID, value = Dist.CLIENT)
 public final class ClientTooltips {
     private ClientTooltips() {}
@@ -18,6 +18,7 @@ public final class ClientTooltips {
     public static void tooltip(ItemTooltipEvent e) {
         var s = e.getItemStack();
         String key = s.is(FairyCompanion.FAIRY_TREAT.get()) ? "item.cubicdreams_fairy_companion.fairy_treat.tooltip"
+                : s.is(FairyCompanion.FAIRY_GUIDE.get()) ? "item.cubicdreams_fairy_companion.fairy_guide.tooltip"
                 : s.is(FairyBlocks.HEART_STONE_ITEM.get()) ? "block.cubicdreams_fairy_companion.heart_stone.tooltip"
                 : s.is(FairyBlocks.FAIRY_HOUSE_ITEM.get()) ? "block.cubicdreams_fairy_companion.fairy_house.tooltip" : null;
         if (key == null) return;

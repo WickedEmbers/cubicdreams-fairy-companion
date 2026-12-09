@@ -353,6 +353,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
             if (!inside.contains(p.getUUID())) {
                 boolean friend = level(standing(p)) >= 2; // 0.31.0 (W3): a friend of the circle is greeted, and may find a gift
                 p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg(friend ? "message.cubicdreams_fairy_companion.sanctuary_in_friend" : "message.cubicdreams_fairy_companion.sanctuary_in"), true);
+                cubicdreams.fairycompanion.item.FairyGuideItem.giveOnce(p); // 0.34.0: the first circle you step into gives you the fairy guide
                 if (friend) {
                     for (WildFairyEntity w : level.getEntitiesOfClass(WildFairyEntity.class, new AABB(worldPosition).inflate(16),
                             w -> w.getRole() == WildFairyEntity.Role.CIRCLE && worldPosition.equals(w.getHome()) && !w.isRingDancing() && w.getRequest().isEmpty() && !w.isStuck()))

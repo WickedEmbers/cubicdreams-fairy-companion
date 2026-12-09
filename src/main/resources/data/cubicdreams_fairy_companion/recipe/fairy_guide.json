@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:book" },
+    { "item": "cubicdreams_fairy_companion:fairy_treat" }
+  ],
+  "result": { "id": "cubicdreams_fairy_companion:fairy_guide", "count": 1 }
+}

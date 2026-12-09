@@ -62,8 +62,15 @@ public final class FairyCompanion {
     /** 0.24.0: a wild fairy always accepts it while you tame her; your own fairies get much happier and full of sparkle. */
     public static final DeferredItem<Item> FAIRY_TREAT = ITEMS.registerSimpleItem("fairy_treat", new Item.Properties().stacksTo(64));
 
+    /** 0.34.0: the fairy guide, written by a fairy; a circle gives it to each player once (see {@link #GOT_GUIDE}). */
+    public static final DeferredItem<cubicdreams.fairycompanion.item.FairyGuideItem> FAIRY_GUIDE = ITEMS.registerItem("fairy_guide",
+            cubicdreams.fairycompanion.item.FairyGuideItem::new, new Item.Properties().stacksTo(1));
+
     public static final Supplier<AttachmentType<FairyData>> FAIRY_DATA = ATTACHMENTS.register("fairy_data",
             () -> AttachmentType.builder(() -> FairyData.DEFAULT).serialize(FairyData.CODEC).copyOnDeath().build());
+    /** 0.34.0: whether a fairy circle has already given this player the guide. */
+    public static final Supplier<AttachmentType<Boolean>> GOT_GUIDE = ATTACHMENTS.register("got_guide",
+            () -> AttachmentType.builder(() -> false).serialize(com.mojang.serialization.Codec.BOOL).copyOnDeath().build());
 
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_CHIME = sound("fairy.chime");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_BOOP = sound("fairy.boop");
@@ -94,7 +101,7 @@ public final class FairyCompanion {
         SOUNDS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
-            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(FAIRY_BOTTLE.get()); e.accept(FAIRY_JAR.get()); e.accept(FAIRY_TREAT.get()); }
+            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(FAIRY_BOTTLE.get()); e.accept(FAIRY_JAR.get()); e.accept(FAIRY_TREAT.get()); e.accept(FAIRY_GUIDE.get()); }
 
             if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) { e.accept(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE_ITEM.get()); e.accept(cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE_ITEM.get()); }
             if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(WILD_FAIRY_SPAWN_EGG.get());

@@ -1,0 +1,461 @@
+# The in-game fairy guide, written by Pipwhistle (a fairy). Source for the book.cubicdreams_fairy_companion.guide.page.N language keys.
+# Build: python3 -I tools/build_guide_lang.py tools/guide/guide_en.txt <en_us.json> <minecraft-resources.jar>
+# It lays the text out on pages exactly as the vanilla book does (114 px, 14 lines) and fails if anything can't fit.
+# Format: "## Heading" starts a new page with a purple heading. "===" forces a new page. Blank lines separate paragraphs.
+#   A paragraph flows freely; lines starting with "|" keep their own line breaks (lists, the title page).
+#   A paragraph that doesn't fit what's left of a page is split between sentences. Plain ASCII only.
+#   %1$s is the mod version. Section-sign codes: §5 purple, §8 grey, §l bold.
+# Update it with every feature change, and say "befriend", never "tame".
+|§5§lA Fairy's Guide
+|§5§lto Fairies
+|
+|All about us, the
+|loveliest little folk
+|in the whole world!
+
+|Written with love by
+|Pipwhistle, a fairy
+
+|§8Version %1$s
+===
+Fweelim, bimbel!
+
+That means hello, big one. It's what we call you, and we mean it fondly. You found a fairy circle, so the circle fairies asked me to write you this book. I said yes at once, because I could talk about fairies all day and all night.
+===
+We're small and fuzzy and we glow in every colour you can think of. We have two tiny wings that flutter so fast you can hardly see them. We light up the dark, we laugh a lot, we play tricks, and once we love you, we look after you like no one else. Read on and see!
+===
+## What's inside
+
+|Meeting a fairy
+|Moods and sparkle
+|Treats and the pouch
+|Our personalities
+|The fairy menu
+|How we learn
+|Trips and helpers
+|Pranks (sorry!)
+|Your bond with us
+|Wild fairies, circles
+|The fairy house
+|Fairy words
+
+## Meeting a fairy
+
+You can't craft one of us. Silly bimbel! You make friends with us.
+
+At night we drift around the Overworld, glowing softly. Look in flower forests, meadows, cherry groves and sunflower plains. In lush caves we're out all day long.
+
+We take our colour from where we live: green in the jungle, icy blue in the snow, sandy in the desert, pink among flowers.
+
+On a full-moon night there are many, many more of us about. It's our favourite night.
+
+## Step 1: the jar
+
+Catch a wild fairy in an empty glass bottle. Now you hold a Fairy Jar with a fairy in it. Be gentle!
+
+Within one minute, sneak and use the jar to let her out. The jar's tooltip counts down, and she reminds you herself.
+
+## Step 2: her wishes
+
+She looks you over and asks for something, very dramatically. "Something SOFT!"
+
+The kinds: a flower, something sweet, fruit or berries, something shiny, seeds, colourful things (dyes), soft things, golden things.
+
+A thought bubble over her head shows five things of that kind, one after another. Only those five count!
+
+Give her one of them and the round is won. Win three rounds, a new kind each time, and she's your friend forever. Hooray!
+
+## Her secret love
+
+Hidden on one of her lists is her love. It looks just like the rest. Give it to her and she's yours on the spot, and it stays her favourite thing.
+
+Hold something up near her first. A cheer means yes!
+
+## What goes wrong
+
+Give her a thing that isn't on her list and she hands it back. Do that three times and she flies off.
+
+Each round lasts five minutes. And fairies gossip, so the last ten winning gifts are old news for a while.
+
+## No iron! Ever!
+
+Iron is icky. Klonk! Give her iron and she storms off at once.
+
+While you wear or hold iron, wild fairies keep their distance. Take your iron armour off before you befriend one of us. Please.
+
+## The Fairy Treat
+
+Sugar or honey, any small flower, and a fruit or berry: craft a Fairy Treat!
+
+While you befriend a fairy it always wins a round, once each time. Your own fairy gets much happier and her sparkle fills up.
+
+## A jar that heals
+
+Waited past the minute? Then she can't be befriended, but for fifteen minutes she'll heal you fully: health, bad effects and fire.
+
+Don't keep her too long, or she pops out by herself!
+
+## The Fairy Bottle
+
+Your first fairy comes with a Fairy Bottle. Use it to let your fairies out, and again to call them in to rest.
+
+You can have up to sixteen fairy friends, and five out at once. Each one is her own companion. Isn't that wonderful?
+
+## How we fly
+
+We drift gently around you. Walk away and we hurry to catch up. Get stuck? We just pop back to your side.
+
+Nothing can hurt us. Not monsters, lava or falls. Your fairy will never, ever die.
+
+Look straight at us up close and we stop and bob at you, maybe with a giggle. A happy one does a loop-the-loop!
+
+We love to sit on your shoulder when you stand still. When you glide with an elytra, we fly behind you in a V, like little geese.
+
+## Our light
+
+We carry real light, as bright as a torch. We light caves as you walk, and no monsters spawn right around you. The light moves with us, so we never leave stray light behind.
+
+You can switch it off, at a mob farm say.
+
+## Our moods
+
+Happy after petting, treats or being clever. Sleepy at night. Jittery in the Nether or when you're hurt. Dancing near music. Sad when left alone too long: we glow dim and sigh. A pat cheers us up right away.
+
+## Happiness
+
+Underneath our moods is happiness, from 0 to 100. It grows when you pet us, feed us and spend time with us. Rain, the dark and being ignored make it drop. So does iron.
+
+Happy fairies bring you little gifts!
+
+A fairy below a quarter happiness won't do chores. At zero she hides in her bottle and won't help at all.
+
+Use the Fairy Bottle to coax her out, and pet and feed her when she peeks out. Be extra sweet to her.
+
+## Sparkle
+
+Sparkle is our energy. Clever things cost a little. It refills on its own, twice as fast on your shoulder, and faster under the night sky. The fuller the moon, the faster!
+
+Our biggest abilities cost no sparkle, but need a long rest.
+
+## Treats
+
+Flowers, berries, sugar, honey, sweets, fruit and seeds are all yummy treats.
+
+Sneak and right-click your fairy with a treat to fill her snack pouch: three kinds, up to sixteen each. When she runs low she has a nibble by herself.
+
+## Her favourite thing
+
+Every fairy loves one thing best. Her Fairy tab shows it. Give it to her and she's over the moon, once every ten minutes.
+
+And once each full moon, one of us brings you a gift. We take turns. Stay awake to get it!
+
+## Fairy magic
+
+Our magic doesn't always work. When a fairy has only just started a tree, it works about half the time. Each step she learns makes it more reliable, up to nine times in ten. A fizzle is a grey puff. She'll try again soon.
+
+## Colour signals
+
+We flash a colour so you know at a glance: red for monsters, yellow for lava and drops, and blue-green when we find something good.
+
+Red and green look the same to you? Pick other colours in your game's settings file.
+
+## Our personalities
+
+Each of us is born with a trait, and none of them is the best. We just love differently!
+
+Diligent: learns more from her jobs and plays fewer pranks. Earnest and a bit bossy.
+
+Shy: warns you from far away. So gentle.
+
+Bold: fights monsters from further away. Short with her words, never mean.
+
+Cheeky: more gifts and far more pranks. Sassy!
+
+Dreamy: a night fairy who talks like a poem.
+
+===
+You can see a wild fairy's trait before you befriend her, on her jar's tooltip.
+
+A shy one darts off if you run. Walk, please! A bold one gives you six minutes a round. A cheeky one hides a trick wish. A dreamy one forgets, once.
+
+## The fairy menu
+
+Sneak and right-click your fairy with an empty hand, or press Shift and Y.
+
+Fairy: name, colour, mood, Focus, fighting style, arch enemy and her snack pouch.
+
+Fairies: all of us in a list. Click one to see her own pages.
+
+Toggles: a switch for everything she has learned, one page per tree.
+
+Places: guiding you home, to your bed, your saved places, and the Fairy ring.
+
+Find: search for biomes, buildings, blocks and items, and send her on trips.
+
+Fetch: items she should leave alone.
+
+Tree: choose what she learns next.
+
+## The keys
+
+Y: everyone stops, comes back and follows quietly for a bit.
+
+Shift and Y: the menu.
+
+Ctrl and Y: a Big job.
+
+## How we learn
+
+We earn learning points by spending time with you, and a bit more when we help.
+
+There are five trees, each with five steps. The fifth is an ultimate, a really big ability. Mix trees as you like! Each fairy learns her own way.
+
+Changed your mind? The Reset button in her Tree tab gives back all her points, once an hour.
+
+Anything we cast on you, like a shield, shows as its own effect with a little fairy frame around the icon.
+
+## Companion tree
+
+1 Curious: she fetches items lying near you.
+
+2 Dutiful: Focus, for no pranks and better magic. She plants saplings, flowers and seeds she finds lying around too. Precious seeds she leaves alone.
+
+If she can't reach an item, she leaves it be for a minute, or until you've walked eight blocks. Then she tries again.
+
+3 Helpful: farm help. She harvests, replants, shears, milks, and sprinkles growth dust. Your digging sometimes gives an extra drop.
+
+4 Tidy: thrown-away items go in a chest that holds them, and she closes doors you leave open.
+
+5 Big job: look at a block, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet!
+
+## Healing tree
+
+1 Dewdrop: a small heal when you're hurt.
+
+2 Petal Balm and Ward: Balm puts out fire and cures poison. Ward is extra armour.
+
+3 Heartsong: heals you and every friend near you, pets and villagers too.
+
+4 Bloom: every heal keeps healing a while, and Balm cures every harmful effect.
+
+5 Rekindle: when you would die, she brings you back! Then she's exhausted for 30 minutes. That's how much we love you.
+
+## Hazards tree
+
+1 Warnings and lights: she glows yellow over lava and drops.
+
+2 Featherfall and Air: softer falls, and air when you're drowning.
+
+3 Watchful: TNT and low health warnings, and a snack when you need it.
+
+4 Forethought: she protects you before lava, big drops, water and dark caves.
+
+5 Safe haven: lava, the void or no air? She whisks you back to safe ground!
+
+## Combat tree
+
+We never hurt players, pets or villagers. Only monsters!
+
+1 Pester: she warns you about monsters and pokes the ones after you.
+
+2 Mark and Meddle: she outlines monsters so you see them through walls.
+
+3 Sting: spark shots, and Thistledown lifts monsters up and drops them. From step 4 she throws them far away!
+
+4 Hex: slowness, weakness and Brittle, one monster at a time.
+
+5 Swarm: twelve wild fairies come to help.
+
+===
+The Swarm comes by itself when you need it. Monsters near you are stunned, then the fairies zap, lift and charm them, and heal you. One or two stay afterwards, as wild fairies to befriend!
+
+It also unlocks Wild Magic. So exciting!
+
+## Fighting style
+
+Pick one for each fairy in her Fairy tab.
+
+Guard: protects you first and swats arrows.
+
+Hunter: more sparks, from further off.
+
+Trickster: more hexes and throws.
+
+## Arch enemy
+
+Every fairy hates one kind of monster. She hisses when it's near, hits it harder, and dances when it dies.
+
+After 25 wins over it, she's a seasoned hunter: even stronger, and she may choose a new enemy once.
+
+## Explorer tree
+
+1 Waypoints: she guides you home, to your bed, and to places you save.
+
+2 Biomes: she finds a kind of landscape for you.
+
+3 Buildings, and the Fairy ring, which teleports you!
+
+4 Sight: she shows ores, wood or plants through walls.
+
+5 The Fairy ring takes you to buildings she found, and she can fetch things.
+
+Hold a torch and she shows where monsters could spawn.
+
+## Trips
+
+Send a fairy off from the Find tab.
+
+Treasure hunter: ten minutes away, then finds from the area.
+
+Fetch: give her one log, ore or crop, and she brings more!
+
+## Little helpers
+
+Fish bite: sparkles over your bobber.
+
+Phantoms: we shoo them away.
+
+Fairy hop: jump again in the air, we lift you!
+
+We warn you before a tool breaks.
+
+## When it's quiet
+
+A happy fairy plays. She sniffs flowers, chases bees, rides sheep, splashes in water, catches snow, naps on your head and teases cats. Hehe.
+
+Fairies meet up for playdates and dance in little circles.
+
+At bedtime we sleep too, in the fairy house or around your pillow.
+
+We chatter now and then, in a little line above our heads. We talk about places, the weather, the moon, animals, and the things we remember.
+
+## Pranks (sorry!)
+
+Happy pranks: a poke, a tickle, a bell, a note block, or a stolen cookie. Catch her and she gives it back.
+
+Hide-and-seek! Listen for her giggle, then walk up and look at her to find her.
+
+Grumpy pranks are meaner: an open door, a nibbled snack, a muddled chest, a hotbar swap. She'll tell you why she's grumpy.
+
+Press Y right while she's pranking and she is caught red-handed. She puts it all back.
+
+We never touch levers or redstone, and never prank inside anyone else's land claim.
+
+The more a fairy learns in the Companion tree, the fewer pranks she plays. Mostly. Hehe.
+
+## Your bond
+
+After 7, 30, 100 and 365 days together, she celebrates and earns an extra skill point.
+
+Every fairy has a favourite kind of place and time of day, and one creature she finds just disgusting. Ew!
+
+## Her diary
+
+She writes down the big moments: how you met, bosses you beat, her dreams, her friends.
+
+Hold a book and quill, open her Fairy tab and press Copy diary to keep it on a shelf.
+
+Two fairies out together for about an hour become best friends, or friendly rivals.
+
+After a night's sleep, one of us tells you what she dreamt. On special days we have something special to say.
+
+## Wild fairies
+
+Wild fairies are little troublemakers with good hearts. They poke and nudge monsters, but never kill them, so the loot stays yours.
+
+Now and then they zap you, just a bit. They might heal you, once, if you're hurt.
+
+## Fairy circles
+
+A glowing Fairy Heart Stone with a ring around it. That's where wild fairies live!
+
+Eleven kinds, made of mushrooms, flowers, frost, dripstone, amethyst, petals, moss and more.
+
+## The sanctuary
+
+While fairies live in a circle, it keeps you safe. Inside, monsters are pushed out, creepers calm down, and arrows get swatted away.
+
+Your own fairies recharge faster while you rest there.
+
+## A circle remembers
+
+Kill monsters near it, plant flowers, give a Fairy Treat to the stone, help its fairies. It will love you more.
+
+Friends of a circle get a bigger safe area, greetings, and a small gift once a day.
+
+## Full-moon dance
+
+On a full-moon night, the fairies of a circle dance around the stone. Watch from just outside for half a minute, and don't step in! You get a night blessing.
+
+Sometimes a dancer decides to be yours.
+
+## A fairy in trouble
+
+Now and then a circle fairy needs help: a lost keepsake, a friend stuck in a cobweb, or a lost fairy to walk home. You have five minutes. We reward our heroes!
+
+## Don't break a stone
+
+Breaking blocks next to the heart stone makes the circle angry for five minutes.
+
+Breaking a natural heart stone is much, much worse. It's our home! The fairies leave for good.
+
+For one minute, wild fairies attack you. For fifteen minutes, no fairy will be your friend, and every circle pushes you out. Two status icons count it down.
+
+A heart stone you crafted is yours to move, though.
+
+## The fairy house
+
+Craft a heart stone from a Fairy Jar, amethyst shards and glowstone dust. Then a Fairy House from a mushroom, planks, the heart stone and a door.
+
+Fairies who aren't out live there, safe and happy.
+
+At home we recharge twice as fast, and we guard your base from monsters.
+
+Put a chest beside the house and we do chores: harvesting, picking up, feeding animals.
+
+Decorate it! Flowers, lanterns, carpet. Cosy!
+
+## Grave watch
+
+If you die, your fairies stay behind and guard your things. Monsters get zapped, nothing disappears, the light stays on.
+
+Follow the sparkle trail back. We'll pile onto you with joy!
+
+## Fairy words
+
+|bimbel: big one, you!
+|bramblo: danger!
+|dimmet: a dark place
+|floof: a flower
+|fweelim: hello
+|hollo: home
+|klonk: iron. Yuck!
+|lirri: the moon
+
+|mimmi: sleep, sleepy
+|ponk: a monster
+|shimmi: shiny treasure
+|sprink: fairy magic
+|teelo: the morning sun
+|tinka: friend
+|wobbletink: a silly one
+|zippa: quick, hurry!
+
+The rest is gibberish. Tirra-lirra-loo!
+
+## Everyday care
+
+Pet her: right-click with an empty hand.
+
+Feed her: right-click with a treat.
+
+A dye recolours her, a name tag names her.
+
+Every fairy item has a tooltip!
+
+===
+That's everything, my dear bimbel. Well, almost. We keep a few little secrets.
+
+Be kind to us, keep your iron away, and bring us flowers. We'll light your way and love you forever.
+
+Tinka, Pipwhistle

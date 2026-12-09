@@ -242,7 +242,7 @@ public final class NewTests {
         h.succeed();
     }
 
-    /** The fly-away-and-back loop: an item she can't reach in 6 s is left alone for a minute. */
+    /** The fly-away-and-back loop: an item she can't reach in 6 s is left alone for a minute, or (0.34.0) until you move 8 blocks. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void unreachableItemIsLeftAlone(GameTestHelper h) {
         FairyGameTests.clearArena(h);
@@ -260,9 +260,55 @@ public final class NewTests {
             h.assertTrue(tried[0], "she tried to fetch it");
             h.assertTrue(egg.isAlive(), "she couldn't get it");
             h.assertTrue(f.findFetchable(p) != egg, "and leaves it alone for a while instead of flying back and forth");
+            FairyGameTests.move(h, p, net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(5, 0, 5))));
+            h.assertTrue(f.findFetchable(p) != egg, "a few steps don't change that");
+            FairyGameTests.move(h, p, net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(0, 0, 3))));
+            h.assertTrue(f.findFetchable(p) == egg, "but once you've moved 8 blocks she tries again");
             egg.discard();
             FairyGameTests.clearArena(h);
             FairyGameTests.done(h, p);
         });
+    }
+
+    /** 0.34.0: the first fairy circle you step into gives you the fairy guide, once ever. */
+    @GameTest(template = ARENA, timeoutTicks = 30)
+    public static void firstCircleGivesTheGuideOnce(GameTestHelper h) {
+        FairyGameTests.clearArena(h);
+        ServerPlayer p = FairyGameTests.player(h, 9, 0, 8);
+        BlockPos at = new BlockPos(8, 0, 8);
+        h.setBlock(at, cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get());
+        var be = (cubicdreams.fairycompanion.block.HeartStoneBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at));
+        be.setNatural(true);
+        h.assertFalse(p.getData(FairyCompanion.GOT_GUIDE), "no guide before");
+        be.runOnce(h.getLevel());
+        int first = p.getInventory().countItem(FairyCompanion.FAIRY_GUIDE.get());
+        boolean got = p.getData(FairyCompanion.GOT_GUIDE);
+        // step out and back in: no second copy
+        FairyGameTests.move(h, p, net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(8, 0, 8))).add(40, 0, 0));
+        be.runOnce(h.getLevel());
+        FairyGameTests.move(h, p, net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 0, 8))));
+        be.runOnce(h.getLevel());
+        int second = p.getInventory().countItem(FairyCompanion.FAIRY_GUIDE.get());
+        for (var w : h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(8), wf -> wf.getFriend() == null)) w.discard();
+        FairyGameTests.clearArena(h);
+        h.assertTrue(first == 1 && got, "one guide the first time: " + first);
+        h.assertTrue(second == 1, "and never a second one: " + second);
+        FairyGameTests.done(h, p);
+    }
+
+    /** 0.34.0: the guide's pages are numbered without gaps, name the version, and never say "tame". */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void guidePagesAreComplete(GameTestHelper h) {
+        var lang = net.minecraft.locale.Language.getInstance();
+        int n = 0;
+        while (lang.has(cubicdreams.fairycompanion.item.FairyGuideItem.PAGE + (n + 1))) n++;
+        h.assertTrue(n >= 40, "a full guide: " + n + " pages");
+        h.assertTrue(lang.getOrDefault(cubicdreams.fairycompanion.item.FairyGuideItem.PAGE + 1).contains("%1$s"), "the title page shows the mod version");
+        for (int i = 1; i <= n; i++) {
+            String t = lang.getOrDefault(cubicdreams.fairycompanion.item.FairyGuideItem.PAGE + i).toLowerCase(java.util.Locale.ROOT);
+            h.assertFalse(t.contains("tame") || t.contains("taming"), "page " + i + " says befriend, never tame");
+        }
+        h.assertTrue(lang.has("item.cubicdreams_fairy_companion.fairy_guide.tooltip.0") && lang.has("item.cubicdreams_fairy_companion.fairy_guide.tooltip.1"), "it has a tooltip");
+        h.succeed();
     }
 }

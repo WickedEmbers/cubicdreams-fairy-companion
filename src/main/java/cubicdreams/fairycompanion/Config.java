@@ -233,6 +233,7 @@ public final class Config {
             .comment("Whether an empty Fairy Bottle gives a player with no fairy a brand-new one (the 0.8 way). Off: fairies are befriended:",
                      "catch a wild fairy in a glass bottle, release it (sneak + use the jar) and grant its wishes.")
             .define("wild.bottleStartsFairy", false);
+    public static final ModConfigSpec.BooleanValue GUIDE_FROM_CIRCLE = B.comment("0.34.0: the first time a player steps into a fairy circle, its fairies give them \"A Fairy's Guide to Fairies\" (once per player). A book and a Fairy Treat craft another either way.").define("wild.guideFromCircle", true);
     public static final ModConfigSpec.IntValue GIFT_MINUTES = B
             .comment("Average minutes between gifts from a very happy fairy (happiness 100). Less happy fairies bring them less often;",
                      "below half happiness, none. 0 = no gifts.")
