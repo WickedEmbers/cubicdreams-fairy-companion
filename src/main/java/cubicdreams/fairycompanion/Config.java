@@ -375,8 +375,11 @@ public final class Config {
             .comment("Average minutes between pranks of an untrained fairy at 50% happiness. Unhappy fairies prank up to twice as often,",
                      "happy ones less. The Companion tiers reduce it (companion.prankReduction). 0 = never.")
             .defineInRange("companion.prankMinutes", 4.0, 0.0, 1000.0);
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> PRANK_REDUCTION = ints("companion.prankReduction",
-            List.of(20, 35, 50, 70, 85), "Percent fewer pranks, by Companion tier 1 to 5. No pranks at all in Focus.");
+    // 0.37.0: training in any tree makes pranks rarer (was by Companion tier only, companion.prankReduction)
+    public static final ModConfigSpec.IntValue PRANK_CUT_PER_STEP = B.comment("0.37.0: percent fewer pranks for every step she has learned, in any tree. No pranks at all in Focus.")
+            .defineInRange("companion.prankCutPerStep", 5, 0, 100);
+    public static final ModConfigSpec.IntValue PRANK_CUT_MAX = B.comment("0.37.0: the most pranks can be cut by training, in percent (100 = a fully trained fairy plays none).")
+            .defineInRange("companion.prankCutMax", 85, 0, 100);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FARM_RADIUS = ints("companion.farmRadius",
             List.of(0, 0, 8, 12, 12), "How far (blocks) from you farm help works, by Companion tier (from 3).");
     public static final ModConfigSpec.ConfigValue<List<? extends Double>> HELPING_DROPS = doubles("companion.helpingHandDrops",
@@ -441,25 +444,23 @@ public final class Config {
     public static final ModConfigSpec.IntValue SWARM_COOLDOWN = B.comment("Swarm: minutes of cooldown per fairy. No sparkle.").defineInRange("combat.swarmCooldownMinutes", 10, 0, 1440);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ARCH_SENSE = ints("combat.archEnemySense",
             List.of(24, 32, 32, 48, 64), "Nemesis (was arch enemy): how far (blocks, through walls) she senses her nemesis, by Combat tier (24 below Combat 1).");
-    public static final ModConfigSpec.IntValue ARCH_JOY = B.comment("Nemesis: happiness when it dies in a fight she or you took part in, once she's Brave (at most once per archJoyMinutes).")
+    public static final ModConfigSpec.IntValue ARCH_JOY = B.comment("Nemesis: happiness when it dies in a fight she or you took part in (at most once per archJoyMinutes).")
             .defineInRange("combat.archJoy", 20, 0, 100);
-    public static final ModConfigSpec.IntValue ARCH_JOY_SMALL = B.comment("Nemesis: happiness for kills in between, and the relief of a Scared or Wary fairy.").defineInRange("combat.archJoySmall", 3, 0, 100);
+    public static final ModConfigSpec.IntValue ARCH_JOY_SMALL = B.comment("Nemesis: happiness for kills in between.").defineInRange("combat.archJoySmall", 3, 0, 100);
     public static final ModConfigSpec.IntValue ARCH_JOY_MINUTES = B.comment("Nemesis: minutes between two full happiness boosts (so a mob farm can't pay for Focus).")
             .defineInRange("combat.archJoyMinutes", 5, 0, 1440);
-    // 0.36.0 (plan "nemesis, dreads and troublemakers"): courage stages against her nemesis
-    public static final ModConfigSpec.IntValue COURAGE_WARY = B.comment("0.36.0: courage points until she's Wary of her nemesis (stops fleeing, marks and slows it). A win over a common monster (tag",
-                    "cubicdreams_fairy_companion:nemesis_common) is 1 point, any other 2; at most one win counts per in-game day.").defineInRange("combat.courageWary", 3, 1, 1000);
-    public static final ModConfigSpec.IntValue COURAGE_BRAVE = B.comment("0.36.0: courage points until she's Brave (goes for it first, hits it harder from Combat 4).").defineInRange("combat.courageBrave", 8, 1, 1000);
-    public static final ModConfigSpec.IntValue ARCH_SEASONED_WINS = B.comment("Courage points until she's a seasoned hunter of her nemesis: pokes 25% stronger against it. 0 = never.",
-                    "(0.36.0: was wins; recorded wins became courage points, and seasoned hunters no longer change enemy.)")
-            .defineInRange("combat.archSeasonedWins", 25, 0, 1000);
-    public static final ModConfigSpec.BooleanValue COURAGE_SETBACKS = B.comment("0.36.0: when her nemesis kills you, she loses courage: two stages, a Shy fairy all of it, a Bold one stage.").define("combat.courageSetbacks", true);
-    public static final ModConfigSpec.DoubleValue ARCH_DAMAGE = B.comment("Nemesis: damage and attack-speed multiplier against it from Combat 4, once she's Brave.").defineInRange("combat.archDamage", 1.5, 1.0, 10.0);
-    public static final ModConfigSpec.BooleanValue DREADS = B.comment("0.36.0: every fairy fears dreads (tag cubicdreams_fairy_companion:dreads, e.g. the Warden and the Nightmare Stalker): she senses them",
-                    "through walls, warns you, trembles and never attacks them; the Swarm goes for them first.").define("combat.dreads", true);
+    /** 0.37.0: a new key (was combat.archDamage, 1.5 from Combat 4), so existing worlds get the new default without editing. */
+    public static final ModConfigSpec.DoubleValue ARCH_DAMAGE = B.comment("0.37.0: Nemesis (a monster she hates): damage multiplier of her pokes and sparks against it, at any Combat tier.")
+            .defineInRange("combat.nemesisDamage", 1.25, 1.0, 10.0);
+    // 0.37.0: courage against the dark, one meter per fairy against all dreads (replaces 0.36.0's fear of her nemesis).
+    // New keys (were combat.courageWary/courageBrave/archSeasonedWins), so existing worlds get the new defaults.
+    public static final ModConfigSpec.IntValue COURAGE_WARY = B.comment("0.37.0: dread kills until she's Wary of dreads (pokes normally, marks and slows them).").defineInRange("combat.dreadWary", 1, 1, 1000);
+    public static final ModConfigSpec.IntValue COURAGE_BRAVE = B.comment("0.37.0: dread kills until she's Brave (fights dreads fully and goes for them first).").defineInRange("combat.dreadBrave", 3, 1, 1000);
+    public static final ModConfigSpec.IntValue COURAGE_SEASONED = B.comment("0.37.0: dread kills until she's Seasoned (pokes and sparks 25% stronger against dreads). 0 = never.").defineInRange("combat.dreadSeasoned", 6, 0, 1000);
+    public static final ModConfigSpec.BooleanValue COURAGE_SETBACKS = B.comment("0.36.0: when a dread kills you, she loses courage: two stages, a Shy fairy all of it, a Bold one stage.").define("combat.courageSetbacks", true);
+    public static final ModConfigSpec.BooleanValue DREADS = B.comment("0.36.0: fairies fear dreads (tag cubicdreams_fairy_companion:dreads, e.g. the Warden and the Nightmare Stalker): she senses them",
+                    "through walls and warns you; how she fights them depends on her courage.").define("combat.dreads", true);
     public static final ModConfigSpec.IntValue DREAD_SENSE = B.comment("0.36.0: how far (blocks, through walls) fairies sense a dread.").defineInRange("combat.dreadSense", 48, 8, 128);
-    public static final ModConfigSpec.IntValue BIG_THREAT_HEALTH = B.comment("0.36.0: a monster (not a boss, not a dread, not in cubicdreams_fairy_companion:never_dread) with at least this much health is a big threat:",
-                    "she warns you early and keeps her distance. 0 = off.").defineInRange("combat.bigThreatHealth", 100, 0, 10000);
 
     // ---- Fairy house, circles, grave watch
     public static final ModConfigSpec.IntValue HOUSES_PER_PLAYER = B.comment("Fairy houses each player may have.").defineInRange("house.perPlayer", 1, 0, 16);

@@ -283,23 +283,15 @@ Trickster: more hexes and throws.
 
 ## Our nemesis
 
-Every fairy has one kind of monster she fears: her nemesis. At first she's Scared. She trembles, tells you where it is, and darts away if it comes close. Sorry!
-
-Win fights against it with her close by, one a day, and she grows braver. Common monsters count less.
-
-Wary: she stops running, and makes it glow and slow down.
-
-Brave: she huffs at it, goes for it first, and from step 4 hits it harder.
-
-Seasoned: her pokes sting it more too.
-
-If it ever defeats you, she loses heart. Most of us drop two stages. A shy fairy is back to Scared, a bold one drops only one.
+Every fairy hates one kind of monster: her nemesis. Maybe zombies, maybe spiders, maybe something stranger. She huffs at it, goes for it first, and hits it harder. When it's gone, she's so happy!
 
 ## Dreads
 
-Some monsters scare every fairy, whatever her nemesis. The Warden, and the worst things in the deep and the dark. She shivers, warns you loudly, and won't go near them. Please run!
+Some monsters are truly dark. The Warden, and the worst things in the deep. We call them dreads, and every fairy is scared of them at first. She warns you, trembles, and keeps her distance. Still, she sneaks in a tiny poke now and then. Brave little thing!
 
-Very big monsters, ones with lots of health, she warns you about calmly and keeps her distance from.
+Beat a dread with her close by, and she finds her courage. After one she's Wary: she pokes it properly and makes it glow and slow down. After three she's Brave and fights it with you. After six she's Seasoned and hits even harder.
+
+If a dread ever defeats you, she loses heart. Most of us drop two stages. A shy fairy is back to Scared, a bold one drops only one.
 
 ## Explorer tree
 
@@ -355,9 +347,7 @@ Press Y right while she's pranking and she is caught red-handed. She puts it all
 
 We never touch levers or redstone, and never prank inside anyone else's land claim.
 
-A fairy you've just befriended is a little troublemaker: lots of pranks, and mostly mean ones. Train her and keep her happy, and she settles down.
-
-The more a fairy learns in the Companion tree, the fewer pranks she plays. Mostly. Hehe.
+A fairy you've just befriended is a little troublemaker. The happier she is, the nicer her pranks. Every step she learns, in any tree, makes her prank less. Mostly. Hehe.
 
 ## Your bond
 

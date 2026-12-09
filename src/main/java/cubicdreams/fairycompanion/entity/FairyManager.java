@@ -669,8 +669,13 @@ public final class FairyManager {
     // ---- monsters: something that is after you from behind or out of sight, or a creeper about to blow
 
     private static final Map<UUID, Map<Integer, Long>> MONSTERS_WARNED = new HashMap<>();
+    /** Per player: when she last warned about each hissing creeper (again after 3 s). */
+    private static final Map<UUID, Map<Integer, Long>> HISS_WARNED = new HashMap<>();
 
-    /** Called every 10 ticks. Each monster is announced once per 30 s (a hissing creeper again after 3 s). */
+    /**
+     * Called every 10 ticks. 0.37.0 (): each monster is announced once while it stays around;
+     * gone (out of range) for 30 s, it's forgotten. A hissing creeper next to you is warned about every 3 s.
+ */
     public static void checkMonsters(ServerPlayer p) {
         FairyEntity f = get(p);
         FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
@@ -678,7 +683,9 @@ public final class FairyManager {
         if (p.isCreative() || p.isSpectator() || p.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) return;
         long now = p.serverLevel().getGameTime();
         Map<Integer, Long> warned = MONSTERS_WARNED.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+        Map<Integer, Long> hissed = HISS_WARNED.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
         warned.values().removeIf(t -> now - t > 600);
+        hissed.values().removeIf(t -> now - t > 60);
         int r = warnRadius(data);
         java.util.List<net.minecraft.world.entity.LivingEntity> after = new java.util.ArrayList<>();
         net.minecraft.world.entity.LivingEntity pick = null;
@@ -687,14 +694,16 @@ public final class FairyManager {
         for (var m : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(r), m -> m.isAlive() && isHostileTo(m, p))) {
             after.add(m);
             boolean urgent = m instanceof net.minecraft.world.entity.monster.Creeper c && c.getSwellDir() > 0 && c.distanceToSqr(p) < 6 * 6;
-            if (!urgent && (warned.containsKey(m.getId()) || p.getLastHurtMob() == m || p.getLastHurtByMob() == m && p.tickCount - p.getLastHurtByMobTimestamp() < 100)) continue;
-            if (urgent && warned.containsKey(m.getId()) && now - warned.get(m.getId()) < 60) continue;
-            if (!urgent && !sneaky(p, m)) continue;
+            if (warned.containsKey(m.getId())) { warned.put(m.getId(), now); if (!urgent) continue; } // still around: no repeat
+            if (!urgent && (p.getLastHurtMob() == m || p.getLastHurtByMob() == m && p.tickCount - p.getLastHurtByMobTimestamp() < 100)) { warned.put(m.getId(), now); continue; } // you know about it
+            if (urgent && hissed.containsKey(m.getId())) continue;
+            if (!urgent && !sneaky(p, m)) { warned.put(m.getId(), now); continue; } // 0.37.0: in front of you and in sight: you've seen it
             double d = m.distanceToSqr(p) * (urgent ? 0.01 : 1);
             if (d < pickD) { pickD = d; pick = m; pickUrgent = urgent; }
         }
         if (pick == null) return;
         warned.put(pick.getId(), now);
+        if (pickUrgent) hissed.put(pick.getId(), now);
         Component dir = FairyTrails.where(p, pick.position().add(0, pick.getBbHeight() * 0.5, 0));
         double dist = pick.distanceTo(p);
         Component msg = pickUrgent ? FairyVoice.warn(f, "message.cubicdreams_fairy_companion.warn_creeper", true, pick.getName(), dir)
@@ -778,7 +787,7 @@ public final class FairyManager {
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
             java.util.List<UUID> keys = keys(sp);
-            remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
+            remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); HISS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
             for (UUID k : keys) { FairyArch.forget(k); JOB_XP.remove(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
             FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyBond.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp); FairyFx.forget(sp);
         });
@@ -809,7 +818,7 @@ public final class FairyManager {
             FAIRIES.values().forEach(m -> m.values().forEach(FairyEntity::vanish));
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
+        bus.addListener((ServerStoppedEvent e) -> { FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); HISS_WARNED.clear(); PROGRESS.clear(); JOB_XP.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
  FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyFx.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {

@@ -35,36 +35,35 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Her nemesis (0.36.0; was the arch enemy): every fairy fears one kind of monster, picked at random from the
- * tag {@code cubicdreams_fairy_companion:nemesis} when you befriend her, and grows braver against it through courage points.
+ * Her nemesis and her courage against the dark (0.37.0; replaces 0.36.0's fear of her nemesis).
+ * <p><b>Nemesis:</b> one monster she hates, picked at random from every non-boss monster (modded too) when you befriend
+ * her; it never changes. She senses it (24 blocks, or her Combat tier's range) and says where, huffs at it, goes for it
+ * first, hits it {@link Config#ARCH_DAMAGE} harder with pokes and sparks, and is happy when it dies.
+ * <p><b>Dreads</b> ({@code cubicdreams_fairy_companion:dreads}) frighten fairies; one courage meter per fairy, against all of them:
  * <ul>
- *   <li><b>Scared</b> (start): senses it (24 blocks, or her Combat tier's range), warns you, trembles near it, darts away and
- *       apologises when it gets within 6 blocks, never attacks it.</li>
- *   <li><b>Wary</b> ({@link Config#COURAGE_WARY} points): no fleeing; she makes it glow and slows it while it's close.</li>
- *   <li><b>Brave</b> ({@link Config#COURAGE_BRAVE}): fumes at it, goes for it first, hits it harder from Combat 4.</li>
- *   <li><b>Seasoned</b> ({@link Config#ARCH_SEASONED_WINS}): pokes 25% stronger against it.</li>
+ *   <li><b>Scared</b> (start): warns you, trembles, darts away within 6 blocks, but still sneaks in a small poke about every
+ *       5 s while it's after you.</li>
+ *   <li><b>Wary</b> ({@link Config#COURAGE_WARY} dread kills): pokes normally; it glows and is slowed while close.</li>
+ *   <li><b>Brave</b> ({@link Config#COURAGE_BRAVE}): fights it fully and goes for it first.</li>
+ *   <li><b>Seasoned</b> ({@link Config#COURAGE_SEASONED}): pokes and sparks 25% stronger against dreads.</li>
  * </ul>
- * A win (it dies in a fight you or she took part in, she within 32 blocks) is 1 point for a monster in
- * {@code cubicdreams_fairy_companion:nemesis_common}, else 2, at most one a day. When her nemesis kills you she loses courage
- * ({@link #setback}). Rally (Combat 4) makes her one stage braver for 10 s when you're low.
- * <p>Dreads ({@code cubicdreams_fairy_companion:dreads}) frighten every fairy whatever her nemesis; a big threat (a monster with
- * {@link Config#BIG_THREAT_HEALTH} or more) makes her warn you and keep her distance.
+ * A dread killed in a fight you or she took part in, with her within 32 blocks, is one kill. When a dread kills you she
+ * loses courage ({@link #setback}). Rally (Combat 4) makes her one stage braver for 10 s. If her nemesis is a dread, she
+ * fears it like any dread, and her hate only shows once she's Brave.
+ * <p>Warnings (0.37.0): once per monster while it stays around, plus once more when a dread or her nemesis comes close.
  */
 public final class FairyArch {
-    public static final TagKey<EntityType<?>> NEMESES = TagKey.create(Registries.ENTITY_TYPE, FairyCompanion.id("nemesis"));
-    public static final TagKey<EntityType<?>> COMMON = TagKey.create(Registries.ENTITY_TYPE, FairyCompanion.id("nemesis_common"));
     public static final TagKey<EntityType<?>> DREADS = TagKey.create(Registries.ENTITY_TYPE, FairyCompanion.id("dreads"));
     public static final TagKey<EntityType<?>> NEVER_DREAD = TagKey.create(Registries.ENTITY_TYPE, FairyCompanion.id("never_dread"));
-    private static final int WARN_TICKS = 600, GLOW_TICKS = 40, FLEE = 6, CLOSE = 16;
-    /** A win counts at most once per in-game day. */
-    public static final long WIN_WAIT = 24000;
+    private static final int GLOW_TICKS = 40, FLEE = 6, CLOSE = 16;
+    /** How long a monster must be gone before she warns about it again. */
+    private static final long FORGET = 600;
+    /** Scared: a small poke at a dread at most every 5 s. */
+    public static final long TIMID_POKE = 100;
     /** Rally: 10 s, at most every 2 minutes. */
     public static final long RALLY_TICKS = 200, RALLY_WAIT = 2400;
-    /** Per player: the last nemesis warned about and when. */
-    private static final Map<UUID, Long> WARNED = new HashMap<>();
-    private static final Map<UUID, UUID> WARNED_MOB = new HashMap<>();
-    /** Per player and monster ("player/mob"): when she last warned about that dread or big threat. */
-    private static final Map<String, Long> WARNED_DREAD = new HashMap<>();
+    /** Per player and monster ("player/mob"): {last sensed, warned close (0/1)}. */
+    private static final Map<String, long[]> SEEN = new HashMap<>();
     /** Per player: when she last apologised for darting away. */
     private static final Map<UUID, Long> SORRY = new HashMap<>();
 
@@ -73,9 +72,12 @@ public final class FairyArch {
         public String key() { return name().toLowerCase(java.util.Locale.ROOT); }
         Stage up() { return this == SEASONED ? this : values()[ordinal() + 1]; }
         Stage down(int n) { return values()[Math.max(0, ordinal() - n)]; }
+        public boolean atLeast(Stage s) { return ordinal() >= s.ordinal(); }
     }
 
     private FairyArch() {}
+
+    // ------------------------------------------------------------------ nemesis
 
     /** The fairy's nemesis, or null if none is set yet (or the type no longer exists). */
     @Nullable
@@ -89,81 +91,20 @@ public final class FairyArch {
         return t != null && e.getType() == t;
     }
 
-    /** Wins recorded before 0.36.0 (they counted at most every 30 s). */
-    static int legacyWins(FairyProfile f) { try { return Integer.parseInt(f.extra("archwins")); } catch (NumberFormatException e) { return 0; } }
-
-    /** Points a win over this kind of monster is worth: 1 for a common one, else 2. */
-    public static int weight(@Nullable EntityType<?> t) { return t != null && t.is(COMMON) ? 1 : 2; }
-
-    /**
-     * Her courage points against her nemesis. A fairy from before 0.36.0 has none stored yet (): her
-     * recorded wins become points, and a seasoned hunter keeps that rank.
- */
-    public static int courage(FairyProfile f) {
-        String c = f.extra("courage");
-        if (!c.isEmpty()) try { return Math.max(0, Integer.parseInt(c)); } catch (NumberFormatException ignored) {}
-        int pts = legacyWins(f) * weight(enemy(f));
-        if (!f.extra("enemy").isEmpty() && f.extra("enemy").equals(f.extra("seasoned"))) pts = Math.max(pts, start(Stage.SEASONED));
-        return pts;
+    /** Her hate shows: it's her nemesis, and if it's a dread, she's brave enough against dreads. */
+    public static boolean hates(FairyProfile f, Entity e, long now) {
+        return isEnemy(f, e) && (!isDread(e) || acting(f, now).atLeast(Stage.BRAVE));
     }
 
-    /** Points at which a stage starts. */
-    public static int start(Stage s) {
-        return switch (s) {
-            case SCARED -> 0;
-            case WARY -> Config.COURAGE_WARY.get();
-            case BRAVE -> Math.max(Config.COURAGE_WARY.get(), Config.COURAGE_BRAVE.get());
-            case SEASONED -> Config.ARCH_SEASONED_WINS.get() <= 0 ? Integer.MAX_VALUE : Math.max(start(Stage.BRAVE), Config.ARCH_SEASONED_WINS.get());
-        };
-    }
-
-    public static Stage stageOf(int pts) {
-        if (pts >= start(Stage.SEASONED)) return Stage.SEASONED;
-        if (pts >= start(Stage.BRAVE)) return Stage.BRAVE;
-        if (pts >= start(Stage.WARY)) return Stage.WARY;
-        return Stage.SCARED;
-    }
-
-    public static Stage stage(FairyProfile f) { return stageOf(courage(f)); }
-
-    public static boolean rallying(FairyProfile f, long now) { return f.timer("rallyuntil") > now; }
-
-    /** How she acts against her nemesis now: one stage braver while she rallies. */
-    public static Stage acting(FairyProfile f, long now) { Stage s = stage(f); return rallying(f, now) ? s.up() : s; }
-
-    /** 0.33.0 (T4): a seasoned hunter of her nemesis. */
-    public static boolean seasoned(FairyProfile f) { return stage(f) == Stage.SEASONED; }
-
-    /** Whether she'll fight her nemesis now (Brave or better, or rallying from Wary). */
-    public static boolean fights(FairyProfile f, long now) { return acting(f, now).ordinal() >= Stage.BRAVE.ordinal(); }
-
-    public static boolean isDread(Entity e) { return Config.DREADS.get() && e.getType().is(DREADS) && !e.getType().is(NEVER_DREAD); }
-
-    /** A big threat: a monster with a lot of health that's neither a boss nor a dread (or in never_dread). */
-    public static boolean isBigThreat(Entity e) {
-        int hp = Config.BIG_THREAT_HEALTH.get();
-        return hp > 0 && e instanceof Enemy && e instanceof LivingEntity l && l.getMaxHealth() >= hp
-                && !e.getType().is(Tags.EntityTypes.BOSSES) && !e.getType().is(NEVER_DREAD) && !isDread(e);
-    }
-
-    /** Monsters she never goes for: dreads, big threats, and her nemesis until she's brave enough. */
-    public static boolean avoids(FairyProfile f, Entity e, long now) {
-        return isDread(e) || isBigThreat(e) || isEnemy(f, e) && !fights(f, now);
-    }
-
-    /** The first nemesis for a newly befriended fairy: a random one, and she starts Scared. */
+    /** The first nemesis for a newly befriended fairy. */
     public static FairyProfile firstEnemy(FairyProfile f, net.minecraft.util.RandomSource random) {
-        return f.withExtra("enemy", randomEnemy(random)).withExtra("courage", "0");
+        return f.withExtra("enemy", randomEnemy(random));
     }
 
-    /** Picks a random nemesis from the tag (zombie if the tag is empty). */
+    /** 0.37.0: any monster may be her nemesis (modded too, never a boss or a never_target one); zombie if none. */
     public static String randomEnemy(net.minecraft.util.RandomSource random) {
-        var tag = BuiltInRegistries.ENTITY_TYPE.getTag(NEMESES);
-        if (tag.isPresent() && tag.get().size() > 0) {
-            var holder = tag.get().getRandomElement(random);
-            if (holder.isPresent()) return BuiltInRegistries.ENTITY_TYPE.getKey(holder.get().value()).toString();
-        }
-        return "minecraft:zombie";
+        java.util.List<EntityType<?>> all = BuiltInRegistries.ENTITY_TYPE.stream().filter(FairyArch::allowed).toList();
+        return BuiltInRegistries.ENTITY_TYPE.getKey(all.isEmpty() ? EntityType.ZOMBIE : all.get(random.nextInt(all.size()))).toString();
     }
 
     /** Whether a type may be a nemesis: a monster, not a boss. */
@@ -171,7 +112,58 @@ public final class FairyArch {
         return t.getCategory() == MobCategory.MONSTER && !t.is(Tags.EntityTypes.BOSSES) && !t.is(FairyCombat.NEVER_TARGET);
     }
 
-    /** Once a second for the first fairy out: gives her a nemesis if she has none, Rally, dreads and big threats, her nemesis. */
+    // ------------------------------------------------------------------ courage against dreads
+
+    public static boolean isDread(Entity e) { return Config.DREADS.get() && e.getType().is(DREADS) && !e.getType().is(NEVER_DREAD); }
+
+    /** Dreads killed with her (0.37.0; 0.36.0's "courage" against her nemesis is left behind unread). */
+    public static int courage(FairyProfile f) {
+        try { return Math.max(0, Integer.parseInt(f.extra("dreadcourage"))); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** Kills at which a stage starts. */
+    public static int start(Stage s) {
+        return switch (s) {
+            case SCARED -> 0;
+            case WARY -> Config.COURAGE_WARY.get();
+            case BRAVE -> Math.max(Config.COURAGE_WARY.get(), Config.COURAGE_BRAVE.get());
+            case SEASONED -> Config.COURAGE_SEASONED.get() <= 0 ? Integer.MAX_VALUE : Math.max(start(Stage.BRAVE), Config.COURAGE_SEASONED.get());
+        };
+    }
+
+    public static Stage stageOf(int kills) {
+        if (kills >= start(Stage.SEASONED)) return Stage.SEASONED;
+        if (kills >= start(Stage.BRAVE)) return Stage.BRAVE;
+        if (kills >= start(Stage.WARY)) return Stage.WARY;
+        return Stage.SCARED;
+    }
+
+    public static Stage stage(FairyProfile f) { return stageOf(courage(f)); }
+
+    public static boolean rallying(FairyProfile f, long now) { return f.timer("rallyuntil") > now; }
+
+    /** How she acts against dreads now: one stage braver while she rallies. */
+    public static Stage acting(FairyProfile f, long now) { Stage s = stage(f); return rallying(f, now) ? s.up() : s; }
+
+    /** Monsters she doesn't go for on her own: a dread while she's Scared (she still sneaks in a poke, see {@link #check}). */
+    public static boolean avoids(FairyProfile f, Entity e, long now) { return isDread(e) && acting(f, now) == Stage.SCARED; }
+
+    /** Wary of this dread: pokes only, no sparks, hexes, throws or Wild Magic. */
+    public static boolean timid(FairyProfile f, Entity e, long now) { return isDread(e) && acting(f, now) == Stage.WARY; }
+
+    /** Brave enough to go for this dread first. */
+    public static boolean braveAgainst(FairyProfile f, Entity e, long now) { return isDread(e) && acting(f, now).atLeast(Stage.BRAVE); }
+
+    /** Her damage multiplier against this monster: her nemesis, a dread once she's Seasoned, and Rally. */
+    public static float mult(FairyProfile f, Entity e, long now) {
+        float m = hates(f, e, now) ? Config.ARCH_DAMAGE.get().floatValue() : 1F;
+        if (isDread(e) && acting(f, now) == Stage.SEASONED) m *= 1.25F;
+        return rallying(f, now) ? m * 1.25F : m;
+    }
+
+    // ------------------------------------------------------------------ once a second
+
+    /** Once a second for each fairy out: gives her a nemesis if she has none, Rally, dreads, her nemesis. */
     public static void check(ServerPlayer p) {
         FairyEntity f = FairyManager.get(p);
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
@@ -179,13 +171,14 @@ public final class FairyArch {
         if (f == null || prof == null) return;
         if (enemy(prof) == null) {
             String id = randomEnemy(p.getRandom());
-            FairyManager.updateFairy(p, prof.id(), q -> q.withExtra("enemy", id).withExtra("courage", "0"));
+            FairyManager.updateFairy(p, prof.id(), q -> q.withExtra("enemy", id));
             return;
         }
         if (!Config.COMBAT.get() || f.isStopped() || FairyFocus.hiding(prof)) return;
         long now = p.level().getGameTime();
         if (rally(p, f, prof, now)) prof = p.getData(FairyCompanion.FAIRY_DATA).leaderProfile();
         if (prof == null) return;
+        if (SEEN.size() > 512) SEEN.values().removeIf(v -> now - v[0] > FORGET);
         dreads(p, f, prof, now);
         nemesis(p, f, prof, now);
     }
@@ -214,6 +207,19 @@ public final class FairyArch {
         return new Near(best, bd);
     }
 
+    /**
+     * 0.37.0 (): true the first time she senses this monster, and once more when it first comes
+     * close; never again while it stays around. Gone for 30 s, it's forgotten.
+ */
+    static boolean warnOnce(ServerPlayer p, Mob m, long now, boolean close) {
+        String k = p.getUUID() + "/" + m.getUUID();
+        long[] v = SEEN.get(k);
+        if (v == null || now - v[0] > FORGET) { SEEN.put(k, new long[]{now, close ? 1 : 0}); return true; }
+        v[0] = now;
+        if (close && v[1] == 0) { v[1] = 1; return true; }
+        return false;
+    }
+
     /** Wary (and Rally near a dread): it glows and is slowed while it's close and in sight. */
     private static void markAndSlow(ServerPlayer p, FairyEntity f, Mob m, double distSq) {
         if (distSq > CLOSE * CLOSE || !(f.hasLineOfSight(m) || p.hasLineOfSight(m))) return;
@@ -230,9 +236,27 @@ public final class FairyArch {
         if (!flee) return;
         UUID key = FairyManager.key(p);
         Long at = SORRY.get(key);
-        if (at != null && now - at < WARN_TICKS) return;
+        if (at != null && now - at < FORGET) return;
         SORRY.put(key, now);
         p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.arch.flee", f.getDisplayName(), m.getType().getDescription()), true);
+    }
+
+    /**
+     * Scared, but never useless (0.37.0): while a dread is after you and she's
+     * within 16 blocks of it, a small poke every 5 s, then she zips back.
+ */
+    private static void timidPoke(ServerPlayer p, FairyEntity f, FairyProfile prof, Mob m, long now) {
+        if (!prof.has(FairyTree.Ability.PESTER) || !prof.ready("timidpoke", now) || m.getTarget() != p || m.distanceToSqr(f) > CLOSE * CLOSE) return;
+        if (m.getHealth() <= m.getMaxHealth() * 0.25F) return; // never the killing blow, like every poke
+        int tier = Math.max(1, prof.tier(FairyTree.Branch.COMBAT));
+        float dmg = Math.min(Config.POKE_DAMAGE.get().floatValue() * (1 + 0.25F * (tier - 1)) * mult(prof, m, now), m.getHealth() - m.getMaxHealth() * 0.25F);
+        FairyManager.updateFairy(p, prof.id(), q -> q.withTimer("timidpoke", now + TIMID_POKE));
+        var keep = m.getDeltaMovement();
+        if (dmg > 0 && m.hurt(p.serverLevel().damageSources().indirectMagic(f, p), dmg)) {
+            m.setDeltaMovement(keep);
+            f.castOn(m, FairyEntity.Spell.POKE);
+        }
+        f.frightened(m.position(), true);
     }
 
     private static Component where(ServerPlayer p, FairyEntity f, String key, boolean urgent, Mob m, double distSq) {
@@ -240,65 +264,39 @@ public final class FairyArch {
                 Component.translatable("message.cubicdreams_fairy_companion.dir." + direction(p, m)), (int) Math.sqrt(distSq));
     }
 
-    private static boolean warnDue(ServerPlayer p, Mob m, long now, long every) {
-        String k = p.getUUID() + "/" + m.getUUID();
-        Long at = WARNED_DREAD.get(k);
-        if (at != null && now - at < every) return false;
-        if (WARNED_DREAD.size() > 256) WARNED_DREAD.values().removeIf(t -> now - t > 2400);
-        WARNED_DREAD.put(k, now);
-        return true;
-    }
-
-    /** Dreads frighten every fairy; big threats get a calm early warning. */
+    /** Dreads: what she does depends on her courage. */
     private static void dreads(ServerPlayer p, FairyEntity f, FairyProfile prof, long now) {
         Near dread = nearest(p, Config.DREAD_SENSE.get(), FairyArch::isDread);
-        if (dread.mob() != null) {
-            Mob m = dread.mob();
-            boolean close = dread.distSq() <= CLOSE * CLOSE;
-            if (rallying(prof, now)) markAndSlow(p, f, m, dread.distSq());
-            else tremble(p, f, m, dread.distSq(), now);
-            if (warnDue(p, m, now, WARN_TICKS)) {
-                f.playSound(FairyCompanion.SOUND_ALERT.get(), 1.0F, close ? 1.9F : 1.4F); // the urgent alert (existing sounds for now)
-                p.displayClientMessage(where(p, f, "message.cubicdreams_fairy_companion.dread", close, m, dread.distSq()), true); // a FairyVoice.warn family
-            }
-            return;
-        }
-        Near big = nearest(p, 32, FairyArch::isBigThreat);
-        if (big.mob() != null && warnDue(p, big.mob(), now, WARN_TICKS * 2)) {
-            f.playSound(FairyCompanion.SOUND_ALERT.get(), 0.8F, 1.4F);
-            p.displayClientMessage(where(p, f, "message.cubicdreams_fairy_companion.big_threat", false, big.mob(), big.distSq()), true); // a FairyVoice.warn family
-        }
+        Mob m = dread.mob();
+        if (m == null) return;
+        boolean close = dread.distSq() <= CLOSE * CLOSE;
+        Stage s = acting(prof, now);
+        String key = switch (s) {
+            case SCARED -> { tremble(p, f, m, dread.distSq(), now); timidPoke(p, f, prof, m, now); yield "message.cubicdreams_fairy_companion.dread"; } // FairyVoice.warn family
+            case WARY -> { markAndSlow(p, f, m, dread.distSq()); yield "message.cubicdreams_fairy_companion.arch.wary"; } // FairyVoice.warn family
+            default -> "message.cubicdreams_fairy_companion.dread.brave"; // FairyVoice.warn family
+        };
+        if (!warnOnce(p, m, now, close)) return;
+        if (s.atLeast(Stage.BRAVE)) fume(f);
+        else f.playSound(FairyCompanion.SOUND_ALERT.get(), 1.0F, close ? 1.9F : 1.4F);
+        p.displayClientMessage(where(p, f, key, close, m, dread.distSq()), true);
     }
 
-    /** Her nemesis: what she does depends on her courage stage. */
+    /** Her nemesis: she hates it. A dread nemesis is left to {@link #dreads} until she's Brave. */
     private static void nemesis(ServerPlayer p, FairyEntity f, FairyProfile prof, long now) {
         int tier = prof.tier(FairyTree.Branch.COMBAT);
         int r = tier >= 1 ? (int) Config.byTier(Config.ARCH_SENSE.get(), tier) : 24;
         EntityType<?> type = enemy(prof);
         Near n = nearest(p, r, e -> e.getType() == type);
-        if (n.mob() == null) return;
         Mob m = n.mob();
-        Stage s = acting(prof, now);
+        if (m == null || !hates(prof, m, now)) return;
         boolean close = n.distSq() <= CLOSE * CLOSE;
-        String key = switch (s) {
-            case SCARED -> { tremble(p, f, m, n.distSq(), now); yield "message.cubicdreams_fairy_companion.arch.afraid"; } // FairyVoice.warn family
-            case WARY -> { markAndSlow(p, f, m, n.distSq()); yield "message.cubicdreams_fairy_companion.arch.wary"; } // FairyVoice.warn family
-            default -> {
-                if (close && now % 60 < 20) fume(f);
-                if (tier >= 3 && (f.hasLineOfSight(m) || p.hasLineOfSight(m)))
-                    HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, GLOW_TICKS, java.util.List.of(m.getId()));
-                yield "message.cubicdreams_fairy_companion.arch.sensed"; // FairyVoice.warn family
-            }
-        };
-        UUID pk = FairyManager.key(p);
-        Long at = WARNED.get(pk);
-        if (at == null || now - at > WARN_TICKS || !m.getUUID().equals(WARNED_MOB.get(pk))) {
-            WARNED.put(pk, now);
-            WARNED_MOB.put(pk, m.getUUID());
-            if (s.ordinal() >= Stage.BRAVE.ordinal()) fume(f);
-            else f.playSound(FairyCompanion.SOUND_ALERT.get(), close ? 1.0F : 0.8F, close ? 1.9F : 1.4F);
-            p.displayClientMessage(where(p, f, key, close, m, n.distSq()), true);
-        }
+        if (close && now % 60 < 20) fume(f);
+        if (tier >= 3 && (f.hasLineOfSight(m) || p.hasLineOfSight(m)))
+            HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, GLOW_TICKS, java.util.List.of(m.getId()));
+        if (!warnOnce(p, m, now, close)) return;
+        fume(f);
+        p.displayClientMessage(where(p, f, "message.cubicdreams_fairy_companion.arch.sensed", close, m, n.distSq()), true); // a FairyVoice.warn family
     }
 
     /** Where the monster is, seen from the player: ahead, behind, left, right, above or below. */
@@ -322,9 +320,12 @@ public final class FairyArch {
         f.level().playSound(null, f.getX(), f.getY(), f.getZ(), FairyCompanion.SOUND_HUFF.get(), SoundSource.NEUTRAL, 1.0F, 1.0F);
     }
 
-    /** When a monster dies, every fairy out whose nemesis it is, within 32 blocks, and whose player (or she) took part, counts a win. */
+    // ------------------------------------------------------------------ deaths
+
+    /** A monster died: joy for every fairy out whose nemesis it was, a dread kill for every fairy out near a dead dread. */
     static void died(LivingEntity dead, net.minecraft.world.damagesource.DamageSource src) {
         if (!(dead.level() instanceof ServerLevel level)) return;
+        boolean dread = isDread(dead);
         for (ServerPlayer p : level.players()) {
             if (p.distanceToSqr(dead) > 64 * 64) continue;
             Entity by = src.getEntity();
@@ -334,31 +335,33 @@ public final class FairyArch {
             long now = p.server.overworld().getGameTime();
             for (FairyEntity f : FairyManager.all(p)) {
                 FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
-                if (q == null || !isEnemy(q, dead) || f.distanceToSqr(dead) > 32 * 32) continue;
-                boolean brave = stage(q).ordinal() >= Stage.BRAVE.ordinal();
-                boolean big = brave && q.ready("archjoy", now);
-                int joy = big ? Config.ARCH_JOY.get() : Config.ARCH_JOY_SMALL.get();
-                FairyManager.updateFairy(p, q.id(), x -> {
-                    FairyProfile n = x.withHappiness(Math.min(100, x.happiness() + joy));
-                    return big ? n.withTimer("archjoy", now + Config.ARCH_JOY_MINUTES.get() * 1200L) : n;
-                });
-                f.react(FairyEntity.Reaction.LEVEL_UP);
-                if (big) {
-                    f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.7F, 1.5F);
-                    f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.7F, 2.0F);
-                    p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.arch.defeated", f.getDisplayName(), dead.getType().getDescription()), true);
-                }
-                countWin(p, f, q, dead, now);
+                if (q == null || f.distanceToSqr(dead) > 32 * 32) continue;
+                if (isEnemy(q, dead) && (!dread || stage(q).atLeast(Stage.BRAVE))) joy(p, f, q, dead, now);
+                if (dread) countKill(p, f, q, dead);
             }
         }
     }
 
-    /** A win: courage points (at most once a day), and a moment when she reaches a new stage. */
-    static void countWin(ServerPlayer p, FairyEntity f, FairyProfile q, LivingEntity dead, long now) {
-        if (!q.ready("archwin", now)) return;
-        int before = courage(q), after = before + weight(dead.getType());
+    /** Her nemesis is gone: a big burst of happiness (at most every few minutes) or a small one. */
+    private static void joy(ServerPlayer p, FairyEntity f, FairyProfile q, LivingEntity dead, long now) {
+        boolean big = q.ready("archjoy", now);
+        int joy = big ? Config.ARCH_JOY.get() : Config.ARCH_JOY_SMALL.get();
+        FairyManager.updateFairy(p, q.id(), x -> {
+            FairyProfile n = x.withHappiness(Math.min(100, x.happiness() + joy));
+            return big ? n.withTimer("archjoy", now + Config.ARCH_JOY_MINUTES.get() * 1200L) : n;
+        });
+        f.react(FairyEntity.Reaction.LEVEL_UP);
+        if (!big) return;
+        f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.7F, 1.5F);
+        f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.7F, 2.0F);
+        p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.arch.defeated", f.getDisplayName(), dead.getType().getDescription()), true);
+    }
+
+    /** A dread killed with her: one more for her courage, and a moment when she reaches a new stage. */
+    static void countKill(ServerPlayer p, FairyEntity f, FairyProfile q, LivingEntity dead) {
+        int before = courage(q), after = before + 1;
         Stage was = stageOf(before), is = stageOf(after);
-        FairyManager.updateFairy(p, q.id(), x -> x.withExtra("courage", Integer.toString(after)).withTimer("archwin", now + WIN_WAIT));
+        FairyManager.updateFairy(p, q.id(), x -> x.withExtra("dreadcourage", Integer.toString(after)));
         if (is == was) return;
         p.sendSystemMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.arch.stage." + is.key(), f.getDisplayName(), dead.getType().getDescription()));
         f.level().playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.8F, 1.0F);
@@ -368,30 +371,29 @@ public final class FairyArch {
     }
 
     /**
-     * Her nemesis killed you (0.36.0): she loses courage by her trait. Most drop two stages, a Shy fairy falls back to
-     * Scared, a Bold one drops one; her points go back to the start of her new stage.
+     * A dread killed you (0.36.0): every fairy out loses courage by her trait. Most drop two stages, a Shy fairy falls
+     * back to Scared, a Bold one drops one; her kills go back to the start of her new stage.
  */
-    public static void setback(ServerPlayer p, Entity killer) {
-        if (!Config.COURAGE_SETBACKS.get() || killer == null) return;
+    public static void setback(ServerPlayer p, @Nullable Entity killer) {
+        if (!Config.COURAGE_SETBACKS.get() || killer == null || !isDread(killer)) return;
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         for (FairyProfile q : d.outProfiles()) {
-            if (!isEnemy(q, killer)) continue;
-            int pts = courage(q);
-            Stage s = stageOf(pts);
+            int kills = courage(q);
+            Stage s = stageOf(kills);
             Stage to = switch (q.traitEnum()) {
                 case SHY -> Stage.SCARED;
                 case BOLD -> s.down(1);
                 default -> s.down(2);
             };
             int now = start(to);
-            if (now >= pts) continue; // nothing to lose
-            FairyManager.updateFairy(p, q.id(), x -> x.withExtra("courage", Integer.toString(now)));
+            if (now >= kills) continue; // nothing to lose
+            FairyManager.updateFairy(p, q.id(), x -> x.withExtra("dreadcourage", Integer.toString(now)));
             p.sendSystemMessage(FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.arch.setback", FairyManager.displayName(q.name()),
                     killer.getType().getDescription(), Component.translatable("nemesis_stage.cubicdreams_fairy_companion." + to.key())));
         }
     }
 
-    public static void forget(UUID key) { WARNED.remove(key); WARNED_MOB.remove(key); SORRY.remove(key); }
+    public static void forget(UUID key) { SORRY.remove(key); SEEN.keySet().removeIf(k -> k.startsWith(key + "/")); }
 
     public static void registerEvents(IEventBus bus) {
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (LivingDeathEvent e) -> {

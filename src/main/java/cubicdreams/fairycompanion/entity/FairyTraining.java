@@ -153,7 +153,7 @@ public final class FairyTraining {
                     && plant(p, f, m, level, now, Math.max(8, farmRadius(tier)))) return; // farmRadius starts at tier 3: 8 blocks before that
             if (me.has(FairyTree.Ability.FARM_HELP) && Config.HARVEST.get() && grief && farmHelp(p, f, m, level, now, tier)) return;
         }
-        if (!focus && Config.PRANKS.get() && now >= m.nextPrankCheck && !p.isSleeping()) maybePrank(p, f, m, level, me, tier, now);
+        if (!focus && Config.PRANKS.get() && now >= m.nextPrankCheck && !p.isSleeping()) maybePrank(p, f, m, level, me, now);
     }
 
     // ------------------------------------------------------------------ farm help (tier 3)
@@ -709,40 +709,45 @@ public final class FairyTraining {
 
     // ------------------------------------------------------------------ pranks
 
+    /** All the steps she has learned, in every tree (0 to 25): 0.37.0, training anywhere settles her down. */
+    public static int trained(FairyProfile me) {
+        int n = 0;
+        for (FairyTree.Branch b : FairyTree.Branch.values()) n += me.tier(b);
+        return n;
+    }
+
     /**
      * Average minutes between pranks: the base at 50% happiness, up to twice as often when unhappy and less when happy,
-     * then fewer for every Companion tier (20/35/50/70/85%). 0 = never.
+     * a quarter more often when she has learned nothing yet, then {@link Config#PRANK_CUT_PER_STEP} percent fewer for every
+     * step learned in any tree, at most {@link Config#PRANK_CUT_MAX}. 0 = never.
  */
-    public static double prankMinutes(FairyProfile me, int tier) {
+    public static double prankMinutes(FairyProfile me) {
         double base = Config.prankMinutes();
         if (base <= 0) return 0;
-        double cut = tier <= 0 ? 0 : Config.byTier(Config.PRANK_REDUCTION.get(), tier) / 100.0;
+        int steps = trained(me);
+        double cut = Math.min(Config.PRANK_CUT_MAX.get(), steps * Config.PRANK_CUT_PER_STEP.get()) / 100.0;
         if (cut >= 1) return 0;
-        if (tier <= 0) base *= 0.75; // 0.36.0 (): untrained, about every 3 minutes at 50% happiness (was 4)
+        if (steps == 0) base *= 0.75; // 0.36.0 (): untrained, about every 3 minutes at 50% happiness (was 4)
         return base * (0.5 + me.happiness() / 100.0) / (1 - cut) * FairyTraits.prankMinutes(me.traitEnum());
     }
 
-    /** No mean pranks (rummaging, nibbling) once she's Tidy and happy. */
-    public static boolean meanAllowed(FairyProfile me, int tier) { return !(me.has(FairyTree.Ability.TIDY) && me.happiness() >= 50); } // 0.36.0: Tidy moved to Companion 3
+    /** 0.37.0: happiness alone decides the kind: at 70% happiness, 7 in 10 pranks are happy ones, the rest mean. */
+    public static double happyShare(FairyProfile me) { return Math.max(0, Math.min(100, me.happiness())) / 100.0; }
 
-    private static void maybePrank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, FairyProfile me, int tier, long now) {
-        double minutes = prankMinutes(me, tier);
+    private static void maybePrank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, FairyProfile me, long now) {
+        double minutes = prankMinutes(me);
         if (minutes <= 0 || !me.ready("noprank", p.server.overworld().getGameTime()) || level.random.nextDouble() >= 10.0 / (minutes * 1200)) return;
         m.nextPrankCheck = now + 200; // at least 10 s between pranks, whatever the dice say
-        // happiness decides the kind: a happy fairy mostly plays happy pranks, a grumpy one mostly mean ones
-        // 0.36.0: untrained (Companion 0 or 1) she's a troublemaker: two in three mean at a middling mood, and when no mean
-        // prank fits she shuffles your hotbar or pokes you instead of turning to a happy one
-        boolean untrained = tier <= 1;
-        double happy = me.happiness() >= 60 ? 0.8 : me.happiness() <= 40 ? 0.2 : untrained ? 1.0 / 3 : 0.5;
-        boolean wantHappy = level.random.nextDouble() < happy, mean = meanAllowed(me, tier);
-        Prank pr = claimed(p, () -> prankAt(p, f, m, level, null, mean, wantHappy, untrained && mean && !wantHappy));
+        // a happy prank if one fits; a mean one, or else a poke (0.36.0: no turning to a happy one)
+        boolean wantHappy = level.random.nextDouble() < happyShare(me);
+        Prank pr = claimed(p, () -> prankAt(p, f, m, level, null, wantHappy));
         if (pr != null && pr.mean) FairyPranks.hintLater(p, f, me); // P7: she hints at why she's grumpy
     }
 
     /** Plays one prank (a random one that fits here, or the one asked for). @return the prank played, or null. */
     @Nullable
     public static Prank prank(ServerPlayer p, FairyEntity f, @Nullable Prank want) {
-        return prank(p, f, mem(p), p.serverLevel(), want, true, true);
+        return claimed(p, () -> prankAt(p, f, mem(p), p.serverLevel(), want, true));
     }
 
     /** Runs a prank's block search with land claims checked for {@code p} (0.32.0, X1). */
@@ -754,20 +759,15 @@ public final class FairyTraining {
     }
 
     @Nullable
-    private static Prank prank(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want, boolean mean, boolean happyFirst) {
-        return claimed(p, () -> prankAt(p, f, m, level, want, mean, happyFirst, false));
-    }
-
-    @Nullable
-    private static Prank prankAt(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want, boolean mean, boolean happyFirst, boolean naughty) {
+    private static Prank prankAt(ServerPlayer p, FairyEntity f, Memory m, ServerLevel level, @Nullable Prank want, boolean happy) {
         boolean home = atHome(p);
         List<Prank> order = new ArrayList<>(List.of(Prank.values()));
         java.util.Collections.shuffle(order, new java.util.Random(level.random.nextLong()));
         if (m.lastPrank != null && order.size() > 1) { order.remove(m.lastPrank); order.add(m.lastPrank); } // vary it
-        if (!mean) order.removeIf(pr -> pr.mean);
-        if (naughty) order.removeIf(pr -> !pr.mean && pr != Prank.POKE); // 0.36.0: a mean one, else a poke
+        // 0.37.0: only the wanted kind; a grumpy fairy pokes you when no mean prank fits here
+        order.removeIf(pr -> happy ? pr.mean : !pr.mean && pr != Prank.POKE);
         order.removeIf(FairyPranks::disabled);
-        order.sort(java.util.Comparator.comparing(pr -> pr.mean == happyFirst)); // the wanted kind first, the other if none fits
+        order.sort(java.util.Comparator.comparing(pr -> pr == Prank.POKE && !happy)); // the poke last for a grumpy one
         if (want != null) order = FairyPranks.disabled(want) ? List.of() : List.of(want);
         for (Prank pr : order) {
             boolean ok = switch (pr) {
@@ -1081,14 +1081,13 @@ public final class FairyTraining {
     }
 
     /**
-     * Mean (bedtime): an unhappy, untrained fairy may poke you awake as you lie down, at most once every 10 minutes.
+     * Mean (bedtime): an unhappy fairy (below 25%) may poke you awake as you lie down, at most once every 10 minutes.
      * Pressing the stop key right after catches her.
  */
     public static boolean pokeAwake(ServerPlayer p, FairyEntity f) {
         FairyProfile me = me(p, f);
         long now = p.server.overworld().getGameTime();
-        if (me == null || !Config.PRANKS.get() || me.happiness() >= 25 || !meanAllowed(me, me.tier(FairyTree.Branch.COMPANION))
-                || FairyFocus.on(me) || !me.ready("noprank", now) || !me.ready("wake", now) || p.getRandom().nextInt(3) != 0) return false;
+        if (me == null || !Config.PRANKS.get() || me.happiness() >= 25 || FairyFocus.on(me) || !me.ready("noprank", now) || !me.ready("wake", now) || p.getRandom().nextInt(3) != 0) return false;
         FairyManager.updateFairy(p, me.id(), x -> x.withTimer("wake", now + 12000));
         Memory m = MEMORY.computeIfAbsent(f.getProfileId(), k -> new Memory());
         m.prankUntil = p.serverLevel().getGameTime() + 160;

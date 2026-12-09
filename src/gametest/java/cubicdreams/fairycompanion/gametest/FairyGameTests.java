@@ -58,8 +58,7 @@ public final class FairyGameTests {
         p.setData(FairyCompanion.FAIRY_DATA, d.withLeader(q -> {
             while (q.tier(b) < tier) q = q.addBonusPoints(1).learn(b);
             // 0.32.0 (X2): a random arch enemy that happens to be the test's monster changed the routine (about 1 run in 10)
-            // 0.36.0: and Brave against it, so she fights it like the arch enemy of old
-            return b == FairyTree.Branch.COMBAT ? q.withExtra("enemy", "minecraft:enderman").withExtra("courage", "8") : q;
+            return b == FairyTree.Branch.COMBAT ? q.withExtra("enemy", "minecraft:enderman") : q;
         }));
         FairyEntity f = FairyManager.get(p);
         if (f != null) f.syncProfile(p.getData(FairyCompanion.FAIRY_DATA).leaderProfile());
@@ -1366,7 +1365,7 @@ public final class FairyGameTests {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         p.setData(FairyCompanion.FAIRY_DATA, d.withProfile(id, q -> {
             while (q.tier(FairyTree.Branch.COMBAT) < tier) q = q.addBonusPoints(1).learn(FairyTree.Branch.COMBAT);
-            return q.withExtra("enemy", enemy).withExtra("courage", "8").withTrait(FairyProfile.Trait.DILIGENT); // 0.36.0: Brave
+            return q.withExtra("enemy", enemy).withTrait(FairyProfile.Trait.DILIGENT);
         }));
     }
 
@@ -1930,17 +1929,9 @@ public final class FairyGameTests {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
+        // 0.37.0: the prank rules are tested in NewTests.abilitiesMovedAndPrankRules; here an unhappy fairy pranks more
         FairyProfile q = fairy(p).withHappiness(50);
-        double m0 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q, 0), m3 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q, 3),
-                m5 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q, 5);
-        h.assertTrue(m0 < m3 && m3 < m5, "pranks get rarer with every tier: " + m0 + " " + m3 + " " + m5);
-        // 0.36.0: untrained (tier 0) she pranks a quarter more often, so tier 3 is 50% fewer pranks than tier 0 was before
-        h.assertTrue(Math.abs(m3 / m0 - 2.0 / 0.75) < 0.01, "tier 3 is 50% fewer pranks than an untrained fairy's old rate: " + m3 / m0);
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q.withHappiness(0), 0) < m0, "an unhappy fairy pranks more");
-        FairyProfile tidy = q;
-        while (tidy.tier(FairyTree.Branch.COMPANION) < 3) tidy = tidy.addBonusPoints(1).learn(FairyTree.Branch.COMPANION);
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.meanAllowed(q.withHappiness(80), 2) && !cubicdreams.fairycompanion.entity.FairyTraining.meanAllowed(tidy.withHappiness(80), 3),
-                "from Tidy (Companion 3 since 0.36.0) a happy fairy plays no mean pranks");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q.withHappiness(0)) < cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q), "an unhappy fairy pranks more");
         teach(p, FairyTree.Branch.COMPANION, 2);
         cubicdreams.fairycompanion.entity.FairyFocus.toggle(p, fairy(p).id());
         h.assertTrue(cubicdreams.fairycompanion.entity.FairyFocus.on(fairy(p)), "Focus switches on from the menu");

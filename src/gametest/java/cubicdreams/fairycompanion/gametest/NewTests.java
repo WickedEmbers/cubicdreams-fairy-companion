@@ -20,118 +20,157 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class NewTests {
     private static final String ARENA = "arena";
 
-    /** 0.36.0: wins over her nemesis give courage points (1 for a common monster), at most one a day; enough make her Seasoned. */
+    /** 0.37.0: dreads killed with her build her courage (Wary at 1, Brave at 3); her nemesis dying makes her happy. */
     @GameTest(template = ARENA, timeoutTicks = 40)
-    public static void seasonedHunterAfterEnoughWins(GameTestHelper h) {
+    public static void dreadKillsBuildCourageAndNemesisKillsJoy(GameTestHelper h) {
         FairyGameTests.clearArena(h);
         ServerPlayer p = FairyGameTests.player(h, 8, 0, 8);
+        FairyGameTests.teach(p, FairyTree.Branch.COMBAT, 1);
         FairyGameTests.summon(p);
-        var id = FairyGameTests.fairy(p).id();
-        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withProfile(id, q -> {
-            while (q.tier(FairyTree.Branch.COMBAT) < 4) q = q.addBonusPoints(1).learn(FairyTree.Branch.COMBAT);
-            return q.withExtra("enemy", "minecraft:skeleton").withExtra("courage", "8").withTrait(FairyProfile.Trait.DILIGENT);
-        }));
-        int before = Config.ARCH_SEASONED_WINS.get();
-        Config.ARCH_SEASONED_WINS.set(10);
+        FairyManager.updateLeader(p, q -> q.withExtra("enemy", "minecraft:skeleton").withHappiness(50).withTimer("archjoy", 0));
         h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
         h.runAfterDelay(3, () -> {
-            try {
-                for (int i = 0; i < 3; i++) {
-                    var sk = h.spawnWithNoFreeWill(EntityType.SKELETON, new BlockPos(8, 0, 11));
-                    sk.setTarget(p);
-                    sk.kill();
-                    if (i == 0) {
-                        h.assertTrue(FairyArch.courage(FairyGameTests.fairy(p)) == 9, "a skeleton is common: 1 point");
-                        continue; // the second kill comes the same day and doesn't count
-                    }
-                    if (i == 1) h.assertTrue(FairyArch.courage(FairyGameTests.fairy(p)) == 9, "one win a day");
-                    FairyManager.updateLeader(p, q -> q.withTimer("archwin", 0));
-                }
-                FairyProfile f = FairyGameTests.fairy(p);
-                h.assertTrue(FairyArch.courage(f) == 10 && FairyArch.seasoned(f), "Seasoned at 10 points: " + FairyArch.courage(f));
-            } finally {
-                Config.ARCH_SEASONED_WINS.set(before);
+            h.assertTrue(FairyArch.stage(FairyGameTests.fairy(p)) == FairyArch.Stage.SCARED, "she starts Scared of dreads");
+            for (int i = 0; i < 3; i++) {
+                var w = h.spawnWithNoFreeWill(EntityType.WARDEN, new BlockPos(8, 0, 12));
+                w.setAttackTarget(p); // a Warden keeps its target in its brain
+                w.kill();
+                if (i == 0) h.assertTrue(FairyArch.stage(FairyGameTests.fairy(p)) == FairyArch.Stage.WARY, "Wary after one dread kill");
             }
+            h.assertTrue(FairyArch.courage(FairyGameTests.fairy(p)) == 3 && FairyArch.stage(FairyGameTests.fairy(p)) == FairyArch.Stage.BRAVE,
+                    "Brave after three, no daily limit: " + FairyArch.courage(FairyGameTests.fairy(p)));
+            var sk = h.spawnWithNoFreeWill(EntityType.SKELETON, new BlockPos(8, 0, 11));
+            sk.setTarget(p);
+            sk.kill();
+            h.assertTrue(FairyGameTests.fairy(p).happiness() >= 50 + Config.ARCH_JOY.get(), "her nemesis gone: big joy, " + FairyGameTests.fairy(p).happiness());
             FairyGameTests.done(h, p);
         });
     }
 
-    /** 0.36.0: the courage stages, point weights, a fresh nemesis, and fairies from before 0.36.0. */
+    /** 0.37.0: stages, the nemesis pool, hate versus fear, and a fresh fairy. */
     @GameTest(template = ARENA, timeoutTicks = 20)
-    public static void nemesisStagesAndPoints(GameTestHelper h) {
-        h.assertTrue(FairyArch.stageOf(0) == FairyArch.Stage.SCARED && FairyArch.stageOf(2) == FairyArch.Stage.SCARED, "Scared below 3");
-        h.assertTrue(FairyArch.stageOf(3) == FairyArch.Stage.WARY && FairyArch.stageOf(7) == FairyArch.Stage.WARY, "Wary from 3");
-        h.assertTrue(FairyArch.stageOf(8) == FairyArch.Stage.BRAVE && FairyArch.stageOf(24) == FairyArch.Stage.BRAVE, "Brave from 8");
-        h.assertTrue(FairyArch.stageOf(25) == FairyArch.Stage.SEASONED, "Seasoned from 25");
-        h.assertTrue(FairyArch.weight(EntityType.ZOMBIE) == 1 && FairyArch.weight(EntityType.ENDERMAN) == 2, "common 1, others 2");
-        var r = h.getLevel().getRandom();
-        FairyProfile f = FairyArch.firstEnemy(FairyProfile.create(r), r);
-        h.assertTrue(FairyArch.enemy(f) != null && FairyArch.stage(f) == FairyArch.Stage.SCARED, "a new fairy has a nemesis and is Scared: " + f.extra("enemy"));
-        h.assertTrue(f.happiness() == 50, "a new fairy starts at 50% happiness: " + f.happiness());
-        FairyProfile old = FairyProfile.create(r).withExtra("enemy", "minecraft:enderman").withExtra("archwins", "2");
-        h.assertTrue(FairyArch.courage(old) == 4 && FairyArch.stage(old) == FairyArch.Stage.WARY, "old wins become points: " + FairyArch.courage(old));
-        FairyProfile vet = old.withExtra("seasoned", "minecraft:enderman");
-        h.assertTrue(FairyArch.stage(vet) == FairyArch.Stage.SEASONED, "a seasoned hunter stays Seasoned");
-        FairyProfile scared = f.withExtra("courage", "0");
-        long now = h.getLevel().getGameTime();
-        h.assertTrue(!FairyArch.fights(scared, now) && !FairyArch.fights(scared.withExtra("courage", "3"), now), "Scared and Wary don't fight it");
-        h.assertTrue(FairyArch.fights(scared.withExtra("courage", "3").withTimer("rallyuntil", now + 100), now), "Rally makes Wary fight");
-        h.assertTrue(!FairyArch.fights(scared.withTimer("rallyuntil", now + 100), now), "Rally makes Scared only Wary");
-        h.assertTrue(FairyArch.fights(scared.withExtra("courage", "8"), now), "Brave fights it");
-        h.succeed();
-    }
-
-    /** 0.36.0: she never goes for a dread, a big threat, or her nemesis while she's afraid of it. */
-    @GameTest(template = ARENA, timeoutTicks = 20)
-    public static void avoidsDreadsBigThreatsAndFearedNemesis(GameTestHelper h) {
+    public static void courageStagesAndNemesisRules(GameTestHelper h) {
         FairyGameTests.clearArena(h);
-        var warden = h.spawnWithNoFreeWill(EntityType.WARDEN, new BlockPos(2, 0, 2));
-        var ravager = h.spawnWithNoFreeWill(EntityType.RAVAGER, new BlockPos(12, 0, 2));
-        var zombie = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(8, 0, 12));
+        h.assertTrue(FairyArch.stageOf(0) == FairyArch.Stage.SCARED && FairyArch.stageOf(1) == FairyArch.Stage.WARY, "Wary at 1");
+        h.assertTrue(FairyArch.stageOf(2) == FairyArch.Stage.WARY && FairyArch.stageOf(3) == FairyArch.Stage.BRAVE, "Brave at 3");
+        h.assertTrue(FairyArch.stageOf(5) == FairyArch.Stage.BRAVE && FairyArch.stageOf(6) == FairyArch.Stage.SEASONED, "Seasoned at 6");
         var r = h.getLevel().getRandom();
+        java.util.Set<String> picked = new java.util.HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            String id = FairyArch.randomEnemy(r);
+            var t = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.ResourceLocation.parse(id));
+            h.assertTrue(FairyArch.allowed(t), "a nemesis is a non-boss monster: " + id);
+            picked.add(id);
+        }
+        h.assertTrue(picked.size() > 10 && !picked.contains("minecraft:wither"), "nemeses come from all monsters: " + picked.size());
+        FairyProfile f = FairyArch.firstEnemy(FairyProfile.create(r), r);
+        h.assertTrue(FairyArch.enemy(f) != null && FairyArch.stage(f) == FairyArch.Stage.SCARED && f.happiness() == 50, "a new fairy: a nemesis, Scared, 50%");
         long now = h.getLevel().getGameTime();
-        FairyProfile f = FairyProfile.create(r).withExtra("enemy", "minecraft:zombie").withExtra("courage", "0");
-        h.assertTrue(FairyArch.isDread(warden) && !FairyArch.isBigThreat(warden), "the Warden is a dread");
-        h.assertTrue(FairyArch.isBigThreat(ravager) && !FairyArch.isDread(ravager), "a ravager (100 health) is a big threat");
-        h.assertTrue(!FairyArch.isBigThreat(zombie) && !FairyArch.isDread(zombie), "a zombie is neither");
-        h.assertTrue(FairyArch.avoids(f, warden, now) && FairyArch.avoids(f, ravager, now) && FairyArch.avoids(f, zombie, now), "Scared avoids all three");
-        FairyProfile brave = f.withExtra("courage", "8");
-        h.assertTrue(FairyArch.avoids(brave, warden, now) && !FairyArch.avoids(brave, zombie, now), "Brave goes for her nemesis, never a dread");
-        warden.discard(); ravager.discard(); zombie.discard();
+        var warden = h.spawnWithNoFreeWill(EntityType.WARDEN, new BlockPos(2, 0, 2));
+        var zombie = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(8, 0, 12));
+        var ravager = h.spawnWithNoFreeWill(EntityType.RAVAGER, new BlockPos(12, 0, 2));
+        FairyProfile z = f.withExtra("enemy", "minecraft:zombie");
+        h.assertTrue(FairyArch.hates(z, zombie, now) && FairyArch.mult(z, zombie, now) == Config.ARCH_DAMAGE.get().floatValue(), "she hates her nemesis at once, 25% harder");
+        h.assertTrue(!FairyArch.avoids(z, ravager, now) && !FairyArch.isDread(ravager), "big monsters are ordinary monsters again");
+        h.assertTrue(FairyArch.avoids(z, warden, now) && !FairyArch.timid(z, warden, now), "Scared: she doesn't go for a dread");
+        FairyProfile wary = z.withExtra("dreadcourage", "1");
+        h.assertTrue(!FairyArch.avoids(wary, warden, now) && FairyArch.timid(wary, warden, now) && !FairyArch.braveAgainst(wary, warden, now), "Wary: pokes only");
+        h.assertTrue(FairyArch.braveAgainst(wary.withTimer("rallyuntil", now + 100), warden, now), "Rally: one stage braver");
+        FairyProfile seasoned = z.withExtra("dreadcourage", "6");
+        h.assertTrue(FairyArch.braveAgainst(seasoned, warden, now) && FairyArch.mult(seasoned, warden, now) == 1.25F, "Seasoned: 25% harder on dreads");
+        FairyProfile dreadNemesis = f.withExtra("enemy", "minecraft:warden");
+        h.assertTrue(!FairyArch.hates(dreadNemesis, warden, now) && FairyArch.hates(dreadNemesis.withExtra("dreadcourage", "3"), warden, now),
+                "a dread nemesis: fear first, hate once she's Brave");
+        warden.discard(); zombie.discard(); ravager.discard();
         h.succeed();
     }
 
-    /** 0.36.0: when her nemesis kills you, most fairies drop two stages, a Shy one back to Scared, a Bold one one stage. */
+    /** 0.37.0: a Scared fairy still sneaks in a poke at a dread that's after you, and warns about it only once. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void scaredFairyPokesADreadAndWarnsOnce(GameTestHelper h) {
+        FairyGameTests.clearArena(h);
+        ServerPlayer p = FairyGameTests.player(h, 8, 0, 8);
+        FairyGameTests.teach(p, FairyTree.Branch.COMBAT, 1);
+        FairyGameTests.summon(p);
+        FairyManager.updateLeader(p, q -> q.withExtra("enemy", "minecraft:zombie").withExtra("dreadcourage", "0"));
+        h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        var w = h.spawnWithNoFreeWill(EntityType.WARDEN, new BlockPos(8, 0, 14));
+        w.setAttackTarget(p); // a Warden keeps its target in its brain
+        h.runAfterDelay(3, () -> {
+            cubicdreams.fairycompanion.entity.FairyVoice.last = "";
+            FairyArch.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyVoice.last.startsWith("message.cubicdreams_fairy_companion.dread."), "she warns about the dread: " + cubicdreams.fairycompanion.entity.FairyVoice.last);
+            h.assertTrue(w.getHealth() < w.getMaxHealth(), "and sneaks in a poke: " + w.getHealth());
+            float after = w.getHealth();
+            cubicdreams.fairycompanion.entity.FairyVoice.last = "";
+            FairyArch.check(p);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyVoice.last.isEmpty(), "no second warning while it stays: " + cubicdreams.fairycompanion.entity.FairyVoice.last);
+            h.assertTrue(w.getHealth() == after, "at most one poke every 5 s");
+            w.discard();
+            FairyGameTests.done(h, p);
+        });
+    }
+
+    /** 0.37.0: a monster you already saw in front of you isn't announced when it gets behind you. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void noWarningForAMonsterYouSaw(GameTestHelper h) {
+        FairyGameTests.clearArena(h);
+        ServerPlayer p = FairyGameTests.player(h, 8, 0, 3);
+        FairyGameTests.teach(p, FairyTree.Branch.COMBAT, 1);
+        FairyGameTests.summon(p);
+        p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new net.minecraft.world.phys.Vec3(8.5, 1.6, 12.5)));
+        var z = FairyGameTests.hunter(h, new BlockPos(8, 0, 12), p);
+        h.runAfterDelay(5, () -> {
+            FairyManager.checkMonsters(p);
+            p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new net.minecraft.world.phys.Vec3(8.5, 1.6, -6.5)));
+            h.runAfterDelay(3, () -> {
+                cubicdreams.fairycompanion.entity.FairyVoice.last = "";
+                FairyManager.checkMonsters(p);
+                h.assertTrue(cubicdreams.fairycompanion.entity.FairyVoice.last.isEmpty() && FairyManager.get(p).getState() != cubicdreams.fairycompanion.entity.FairyEntity.State.MONSTER,
+                        "you saw it already: " + cubicdreams.fairycompanion.entity.FairyVoice.last);
+                z.discard();
+                FairyGameTests.done(h, p);
+            });
+        });
+    }
+
+    /** 0.37.0: when a dread kills you, most fairies drop two stages, a Shy one back to Scared, a Bold one one stage. */
     @GameTest(template = ARENA, timeoutTicks = 20)
-    public static void nemesisSetbackByTrait(GameTestHelper h) {
+    public static void dreadSetbackByTrait(GameTestHelper h) {
         FairyGameTests.clearArena(h);
         ServerPlayer p = FairyGameTests.player(h, 8, 0, 8);
         FairyGameTests.summon(p);
-        var zombie = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(8, 0, 12));
-        int[][] cases = {{0, 25, 3}, {1, 25, 0}, {2, 25, 8}, {0, 10, 0}, {2, 10, 3}, {0, 4, 0}};
+        var warden = h.spawnWithNoFreeWill(EntityType.WARDEN, new BlockPos(8, 0, 14));
+        int[][] cases = {{0, 6, 1}, {1, 6, 0}, {2, 6, 3}, {0, 3, 0}, {2, 3, 1}, {0, 1, 0}};
         FairyProfile.Trait[] traits = {FairyProfile.Trait.DILIGENT, FairyProfile.Trait.SHY, FairyProfile.Trait.BOLD};
         for (int[] c : cases) {
-            FairyManager.updateLeader(p, q -> q.withExtra("enemy", "minecraft:zombie").withExtra("courage", Integer.toString(c[1])).withTrait(traits[c[0]]));
-            FairyArch.setback(p, zombie);
+            FairyManager.updateLeader(p, q -> q.withExtra("dreadcourage", Integer.toString(c[1])).withTrait(traits[c[0]]));
+            FairyArch.setback(p, warden);
             int got = FairyArch.courage(FairyGameTests.fairy(p));
             h.assertTrue(got == c[2], traits[c[0]] + " at " + c[1] + " should drop to " + c[2] + ", got " + got);
         }
-        FairyManager.updateLeader(p, q -> q.withExtra("courage", "25").withTrait(FairyProfile.Trait.DILIGENT));
+        FairyManager.updateLeader(p, q -> q.withExtra("dreadcourage", "6").withExtra("enemy", "minecraft:skeleton").withTrait(FairyProfile.Trait.DILIGENT));
         FairyArch.setback(p, h.spawnWithNoFreeWill(EntityType.SKELETON, new BlockPos(4, 0, 12)));
-        h.assertTrue(FairyArch.courage(FairyGameTests.fairy(p)) == 25, "another monster's kill costs nothing");
-        zombie.discard();
+        h.assertTrue(FairyArch.courage(FairyGameTests.fairy(p)) == 6, "her nemesis or any other monster costs nothing");
+        warden.discard();
         FairyGameTests.done(h, p);
     }
 
-    /** 0.36.0: moved abilities (Tidy and Close doors to Companion 3, Helping hand 4, Lure Combat 2, Rally and Fizzle 4). */
+    /** 0.36.0 moves, and 0.37.0 pranks: rarer with every step in any tree, and happiness alone picks the kind. */
     @GameTest(template = ARENA, timeoutTicks = 20)
-    public static void abilitiesMovedIn036(GameTestHelper h) {
+    public static void abilitiesMovedAndPrankRules(GameTestHelper h) {
         h.assertTrue(FairyTree.Ability.TIDY.tier == 3 && FairyTree.Ability.CLOSE_DOORS.tier == 3 && FairyTree.Ability.HELPING_HAND.tier == 4, "Companion moves");
         h.assertTrue(FairyTree.Ability.LURE.tier == 2 && FairyTree.Ability.RALLY.tier == 4 && FairyTree.Ability.FIZZLE.tier == 4, "Combat moves");
         var r = h.getLevel().getRandom();
-        FairyProfile f = FairyProfile.create(r);
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(f, 0) < cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(f, 1) * 0.8,
-                "untrained, she pranks more often");
+        FairyProfile f = FairyProfile.create(r).withHappiness(50).withTrait(FairyProfile.Trait.DILIGENT);
+        FairyProfile healer = f.addBonusPoints(1).learn(FairyTree.Branch.HEALING);
+        FairyProfile two = healer.addBonusPoints(1).learn(FairyTree.Branch.EXPLORER);
+        double m0 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(f), m1 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(healer),
+                m2 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(two);
+        h.assertTrue(m0 < m1 && m1 < m2, "any tree makes pranks rarer: " + m0 + " " + m1 + " " + m2);
+        h.assertTrue(Math.abs(m2 / m1 - 0.95 / 0.90) < 0.01, "5% fewer per step: " + m2 / m1);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.happyShare(f.withHappiness(70)) == 0.7
+                && cubicdreams.fairycompanion.entity.FairyTraining.happyShare(f.withHappiness(0)) == 0, "happiness is the chance of a happy prank");
         h.succeed();
     }
 
