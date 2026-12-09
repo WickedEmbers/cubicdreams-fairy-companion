@@ -95,15 +95,16 @@ public final class FixTests {
         h.succeed();
     }
 
-    /** F6: surface circles keep apart: one chunk per 12 by 12 chunk region, and any two at least 7 chunks apart. */
+    /** F6, 0.35.0: circles keep apart: one chunk per 24 by 24 chunk region (the default), and any two at least 13 chunks apart. */
     @GameTest(template = ARENA, timeoutTicks = 20)
     public static void naturalCirclesKeepApart(GameTestHelper h) {
         List<int[]> chosen = new ArrayList<>();
-        for (int x = -60; x < 60; x++) for (int z = -60; z < 60; z++)
-            if (cubicdreams.fairycompanion.block.FairyCircleFeature.circleChunk(12345L, x, z)) chosen.add(new int[]{x, z});
-        h.assertTrue(chosen.size() == 100, "one chunk in each of the 100 regions: " + chosen.size());
+        h.assertTrue(cubicdreams.fairycompanion.block.FairyCircleFeature.spacing() == 24, "24 by 24 chunks by default");
+        for (int x = -72; x < 72; x++) for (int z = -72; z < 72; z++)
+            if (cubicdreams.fairycompanion.block.FairyCircleFeature.circleChunk(12345L, x, z, 24)) chosen.add(new int[]{x, z});
+        h.assertTrue(chosen.size() == 36, "one chunk in each of the 36 regions: " + chosen.size());
         for (int[] a : chosen) for (int[] b : chosen)
-            if (a != b) h.assertTrue(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) >= 7, "two circle chunks too close: " + a[0] + "," + a[1] + " and " + b[0] + "," + b[1]);
+            if (a != b) h.assertTrue(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) >= 13, "two circle chunks too close: " + a[0] + "," + a[1] + " and " + b[0] + "," + b[1]);
         h.succeed();
     }
 

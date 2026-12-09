@@ -23,11 +23,11 @@ import net.minecraft.world.level.material.Fluids;
  * @param radius ring radius in blocks
  * @param height how tall each ring piece is (standing stones are 2 or 3)
  * @param water  ring pieces go on still water (lily pads) where there's water
- * @param spaced 0.32.1 (F6): surface circles keep apart. The world is cut into regions of {@link #SPACING} by {@link #SPACING}
- *               chunks, and each region has one chunk (picked from the world seed, away from the region's far edges) where a
- *               circle may appear, so two circles are always at least {@code SPACING - SEPARATION + 1} chunks apart. That
- *               chunk replaced the old 1-in-128 chance per chunk, so circles are about as common as before. Cave circles
- *               (dripstone, lush, amethyst) keep their old chance.
+ * @param spaced 0.32.1 (F6): circles keep apart, the way vanilla spreads villages. The world is cut into regions of
+ *               {@code wild.circleSpacing} by {@code wild.circleSpacing} chunks (0.35.0: 24, was a fixed 12), and each region has
+ *               one chunk (picked from the world seed, away from the region's far edges) where a circle may appear, so two
+ *               circles are always more than half a region apart. 0.35.0: cave circles (dripstone, lush, amethyst) use the
+ *               same grid (they had their own 1-in-32 or 1-in-64 chance per chunk), and a chunk gets one circle at most.
  */
 public class FairyCircleFeature extends Feature<FairyCircleFeature.Config> {
     public record Config(BlockStateProvider ring, int radius, int height, boolean water, boolean spaced) implements FeatureConfiguration {
@@ -42,16 +42,20 @@ public class FairyCircleFeature extends Feature<FairyCircleFeature.Config> {
 
     public FairyCircleFeature(Codec<Config> codec) { super(codec); }
 
-    public static final int SPACING = 12, SEPARATION = 6;
+    /** Grid size in chunks (setting {@code wild.circleSpacing}); a circle's chunk is in the first half of its region. */
+    public static int spacing() { return cubicdreams.fairycompanion.Config.SPEC.isLoaded() ? cubicdreams.fairycompanion.Config.CIRCLE_SPACING.get() : cubicdreams.fairycompanion.Config.CIRCLE_SPACING.getDefault(); }
     /** Test hook: game tests place circles where they like. */
     public static boolean spacingOff;
 
     /** Whether this chunk is its region's one chunk for a surface circle (see {@code spaced}). */
-    public static boolean circleChunk(long seed, int chunkX, int chunkZ) {
-        int rx = Math.floorDiv(chunkX, SPACING), rz = Math.floorDiv(chunkZ, SPACING);
+    public static boolean circleChunk(long seed, int chunkX, int chunkZ) { return circleChunk(seed, chunkX, chunkZ, spacing()); }
+
+    public static boolean circleChunk(long seed, int chunkX, int chunkZ, int spacing) {
+        int span = spacing - spacing / 2; // where in its region the circle's chunk may be
+        int rx = Math.floorDiv(chunkX, spacing), rz = Math.floorDiv(chunkZ, spacing);
         net.minecraft.world.level.levelgen.WorldgenRandom r = new net.minecraft.world.level.levelgen.WorldgenRandom(new net.minecraft.world.level.levelgen.LegacyRandomSource(0L));
         r.setLargeFeatureWithSalt(seed, rx, rz, 0x5FA1C0DE);
-        return chunkX == rx * SPACING + r.nextInt(SPACING - SEPARATION) && chunkZ == rz * SPACING + r.nextInt(SPACING - SEPARATION);
+        return chunkX == rx * spacing + r.nextInt(span) && chunkZ == rz * spacing + r.nextInt(span);
     }
 
     @Override
@@ -60,6 +64,8 @@ public class FairyCircleFeature extends Feature<FairyCircleFeature.Config> {
         RandomSource rnd = ctx.random();
         Config cfg = ctx.config();
         if (cfg.spaced() && !spacingOff && !circleChunk(level.getSeed(), ctx.origin().getX() >> 4, ctx.origin().getZ() >> 4)) return false;
+        // 0.35.0: one circle per chunk, even where two kinds (or a surface and a cave kind) both fit
+        if (!spacingOff && level.getChunk(ctx.origin()).getBlockEntitiesPos().stream().anyMatch(q -> level.getBlockState(q).is(FairyBlocks.HEART_STONE.get()))) return false;
         BlockPos centre = floor(level, ctx.origin(), false);
         if (centre == null) return false;
         level.setBlock(centre, FairyBlocks.HEART_STONE.get().defaultBlockState(), 2);

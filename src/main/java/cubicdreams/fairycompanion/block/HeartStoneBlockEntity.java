@@ -38,7 +38,7 @@ import java.util.Set;
 /**
  * A heart stone does all of a fairy circle's work, checked a few times a second while its area is loaded:
  * <ul>
- *   <li>Wild fairies move in, up to {@link #MAX_NATURAL} at a natural circle and {@link #MAX_BUILT} at a built one: a natural
+ *   <li>Wild fairies move in, up to {@link #maxNatural()} at a natural circle and {@link #MAX_BUILT} at a built one: a natural
  *       circle already has a small crowd the first time a player comes near, new ones appear now and then, and free wild
  *       fairies within 32 blocks drift over and settle.</li>
  *   <li><b>Sanctuary</b>, growing with the residents (radius 4 + 1 per fairy, at most 10): a line in the action bar as you
@@ -54,7 +54,7 @@ import java.util.Set;
 public class HeartStoneBlockEntity extends BlockEntity {
     /** How far free wild fairies are drawn in from (tests use a small range, so circles don't take other tests' fairies). */
     public static int DRAW_RANGE = 32;
-    public static final int MAX_NATURAL = 10, MAX_BUILT = 6, MAX_RADIUS = 10, ANGER_TICKS = 6000;
+    public static final int MAX_BUILT = 6, MAX_RADIUS = 10, ANGER_TICKS = 6000;
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE = new HashMap<>();
     private static final Map<BlockPos, Long> ANGRY = new HashMap<>();
     /** Players inside each sanctuary at the last check, for the step-in and step-out lines. */
@@ -68,7 +68,9 @@ public class HeartStoneBlockEntity extends BlockEntity {
 
     public void setNatural(boolean v) { natural = v; setChanged(); }
     public int residents() { return residents; }
-    public int maxResidents() { return natural ? MAX_NATURAL : MAX_BUILT; }
+    /** 0.35.0: a natural circle holds up to {@code wild.circleFairies} (16; was 10). */
+    public static int maxNatural() { return Config.CIRCLE_FAIRIES.get(); }
+    public int maxResidents() { return natural ? maxNatural() : MAX_BUILT; }
     public double radius() { return residents == 0 ? 0 : Math.min(MAX_RADIUS, 4 + residents); }
     /** 0.31.0 (W3): the sanctuary as this player has it: 1 block more per standing level (Welcome, Friend, Beloved). */
     public double radiusFor(Player p) { double r = radius(); return r <= 0 ? 0 : r + level(standing(p)); }
@@ -306,11 +308,12 @@ public class HeartStoneBlockEntity extends BlockEntity {
                 w -> w.isAlive() && w.getRole() == WildFairyEntity.Role.CIRCLE && worldPosition.equals(w.getHome()));
         residents = here.size();
         if (angry()) return;
-        // a natural circle is found already busy: 4 to 6 fairies the first time a player comes near
+        // a natural circle is found already busy the first time a player comes near: half to two thirds of its most (0.35.0: 8 to 10 of 16; was 4 to 6)
         if (natural && !seeded && level.getNearestPlayer(c.x, c.y, c.z, 64, false) != null) {
             seeded = true;
             setChanged();
-            for (int i = 4 + level.random.nextInt(3); i > 0 && residents < maxResidents(); i--) spawnOne(level, c, i == 1);
+            int max = maxResidents();
+            for (int i = max / 2 + level.random.nextInt(Math.max(1, max / 6 + 1)); i > 0 && residents < maxResidents(); i--) spawnOne(level, c, i == 1);
         }
         if (residents >= maxResidents()) return;
         for (WildFairyEntity w : level.getEntitiesOfClass(WildFairyEntity.class, new AABB(worldPosition).inflate(DRAW_RANGE),

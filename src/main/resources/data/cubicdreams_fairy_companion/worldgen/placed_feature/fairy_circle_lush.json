@@ -2,8 +2,8 @@
   "feature": "cubicdreams_fairy_companion:fairy_circle_lush",
   "placement": [
     {
-      "type": "minecraft:rarity_filter",
-      "chance": 32
+      "type": "minecraft:count",
+      "count": 8
     },
     {
       "type": "minecraft:in_square"

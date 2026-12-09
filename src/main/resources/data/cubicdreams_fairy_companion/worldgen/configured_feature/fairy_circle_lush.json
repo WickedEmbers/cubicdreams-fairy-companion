@@ -21,6 +21,6 @@
     "radius": 3,
     "height": 1,
     "water": false,
-    "spaced": false
+    "spaced": true
   }
 }

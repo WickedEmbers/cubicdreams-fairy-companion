@@ -87,6 +87,9 @@ public final class FairyCompanion {
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_FIZZLE = sound("fairy.fizzle");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_SAD = sound("fairy.sad");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_WEE = sound("fairy.wee");
+    /** 0.35.0 (the sound picks): "look at this!" (a bell twinkle) and her angry huff at her arch enemy (allay, was a cat hiss). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_ATTENTION = sound("fairy.attention");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_HUFF = sound("fairy.huff");
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(id(name)));

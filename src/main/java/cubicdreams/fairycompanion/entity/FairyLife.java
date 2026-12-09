@@ -90,6 +90,7 @@ public final class FairyLife {
             drop.setTarget(p.getUUID());
             p.level().addFreshEntity(drop);
             f.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.7F, 1.5F);
+            f.playSound(FairyCompanion.SOUND_ATTENTION.get(), 1.0F, 1.0F); // 0.35.0: look, a gift!
             p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.gift", f.getDisplayName(), gift.getHoverName()), true);
         });
     }

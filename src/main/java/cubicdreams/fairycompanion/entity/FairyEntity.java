@@ -1370,7 +1370,7 @@ public class FairyEntity extends PathfinderMob {
         Vector3f rgb = new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F);
         cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.TOTEM_OF_UNDYING, owner.getX(), owner.getY() + 1, owner.getZ(), 60, 0.6, 0.8, 0.6, 0.4);
         cubicdreams.fairycompanion.entity.FairyFx.particles(sl, new DustParticleOptions(rgb, 1.5F), owner.getX(), owner.getY() + 1, owner.getZ(), 40, 0.8, 1.0, 0.8, 0);
-        sl.playSound(null, owner.blockPosition(), FairyCompanion.SOUND_REVIVE.get(), SoundSource.PLAYERS, 1.0F, 1.3F);
+        sl.playSound(null, owner.blockPosition(), FairyCompanion.SOUND_REVIVE.get(), SoundSource.PLAYERS, 1.0F, 1.0F); // 0.35.0: the sunrise swell (ClientSfx), no totem
         react(Reaction.LEVEL_UP);
     }
 

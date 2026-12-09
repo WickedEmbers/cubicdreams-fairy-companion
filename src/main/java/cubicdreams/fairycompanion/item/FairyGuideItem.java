@@ -34,7 +34,7 @@ public class FairyGuideItem extends Item {
         p.setData(FairyCompanion.GOT_GUIDE, true);
         ItemStack book = new ItemStack(FairyCompanion.FAIRY_GUIDE.get());
         if (!p.getInventory().add(book)) p.drop(book, false);
-        p.level().playSound(null, p.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.PLAYERS, 0.7F, 1.4F);
+        p.level().playSound(null, p.blockPosition(), FairyCompanion.SOUND_ATTENTION.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
         cubicdreams.fairycompanion.entity.FairyFx.particles(p.serverLevel(), net.minecraft.core.particles.ParticleTypes.END_ROD,
                 p.getX(), p.getY() + 1.2, p.getZ(), 12, 0.4, 0.4, 0.4, 0.02);
         p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.guide_given"), false);

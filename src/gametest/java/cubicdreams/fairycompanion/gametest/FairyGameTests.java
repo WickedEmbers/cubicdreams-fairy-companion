@@ -3194,7 +3194,7 @@ public final class FairyGameTests {
         h.succeed();
     }
 
-    /** 0.22.0: a natural circle already has a crowd the first time a player comes near; its sanctuary notices the player. */
+    /** 0.22.0, 0.35.0 (more): a natural circle already has a crowd the first time a player comes near; its sanctuary notices the player. */
     @GameTest(template = ARENA, timeoutTicks = 30)
     public static void naturalCircleStartsWithACrowd(GameTestHelper h) {
         clearArena(h);
@@ -3211,7 +3211,7 @@ public final class FairyGameTests {
         double r = be.radius();
         for (var w : h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(8), wf -> wf.getFriend() == null)) w.discard(); // 0.27.0: not one another test is taming
         clearArena(h);
-        h.assertTrue(first >= 4 && first <= 7, "4 to 6 fairies at once (plus the usual newcomer): " + first);
+        h.assertTrue(first >= 8 && first <= 11, "8 to 10 fairies at once (plus the usual newcomer): " + first);
         h.assertTrue(second <= first + 1, "the crowd only comes once: " + first + " then " + second);
         h.assertTrue(in, "the player beside the stone is inside the sanctuary");
         h.assertTrue(r <= cubicdreams.fairycompanion.block.HeartStoneBlockEntity.MAX_RADIUS, "the sanctuary never grows past 10: " + r);

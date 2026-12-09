@@ -112,6 +112,7 @@ public final class FairyRequests {
         NEXT.put(p.getUUID(), now + COOLDOWN);
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.help_" + kind), false);
         level.playSound(null, asker.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.NEUTRAL, 0.7F, 1.2F);
+        level.playSound(null, asker.blockPosition(), FairyCompanion.SOUND_ATTENTION.get(), SoundSource.NEUTRAL, 1.0F, 1.0F); // 0.35.0: a fairy asks for help
         cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.NOTE, asker.getX(), asker.getY() + 0.6, asker.getZ(), 2, 0.2, 0.1, 0.2, 0.5);
         return asker;
     }

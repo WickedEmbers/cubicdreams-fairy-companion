@@ -115,6 +115,7 @@ public final class FairyTrips {
     static void returned(ServerPlayer p, FairyProfile before) {
         long now = p.server.overworld().getGameTime();
         Component name = FairyManager.displayName(before.name());
+        p.level().playSound(null, p.blockPosition(), FairyCompanion.SOUND_ATTENTION.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F); // 0.35.0: she's back
         if ("fetch".equals(before.away())) {
             int roll = parse(before.extra("trip_roll"));
             int[] mood = {-10, -3, 3, 6, 10};

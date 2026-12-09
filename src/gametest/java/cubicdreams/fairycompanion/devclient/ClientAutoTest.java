@@ -13,7 +13,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 /** Development only (never shipped): drives a client through a scripted visit and takes screenshots. */
 @EventBusSubscriber(modid = FairyCompanion.MODID, value = Dist.CLIENT)
 public final class ClientAutoTest {
-    private static final boolean ENABLED = Boolean.getBoolean("cubicdreams_fairy_companion.autotest");
+    private static final boolean ENABLED = Boolean.getBoolean("cubicdreams_fairy_companion.autotest") && System.getenv("FAIRY_GUIDE_CHECK") == null;
     private static int t;
 
     private ClientAutoTest() {}

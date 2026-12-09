@@ -106,8 +106,9 @@
     "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.revive",
     "sounds": [
       {
-        "name": "minecraft:item.totem.use",
-        "type": "event"
+        "name": "minecraft:block/amethyst/resonate1",
+        "volume": 0.25,
+        "attenuation_distance": 48
       }
     ]
   },
@@ -136,6 +137,88 @@
         "name": "minecraft:block.fire.extinguish",
         "type": "event"
       }
+    ]
+  },
+  "fairy.attention": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.attention",
+    "sounds": [
+      {
+        "name": "minecraft:note/bell",
+        "pitch": 2.0,
+        "volume": 0.3
+      }
+    ]
+  },
+  "fairy.huff": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.huff",
+    "sounds": [
+      {
+        "name": "minecraft:mob/allay/hurt1",
+        "pitch": 1.35,
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:mob/allay/hurt2",
+        "pitch": 1.35,
+        "volume": 0.6
+      }
+    ]
+  },
+  "fx.chime": {
+    "sounds": [
+      "minecraft:note/icechime"
+    ]
+  },
+  "fx.bell": {
+    "sounds": [
+      "minecraft:note/bell"
+    ]
+  },
+  "fx.shimmer": {
+    "sounds": [
+      "minecraft:block/amethyst/shimmer"
+    ]
+  },
+  "fx.resonate": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/resonate1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate3",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate4",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "fx.hit": {
+    "sounds": [
+      "minecraft:block/amethyst/step1",
+      "minecraft:block/amethyst/step2",
+      "minecraft:block/amethyst/step3",
+      "minecraft:block/amethyst/step4",
+      "minecraft:block/amethyst/step5",
+      "minecraft:block/amethyst/step6",
+      "minecraft:block/amethyst/step7",
+      "minecraft:block/amethyst/step8",
+      "minecraft:block/amethyst/step9",
+      "minecraft:block/amethyst/step10",
+      "minecraft:block/amethyst/step11",
+      "minecraft:block/amethyst/step12"
+    ]
+  },
+  "fx.allay_hurt": {
+    "sounds": [
+      "minecraft:mob/allay/hurt1",
+      "minecraft:mob/allay/hurt2"
     ]
   }
 }
