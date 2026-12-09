@@ -43,9 +43,9 @@ We're small and fuzzy and we glow in every colour you can think of. We have two 
 
 You can't craft one of us. Silly bimbel! You make friends with us.
 
-At night we drift around the Overworld, glowing softly. Look in flower forests, meadows, cherry groves and sunflower plains. In lush caves we're out all day long.
+At night we drift around the Overworld, glowing softly, one to three of us at a time. Look in flower forests, meadows, cherry groves and sunflower plains. In lush caves we're out all day long.
 
-We take our colour from where we live: green in the jungle, icy blue in the snow, sandy in the desert, pink among flowers.
+We take our colour from where we live: green in the jungle, icy blue in the snow, sandy in the desert, pink among flowers. Some of us are pale, some bright, some deep, and now and then one of us picks a colour all her own!
 
 On a full-moon night there are many, many more of us about. It's our favourite night.
 
@@ -182,7 +182,7 @@ A shy one darts off if you run. Walk, please! A bold one gives you six minutes a
 
 Sneak and right-click your fairy with an empty hand, or press Shift and Y.
 
-Fairy: name, colour, mood, Focus, fighting style, arch enemy and her snack pouch.
+Fairy: name, colour, mood, Focus, fighting style, nemesis and her snack pouch.
 
 Fairies: all of us in a list. Click one to see her own pages.
 
@@ -222,9 +222,9 @@ Anything we cast on you, like a shield, shows as its own effect with a little fa
 
 If she can't reach an item, she leaves it be for a minute, or until you've walked eight blocks. Then she tries again.
 
-3 Helpful: farm help. She harvests, replants, shears, milks, and sprinkles growth dust. Your digging sometimes gives an extra drop.
+3 Helpful and Tidy: farm help. She harvests, replants, shears, milks, and sprinkles growth dust. Thrown-away items go in a chest that holds them, and she closes doors you leave open.
 
-4 Tidy: thrown-away items go in a chest that holds them, and she closes doors you leave open.
+4 Helping hand: your digging sometimes gives an extra drop, and things you craft may get a small enchantment.
 
 5 Big job: look at a block, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet!
 
@@ -258,11 +258,11 @@ We never hurt players, pets or villagers. Only monsters!
 
 1 Pester: she warns you about monsters and pokes the ones after you.
 
-2 Mark and Meddle: she outlines monsters so you see them through walls.
+2 Mark and Meddle: she outlines monsters so you see them through walls, and lures a chaser away from you.
 
 3 Sting: spark shots, and Thistledown lifts monsters up and drops them. From step 4 she throws them far away!
 
-4 Hex: slowness, weakness and Brittle, one monster at a time.
+4 Hex and Rally: slowness, weakness and Brittle, one monster at a time. She fizzles hissing creepers. When you're badly hurt, she pushes through her fear for a little while.
 
 5 Swarm: twelve wild fairies come to help.
 
@@ -281,11 +281,25 @@ Hunter: more sparks, from further off.
 
 Trickster: more hexes and throws.
 
-## Arch enemy
+## Our nemesis
 
-Every fairy hates one kind of monster. She hisses when it's near, hits it harder, and dances when it dies.
+Every fairy has one kind of monster she fears: her nemesis. At first she's Scared. She trembles, tells you where it is, and darts away if it comes close. Sorry!
 
-After 25 wins over it, she's a seasoned hunter: even stronger, and she may choose a new enemy once.
+Win fights against it with her close by, one a day, and she grows braver. Common monsters count less.
+
+Wary: she stops running, and makes it glow and slow down.
+
+Brave: she huffs at it, goes for it first, and from step 4 hits it harder.
+
+Seasoned: her pokes sting it more too.
+
+If it ever defeats you, she loses heart. Most of us drop two stages. A shy fairy is back to Scared, a bold one drops only one.
+
+## Dreads
+
+Some monsters scare every fairy, whatever her nemesis. The Warden, and the worst things in the deep and the dark. She shivers, warns you loudly, and won't go near them. Please run!
+
+Very big monsters, ones with lots of health, she warns you about calmly and keeps her distance from.
 
 ## Explorer tree
 
@@ -340,6 +354,8 @@ Grumpy pranks are meaner: an open door, a nibbled snack, a muddled chest, a hotb
 Press Y right while she's pranking and she is caught red-handed. She puts it all back.
 
 We never touch levers or redstone, and never prank inside anyone else's land claim.
+
+A fairy you've just befriended is a little troublemaker: lots of pranks, and mostly mean ones. Train her and keep her happy, and she settles down.
 
 The more a fairy learns in the Companion tree, the fewer pranks she plays. Mostly. Hehe.
 

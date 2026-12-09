@@ -2,6 +2,23 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.36.0 (2026-12-09): her nemesis, dreads, troublemaker fairies, and fewer, more colourful strays
+
+**Change**.
+- **Nemesis** (was the arch enemy): every fairy now *fears* one random monster at first and grows braver through four stages: **Scared** (warns, trembles, darts away and says sorry, never attacks), **Wary** at 3 courage points (stops fleeing; it glows and is slowed while close), **Brave** at 8 (fumes, goes for it first, harder sparks from Combat 4, the big +20 happiness on a kill), **Seasoned** at 25 (pokes x1.25). A win is worth 1 point for a common monster (zombie, husk, drowned, skeleton, stray, spider, creeper, slime, zombie villager) and 2 for others, at most one a day, and only with her within 32 blocks. Why: a growth arc works better than a flat hatred, and 25 zombies could happen in three nights. The enemy can no longer be changed. Rejected: five stages (three plus Seasoned reads more clearly), picking the nemesis yourself, a fixed Nightmare Stalker fear tied to Born in Chaos (the earlier draft).
+- **Setback:** when her nemesis kills you she loses heart: two stages for most fairies, back to Scared for a Shy one, one stage for a Bold one. Setting `combat.courageSetbacks`. Rejected: a random loss.
+- **Fairies from before 0.36.0** keep their progress: recorded wins become courage points (times the monster's weight), and a seasoned hunter stays Seasoned. Their saved happiness is unchanged.
+- **Rally** (Combat 4, replaces "change enemy"): when you're below a third of your health and were hurt in the last 10 s, she acts one stage braver for 10 s (2-minute cooldown), Wary near dreads, and her pokes and sparks are 25% stronger.
+- **Dreads** (new tag `cubicdreams_fairy_companion:dreads`): the Warden, Nightmare Stalker, Lifestealer, Deeper and Darker's Stalker and Shattered, Vengeance Spirit, Alex's Caves' Watcher and Forsaken, and Twilight Forest's Wraith (all optional entries; the Alex's Caves and Twilight Forest ids are unverified). Every fairy senses them within 48 blocks, warns with the urgent alert, trembles, and never attacks them; the Swarm goes for them first. Dread Hound and Nargoyle were checked and left out, because they spawn commonly. Settings `combat.dreads`, `combat.dreadSense`.
+- **Big threats:** any non-boss monster with 100 health or more that isn't a dread gets a calm early warning, and she keeps her distance (never targets it). Setting `combat.bigThreatHealth`; tag `cubicdreams_fairy_companion:never_dread` excludes monsters from both. Why: curated lists go stale; a health rule covers new mods. It doesn't replace the list, because the Stalker has only 70 health.
+- **Troublemakers:** new fairies start at **50% happiness** (was 70). Untrained (Companion 0 or 1) at 41 to 59% happiness, two in three pranks are mean, and when no mean prank fits she picks a poke instead of a happy prank. At Companion 0 she pranks a quarter more often (about every 3 minutes). Why: mean pranks were almost never seen in 0.35.0.
+- **Ability moves** (start of the ability sweep; the full sweep comes after play): Tidy and Close doors to Companion 3, Helping hand to Companion 4; Lure to Combat 2; Fizzle to Combat 4. Hazards stays as it was.
+- **Strays:** wild fairies spawn 1 to 3 at a time (was 2 to 5), and no new ones spawn while 3 are within 64 blocks (x3 on a full moon). The spawn chance is unchanged. Settings `wild.groupMin` 1, `wild.groupMax` 3, new `wild.strayMax` 3.
+- **Colours:** wild fairies take their colour from the fairy menu's 30 colours in mixed shades (light, medium, deep at 35/45/20%), and one in eight is an odd one out from any hue. Her glow's white centre is softer (30%).
+- **Guide:** Nemesis and Dreads pages, the moved abilities, Rally, troublemakers (84 pages).
+- **Under the hood:** `FairyArch` rewritten; tag `arch_enemies` renamed to `nemesis`; new tags `nemesis_common`, `dreads`, `never_dread`; the Fairy tab shows "Nemesis: ..." with stage and points; network protocol "14". The old Combat-4 "pile on big threats" rule is now called the worst danger, so the two meanings don't clash. 227 game tests (new: stages and points, avoiding dreads and big threats, setbacks by trait, moved abilities).
+- **Existing worlds:** set `groupMin = 1` and `groupMax = 3` under `[wild]` in `cubicdreams_fairy_companion-server.toml`, because a saved file keeps its old values.
+
 ### 0.35.0 (2026-12-09): rarer circles with bigger crowds, and new sound effects
 
 **Change**.

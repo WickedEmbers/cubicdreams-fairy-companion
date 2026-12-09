@@ -83,6 +83,9 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
      * The fairy, already facing the camera: a soft glow behind, two tiny flapping wings and a fuzzy body in its colour with a
      * lighter middle. Body and wings share one texture, so they are drawn together, wings first. Shared with wild fairies.
  */
+    /** How far her middle is lightened toward white (0 = her own colour). 0.36.0: 0.3, was 0.6. Public only so dev screenshots can compare. */
+    public static float centreLift = 0.3F;
+
     static void drawFairy(PoseStack pose, MultiBufferSource buffers, float r, float g, float b, float scale, float glow, float flap) {
         // a faint halo for the glow (additive)
         VertexConsumer halo = buffers.getBuffer(RenderType.eyes(TEXTURE));
@@ -105,7 +108,8 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         float h = 0.17F * scale;
         rect(vc, p, -h, -h, h, h, 0F, 0.5F, 0F, 1F, r * glow + 0.08F, g * glow + 0.08F, b * glow + 0.08F, 1F);
         float m = h * 0.45F;
-        rect(vc, p, -m, -m, m, m, 0F, 0.5F, 0F, 1F, Mth.lerp(0.6F, r, 1F) * glow, Mth.lerp(0.6F, g, 1F) * glow, Mth.lerp(0.6F, b, 1F) * glow, 0.85F);
+        float lift = centreLift;
+        rect(vc, p, -m, -m, m, m, 0F, 0.5F, 0F, 1F, Mth.lerp(lift, r, 1F) * glow, Mth.lerp(lift, g, 1F) * glow, Mth.lerp(lift, b, 1F) * glow, 0.85F);
     }
 
     /** A rectangle in the camera plane with a part of the sheet (u0..u1, v0..v1). */

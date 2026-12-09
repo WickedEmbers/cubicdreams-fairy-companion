@@ -45,7 +45,7 @@ import java.util.UUID;
  * creeper fizzling come at tier 3. Tier 5 is Swarm ({@link FairySwarm}) and Wild Magic (Glamour, Whisked away, Bramble ring).
  * <p>
  * Teamwork grows with the Combat tier: untrained fairies may all chase the same monster; from tier 3 they split ordinary
- * monsters one each; from tier 4 they all pile on big threats (a boss, a hissing creeper next to you, what is hurting you)
+ * monsters one each; from tier 4 they all pile on the worst danger (a boss, a hissing creeper next to you, what is hurting you)
  * and a spark hits harder on a monster another fairy marked. The fighting style tilts what she prefers. Her arch enemy
  * ({@link FairyArch}) is her first target from tier 3.
  * <p>
@@ -169,7 +169,8 @@ public final class FairyCombat {
             f.engage(target);
             // Pokes (0.24.0, "pokes for tiny damage"): free, from Combat 1, never the killing blow
             if (fight && after(target, p) && now >= m.nextPoke && target.getHealth() > target.getMaxHealth() * 0.25F && f.distanceToSqr(target) < 4 * 4) {
-                float seasoned = FairyArch.seasoned(prof) && FairyArch.isEnemy(prof, target) ? 1.25F : 1F; // 0.33.0 (T4)
+                float seasoned = (FairyArch.seasoned(prof) && FairyArch.isEnemy(prof, target) ? 1.25F : 1F) // 0.33.0 (T4)
+                        * (FairyArch.rallying(prof, now) ? 1.25F : 1F); // 0.36.0: Rally
                 float dmg = Math.min(Config.POKE_DAMAGE.get().floatValue() * (1 + 0.25F * (tier - 1)) * seasoned, target.getHealth() - target.getMaxHealth() * 0.25F);
                 var keep = target.getDeltaMovement(); // a poke doesn't shove it (that's Meddle's push)
                 if (dmg > 0 && target.hurt(level.damageSources().indirectMagic(f, p), dmg)) {
@@ -249,8 +250,8 @@ public final class FairyCombat {
         });
     }
 
-    /** Big threats get every fairy at once from Combat 4: a boss, a hissing creeper beside you, what is hurting you now. */
-    private static boolean bigThreat(Mob e, ServerPlayer p) {
+    /** The worst danger gets every fairy at once from Combat 4 (not the big threats of {@link FairyArch#isBigThreat}, which she avoids): a boss, a hissing creeper beside you, what is hurting you now. */
+    private static boolean pileOn(Mob e, ServerPlayer p) {
         return isBoss(e) || hissing(e, p, 7) || e == p.getLastHurtByMob() && p.tickCount - p.getLastHurtByMobTimestamp() < 100;
     }
 
@@ -301,18 +302,19 @@ public final class FairyCombat {
     /**
      * What she goes for: a hissing creeper beside you, then her arch enemy (Combat 3), what hurt you, the nearest monster
      * after you, then (Mark) a tour of the calm ones. From Combat 3 she leaves ordinary monsters another fairy is on to
-     * her; from Combat 4 big threats are shared by everyone.
+     * her; from Combat 4 the worst danger is shared by everyone.
  */
     @Nullable
     private static Mob pick(ServerPlayer p, Memory m, List<Mob> foes, long now, int tier, FairyData data, FairyProfile prof, FairyProfile.Style style) {
+        foes = foes.stream().filter(e -> !FairyArch.avoids(prof, e, now)).toList(); // 0.36.0: dreads, big threats, her nemesis until she's brave
         if (foes.isEmpty()) return null;
         Comparator<Mob> near = Comparator.comparingDouble(e -> e.distanceToSqr(p));
         for (Mob e : foes) if (hissing(e, p, 7)) return e;
-        if (tier >= 3 && data.has(FairyTree.Ability.ARCH_ENEMY))
+        if (data.has(FairyTree.Ability.ARCH_ENEMY)) // 0.36.0: once she's Brave, her nemesis first (was from Combat 3)
             for (Mob e : foes) if (FairyArch.isEnemy(prof, e)) return e;
         // teamwork: from tier 3 ordinary monsters another fairy is on are left to her (unless nothing else is left)
         java.util.Set<UUID> taken = tier >= 3 ? othersOn(p) : java.util.Set.of();
-        List<Mob> free = foes.stream().filter(e -> !taken.contains(e.getUUID()) || tier >= 4 && bigThreat(e, p)).toList();
+        List<Mob> free = foes.stream().filter(e -> !taken.contains(e.getUUID()) || tier >= 4 && pileOn(e, p)).toList();
         List<Mob> pool = free.isEmpty() ? foes : free;
         LivingEntity hurt = p.getLastHurtByMob();
         if (hurt instanceof Mob hm && pool.contains(hm) && p.tickCount - p.getLastHurtByMobTimestamp() < 100) return hm;
@@ -438,7 +440,7 @@ public final class FairyCombat {
 
     private static void meddle(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, long now, int tier, FairyData data, FairyProfile.Style style) {
         // fizzle a creeper that is about to blow (tier 3)
-        if (tier >= 3 && data.has(FairyTree.Ability.FIZZLE) && now >= m.nextFizzle) {
+        if (data.has(FairyTree.Ability.FIZZLE) && now >= m.nextFizzle) { // 0.36.0: Combat 4 (was 3)
             Mob c = foes.stream().filter(e -> hissing(e, p, 6)).min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).orElse(null);
             if (c instanceof Creeper creeper && FairyManager.sparkle(p) >= Config.FIZZLE_COST.get()) {
                 if (FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.FIZZLE_COST.get())) {
@@ -468,7 +470,7 @@ public final class FairyCombat {
             }
         }
         // lure one of two or more chasers away for a few seconds
-        if (tier >= 3 && data.has(FairyTree.Ability.LURE) && now >= m.nextLure && m.lured == null && FairyManager.sparkle(p) >= Config.LURE_COST.get()) {
+        if (data.has(FairyTree.Ability.LURE) && now >= m.nextLure && m.lured == null && FairyManager.sparkle(p) >= Config.LURE_COST.get()) {
             List<Mob> chasers = foes.stream().filter(e -> e.getTarget() == p && !(e instanceof Creeper) && !isBoss(e)).toList();
             if (chasers.size() >= 2) {
                 Mob lure = chasers.stream().max(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get(); // the one furthest back
@@ -492,14 +494,14 @@ public final class FairyCombat {
      * combo) and her arch enemy (tier 4: harder and faster). A Hunter shoots more often and farther, a Trickster less.
  */
     private static void sting(ServerPlayer p, FairyEntity f, Memory m, List<Mob> foes, Mob target, long now, int tier, FairyProfile prof, FairyProfile.Style style) {
-        boolean arch = tier >= 4 && FairyArch.isEnemy(prof, target);
+        boolean arch = tier >= 4 && FairyArch.isEnemy(prof, target) && FairyArch.fights(prof, now);
         double every = Config.ZAP_INTERVAL.get() * styleMult(style, 0.7, 1.3) * (style == FairyProfile.Style.GUARD ? 1.2 : 1.0) / (arch ? Config.ARCH_DAMAGE.get() : 1.0);
         m.nextSting = now + Math.max(5, Math.round(every));
         double reach = style == FairyProfile.Style.HUNTER ? 16 : 12;
         if (!after(target, p) && !arch || target.distanceToSqr(f) > reach * reach) return;
         if (!FairySpells.attempt(p, f, FairyTree.Branch.COMBAT, Config.ZAP_COST.get())) return;
         ServerLevel level = p.serverLevel();
-        double mult = FairyFocus.mult(p) * (tier >= 4 ? 1.25 : 1.0) * (arch ? Config.ARCH_DAMAGE.get() : 1.0)
+        double mult = FairyFocus.mult(p) * (tier >= 4 ? 1.25 : 1.0) * (arch ? Config.ARCH_DAMAGE.get() : 1.0) * (FairyArch.rallying(prof, now) ? 1.25 : 1.0)
                 * (tier >= 4 && markedByAnother(p, target) ? 1.25 : 1.0);
         float dmg = (float) (Config.ZAP_DAMAGE.get() * mult);
         f.castOn(target, FairyEntity.Spell.ZAP);

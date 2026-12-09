@@ -209,10 +209,11 @@ public final class FairySwarm {
         cubicdreams.fairycompanion.entity.FairyFx.particles(level, new DustParticleOptions(rgb, 0.9F), sp.pos.x, sp.pos.y, sp.pos.z, 2, 0.05, 0.05, 0.05, 0);
     }
 
-    /** Arch enemy first (Combat 5), then what's after you, spread out over the monsters. */
+    /** Dreads first, then her nemesis (Combat 5), then what's after you, spread out over the monsters. */
     @Nullable
     private static Mob pickTarget(ServerPlayer p, @Nullable FairyProfile prof, List<Mob> foes, Spirit sp) {
         if (foes.isEmpty()) return null;
+        for (Mob m : foes) if (FairyArch.isDread(m)) return m; // 0.36.0: together they're fierce: dreads first
         if (prof != null) for (Mob m : foes) if (FairyArch.isEnemy(prof, m)) return m;
         List<Mob> after = foes.stream().filter(m -> m.getTarget() == p || m == p.getLastHurtByMob()).toList();
         List<Mob> pool = after.isEmpty() ? foes : after;

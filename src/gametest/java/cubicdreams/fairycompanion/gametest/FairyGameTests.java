@@ -58,7 +58,8 @@ public final class FairyGameTests {
         p.setData(FairyCompanion.FAIRY_DATA, d.withLeader(q -> {
             while (q.tier(b) < tier) q = q.addBonusPoints(1).learn(b);
             // 0.32.0 (X2): a random arch enemy that happens to be the test's monster changed the routine (about 1 run in 10)
-            return b == FairyTree.Branch.COMBAT ? q.withExtra("enemy", "minecraft:enderman") : q;
+            // 0.36.0: and Brave against it, so she fights it like the arch enemy of old
+            return b == FairyTree.Branch.COMBAT ? q.withExtra("enemy", "minecraft:enderman").withExtra("courage", "8") : q;
         }));
         FairyEntity f = FairyManager.get(p);
         if (f != null) f.syncProfile(p.getData(FairyCompanion.FAIRY_DATA).leaderProfile());
@@ -1318,7 +1319,7 @@ public final class FairyGameTests {
         clearArena(h);
         h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
         ServerPlayer p = player(h, 8, 0, 8);
-        teach(p, FairyTree.Branch.COMBAT, 3);
+        teach(p, FairyTree.Branch.COMBAT, 4); // 0.36.0: Fizzle moved to Combat 4
         summon(p);
         var c = h.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(10, 0, 8));
         c.setTarget(p);
@@ -1365,7 +1366,7 @@ public final class FairyGameTests {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         p.setData(FairyCompanion.FAIRY_DATA, d.withProfile(id, q -> {
             while (q.tier(FairyTree.Branch.COMBAT) < tier) q = q.addBonusPoints(1).learn(FairyTree.Branch.COMBAT);
-            return q.withExtra("enemy", enemy).withTrait(FairyProfile.Trait.DILIGENT);
+            return q.withExtra("enemy", enemy).withExtra("courage", "8").withTrait(FairyProfile.Trait.DILIGENT); // 0.36.0: Brave
         }));
     }
 
@@ -1933,10 +1934,13 @@ public final class FairyGameTests {
         double m0 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q, 0), m3 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q, 3),
                 m5 = cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q, 5);
         h.assertTrue(m0 < m3 && m3 < m5, "pranks get rarer with every tier: " + m0 + " " + m3 + " " + m5);
-        h.assertTrue(Math.abs(m3 / m0 - 2.0) < 0.01, "tier 3 is 50% fewer pranks");
+        // 0.36.0: untrained (tier 0) she pranks a quarter more often, so tier 3 is 50% fewer pranks than tier 0 was before
+        h.assertTrue(Math.abs(m3 / m0 - 2.0 / 0.75) < 0.01, "tier 3 is 50% fewer pranks than an untrained fairy's old rate: " + m3 / m0);
         h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.prankMinutes(q.withHappiness(0), 0) < m0, "an unhappy fairy pranks more");
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.meanAllowed(q, 3) && !cubicdreams.fairycompanion.entity.FairyTraining.meanAllowed(q.withHappiness(80), 4),
-                "from tier 4 a happy fairy plays no mean pranks");
+        FairyProfile tidy = q;
+        while (tidy.tier(FairyTree.Branch.COMPANION) < 3) tidy = tidy.addBonusPoints(1).learn(FairyTree.Branch.COMPANION);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyTraining.meanAllowed(q.withHappiness(80), 2) && !cubicdreams.fairycompanion.entity.FairyTraining.meanAllowed(tidy.withHappiness(80), 3),
+                "from Tidy (Companion 3 since 0.36.0) a happy fairy plays no mean pranks");
         teach(p, FairyTree.Branch.COMPANION, 2);
         cubicdreams.fairycompanion.entity.FairyFocus.toggle(p, fairy(p).id());
         h.assertTrue(cubicdreams.fairycompanion.entity.FairyFocus.on(fairy(p)), "Focus switches on from the menu");
@@ -3223,6 +3227,10 @@ public final class FairyGameTests {
     public static void wildFairiesSpawnInGroups(GameTestHelper h) {
         clearArena(h);
         Config.WILD_ALONE_CHANCE.set(0.0);
+        Config.WILD_STRAY_MAX.set(16); // other tests' fairies may be in range
+        int gMin = Config.WILD_GROUP_MIN.get(), gMax = Config.WILD_GROUP_MAX.get(); // a saved config may still hold 2 to 5
+        Config.WILD_GROUP_MIN.set(1);
+        Config.WILD_GROUP_MAX.set(3);
         var w = FairyCompanion.WILD_FAIRY.get().create(h.getLevel());
         BlockPos at = h.absolutePos(new BlockPos(8, 3, 8));
         w.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
@@ -3232,7 +3240,58 @@ public final class FairyGameTests {
         int n = all.size();
         all.forEach(net.minecraft.world.entity.Entity::discard);
         Config.WILD_ALONE_CHANCE.set(0.15);
-        h.assertTrue(n >= 2 && n <= 5, "a group of 2 to 5: " + n);
+        Config.WILD_STRAY_MAX.set(3);
+        Config.WILD_GROUP_MIN.set(gMin);
+        Config.WILD_GROUP_MAX.set(gMax);
+        h.assertTrue(Config.WILD_GROUP_MIN.getDefault() == 1 && Config.WILD_GROUP_MAX.getDefault() == 3, "defaults 1 to 3");
+        h.assertTrue(n >= 1 && n <= 3, "0.36.0: strays come 1 to 3 at a time: " + n);
+        h.succeed();
+    }
+
+    /** 0.36.0 (less bland colours): wild fairies take their colour from the fairy menu's 30, in more than one shade. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void wildFairyColoursAreVaried(GameTestHelper h) {
+        var l = h.getLevel();
+        java.util.Set<Integer> menu = new java.util.HashSet<>();
+        for (var hue : cubicdreams.fairycompanion.data.FairyColors.HUES) for (var sw : hue) menu.add(sw.rgb());
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        BlockPos at = h.absolutePos(new BlockPos(8, 3, 8));
+        for (int i = 0; i < 40; i++) {
+            var w = FairyCompanion.WILD_FAIRY.get().create(l);
+            w.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            w.finalizeSpawn(l, l.getCurrentDifficultyAt(at), net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED, null);
+            h.assertTrue(menu.contains(w.getColor()), "a menu colour: " + Integer.toHexString(w.getColor()));
+            seen.add(w.getColor());
+            w.discard();
+        }
+        h.assertTrue(seen.size() >= 4, "forty fairies in one spot aren't all alike: " + seen.size() + " colours");
+        h.succeed();
+    }
+
+    /** 0.36.0: away from circles only 1 to 3 strays at a time; circle residents don't count. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void straysStayFew(GameTestHelper h) {
+        clearArena(h);
+        var l = h.getLevel();
+        BlockPos at = h.absolutePos(new BlockPos(8, 3, 8));
+        int before = cubicdreams.fairycompanion.entity.WildFairyEntity.strayRoom(l, at);
+        java.util.List<cubicdreams.fairycompanion.entity.WildFairyEntity> made = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            var w = FairyCompanion.WILD_FAIRY.get().create(l);
+            w.moveTo(at.getX() + 0.5 + i, at.getY(), at.getZ() + 0.5, 0, 0);
+            w.setRole(cubicdreams.fairycompanion.entity.WildFairyEntity.Role.CIRCLE, at, null);
+            l.addFreshEntity(w); made.add(w);
+        }
+        int withResidents = cubicdreams.fairycompanion.entity.WildFairyEntity.strayRoom(l, at);
+        for (int i = 0; i < 3; i++) {
+            var w = FairyCompanion.WILD_FAIRY.get().create(l);
+            w.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 1.5 + i, 0, 0);
+            l.addFreshEntity(w); made.add(w);
+        }
+        int withStrays = cubicdreams.fairycompanion.entity.WildFairyEntity.strayRoom(l, at);
+        made.forEach(net.minecraft.world.entity.Entity::discard);
+        h.assertTrue(withResidents == before, "circle fairies don't count as strays: " + before + " then " + withResidents);
+        h.assertTrue(withStrays == before - 3 && withStrays <= 0, "three strays nearby leave no room: " + withStrays);
         h.succeed();
     }
 
@@ -3482,7 +3541,7 @@ public final class FairyGameTests {
                 "find_none", "treat_tired", "befriended_first", "befriended_more", "gift", "respawn_joy", "respawn_joy_guide", "dewdrop", "balm",
                 "balm_other", "ward", "ward_hearts", "heartsong", "forethought_fire", "forethought_water", "forethought_drop", "forethought_dark",
                 "focus_on", "focus_forced", "focus_off", "focus_tired", "focus_very_tired", "passed_out", "hiding", "coaxed_out", "helping_enchant",
-                "ring", "ring_no_ground", "sight", "arch.changed", "arch.defeated", "circle_broken", "house_placed", "grave_watch", "grave_watch_far",
+                "ring", "ring_no_ground", "sight", "arch.defeated", "arch.flee", "arch.setback", "arch.stage.wary", "arch.stage.brave", "arch.stage.seasoned", "circle_broken", "house_placed", "grave_watch", "grave_watch_far",
                 "trip_unhappy", "trip_off.treasure", "trip_off.fetch", "treasure_back", "treasure_back_big", "caught", "sanctuary_in", "sanctuary_out",
                 "fetch_refused", "prank.shuffle", "prank.chest", "prank.chest_undo", "prank.pot", "prank.seek", "prank.seek_found", "prank.seek_timeout",
                 "prank.seek_giveup", "prank.seek_danger", "prank.copycat", "prank.copycat_end", "prank.dye", "milestone", "diary_copied", "diary_no_book", "diary_empty"})

@@ -30,8 +30,8 @@ import java.util.List;
  * @param resetWait minutes until the shown fairy's tree can be reset again (0 = now)
  * @param bigJobWait minutes until a Big job is ready (0 ready, -1 no fairy out knows it)
  * @param explorerOut the best Explorer tier among the fairies out (Find tab and Fairy ring use the best one)
- * @param enemy     the shown fairy's arch enemy, as the entity type's translation key ("" if none yet)
- * @param enemyWait minutes until she can change it (-1 below Combat 4, 0 now)
+ * @param enemy     the shown fairy's nemesis, as the entity type's translation key ("" if none yet)
+ * @param courage   0.36.0: her courage against it, stage * 1,000,000 + points * 1,000 + points for the next stage (0 when Seasoned); see {@link #courage}
  * @param favourite the shown fairy's favourite item id (0.27.0; "" when favourites are off)
  * @param bond      0.30.0: tab-separated days together, favourite place key, favourite time key, gross mob's translation key,
  *                  best friend's name, rival's name, diary entries ("" parts when switched off or none yet)
@@ -42,7 +42,7 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                                List<String> known, List<String> disabled, boolean light, boolean staying, boolean out,
                                List<String> marks, boolean hasBed, boolean hasDeath, boolean wayfinder, String guiding,
                                List<String> ignore, List<String> pets, int ringWait, List<String> roster, String viewing,
-                               String focus, String style, int resetWait, int bigJobWait, int explorerOut, String enemy, int enemyWait, String favourite, String bond, String pouch) implements CustomPacketPayload {
+                               String focus, String style, int resetWait, int bigJobWait, int explorerOut, String enemy, int courage, String favourite, String bond, String pouch) implements CustomPacketPayload {
     /**
      * One roster line: id, name, colour, trait, points learned, points earned, status, happiness. Status: F first out,
      * O out, R resting at home, A away (resting after a sacrifice or on a trip), H hiding in her bottle.
@@ -96,7 +96,7 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
         buf.writeVarInt(p.bigJobWait);
         buf.writeVarInt(p.explorerOut);
         buf.writeUtf(p.enemy, 128);
-        buf.writeVarInt(p.enemyWait);
+        buf.writeVarInt(p.courage);
         buf.writeUtf(p.favourite, 128);
         buf.writeUtf(p.bond, 512);
         buf.writeUtf(p.pouch, 512);
@@ -157,7 +157,7 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                 d.roster().stream().map(r -> rosterLine(r, status(d, r))).toList(), f.id().toString(),
                 f.extra("focus"), f.style().key(), (int) minutesLeft(p, f.timer("reset")), bigJobWait(p),
                 d.outProfiles().stream().mapToInt(q -> q.tier(FairyTree.Branch.EXPLORER)).max().orElse(0),
-                enemyKey(f), "1".equals(f.extra("freechange")) ? 0 : f.tier(FairyTree.Branch.COMBAT) < 4 ? -1 : (int) minutesLeft(p, f.timer("enemy")), // T4: a free change
+                enemyKey(f), courage(f),
                 cubicdreams.fairycompanion.entity.FairyFavourite.of(p, f), bond(p, f), cubicdreams.fairycompanion.entity.FairyPouch.line(f)));
     }
 
@@ -171,6 +171,15 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                 + "\t" + (pals ? cubicdreams.fairycompanion.entity.FairyPals.name(p, cubicdreams.fairycompanion.entity.FairyPals.friend(f)).getString() : "")
                 + "\t" + (pals ? cubicdreams.fairycompanion.entity.FairyPals.name(p, cubicdreams.fairycompanion.entity.FairyPals.rival(f)).getString() : "")
                 + "\t" + (cubicdreams.fairycompanion.Config.DIARY.get() ? cubicdreams.fairycompanion.entity.FairyDiary.entries(f).size() : -1);
+    }
+
+    /** 0.36.0: her courage against her nemesis, packed as described for {@code courage}. */
+    public static int courage(FairyProfile f) {
+        int pts = Math.min(999, cubicdreams.fairycompanion.entity.FairyArch.courage(f));
+        var s = cubicdreams.fairycompanion.entity.FairyArch.stageOf(pts);
+        int next = s == cubicdreams.fairycompanion.entity.FairyArch.Stage.SEASONED ? 0
+                : Math.min(999, cubicdreams.fairycompanion.entity.FairyArch.start(cubicdreams.fairycompanion.entity.FairyArch.Stage.values()[s.ordinal() + 1]));
+        return s.ordinal() * 1_000_000 + pts * 1000 + (next == Integer.MAX_VALUE ? 0 : next);
     }
 
     private static String enemyKey(FairyProfile f) {

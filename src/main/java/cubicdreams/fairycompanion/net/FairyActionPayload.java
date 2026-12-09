@@ -147,10 +147,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 Component err = cubicdreams.fairycompanion.entity.FairyTrips.start(p, pid, "fetch".equals(a.arg) ? "fetch" : "treasure");
                 if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
             }
-            case ENEMY -> {
-                Component err = cubicdreams.fairycompanion.entity.FairyArch.change(p, pid);
-                if (err != null) p.displayClientMessage(err.copy().withStyle(ChatFormatting.RED), true);
-            }
+            case ENEMY -> {} // 0.36.0: her nemesis can no longer be changed (kept so old clients' clicks do nothing)
             case STYLE -> {
                 var styles = FairyProfile.Style.values();
                 FairyProfile.Style now = prof.style();

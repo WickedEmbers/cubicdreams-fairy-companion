@@ -168,7 +168,8 @@ public final class FairyManager {
         }
         boolean first = d.firstProfile() == null;
         FairyProfile made0 = FairyProfile.create(p.getRandom());
-        FairyProfile made = (trait == null ? made0 : made0.withTrait(trait)).withColor(color).withExtra("enemy", FairyArch.randomEnemy(p.getRandom()));
+        FairyProfile made = (trait == null ? made0 : made0.withTrait(trait)).withColor(color);
+        made = FairyArch.firstEnemy(made, p.getRandom());
         FairyProfile np = love.isEmpty() ? made : made.withExtra(FairyFavourite.KEY, love);
         d = d.withNewFairy(np);
         if (first) d = d.withSummoned(true);

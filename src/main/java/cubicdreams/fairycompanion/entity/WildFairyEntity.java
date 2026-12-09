@@ -138,8 +138,18 @@ public class WildFairyEntity extends PathfinderMob {
         boolean night = level instanceof ServerLevel sl ? sl.isNight() : level.getSkyDarken() >= 4;
         // 0.28.0: a fairy house only draws fairies that are already about; it no longer makes more spawn
         double chance = Config.WILD_SPAWN_CHANCE.get() * (fullMoonNight(level) ? Config.WILD_FULL_MOON.get() : 1.0);
-        return (night || underground) && random.nextDouble() < chance;
+        return (night || underground) && random.nextDouble() < chance && strayRoom(level, pos) > 0;
     }
+
+    /** 0.36.0: away from circles only 1 to 3 strays at a time. How many more may spawn near {@code pos}. */
+    public static int strayRoom(ServerLevelAccessor level, BlockPos pos) {
+        int near = level.getEntitiesOfClass(WildFairyEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(STRAY_RANGE, 48, STRAY_RANGE),
+                w -> w.role == Role.WILD && !w.isRemoved()).size();
+        int max = Config.WILD_STRAY_MAX.get(); // a full moon keeps its crowd: the cap grows with wild.fullMoonBoost
+        if (fullMoonNight(level)) max = (int) Math.round(max * Config.WILD_FULL_MOON.get());
+        return max - near;
+    }
+    public static final int STRAY_RANGE = 64;
 
     /** A full moon and night in the Overworld (moon phase 0): wild fairies are out in force. */
     public static boolean fullMoonNight(net.minecraft.world.level.LevelAccessor level) {
@@ -496,20 +506,29 @@ public class WildFairyEntity extends PathfinderMob {
         leaveIn = 40;
     }
 
-    /** Biome colours: green jungles, icy snow, aqua water, sandy deserts, mossy swamps, pink flowers, lavender peaks. */
+    /**
+     * 0.36.0 (): each fairy picks a light, medium or deep shade (35/45/20) from her biome's hues in the
+     * fairy menu's 30 colours (FairyColors.HUES); one in eight is an odd one out from any hue. Columns: 0 red, 1 orange, 2 yellow,
+     * 3 lime, 4 green, 5 teal, 6 blue, 7 purple, 8 pink, 9 brown. Plains, forests and the rest: any of the 30.
+ */
     private int biomeColor(ServerLevelAccessor level, BlockPos pos) {
         var b = level.getBiome(pos);
-        if (b.is(net.minecraft.tags.BiomeTags.IS_JUNGLE)) return 0x9CFF8A;
-        if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_SNOWY)) return 0xCFF3FF;
-        if (b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || b.is(net.minecraft.tags.BiomeTags.IS_BEACH) || b.is(net.minecraft.tags.BiomeTags.IS_RIVER)) return 0x8AF0E6;
-        if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_DESERT) || b.is(net.minecraft.tags.BiomeTags.IS_BADLANDS) || b.is(net.minecraft.tags.BiomeTags.IS_SAVANNA)) return 0xFFD38A;
-        if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_SWAMP)) return 0xB8E68A;
-        if (b.is(net.minecraft.world.level.biome.Biomes.LUSH_CAVES)) return 0xC9FFB3;
-        if (b.is(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE) || b.is(net.minecraft.world.level.biome.Biomes.FLOWER_FOREST)
-                || b.is(net.minecraft.world.level.biome.Biomes.MEADOW) || b.is(net.minecraft.world.level.biome.Biomes.SUNFLOWER_PLAINS)) return 0xFFB3E6;
-        if (b.is(net.minecraft.tags.BiomeTags.IS_TAIGA)) return 0xB3FFD9;
-        if (b.is(net.minecraft.tags.BiomeTags.IS_MOUNTAIN)) return 0xD9C2FF;
-        return PALETTE[random.nextInt(PALETTE.length)];
+        int[] hues;
+        if (b.is(net.minecraft.tags.BiomeTags.IS_JUNGLE)) hues = new int[] {4, 3};
+        else if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_SNOWY)) hues = new int[] {6, 5};
+        else if (b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || b.is(net.minecraft.tags.BiomeTags.IS_BEACH) || b.is(net.minecraft.tags.BiomeTags.IS_RIVER)) hues = new int[] {5, 6};
+        else if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_DESERT) || b.is(net.minecraft.tags.BiomeTags.IS_BADLANDS) || b.is(net.minecraft.tags.BiomeTags.IS_SAVANNA)) hues = new int[] {1, 2, 9};
+        else if (b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_SWAMP)) hues = new int[] {3, 4, 9};
+        else if (b.is(net.minecraft.world.level.biome.Biomes.LUSH_CAVES)) hues = new int[] {3, 4};
+        else if (b.is(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE) || b.is(net.minecraft.world.level.biome.Biomes.FLOWER_FOREST)
+                || b.is(net.minecraft.world.level.biome.Biomes.MEADOW) || b.is(net.minecraft.world.level.biome.Biomes.SUNFLOWER_PLAINS)) hues = new int[] {8, 8, 7};
+        else if (b.is(net.minecraft.tags.BiomeTags.IS_TAIGA)) hues = new int[] {4, 5};
+        else if (b.is(net.minecraft.tags.BiomeTags.IS_MOUNTAIN)) hues = new int[] {7, 6};
+        else hues = null;
+        var all = cubicdreams.fairycompanion.data.FairyColors.HUES;
+        int hue = hues == null || random.nextInt(8) == 0 ? random.nextInt(all.length) : hues[random.nextInt(hues.length)];
+        int roll = random.nextInt(100), shade = roll < 35 ? 0 : roll < 80 ? 1 : 2;
+        return all[hue][shade].rgb();
     }
     public void setColor(int c) { entityData.set(COLOR, c & 0xFFFFFF); }
 
@@ -533,6 +552,7 @@ public class WildFairyEntity extends PathfinderMob {
         RandomSource r = getRandom();
         int min = Config.WILD_GROUP_MIN.get(), max = Math.max(min, Config.WILD_GROUP_MAX.get());
         int n = r.nextDouble() < Config.WILD_ALONE_CHANCE.get() ? 1 : min + r.nextInt(max - min + 1);
+        n = Math.min(n, strayRoom(level, blockPosition())); // 0.36.0: she counts too once added, so room 1 = her alone
         SPAWNING_GROUP.set(true);
         try {
             for (int i = 1; i < n; i++) {

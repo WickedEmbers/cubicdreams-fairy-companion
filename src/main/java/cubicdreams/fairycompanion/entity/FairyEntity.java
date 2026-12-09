@@ -1882,6 +1882,18 @@ public class FairyEntity extends PathfinderMob {
     private static final float[] JINGLE = {1.19F, 1.0F, 1.19F, 0.79F}; // a cheeky little "na-na-na-naa"
 
     /** The "I'm being bad" jingle every prank plays. */
+    /**
+     * 0.36.0: her nemesis while she's Scared, or a dread: she trembles (jittery) and stops warning-flights toward it;
+     * when it's very close she darts away from it, then comes back as usual.
+ */
+    public void frightened(Vec3 from, boolean flee) {
+        jitteryTicks = Math.max(jitteryTicks, 60);
+        if (state == State.MONSTER) setState(State.FOLLOW);
+        if (!flee) return;
+        Vec3 away = position().subtract(from).multiply(1, 0, 1);
+        if (away.lengthSqr() < 1.0E-4) away = new Vec3(random.nextDouble() - 0.5, 0, random.nextDouble() - 0.5);
+        setDeltaMovement(away.normalize().scale(0.7).add(0, 0.25, 0));
+    }
     public void jingle() { jingleStep = 0; jitteryTicks = Math.max(jitteryTicks, 40); }
 
     private void tickJingle() {

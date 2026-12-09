@@ -225,8 +225,9 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue WILD_FULL_MOON = B
             .comment("On full-moon nights wild fairies spawn this many times as often, and fairy circles fill this many times faster. 1 = no boost.")
             .defineInRange("wild.fullMoonBoost", 3.0, 1.0, 10.0);
-    public static final ModConfigSpec.IntValue WILD_GROUP_MIN = B.comment("Smallest group of wild fairies that spawns together (1 = some fly alone).").defineInRange("wild.groupMin", 2, 1, 8);
-    public static final ModConfigSpec.IntValue WILD_GROUP_MAX = B.comment("Largest group of wild fairies that spawns together.").defineInRange("wild.groupMax", 5, 1, 8);
+    public static final ModConfigSpec.IntValue WILD_GROUP_MIN = B.comment("Smallest group of wild fairies that spawns together (1 = some fly alone).").defineInRange("wild.groupMin", 1, 1, 8);
+    public static final ModConfigSpec.IntValue WILD_GROUP_MAX = B.comment("Largest group of wild fairies that spawns together.").defineInRange("wild.groupMax", 3, 1, 8);
+    public static final ModConfigSpec.IntValue WILD_STRAY_MAX = B.comment("0.36.0: most stray wild fairies (not circle, house or grave fairies) within 64 blocks of a natural spawn. No new strays spawn while this many are about, and a group is cut to fit. On a full-moon night the limit is multiplied by wild.fullMoonBoost.").defineInRange("wild.strayMax", 3, 1, 16);
     public static final ModConfigSpec.DoubleValue WILD_ALONE_CHANCE = B.comment("Chance that a spawn is a single fairy instead of a group.").defineInRange("wild.aloneChance", 0.15, 0.0, 1.0);
     public static final ModConfigSpec.BooleanValue WILD_HEAL = B.comment("Whether a wild fairy heals a hurt player who comes close (once, then it flies away).").define("wild.healOnTouch", true);
     public static final ModConfigSpec.BooleanValue BOTTLE_STARTS_FAIRY = B
@@ -379,7 +380,7 @@ public final class Config {
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FARM_RADIUS = ints("companion.farmRadius",
             List.of(0, 0, 8, 12, 12), "How far (blocks) from you farm help works, by Companion tier (from 3).");
     public static final ModConfigSpec.ConfigValue<List<? extends Double>> HELPING_DROPS = doubles("companion.helpingHandDrops",
-            List.of(0.0, 0.0, 2.0, 4.0, 6.0), "Helping hand: percent chance of 1 to 2 extra drops when you dig, chop or mine, by Companion tier (from 3).");
+            List.of(0.0, 0.0, 0.0, 4.0, 6.0), "Helping hand: percent chance of 1 to 2 extra drops when you dig, chop or mine, by Companion tier (from 4).");
     public static final ModConfigSpec.ConfigValue<List<? extends Double>> HELPING_ENCHANT = doubles("companion.helpingHandEnchant",
             List.of(0.0, 0.0, 0.0, 3.0, 6.0), "Helping hand: percent chance of a low-level enchantment (never a curse) on gear you craft by hand, by Companion tier (from 4).");
     public static final ModConfigSpec.IntValue DOOR_SECONDS = B.comment("Tidy: seconds after you walk away before she closes a door or gate you left open (never trapdoors).")
@@ -439,16 +440,26 @@ public final class Config {
             .defineInRange("combat.swarmDazeSeconds", 1, 0, 10);
     public static final ModConfigSpec.IntValue SWARM_COOLDOWN = B.comment("Swarm: minutes of cooldown per fairy. No sparkle.").defineInRange("combat.swarmCooldownMinutes", 10, 0, 1440);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ARCH_SENSE = ints("combat.archEnemySense",
-            List.of(24, 32, 32, 48, 64), "Arch enemy: how far (blocks, through walls) she senses her arch enemy, by Combat tier.");
-    public static final ModConfigSpec.IntValue ARCH_JOY = B.comment("Arch enemy: happiness when it dies in a fight she or you took part in (at most once per archJoyMinutes).")
+            List.of(24, 32, 32, 48, 64), "Nemesis (was arch enemy): how far (blocks, through walls) she senses her nemesis, by Combat tier (24 below Combat 1).");
+    public static final ModConfigSpec.IntValue ARCH_JOY = B.comment("Nemesis: happiness when it dies in a fight she or you took part in, once she's Brave (at most once per archJoyMinutes).")
             .defineInRange("combat.archJoy", 20, 0, 100);
-    public static final ModConfigSpec.IntValue ARCH_JOY_SMALL = B.comment("Arch enemy: happiness for kills in between.").defineInRange("combat.archJoySmall", 3, 0, 100);
-    public static final ModConfigSpec.IntValue ARCH_JOY_MINUTES = B.comment("Arch enemy: minutes between two full happiness boosts (so a mob farm can't pay for Focus).")
+    public static final ModConfigSpec.IntValue ARCH_JOY_SMALL = B.comment("Nemesis: happiness for kills in between, and the relief of a Scared or Wary fairy.").defineInRange("combat.archJoySmall", 3, 0, 100);
+    public static final ModConfigSpec.IntValue ARCH_JOY_MINUTES = B.comment("Nemesis: minutes between two full happiness boosts (so a mob farm can't pay for Focus).")
             .defineInRange("combat.archJoyMinutes", 5, 0, 1440);
-    public static final ModConfigSpec.IntValue ARCH_SEASONED_WINS = B.comment("0.33.0 (T4): wins over her arch enemy (at least 30 s apart) until she's a seasoned hunter of it:",
-                    "pokes 25% stronger against it, and one free change of arch enemy (any Combat tier, no wait). 0 = never.")
+    // 0.36.0 (plan "nemesis, dreads and troublemakers"): courage stages against her nemesis
+    public static final ModConfigSpec.IntValue COURAGE_WARY = B.comment("0.36.0: courage points until she's Wary of her nemesis (stops fleeing, marks and slows it). A win over a common monster (tag",
+                    "cubicdreams_fairy_companion:nemesis_common) is 1 point, any other 2; at most one win counts per in-game day.").defineInRange("combat.courageWary", 3, 1, 1000);
+    public static final ModConfigSpec.IntValue COURAGE_BRAVE = B.comment("0.36.0: courage points until she's Brave (goes for it first, hits it harder from Combat 4).").defineInRange("combat.courageBrave", 8, 1, 1000);
+    public static final ModConfigSpec.IntValue ARCH_SEASONED_WINS = B.comment("Courage points until she's a seasoned hunter of her nemesis: pokes 25% stronger against it. 0 = never.",
+                    "(0.36.0: was wins; recorded wins became courage points, and seasoned hunters no longer change enemy.)")
             .defineInRange("combat.archSeasonedWins", 25, 0, 1000);
-    public static final ModConfigSpec.DoubleValue ARCH_DAMAGE = B.comment("Arch enemy: damage and attack-speed multiplier against it from Combat 4.").defineInRange("combat.archDamage", 1.5, 1.0, 10.0);
+    public static final ModConfigSpec.BooleanValue COURAGE_SETBACKS = B.comment("0.36.0: when her nemesis kills you, she loses courage: two stages, a Shy fairy all of it, a Bold one stage.").define("combat.courageSetbacks", true);
+    public static final ModConfigSpec.DoubleValue ARCH_DAMAGE = B.comment("Nemesis: damage and attack-speed multiplier against it from Combat 4, once she's Brave.").defineInRange("combat.archDamage", 1.5, 1.0, 10.0);
+    public static final ModConfigSpec.BooleanValue DREADS = B.comment("0.36.0: every fairy fears dreads (tag cubicdreams_fairy_companion:dreads, e.g. the Warden and the Nightmare Stalker): she senses them",
+                    "through walls, warns you, trembles and never attacks them; the Swarm goes for them first.").define("combat.dreads", true);
+    public static final ModConfigSpec.IntValue DREAD_SENSE = B.comment("0.36.0: how far (blocks, through walls) fairies sense a dread.").defineInRange("combat.dreadSense", 48, 8, 128);
+    public static final ModConfigSpec.IntValue BIG_THREAT_HEALTH = B.comment("0.36.0: a monster (not a boss, not a dread, not in cubicdreams_fairy_companion:never_dread) with at least this much health is a big threat:",
+                    "she warns you early and keeps her distance. 0 = off.").defineInRange("combat.bigThreatHealth", 100, 0, 10000);
 
     // ---- Fairy house, circles, grave watch
     public static final ModConfigSpec.IntValue HOUSES_PER_PLAYER = B.comment("Fairy houses each player may have.").defineInRange("house.perPlayer", 1, 0, 16);

@@ -60,9 +60,9 @@ public final class FairyTree {
         FOCUS(Branch.COMPANION, 2),
         PLANTING(Branch.COMPANION, 2), // 0.33.0: saplings, small flowers and seeds lying on the ground
         FARM_HELP(Branch.COMPANION, 3),
-        HELPING_HAND(Branch.COMPANION, 3),
-        TIDY(Branch.COMPANION, 4),
-        CLOSE_DOORS(Branch.COMPANION, 4),
+        TIDY(Branch.COMPANION, 3),       // 0.36.0 (ability sweep): Tidy and Close doors at 3, Helping hand at 4 (was the other way)
+        CLOSE_DOORS(Branch.COMPANION, 3),
+        HELPING_HAND(Branch.COMPANION, 4),
         BIG_JOB(Branch.COMPANION, 5),
         // Healing and protection
         DEWDROP(Branch.HEALING, 1),
@@ -84,11 +84,12 @@ public final class FairyTree {
         ARCH_ENEMY(Branch.COMBAT, 1),
         MARK(Branch.COMBAT, 2),
         MEDDLE(Branch.COMBAT, 2),
+        LURE(Branch.COMBAT, 2),          // 0.36.0 (sweep): was 3
         STING(Branch.COMBAT, 3),
         THISTLEDOWN(Branch.COMBAT, 3),
-        LURE(Branch.COMBAT, 3),
-        FIZZLE(Branch.COMBAT, 3),
         HEX(Branch.COMBAT, 4),
+        RALLY(Branch.COMBAT, 4),         // 0.36.0: replaces changing her enemy
+        FIZZLE(Branch.COMBAT, 4),        // 0.36.0 (sweep): was 3
         SWARM(Branch.COMBAT, 5),
         WILD_MAGIC(Branch.COMBAT, 5),
         // Explorer

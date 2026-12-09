@@ -37,7 +37,9 @@ public record FairyProfile(UUID id, String name, int color, String trait, int xp
                            float sparkle, int happiness, List<String> disabled, Map<String, Long> timers, String away, long awayTicks,
                            Map<String, String> extra, List<ItemStack> finds) {
     public static final int DEFAULT_COLOR = 0x9FE8FF;
-    public static final int DEFAULT_HAPPINESS = 70;
+    public static final int DEFAULT_HAPPINESS = 50; // 0.36.0: new fairies start as troublemakers (was 70)
+    /** The saved-data default stays 70: the codec leaves out a value equal to its default, so older saves at 70 must still read 70. */
+    private static final int SAVED_DEFAULT_HAPPINESS = 70;
 
     public enum Trait {
         DILIGENT, SHY, BOLD, CHEEKY, DREAMY;
@@ -59,7 +61,7 @@ public record FairyProfile(UUID id, String name, int color, String trait, int xp
             Codec.INT.optionalFieldOf("bonusPoints", 0).forGetter(FairyProfile::bonusPoints),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("tiers", Map.of()).forGetter(FairyProfile::tiers),
             Codec.FLOAT.optionalFieldOf("sparkle", -1F).forGetter(FairyProfile::sparkle),
-            Codec.INT.optionalFieldOf("happiness", DEFAULT_HAPPINESS).forGetter(FairyProfile::happiness),
+            Codec.INT.optionalFieldOf("happiness", SAVED_DEFAULT_HAPPINESS).forGetter(FairyProfile::happiness),
             Codec.STRING.listOf().optionalFieldOf("disabled", List.of()).forGetter(FairyProfile::disabled),
             Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("timers", Map.of()).forGetter(FairyProfile::timers),
             Codec.STRING.optionalFieldOf("away", "").forGetter(FairyProfile::away),
