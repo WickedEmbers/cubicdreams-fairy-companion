@@ -162,12 +162,14 @@ public final class FairyPersonality {
                 FairyEntity o = other;
                 Vec3 c = p.getEyePosition().add(0, 0.6, 0);
                 int hum = span(rnd);
+                // 0.39.0 (the S4 pick): she hums melody A on the flute and the other fairy hums it a third higher, every 4 seconds
                 boolean started = f.play(routine(t -> c.add(Math.cos(t * 0.1) * 0.7, 0.1 * Math.sin(t * 0.3), Math.sin(t * 0.1) * 0.7), t -> {
-                    if (t % 20 == 0) f.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.3F, 1.2F + (t / 20 % 3) * 0.2F);
+                    if (t % HUM_EVERY == 0) {
+                        f.playSound(FairyCompanion.SOUND_HUM.get(), 1.0F, 1.0F);
+                        if (o.isAlive()) o.playSound(FairyCompanion.SOUND_HUM_HARMONY.get(), 1.0F, 1.0F);
+                    }
                 }, 1.0), hum);
-                if (started) o.play(routine(t -> c.add(Math.cos(t * 0.1 + Math.PI) * 0.7, 0.1 * Math.sin(t * 0.3 + 1), Math.sin(t * 0.1 + Math.PI) * 0.7), t -> {
-                    if (t % 20 == 10) o.playSound(FairyCompanion.SOUND_HAPPY.get(), 0.3F, 1.3F + (t / 20 % 3) * 0.2F);
-                }, 1.0), hum);
+                if (started) o.play(routine(t -> c.add(Math.cos(t * 0.1 + Math.PI) * 0.7, 0.1 * Math.sin(t * 0.3 + 1), Math.sin(t * 0.1 + Math.PI) * 0.7), t -> {}, 1.0), hum);
                 yield started;
             }
         };
@@ -177,6 +179,9 @@ public final class FairyPersonality {
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         return q != null && q.has(a);
     }
+
+    /** 0.39.0: the hummed melody lasts 3.4 s; it starts again every 4 s. */
+    public static final int HUM_EVERY = 80;
 
     /** How long one idle activity lasts: 6 to 30 seconds . */
     static int span(net.minecraft.util.RandomSource rnd) { return 120 + rnd.nextInt(481); }

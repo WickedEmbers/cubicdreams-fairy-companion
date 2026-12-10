@@ -496,7 +496,7 @@ public final class FairyExplorer {
         if (land == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_no_ground", f.getDisplayName());
         boolean cast = Acting.as(f.getProfileId(), () -> FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, 0));
         if (!cast) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName()); // no cooldown: try again
-        long cd = FairySpells.cooldown(p, Config.byTier(Config.RING_MINUTES.get(), tier) * 60.0);
+        long cd = FairySpells.fullCooldown(Config.byTier(Config.RING_MINUTES.get(), tier) * 60.0); // 0.39.0: not halved after a reunion
         FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("ring", now + cd));
         ringEffect(level, p.position());
         p.teleportTo(level, land.getX() + 0.5, land.getY(), land.getZ() + 0.5, p.getYRot(), p.getXRot());

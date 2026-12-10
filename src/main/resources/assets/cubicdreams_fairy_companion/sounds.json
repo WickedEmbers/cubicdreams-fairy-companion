@@ -220,5 +220,84 @@
       "minecraft:mob/allay/hurt1",
       "minecraft:mob/allay/hurt2"
     ]
+  },
+  "fairy.tune.befriend": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.tune.befriend",
+    "sounds": [
+      {
+        "name": "minecraft:note/bell",
+        "pitch": 0.7071,
+        "volume": 0.7
+      }
+    ]
+  },
+  "fairy.tune.tier": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.tune.tier",
+    "sounds": [
+      {
+        "name": "minecraft:note/bell",
+        "pitch": 1.0595,
+        "volume": 0.7
+      }
+    ]
+  },
+  "fairy.tune.moon": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.tune.moon",
+    "sounds": [
+      {
+        "name": "minecraft:note/flute",
+        "pitch": 1.0595,
+        "volume": 0.6
+      }
+    ]
+  },
+  "fairy.tune.swarm": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.tune.swarm",
+    "sounds": [
+      {
+        "name": "minecraft:note/pling",
+        "pitch": 0.7071,
+        "volume": 0.6
+      }
+    ]
+  },
+  "fairy.hum": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.hum",
+    "sounds": [
+      {
+        "name": "minecraft:note/flute",
+        "pitch": 0.8909,
+        "volume": 0.45
+      }
+    ]
+  },
+  "fairy.hum.harmony": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.hum",
+    "sounds": [
+      {
+        "name": "minecraft:note/flute",
+        "pitch": 1.0595,
+        "volume": 0.32
+      }
+    ]
+  },
+  "fairy.land": {
+    "subtitle": "subtitles.cubicdreams_fairy_companion.fairy.land",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.hit",
+        "type": "event"
+      }
+    ]
+  },
+  "fx.flute": {
+    "sounds": [
+      "minecraft:note/flute"
+    ]
+  },
+  "fx.pling": {
+    "sounds": [
+      "minecraft:note/pling"
+    ]
   }
 }

@@ -85,7 +85,7 @@ public final class FairyGuard {
         if (playing && data.has(FairyTree.Ability.SAFE_HAVEN) && me.ready("haven", now) && now >= m.nextHaven && safe.pos != null && inMortalDanger(p)) {
             if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, 0)) {
                 haven(p, f, safe);
-                FairyManager.updateLeader(p, x -> x.withTimer("haven", now + FairySpells.cooldown(p, Config.SAFE_HAVEN_SECONDS.get())));
+                FairyManager.updateLeader(p, x -> x.withTimer("haven", now + FairySpells.fullCooldown(Config.SAFE_HAVEN_SECONDS.get()))); // 0.39.0: not halved after a reunion
                 return;
             }
             m.nextHaven = now + 20; // an emergency: try again in a second

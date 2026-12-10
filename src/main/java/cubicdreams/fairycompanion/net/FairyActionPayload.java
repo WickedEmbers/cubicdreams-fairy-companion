@@ -72,6 +72,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                         b.tierName(prof.tier(b) + 1)), true);
                 FairyEntity learner = FairyManager.entityOf(p, pid);
                 if (learner != null) learner.react(FairyEntity.Reaction.LEVEL_UP);
+                p.playNotifySound(cubicdreams.fairycompanion.FairyCompanion.SOUND_TUNE_TIER.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F); // 0.39.0
             }
             case LIGHT -> {
                 boolean on = !d.light();

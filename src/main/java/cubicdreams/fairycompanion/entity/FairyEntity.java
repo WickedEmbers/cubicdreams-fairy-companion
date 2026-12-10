@@ -345,6 +345,8 @@ public class FairyEntity extends PathfinderMob {
     @Override public boolean skipAttackInteraction(Entity attacker) { return true; }
     @Nullable @Override protected SoundEvent getAmbientSound() { return null; }
     @Nullable @Override protected SoundEvent getHurtSound(DamageSource source) { return null; }
+    /** 0.39.0: her own voice (see {@link FairyPitch}), by her profile id so it stays the same every time she comes out. */
+    @Override public void playSound(SoundEvent s, float volume, float pitch) { super.playSound(s, volume, FairyPitch.apply(s, pitch, profileId != null ? profileId : getUUID())); }
     @Nullable @Override protected SoundEvent getDeathSound() { return null; }
 
     @Override
@@ -867,7 +869,11 @@ public class FairyEntity extends PathfinderMob {
     private boolean perchArrived;
     private int restlessAfter = 600;
 
+    /** 0.39.0 (the S5 pick): a soft amethyst tap when she lands on your shoulder or a perch. */
+    private void landTap() { playSound(FairyCompanion.SOUND_LAND.get(), 0.35F, 1.45F + random.nextFloat() * 0.15F); }
+
     private void tickPerchShoulder(ServerPlayer owner) {
+        if (stateTicks == 1) landTap(); // stateTicks counts from 1 on her first tick in a state
         if (ownerStillTicks == 0 || owner.isShiftKeyDown() && stateTicks > 20) { setState(State.FOLLOW); return; }
         float yaw = owner.yBodyRot * Mth.DEG_TO_RAD;
         double side = 0.5, back = 0.12; // just in front of the shoulder, so it is visible from behind and from the front
@@ -883,7 +889,7 @@ public class FairyEntity extends PathfinderMob {
         if (!perchArrived) {
             // fly there with physics off for the last stretch; travel() is pinned while perched, so move manually
             Vec3 d = perchPos.subtract(position());
-            if (d.lengthSqr() < 0.01 || stateTicks > 100) { perchArrived = true; setPos(perchPos.x, perchPos.y, perchPos.z); }
+            if (d.lengthSqr() < 0.01 || stateTicks > 100) { perchArrived = true; setPos(perchPos.x, perchPos.y, perchPos.z); landTap(); }
             else setPos(position().add(d.normalize().scale(Math.min(0.25, d.length()))));
         } else setPos(perchPos.x, perchPos.y, perchPos.z);
     }

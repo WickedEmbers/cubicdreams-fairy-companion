@@ -68,7 +68,7 @@ public final class FairyMoonGift {
         cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HEART, p.getX(), p.getY() + 1.8, p.getZ(), 8, 0.4, 0.3, 0.4, 0);
         cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.3, f.getZ(), 16, 0.3, 0.3, 0.3, 0.03);
         level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.NEUTRAL, 0.8F, 1.3F);
-        level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_ATTENTION.get(), SoundSource.NEUTRAL, 1.0F, 1.0F); // 0.35.0
+        p.playNotifySound(FairyCompanion.SOUND_TUNE_MOON.get(), SoundSource.NEUTRAL, 1.0F, 1.0F); // 0.39.0: her lullaby, for you only (was the bell twinkle)
         long now = p.server.overworld().getGameTime();
         FairyManager.updateFairy(p, q.id(), x -> x.withTimer(TIMER, now));
         FairyChatter.sayNow(p, f, "moon_gift");

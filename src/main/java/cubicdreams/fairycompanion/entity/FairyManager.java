@@ -183,6 +183,7 @@ public final class FairyManager {
         p.sendSystemMessage(FairyVoice.msg(first ? "message.cubicdreams_fairy_companion.befriended_first" : "message.cubicdreams_fairy_companion.befriended_more",
                 Component.translatable("trait.cubicdreams_fairy_companion." + np.trait())).withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
         FairyMemories.befriended(p, np.id());
+        p.playNotifySound(FairyCompanion.SOUND_TUNE_BEFRIEND.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F); // 0.39.0
         FairyEntity f = entityOf(p, np.id());
         if (f != null) f.react(FairyEntity.Reaction.LEVEL_UP);
     }

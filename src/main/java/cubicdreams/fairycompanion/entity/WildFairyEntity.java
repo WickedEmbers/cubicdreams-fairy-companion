@@ -120,6 +120,9 @@ public class WildFairyEntity extends PathfinderMob {
     @Nullable private Vec3 fleeFrom;
     private int wanderIn;
 
+    /** 0.39.0: her own voice (see {@link FairyPitch}). */
+    @Override public void playSound(net.minecraft.sounds.SoundEvent s, float volume, float pitch) { super.playSound(s, volume, FairyPitch.apply(s, pitch, getUUID())); }
+
     public WildFairyEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         this.moveControl = new FlyingMoveControl(this, 20, true);
@@ -425,7 +428,7 @@ public class WildFairyEntity extends PathfinderMob {
         String voice = Config.WILD_TRAITS.get() ? "befriend_start_" + getTrait().key() : "befriend_start";
         sayOne(p, voice, askName());
         if (Config.WILD_ROUND_MINUTES.get() > 0) sayOne(p, "wish_timer"); // in her words, no numbers (0.25.0)
-        level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.7F, 1.7F);
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.7F, FairyPitch.apply(FairyCompanion.SOUND_HAPPY.get(), 1.7F, getUUID()));
         if (level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.5, getZ(), 3, 0.2, 0.1, 0.2, 0);
         return true;
     }
@@ -559,7 +562,7 @@ public class WildFairyEntity extends PathfinderMob {
 
     /** She stops wishing and flies off wild. */
     private void flyOff() {
-        level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, 1.4F);
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.6F, FairyPitch.apply(FairyCompanion.SOUND_SAD.get(), 1.4F, getUUID()));
         friend = null;
         group = null;
         ponderTicks = 0;
@@ -715,7 +718,7 @@ public class WildFairyEntity extends PathfinderMob {
             if (p != null && !p.isSpectator() && p.getHealth() < p.getMaxHealth()) healAndLeave(p);
         }
         if (tickCount % 200 == 0 && random.nextInt(3) == 0)
-            level().playSound(null, blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.AMBIENT, 0.25F, 1.8F + random.nextFloat() * 0.3F);
+            level().playSound(null, blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.AMBIENT, 0.25F, FairyPitch.apply(FairyCompanion.SOUND_CHIME.get(), 1.8F + random.nextFloat() * 0.3F, getUUID()));
     }
 
     @Nullable private java.util.UUID flock;
@@ -952,7 +955,7 @@ public class WildFairyEntity extends PathfinderMob {
                 lastHeld = "";
                 showWish();
                 cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.NOTE, getX(), getY() + 0.5, getZ(), 3, 0.2, 0.1, 0.2, 0.5);
-                level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.7F, 1.5F);
+                level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.7F, FairyPitch.apply(FairyCompanion.SOUND_GIGGLE.get(), 1.5F, getUUID()));
                 sayOne(p, "wish_cheeky_fake", askName());
             }
             case TREAT_USED -> sayOne(p, "wish_treat_again");
@@ -973,7 +976,7 @@ public class WildFairyEntity extends PathfinderMob {
                 held.consume(1, p);
                 entityData.set(WISH, pondering.copy()); // she holds it up in her thought bubble while she thinks
                 ponderTicks = 30;
-                level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.5F, 0.9F);
+                level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.5F, FairyPitch.apply(FairyCompanion.SOUND_GIGGLE.get(), 0.9F, getUUID()));
             }
         }
     }
@@ -997,7 +1000,7 @@ public class WildFairyEntity extends PathfinderMob {
     private void stormOff(ServerLevel sl, Player p) {
         cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 0.4, getZ(), 4, 0.2, 0.15, 0.2, 0);
         cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.CRIT, p.getX(), p.getY() + 1.2, p.getZ(), 6, 0.2, 0.2, 0.2, 0.1);
-        level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.8F, 1.6F);
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.8F, FairyPitch.apply(FairyCompanion.SOUND_SAD.get(), 1.6F, getUUID()));
         p.hurt(damageSources().mobAttack(this), 1.0F);
         Vec3 push = p.position().subtract(position()).multiply(1, 0, 1);
         push = push.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : push.normalize();
@@ -1031,7 +1034,7 @@ public class WildFairyEntity extends PathfinderMob {
         if (it.is(Items.HONEY_BOTTLE) && p != null && !p.getAbilities().instabuild) p.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
         granted++;
         cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), loved ? 12 : 3, 0.25, 0.25, 0.25, 0);
-        level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, 1.2F + granted * 0.1F);
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, FairyPitch.apply(FairyCompanion.SOUND_HAPPY.get(), 1.2F + granted * 0.1F, getUUID()));
         if (p != null) {
             if (treat) sayOne(p, "wish_treat");
             else if (loved) sayOne(p, "wish_love", it.getHoverName());

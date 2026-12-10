@@ -202,5 +202,8 @@ public final class FairyGrave {
 
     static void loggedOut(ServerPlayer p) { removeGuards(p); }
 
+    /** Tests only: start the after-reunion recovery now. */
+    public static void startRecoveryForTest(ServerPlayer p) { RECOVERY_UNTIL.put(p.getUUID(), p.server.overworld().getGameTime() + Config.RECOVERY_MINUTES.get() * 1200L); }
+
     public static void forgetAll() { GUARDS.clear(); RECOVERY_UNTIL.clear(); LAST_RECOVERY.clear(); TOLD.clear(); }
 }

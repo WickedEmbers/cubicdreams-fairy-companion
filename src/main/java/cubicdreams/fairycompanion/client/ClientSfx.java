@@ -41,6 +41,12 @@ public final class ClientSfx {
         return out;
     }
     private static Note one(String fx, int semi, double vol, double at) { return new Note(fx, n(semi), (float) vol, (int) Math.round(at * 1000)); }
+    /** 0.39.0: a note-block tune after its first note (which is the mod's sound itself); null is a rest. */
+    static List<Note> rest(String fx, Integer[] semis, double gap, double vol) {
+        List<Note> out = new ArrayList<>();
+        for (int i = 1; i < semis.length; i++) if (semis[i] != null) out.add(new Note(fx, n(semis[i]), (float) vol, (int) Math.round(i * gap * 1000)));
+        return out;
+    }
     @SafeVarargs private static List<Note> all(List<Note>... parts) { List<Note> out = new ArrayList<>(); for (var p : parts) out.addAll(p); return out; }
 
     /** The layers, by the mod's sound name. "fairy.alert" is split by how loud it is played: urgent warnings are played at full volume. */
@@ -72,6 +78,15 @@ public final class ClientSfx {
         int[] semis = {0, 4, 7, 7, 12, 12, 12};
         for (int i = 0; i < fx.length; i++) swell.add(new Note(fx[i], n(semis[i]), 0.4F, 2400 + 100 * i));
         LAYERS.put("fairy.revive", swell);
+        // 0.39.0 (the S3 picks, all A; note numbers in tools/render_listening.py minus 12): the first note is in sounds.json
+        LAYERS.put("fairy.tune.befriend", rest("bell", new Integer[]{-6, -2, 1, 6}, 0.16, 0.7));
+        LAYERS.put("fairy.tune.tier", all(rest("bell", new Integer[]{1, 1, 6, null, 10}, 0.14, 0.7), List.of(one("bell", 6, 0.7, 0.84))));
+        LAYERS.put("fairy.tune.moon", rest("flute", new Integer[]{1, -2, 1, 5, 3}, 0.32, 0.6));
+        LAYERS.put("fairy.tune.swarm", rest("pling", new Integer[]{-6, -4, -2, -1, 1, 3, 5, 6, 10}, 0.06, 0.6));
+        // S4 melody A, and the same a third higher for the second fairy
+        LAYERS.put("fairy.hum", rest("flute", new Integer[]{-2, 1, 3, 1, -2, -4, -6, null, -4, -2, 1, -2}, 0.28, 0.45));
+        LAYERS.put("fairy.hum.harmony", rest("flute", new Integer[]{1, 5, 6, 5, 1, -1, -2, null, -1, 1, 5, 1}, 0.28, 0.32));
+        COOLDOWN.put("fairy.tune.swarm", 2000); COOLDOWN.put("fairy.hum", 3000); COOLDOWN.put("fairy.hum.harmony", 3000);
         COOLDOWN.put("fairy.alert", 3000); COOLDOWN.put("fairy.alert.urgent", 1500); COOLDOWN.put("fairy.boop", 250);
         COOLDOWN.put("fairy.zap", 150); COOLDOWN.put("fairy.discover", 1000); COOLDOWN.put("fairy.heal", 1000);
         COOLDOWN.put("fairy.shield", 1000); COOLDOWN.put("fairy.fizzle", 500);

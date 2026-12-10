@@ -99,10 +99,16 @@ public final class FairySpells {
     }
 
     /** A cooldown in ticks; halved during death recovery. */
-    static long cooldown(ServerPlayer p, double seconds) {
+    public static long cooldown(ServerPlayer p, double seconds) {
         long t = Math.round(seconds * 20);
         return FairyGrave.recoveryActive(p) ? t / 2 : t;
     }
+
+    /**
+     * 0.39.0 (review topic 15): the big lifesavers (Safe haven, the Fairy ring; Rekindle and Swarm keep their own timers)
+     * are never halved by the grave reunion, so dying doesn't reset exactly the abilities that were made rare.
+ */
+    public static long fullCooldown(double seconds) { return Math.round(seconds * 20); }
 
     /** Older call sites: a cooldown a little shorter for every tier above the first. */
     static long cooldown(ServerPlayer p, int seconds, int tier) {

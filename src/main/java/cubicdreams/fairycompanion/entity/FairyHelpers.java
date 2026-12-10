@@ -33,9 +33,10 @@ import java.util.UUID;
  * arrow swatting, which belongs to the Guard fighting style from Combat 3.
  * <ul>
  *   <li>Fish-bite signal: a chirp and sparkles over your bobber the moment a fish bites.</li>
- *   <li>Shooing phantoms: phantoms near you glow and get pushed away (never hurt).</li>
+ *   <li>Shooing phantoms: phantoms near you glow; each fairy pushes one away every 5 s (never hurt).</li>
  *   <li>Swatting arrows: a Guard fairy now and then knocks a monster's arrow aside before it hits you.</li>
- *   <li>Fairy hop: jump again in mid-air for a small boost; one hop per fairy out, a little sparkle each.</li>
+ *   <li>Fairy hop: jump again in mid-air for a small boost; one hop per fairy out, a little sparkle each. It doesn't cancel the fall
+ *       (0.39.0); a fairy with Hazards 2 halves the fall so far.</li>
  * </ul>
  */
 public final class FairyHelpers {
@@ -82,25 +83,42 @@ public final class FairyHelpers {
 
     // ------------------------------------------------------------------ phantoms
 
-    /** Phantoms within 24 blocks glow; one within 12 is pushed away, up to two a second. */
+    /** 0.38.0 review (topic 14): each fairy shoos one phantom, then waits this long (ticks). */
+    public static final int SHOO_TICKS = 100;
+    private static final Map<UUID, Long> NEXT_SHOO = new HashMap<>();
+
+    /**
+     * Phantoms within 24 blocks glow; one within 12 is pushed away by each fairy who is ready. 0.39.0 (review topic 14):
+     * each fairy shoos one phantom every 5 s (was up to two a second for the whole group), so staying up at night isn't free.
+ */
     public static int shooPhantoms(ServerPlayer p) {
-        FairyEntity f = FairyManager.best(p, null, FairyTree.Ability.SHOO_PHANTOMS);
-        if (f == null || f.isStopped()) return 0;
+        FairyEntity best = FairyManager.best(p, null, FairyTree.Ability.SHOO_PHANTOMS);
+        if (best == null || best.isStopped()) return 0;
         ServerLevel level = p.serverLevel();
         List<Phantom> near = level.getEntitiesOfClass(Phantom.class, p.getBoundingBox().inflate(24, 20, 24), Phantom::isAlive);
+        if (near.isEmpty()) return 0;
+        long now = level.getGameTime();
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        List<FairyEntity> ready = new java.util.ArrayList<>();
+        for (FairyEntity f : FairyManager.all(p)) {
+            FairyProfile q = d.profile(f.getProfileId());
+            if (q != null && q.has(FairyTree.Ability.SHOO_PHANTOMS) && !f.isStopped() && now >= NEXT_SHOO.getOrDefault(q.id(), 0L)) ready.add(f);
+        }
         int pushed = 0;
         for (Phantom ph : near) {
             ph.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false));
-            if (pushed >= 2 || ph.distanceToSqr(p) > 12 * 12) continue;
+            if (pushed >= ready.size() || ph.distanceToSqr(p) > 12 * 12) continue;
+            FairyEntity f = ready.get(pushed);
+            NEXT_SHOO.put(f.getProfileId(), now + SHOO_TICKS);
             Vec3 away = ph.position().subtract(p.position()).multiply(1, 0, 1);
             away = away.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : away.normalize();
             ph.setDeltaMovement(away.scale(1.4).add(0, 0.7, 0));
             ph.hasImpulse = true;
             ph.hurtMarked = true;
             trail(level, f.position(), ph.position());
+            f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.8F, 1.5F + f.getRandom().nextFloat() * 0.3F);
             pushed++;
         }
-        if (pushed > 0) f.playSound(FairyCompanion.SOUND_BOOP.get(), 0.8F, 1.5F + f.getRandom().nextFloat() * 0.3F);
         return pushed;
     }
 
@@ -160,7 +178,10 @@ public final class FairyHelpers {
         HOPS.put(p.getUUID(), used + 1);
         Vec3 v = p.getDeltaMovement();
         p.setDeltaMovement(v.x, 0.42 + (p.hasEffect(MobEffects.JUMP) ? 0.1 * (p.getEffect(MobEffects.JUMP).getAmplifier() + 1) : 0), v.z);
-        p.resetFallDistance();
+        // 0.39.0 (review topic 14): a hop no longer cancels the fall (it was a free, never-failing fall save);
+        // a fairy with Hazards 2 softens it: half the fall so far is forgiven
+        FairyProfile hopper = d.profile(f.getProfileId());
+        if (hopper != null && hopper.tier(FairyTree.Branch.HAZARDS) >= 2) p.fallDistance *= 0.5F;
         p.hurtMarked = true;
         ServerLevel level = p.serverLevel();
         cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, p.getX(), p.getY() - 0.1, p.getZ(), 10, 0.25, 0.05, 0.25, 0.02);
@@ -173,5 +194,5 @@ public final class FairyHelpers {
 
     public static void forget(ServerPlayer p) { BITING.remove(p.getUUID()); HOPS.remove(p.getUUID()); SWAT_GAP.remove(p.getUUID()); }
 
-    public static void forgetAll() { BITING.clear(); HOPS.clear(); SWAT_GAP.clear(); }
+    public static void forgetAll() { BITING.clear(); HOPS.clear(); SWAT_GAP.clear(); NEXT_SHOO.clear(); }
 }

@@ -1239,7 +1239,7 @@ public final class FairyGameTests {
         return h.spawnWithNoFreeWill(EntityType.ZOMBIE, rel);
     }
 
-    private static void finishMobs(GameTestHelper h, ServerPlayer p, net.minecraft.world.entity.Entity... mobs) {
+    static void finishMobs(GameTestHelper h, ServerPlayer p, net.minecraft.world.entity.Entity... mobs) {
         for (var e : mobs) e.discard();
         cubicdreams.fairycompanion.entity.FairyCombat.forget(p);
         done(h, p);

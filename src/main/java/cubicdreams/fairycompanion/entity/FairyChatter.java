@@ -43,7 +43,8 @@ import java.util.UUID;
  *   <li>Lines live in the language file as {@code chatter.cubicdreams_fairy_companion.<pool>.<n>}; the pools are counted at first use,
  *       so a resource pack can change or translate them. Placeholders: %1$s flower, %2$s animal, %3$s biome, %4$s another
  *       fairy, %5$s the player, %6$s a food in the hotbar.</li>
- *   <li>Each fairy chatters every {@code personality.chatterMinutes} to twice that; a situation line (weather, place, a
+ *   <li>0.39.0: one idle line per player every {@code personality.chatterMinutes} to twice that, a little more often with
+ *       more fairies out (see {@link #interval}), from a random fairy; a situation line (weather, place, a
  *       flower or animal near) wins about half the time when one fits. The last 20 lines per fairy aren't repeated.</li>
  *   <li>World comments: when the situation changes (a cave, rain, the Nether, nightfall…) and stays 10 s, one fairy says
  *       a fitting line; each kind at most every 10 minutes.</li>
@@ -131,17 +132,24 @@ public final class FairyChatter {
             FairyEntity f = talkers.get(p.getRandom().nextInt(talkers.size()));
             if (say(p, f, sit, args(p, f, null))) { touch(f, sit); return; }
         }
-        for (FairyEntity f : talkers) {
-            long due = NEXT.computeIfAbsent(f.getProfileId(), k -> now + interval(p));
-            if (now < due) continue;
-            NEXT.put(f.getProfileId(), now + interval(p));
-            if (chatter(p, f, talkers)) return;
-        }
+        // 0.39.0 (review topic 19): one idle-chatter clock per player, a little faster with every fairy out
+        int out = FairyManager.all(p).size();
+        long due = NEXT.computeIfAbsent(p.getUUID(), k -> now + interval(p, out));
+        if (now < due) return;
+        NEXT.put(p.getUUID(), now + interval(p, out));
+        java.util.List<FairyEntity> order = new java.util.ArrayList<>(talkers);
+        java.util.Collections.shuffle(order, new java.util.Random(p.getRandom().nextLong()));
+        for (FairyEntity f : order) if (chatter(p, f, talkers)) return;
     }
 
-    private static long interval(ServerPlayer p) {
+    /**
+     * Ticks until the next idle line for this player: {@code chatterMinutes} to twice that, divided by
+     * 1 + (fairies out - 1) / 3. One out 5 to 10 min, two about 3.8 to 7.5, three 3 to 6, four 2.5 to 5. Public for the tests.
+ */
+    public static long interval(ServerPlayer p, int out) {
         int m = Config.chatterMinutes();
-        return m * 1200L + p.getRandom().nextInt(m * 1200 + 1);
+        double crowd = 1 + Math.max(0, out - 1) / 3.0;
+        return Math.round((m * 1200L + p.getRandom().nextInt(m * 1200 + 1)) / crowd);
     }
 
     /** Fairies out who may talk: chatter switched on, not sulking, stopped or busy with a warning or a monster. */
@@ -525,7 +533,8 @@ public final class FairyChatter {
 
     public static void forget(ServerPlayer p) {
         STATES.remove(p.getUUID());
-        for (UUID k : FairyManager.keys(p)) { NEXT.remove(k); SAID.remove(k); }
+        NEXT.remove(p.getUUID());
+        for (UUID k : FairyManager.keys(p)) SAID.remove(k);
     }
 
     public static void forgetAll() { STATES.clear(); NEXT.clear(); SAID.clear(); POOLS.clear(); }

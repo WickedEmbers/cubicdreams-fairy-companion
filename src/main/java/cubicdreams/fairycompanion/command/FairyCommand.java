@@ -234,6 +234,7 @@ public final class FairyCommand {
         FairyManager.updateLeader(p, q -> q.learn(b));
         FairyEntity e = FairyManager.get(p);
         if (e != null) e.react(FairyEntity.Reaction.LEVEL_UP);
+        p.playNotifySound(cubicdreams.fairycompanion.FairyCompanion.SOUND_TUNE_TIER.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 1.0F); // 0.39.0
         return ok(c, FairyTree.implemented(b, t) ? "learned" : "learned_later", b.displayName(), b.tierName(t));
     }
 

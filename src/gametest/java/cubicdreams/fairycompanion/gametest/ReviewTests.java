@@ -260,4 +260,114 @@ public final class ReviewTests {
         }
         h.succeed();
     }
+
+    // ------------------------------------------------------------------ 0.39.0: topics 14, 15, 19 and the sounds (S2 to S5)
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void phantomsOneFairyEachEveryFiveSeconds(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        FairyManager.befriend(p, 0x8AF0E6);
+        var a = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PHANTOM, new BlockPos(8, 4, 13));
+        var b = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PHANTOM, new BlockPos(13, 4, 8));
+        var c = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PHANTOM, new BlockPos(3, 4, 8));
+        h.runAfterDelay(2, () -> {
+            h.assertTrue(FairyManager.all(p).size() == 2, "two fairies out: " + FairyManager.all(p).size());
+            int pushed = cubicdreams.fairycompanion.entity.FairyHelpers.shooPhantoms(p);
+            h.assertTrue(pushed == 2, "one phantom per fairy: " + pushed);
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyHelpers.shooPhantoms(p) == 0, "then each fairy waits");
+            for (var ph : List.of(a, b, c)) h.assertTrue(ph.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING), "every phantom near you glows");
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyHelpers.SHOO_TICKS == 100, "a 5 second wait");
+            finishMobs(h, p, a, b, c);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void hopKeepsTheFallUnlessHazardsTwo(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 4, 8);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            FairyManager.updateLeader(p, q -> q.withSparkle(50));
+            p.setOnGround(false);
+            p.fallDistance = 10;
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyHelpers.hop(p), "a hop");
+            h.assertTrue(p.fallDistance == 10, "the fall so far still counts: " + p.fallDistance);
+            cubicdreams.fairycompanion.entity.FairyHelpers.forget(p);
+            teach(p, FairyTree.Branch.HAZARDS, 2);
+            FairyManager.updateLeader(p, q -> q.withSparkle(50));
+            p.fallDistance = 10;
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyHelpers.hop(p), "a hop with Hazards 2");
+            h.assertTrue(p.fallDistance == 5, "half the fall is forgiven: " + p.fallDistance);
+            p.fallDistance = 0;
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void reunionNeverHalvesTheRingOrSafeHaven(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        teach(p, FairyTree.Branch.EXPLORER, 3);
+        summon(p);
+        cubicdreams.fairycompanion.entity.FairyGrave.startRecoveryForTest(p);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyGrave.recoveryActive(p), "after the reunion");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.cooldown(p, 60) == 600, "other cooldowns are halved");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.fullCooldown(Config.SAFE_HAVEN_SECONDS.get()) == 12000, "Safe haven keeps its 10 minutes");
+        BlockPos spot = h.absolutePos(new BlockPos(3, 0, 3));
+        p.setData(FairyCompanion.FAIRY_DATA, p.getData(FairyCompanion.FAIRY_DATA).withMark("glade", net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), spot)));
+        var err = FairyExplorer.ring(p, "place:mark:glade");
+        h.assertTrue(err == null, "the ring works: " + (err == null ? "" : err.getString()));
+        h.assertTrue(FairyExplorer.ringWaitMinutes(p) == 60, "and still rests a full hour: " + FairyExplorer.ringWaitMinutes(p));
+        cubicdreams.fairycompanion.entity.FairyGrave.forgetAll();
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void chatterSharesOneClockAndSpeedsUpGently(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        long m = cubicdreams.fairycompanion.Config.chatterMinutes() * 1200L;
+        for (int i = 0; i < 30; i++) {
+            long one = cubicdreams.fairycompanion.entity.FairyChatter.interval(p, 1), four = cubicdreams.fairycompanion.entity.FairyChatter.interval(p, 4);
+            h.assertTrue(one >= m && one <= 2 * m, "one fairy: the usual wait: " + one);
+            h.assertTrue(four >= m / 2 && four <= m, "four fairies: twice as chatty, not four times: " + four);
+        }
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void everyFairyHasHerOwnVoice(GameTestHelper h) {
+        java.util.Set<Float> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            float v = cubicdreams.fairycompanion.entity.FairyPitch.of(java.util.UUID.randomUUID());
+            h.assertTrue(v >= 1.039F && v <= 1.201F, "4 to 20 percent higher: " + v);
+            seen.add(Math.round(v * 100) / 100F);
+        }
+        h.assertTrue(seen.size() == 5, "five voices: " + seen);
+        var id = java.util.UUID.randomUUID();
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyPitch.apply(FairyCompanion.SOUND_GIGGLE.get(), 1.0F, id) > 1.0F, "her voice is hers");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyPitch.apply(FairyCompanion.SOUND_GIGGLE.get(), 1.95F, id) <= 2.0F, "never above 2");
+        for (var s : List.of(FairyCompanion.SOUND_BOOP, FairyCompanion.SOUND_HUM, FairyCompanion.SOUND_LAND, FairyCompanion.SOUND_TUNE_TIER, FairyCompanion.SOUND_ZAP))
+            h.assertTrue(cubicdreams.fairycompanion.entity.FairyPitch.apply(s.get(), 1.3F, id) == 1.3F, "tunes, taps and magic keep their pitch: " + s.getId());
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void everySoundIsDefinedWithASubtitle(GameTestHelper h) {
+        try (var in = ReviewTests.class.getResourceAsStream("/assets/cubicdreams_fairy_companion/sounds.json");
+             var lang = ReviewTests.class.getResourceAsStream("/assets/cubicdreams_fairy_companion/lang/en_us.json")) {
+            var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in)).getAsJsonObject();
+            var en = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(lang)).getAsJsonObject();
+            for (var e : BuiltInRegistries.SOUND_EVENT.entrySet()) {
+                var key = e.getKey().location();
+                if (!key.getNamespace().equals(FairyCompanion.MODID) || key.getPath().startsWith("fx.")) continue;
+                h.assertTrue(json.has(key.getPath()), "in sounds.json: " + key);
+                String sub = json.getAsJsonObject(key.getPath()).get("subtitle").getAsString();
+                h.assertTrue(en.has(sub), "with a subtitle: " + sub);
+            }
+            for (String fx : List.of("fx.flute", "fx.pling")) h.assertTrue(json.has(fx), "the tune notes: " + fx);
+        } catch (java.io.IOException ex) { throw new RuntimeException(ex); }
+        h.succeed();
+    }
 }

@@ -90,6 +90,15 @@ public final class FairyCompanion {
     /** 0.35.0 (the sound picks): "look at this!" (a bell twinkle) and her angry huff at her arch enemy (allay, was a cat hiss). */
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_ATTENTION = sound("fairy.attention");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_HUFF = sound("fairy.huff");
+    /** 0.39.0 (the S3 to S5 picks): note-block tunes for big moments, the hum both fairies share, and her landing tap.
+     *  Each tune event is its first note; {@code client/ClientSfx} plays the rest. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_TUNE_BEFRIEND = sound("fairy.tune.befriend");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_TUNE_TIER = sound("fairy.tune.tier");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_TUNE_MOON = sound("fairy.tune.moon");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_TUNE_SWARM = sound("fairy.tune.swarm");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_HUM = sound("fairy.hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_HUM_HARMONY = sound("fairy.hum.harmony");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_LAND = sound("fairy.land");
 
     private static DeferredHolder<SoundEvent, SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(id(name)));

@@ -106,6 +106,7 @@ public final class FairySwarm {
         cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.END_ROD, f.getX(), f.getY() + 0.5, f.getZ(), 40, 0.8, 0.8, 0.8, 0.15);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.NEUTRAL, 1.0F, 1.6F);
         level.playSound(null, f.getX(), f.getY(), f.getZ(), SoundEvents.ALLAY_THROW, SoundSource.NEUTRAL, 1.0F, 1.2F);
+        level.playSound(null, f.getX(), f.getY(), f.getZ(), FairyCompanion.SOUND_TUNE_SWARM.get(), SoundSource.NEUTRAL, 1.0F, 1.0F); // 0.39.0: the rush
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.wild.swarm", f.getDisplayName()), true);
         daze(p, level);
         FairyMoments.swarm(p, f);
