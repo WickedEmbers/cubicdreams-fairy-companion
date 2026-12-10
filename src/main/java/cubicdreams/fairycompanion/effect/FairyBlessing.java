@@ -47,9 +47,13 @@ public final class FairyBlessing {
     /** Whether this player has the hidden effect from a fairy right now. */
     public static boolean has(LivingEntity e, Holder<MobEffect> effect) { return e.hasEffect(effect); }
 
-    /** Ends the ethereal state (Rekindle) with a little message, when the player acts. */
+    /** 0.40.2: ticks after Rekindle in which acting doesn't end the ethereal state, so a stray click can't break it. */
+    public static final int ETHEREAL_GRACE = 100;
+
+    /** Ends the ethereal state (Rekindle) with a little message, when the player acts (not in its first {@link #ETHEREAL_GRACE} ticks). */
     private static void endEthereal(Player p) {
-        if (p instanceof ServerPlayer sp && sp.hasEffect(FairyEffects.ETHEREAL)) {
+        if (p instanceof ServerPlayer sp && sp.getEffect(FairyEffects.ETHEREAL) instanceof net.minecraft.world.effect.MobEffectInstance e
+                && e.getDuration() <= cubicdreams.fairycompanion.Config.ETHEREAL_SECONDS.get() * 20 - ETHEREAL_GRACE) { // 0.40.2: the first 5 s hold, whatever you do
             sp.removeEffect(FairyEffects.ETHEREAL);
             sp.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.ethereal_end"), true);
         }

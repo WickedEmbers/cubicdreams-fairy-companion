@@ -625,4 +625,41 @@ public final class ReviewTests {
             done(h, p);
         });
     }
+
+    // ------------------------------------------------------------------ 0.40.2
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void rekindlesFirstSecondsHoldWhateverYouDo(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        var eth = cubicdreams.fairycompanion.effect.FairyEffects.ETHEREAL;
+        int full = Config.ETHEREAL_SECONDS.get() * 20;
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(eth, full, 0));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(p, InteractionHand.MAIN_HAND));
+        h.assertTrue(p.hasEffect(eth), "a click right after Rekindle doesn't end it");
+        p.removeEffect(eth);
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(eth, full - 200, 0));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(p, InteractionHand.MAIN_HAND));
+        h.assertTrue(!p.hasEffect(eth), "after the first 5 s, acting ends it as before");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void housesAndCirclesAreMapWaypoints(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        BlockPos at = new BlockPos(8, 1, 4);
+        h.setBlock(at, cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get());
+        var g = net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), h.absolutePos(at));
+        cubicdreams.fairycompanion.entity.FairyWaypoints.circleSeen(p, g);
+        cubicdreams.fairycompanion.entity.FairyWaypoints.circleSeen(p, g);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyWaypoints.entries(p).stream().filter(x -> x.kind().equals("circle")).count() == 1, "a circle you've been near, once");
+        h.setBlock(at, Blocks.AIR);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyWaypoints.entries(p).stream().noneMatch(x -> x.kind().equals("circle")), "gone with its stone");
+        BlockPos hp = new BlockPos(4, 1, 4);
+        cubicdreams.fairycompanion.entity.FairyHouse.placed(p, h.getLevel(), h.absolutePos(hp));
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyWaypoints.entries(p).stream().anyMatch(x -> x.kind().equals("house")), "your fairy house");
+        cubicdreams.fairycompanion.entity.FairyHouse.removed(h.getLevel(), p.getUUID(), h.absolutePos(hp));
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyWaypoints.entries(p).stream().noneMatch(x -> x.kind().equals("house")), "and gone when it is");
+        done(h, p);
+    }
 }

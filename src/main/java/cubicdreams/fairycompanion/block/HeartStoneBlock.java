@@ -45,6 +45,14 @@ public class HeartStoneBlock extends BaseEntityBlock {
         return super.getDrops(state, params);
     }
 
+    /** 0.40.2: a circle that's gone leaves the map waypoints of everyone online. */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
+        if (!level.isClientSide && !state.is(newState.getBlock()) && level.getServer() != null)
+            cubicdreams.fairycompanion.entity.FairyWaypoints.circleGone(level.getServer(), net.minecraft.core.GlobalPos.of(level.dimension(), pos.immutable()));
+        super.onRemove(state, level, pos, newState, moved);
+    }
+
     /** 0.31.0 (W3): a Fairy Treat for the circle, or (empty-handed) where you stand with it. */
     @Override
     protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,

@@ -2,6 +2,14 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.40.2 (2026-12-10): Rekindle's safe start, and houses and circles on the map
+
+**Change**.
+- **Rekindle:** the first 5 s of the ethereal state hold whatever you do; after that, attacking, breaking, placing or using something ends it as before. Why: a stray click right after being saved ended the protection.
+- **JourneyMap waypoints:** your fairy house(s) (lavender) and every natural fairy circle you've been within 24 blocks of (green, the last 16). A circle whose heart stone is gone leaves the map. Marked places still fill the rest of the 40 waypoints.
+- **Not built: a full-moon swarm**. Full moon already triples wild fairy spawns; more could crowd ATM10's mob cap, and it needs a play test to judge. Left on the 1.1 list.
+- 265 game tests (2 new in `ReviewTests`).
+
 ### 0.40.1 (2026-12-10): sweep part 2: wording left over from the jar days
 
 **Change**.

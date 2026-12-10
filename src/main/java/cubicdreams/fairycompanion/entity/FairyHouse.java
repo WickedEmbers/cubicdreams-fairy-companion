@@ -72,11 +72,16 @@ public final class FairyHouse {
         w.houses.put(p.getUUID(), l);
         w.setDirty();
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.house_placed"), true);
+        FairyWaypoints.send(p); // 0.40.2: a map waypoint
     }
 
     public static void removed(ServerLevel level, UUID owner, BlockPos pos) {
         FairyWorldData w = FairyWorldData.get(level.getServer());
         List<GlobalPos> l = new ArrayList<>(w.houses.getOrDefault(owner, List.of()));
-        if (l.removeIf(g -> g.dimension() == level.dimension() && g.pos().equals(pos))) { w.houses.put(owner, l); w.setDirty(); }
+        if (l.removeIf(g -> g.dimension() == level.dimension() && g.pos().equals(pos))) {
+            w.houses.put(owner, l);
+            w.setDirty();
+            if (level.getServer().getPlayerList().getPlayer(owner) instanceof ServerPlayer p) FairyWaypoints.send(p);
+        }
     }
 }

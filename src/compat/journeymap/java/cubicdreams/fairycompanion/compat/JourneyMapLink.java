@@ -47,7 +47,7 @@ public class JourneyMapLink implements IClientPlugin {
             for (WaypointsPayload.Entry e : entries) {
                 Waypoint w = WaypointFactory.createClientWaypoint(FairyCompanion.MODID, e.pos(), e.name().getString(),
                         ResourceKey.create(Registries.DIMENSION, e.dimension()), false);
-                w.setColor(switch (e.kind()) { case "grave" -> 0xE0574F; case "find" -> 0x3FD0C0; default -> 0xF2A6E0; });
+                w.setColor(switch (e.kind()) { case "grave" -> 0xE0574F; case "find" -> 0x3FD0C0; case "house" -> 0xC9A0F0; case "circle" -> 0x8FD46A; default -> 0xF2A6E0; });
                 group.addWaypoint(w);
                 api.addWaypoint(FairyCompanion.MODID, w);
             }

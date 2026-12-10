@@ -314,6 +314,8 @@ public class HeartStoneBlockEntity extends BlockEntity {
         residents = here.size();
         if (angry()) return;
         // a natural circle is found already busy the first time a player comes near: half to two thirds of its most (0.35.0: 8 to 10 of 16; was 4 to 6)
+        if (natural && now % 100 < 20) for (var pl : level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class, new AABB(worldPosition).inflate(24), net.minecraft.world.entity.Entity::isAlive))
+            cubicdreams.fairycompanion.entity.FairyWaypoints.circleSeen(pl, net.minecraft.core.GlobalPos.of(level.dimension(), worldPosition)); // 0.40.2: a map waypoint
         if (natural && !seeded && level.getNearestPlayer(c.x, c.y, c.z, 64, false) != null) {
             seeded = true;
             setChanged();
