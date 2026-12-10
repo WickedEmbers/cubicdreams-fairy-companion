@@ -42,6 +42,7 @@ public final class FairyGameTests {
      * NeoForge's FakePlayer drops every packet, which keeps big modpacks (which sync data on join) happy.
  */
     static ServerPlayer player(GameTestHelper h, int x, int y, int z) {
+        cubicdreams.fairycompanion.Machines.allowFakePlayersForTests = true; // 0.40.4: test players are fake players too
         FakePlayer p = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "fairy-test"));
         move(h, p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(x, y, z))));
         h.getLevel().addNewPlayer(p);

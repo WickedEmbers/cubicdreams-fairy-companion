@@ -27,6 +27,7 @@ public class FairyBottleItem extends Item {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        if (cubicdreams.fairycompanion.Machines.is(player)) return InteractionResultHolder.pass(player.getItemInHand(hand)); // 0.40.4: no machines
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             boolean out = !sp.getData(FairyCompanion.FAIRY_DATA).summoned();

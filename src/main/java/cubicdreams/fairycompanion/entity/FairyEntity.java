@@ -363,6 +363,7 @@ public class FairyEntity extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (cubicdreams.fairycompanion.Machines.is(player)) return InteractionResult.PASS; // 0.40.4: no machines
         if (!player.getUUID().equals(ownerId) && !level().isClientSide) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
         if (stack.is(FairyCompanion.FAIRY_TREAT.get())) {

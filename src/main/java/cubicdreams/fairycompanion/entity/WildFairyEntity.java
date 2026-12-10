@@ -925,6 +925,7 @@ public class WildFairyEntity extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (cubicdreams.fairycompanion.Machines.is(player)) return InteractionResult.PASS; // 0.40.4: no machines
         ItemStack held = player.getItemInHand(hand);
         if (!isFree()) return InteractionResult.PASS;
         if ("lost".equals(request) && FairyRequests.isKeepsakeFor(held, this)) { // 0.31.0 (W4): her lost keepsake, back

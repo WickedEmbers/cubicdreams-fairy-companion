@@ -132,6 +132,7 @@ public class FairyJarItem extends Item {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        if (cubicdreams.fairycompanion.Machines.is(player)) return InteractionResultHolder.pass(player.getItemInHand(hand)); // 0.40.4: no machines
         ItemStack stack = player.getItemInHand(hand);
         boolean release = player.isShiftKeyDown();
         if (!release && !needsHealing(player)) {

@@ -57,14 +57,14 @@ public class HeartStoneBlock extends BaseEntityBlock {
     @Override
     protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                                    net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
-        if (!stack.is(cubicdreams.fairycompanion.FairyCompanion.FAIRY_TREAT.get())) return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!stack.is(cubicdreams.fairycompanion.FairyCompanion.FAIRY_TREAT.get()) || cubicdreams.fairycompanion.Machines.is(player)) return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION; // 0.40.4: no machines
         if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp && level.getBlockEntity(pos) instanceof HeartStoneBlockEntity be) be.use(sp, stack);
         return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
     protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
-        if (!cubicdreams.fairycompanion.Config.CIRCLE_STANDING.get()) return net.minecraft.world.InteractionResult.PASS;
+        if (!cubicdreams.fairycompanion.Config.CIRCLE_STANDING.get() || cubicdreams.fairycompanion.Machines.is(player)) return net.minecraft.world.InteractionResult.PASS; // 0.40.4: no machines
         if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp && level.getBlockEntity(pos) instanceof HeartStoneBlockEntity be) be.use(sp, net.minecraft.world.item.ItemStack.EMPTY);
         return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
     }

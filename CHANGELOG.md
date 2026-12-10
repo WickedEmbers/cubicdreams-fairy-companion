@@ -2,6 +2,14 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.40.4 (2026-12-10): machines can't catch or befriend fairies
+
+**Change**.
+- **Machines that act as a stand-in player** (Create's Deployer, which is in ATM10, plus Mekanism, Industrial Foregoing and others) are now ignored by wild fairies, your fairies, heart stones, the Fairy Jar and the Fairy Bottle, and they don't count as you opening a chest. Why: a Deployer could catch wild fairies by the jarful, start befriending one for nobody (she'd hover at the machine; with `roundMinutes = 0` forever), win a fairy for a player who doesn't exist, or anger a circle for every real player nearby.
+- Real players: nothing changes (all 266 earlier tests unchanged and passing).
+- Kept for a public release: Xaero's map icons, the Carry On blacklist, and the capture-mod tag (assessment items 2 to 4).
+- 267 game tests (1 new: a machine can't catch or befriend her, a real player still can).
+
 ### 0.40.3 (2026-12-10): fairy icons on the maps
 
 **Change**.

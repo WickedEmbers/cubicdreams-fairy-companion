@@ -671,4 +671,24 @@ public final class ReviewTests {
                 h.assertTrue(ReviewTests.class.getResource(path) != null, "map icon missing: " + path);
         h.succeed();
     }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void machinesCantCatchOrBefriendFairies(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
+        var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 8));
+        cubicdreams.fairycompanion.Machines.allowFakePlayersForTests = false; // now it's a Deployer
+        try {
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GLASS_BOTTLE));
+            w.interact(p, InteractionHand.MAIN_HAND);
+            h.assertTrue(!w.isRemoved(), "a machine can't catch her");
+            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            w.interact(p, InteractionHand.MAIN_HAND);
+            h.assertTrue(w.getFriend() == null, "nor start befriending her");
+        } finally { cubicdreams.fairycompanion.Machines.allowFakePlayersForTests = true; }
+        w.interact(p, InteractionHand.MAIN_HAND);
+        h.assertTrue(p.getUUID().equals(w.getFriend()), "a real player still can");
+        done(h, p);
+    }
 }

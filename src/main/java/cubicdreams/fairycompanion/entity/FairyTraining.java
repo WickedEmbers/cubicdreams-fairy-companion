@@ -635,7 +635,7 @@ public final class FairyTraining {
         bus.addListener(net.neoforged.bus.api.EventPriority.LOW, FairyTraining::extraDrops);
         bus.addListener(FairyTraining::craftEnchant);
         bus.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {
-            if (e.getEntity() instanceof ServerPlayer sp && !e.isCanceled()) noteOpened(sp, e.getPos());
+            if (e.getEntity() instanceof ServerPlayer sp && !e.isCanceled() && !cubicdreams.fairycompanion.Machines.is(sp)) noteOpened(sp, e.getPos()); // 0.40.4: not a machine
         });
     }
 
