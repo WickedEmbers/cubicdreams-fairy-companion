@@ -413,6 +413,15 @@ public class WildFairyEntity extends PathfinderMob {
     private boolean walkedAway(Player f) {
         double d = f.level() == level() ? f.distanceTo(this) : Double.MAX_VALUE;
         if (d > GIVE_UP) { sayOne(f, "befriend_left"); flyOff(); return true; }
+        if (d > CALL_AFTER && !hasLineOfSight(f) && level() instanceof ServerLevel sl) { // 0.40.0 (sweep): stuck behind a wall or in a cave bend, she pops over to you
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.POOF, getX(), getY() + 0.3, getZ(), 4, 0.1, 0.1, 0.1, 0.01);
+            Vec3 to = f.position().add(f.getLookAngle().multiply(-1.5, 0, -1.5)).add(0, 1.6, 0);
+            teleportTo(to.x, to.y, to.z);
+            goal = null;
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.POOF, getX(), getY() + 0.3, getZ(), 4, 0.1, 0.1, 0.1, 0.01);
+            home = f.blockPosition();
+            return false;
+        }
         if (d > FOLLOW_FROM && ponderTicks <= 0 && startled <= 0) {
             goTo(f.position().add(0, 1.6, 0), d > 10 ? 1.8 : 1.2);
             home = f.blockPosition(); // her little hops and a Shy fairy's darting stay around you
@@ -434,9 +443,15 @@ public class WildFairyEntity extends PathfinderMob {
             return true;
         }
         if (Config.IRON_BOTHERS.get() && FairyWishes.ironPieces(p) > 0) { sayOne(p, "befriend_iron"); return true; }
+        if (p.getData(FairyCompanion.FAIRY_DATA).roster().size() >= cubicdreams.fairycompanion.data.FairyData.MAX_ROSTER) { // 0.40.0 (sweep): not after three rounds of gifts
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.roster_full", cubicdreams.fairycompanion.data.FairyData.MAX_ROSTER), false);
+            return true;
+        }
+        if (befriendingOther(p)) { sayOne(p, "befriend_busy"); return true; } // 0.40.0 (sweep): one at a time, or two of them trail you and talk over each other
         if (role == Role.CIRCLE) leaveCircle(); // she leaves the circle for you
         home = blockPosition();
         calledAfter = false;
+        startedAt = level().getGameTime();
         befriendBy(p);
         String voice = Config.WILD_TRAITS.get() ? "befriend_start_" + getTrait().key() : "befriend_start";
         sayOne(p, voice, askName());
@@ -444,6 +459,12 @@ public class WildFairyEntity extends PathfinderMob {
         level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.7F, FairyPitch.apply(FairyCompanion.SOUND_HAPPY.get(), 1.7F, getUUID()));
         if (level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.5, getZ(), 3, 0.2, 0.1, 0.2, 0);
         return true;
+    }
+
+    /** Whether this player is already befriending another wild fairy (0.40.0, sweep). */
+    private boolean befriendingOther(Player p) {
+        return !level().getEntitiesOfClass(WildFairyEntity.class, p.getBoundingBox().inflate(GIVE_UP + 8),
+                w -> w != this && p.getUUID().equals(w.friend) && !w.isLeaving()).isEmpty();
     }
 
     /**
@@ -945,11 +966,13 @@ public class WildFairyEntity extends PathfinderMob {
 
     /** 0.39.1: empty-hand clicks on the fairy you're befriending, and when the last one was. Three within 5 s call it off. */
     private int cancelClicks;
+    private long startedAt;
     private long cancelClickAt;
     public static final int CANCEL_CLICKS = 3;
 
     private void cancelClick(Player p) {
         long now = level().getGameTime();
+        if (now - startedAt < 40) return; // 0.40.0 (sweep): a double click that started the game doesn't count
         if (now - cancelClickAt > 100) cancelClicks = 0;
         cancelClickAt = now;
         if (++cancelClicks == 1) { sayOne(p, "befriend_cancel_ask"); return; } // "Is something wrong? Tap me twice more to say goodbye."
@@ -1086,7 +1109,7 @@ public class WildFairyEntity extends PathfinderMob {
         // her love, or the last round: it becomes a companion
         if (p instanceof net.minecraft.server.level.ServerPlayer sp) {
             if (!loved) sayOne(sp, "wish_won");
-            FairyManager.befriend(sp, getColor(), love, Config.WILD_TRAITS.get() ? getTrait() : null); // 0.27.0: her love stays her favourite; 0.31.0: so does her trait
+            FairyManager.befriend(sp, getColor(), loved ? id : love, Config.WILD_TRAITS.get() ? getTrait() : null); // 0.27.0: her love stays her favourite; 0.31.0: so does her trait
             poof();
             discard();
         }

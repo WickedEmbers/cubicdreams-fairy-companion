@@ -823,7 +823,7 @@ public final class FairyManager {
             FAIRIES.values().forEach(m -> m.values().forEach(FairyEntity::vanish));
             FAIRIES.clear();
         });
-        bus.addListener((ServerStoppedEvent e) -> { FairyCircleWrath.forgetAll(); FairyXp.forgetAll(); FairyKnacks.forgetAll(); WildFairyEntity.forgetScares(); FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); HISS_WARNED.clear(); PROGRESS.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
+        bus.addListener((ServerStoppedEvent e) -> { FairyArch.forgetAll(); FairyLife.forgetAll(); FairyCircleWrath.forgetAll(); FairyXp.forgetAll(); FairyKnacks.forgetAll(); WildFairyEntity.forgetScares(); FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); HISS_WARNED.clear(); PROGRESS.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
  FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyFx.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {

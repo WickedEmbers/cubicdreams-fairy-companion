@@ -1557,6 +1557,15 @@ public class FairyEntity extends PathfinderMob {
                         && level().getBlockState(it.blockPosition().below()).getBlock() != Blocks.HOPPER);
         net.minecraft.world.entity.item.ItemEntity best = null;
         for (var it : items) if (best == null || it.distanceToSqr(owner) < best.distanceToSqr(owner)) best = it;
+        if (best == null && tickCount % 100 == 0) { // 0.40.0 (sweep): she sneezes once at iron lying about
+            var iron = level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, owner.getBoundingBox().inflate(r),
+                    it -> it.isAlive() && it.onGround() && FairyWishes.isIron(it.getItem()) && ironSneezed.add(it.getUUID()));
+            if (!iron.isEmpty() && level() instanceof ServerLevel sl) {
+                FairyFx.particles(sl, ParticleTypes.SNEEZE, getX(), getY() + 0.15, getZ(), 4, 0.05, 0.05, 0.05, 0.02);
+                playSound(net.minecraft.sounds.SoundEvents.PANDA_SNEEZE, 0.4F, 1.9F);
+                if (ironSneezed.size() > 64) ironSneezed.clear();
+            }
+        }
         if (cubicdreams.fairycompanion.FairyLog.on()) {
             if (best != null) cubicdreams.fairycompanion.FairyLog.log(owner, "fetch", "going for %s x%d (%s)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(best.getItem().getItem()), best.getItem().getCount(), cubicdreams.fairycompanion.FairyLog.at(best, owner));
             else for (var it : level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, owner.getBoundingBox().inflate(r + 6), net.minecraft.world.entity.Entity::isAlive))
@@ -1569,6 +1578,8 @@ public class FairyEntity extends PathfinderMob {
      * 0.33.0: items she couldn't reach, until when (game time) she leaves them alone, and where you stood when she gave up.
      * 0.34.0: once you've moved {@link #GIVE_UP_MOVE} blocks from there she tries again, since a new spot may open a way.
  */
+    /** Iron items she already sneezed at (0.40.0), so each one gets one sneeze. */
+    private final java.util.Set<java.util.UUID> ironSneezed = new java.util.HashSet<>();
     private record GaveUp(long until, Vec3 ownerAt) {}
     private final java.util.Map<java.util.UUID, GaveUp> gaveUp = new java.util.HashMap<>();
     public static final int GIVE_UP_TICKS = 1200, GIVE_UP_MOVE = 8;

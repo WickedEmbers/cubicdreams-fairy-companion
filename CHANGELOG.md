@@ -2,6 +2,19 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.40.0 (2026-12-10): sweep part 1: befriending edge cases, iron, and world switching
+
+**Change**.
+- **One befriending at a time:** a second fairy now says you're busy instead of starting a second game. Why: two fairies trailed you and talked over each other.
+- **Sixteen friends:** a fairy says your roster is full before the game, not after three rounds of gifts.
+- **Stuck while following:** more than 16 blocks behind and unable to see you (a wall, a cave bend), she pops over to you. Why: she got stuck and gave up at 32 blocks.
+- **Her favourite thing** is the item you actually gave when you hit her love, not the item her bubble showed (any wool counts, so the shown red wool could become your blue one).
+- **Calling it off:** the double click that starts the game no longer counts as a "call it off" tap (2 s grace).
+- **Iron when fetching:** she sneezes once at each iron item lying in reach that she won't fetch, so you see why she leaves it.
+- **Single player, switching worlds:** the dread and nemesis memory, the "she flees" line and sneezes kept the old world's clock and could stay silent in another world; now cleared when the world closes.
+- **Wording:** config comments for befriending updated; the 0.39.1 note on the sparkle reserve corrected (Rekindle needs no sparkle; the reserve is for heals, Featherfall, Air, Safe haven and the Ward).
+- 263 game tests (3 new in `ReviewTests`; the tap test now also checks the double click).
+
 ### 0.39.1 (2026-12-10): play test 1 fixes, and befriending you can actually win
 
 **Change**.
@@ -19,7 +32,7 @@ Every version, newest first. The README keeps only the last 3 entries (since 0.3
 - **Iron, refused outright:** a Big job on iron (the `cubicdreams_fairy_companion:iron` block tag, or a block whose item is iron) is refused; she won't fetch any item with "iron" as a whole word in its id or in the iron tags. Iron by name now matches whole words only, so "environment" or "ironwood" items no longer count as iron.
 - **Fetch:** a monster more than 8 blocks from you no longer pulls her off an item she's fetching (she flew back and forth). Reach up to 24 at Companion 5 (`companion.fetchReach`, was `fetchRadius` up to 16).
 - **Big job:** spreads up to 32 blocks from where you point (`companion.bigJobSpread`, was `bigJobRange` 16).
-- **Sparkle reserve:** combat keeps 25 sparkle (`combat.sparkleReserve`) when she knows Healing or Hazards, so Rekindle and Featherfall still have something. `/fairy info` says why Rekindle won't save you right now, and the debug log names what killed you and why Rekindle didn't step in.
+- **Sparkle reserve:** combat keeps 25 sparkle (`combat.sparkleReserve`) when she knows Healing or Hazards, so her saving spells (heals, Featherfall, Air, Safe haven, the Ward) still have something; Rekindle needs none. `/fairy info` says why Rekindle won't save you right now, and the debug log names what killed you and why Rekindle didn't step in.
 - **Vengeance Spirits** (EvilCraft) are no longer a dread: they appear after every kill.
 - **Texts:** the enemy tooltip showed `%1$s` (a bare % broke it); outdated texts about the bottle and the roster fixed; new lines for calling it off.
 - 260 game tests (13 new in `ReviewTests`).

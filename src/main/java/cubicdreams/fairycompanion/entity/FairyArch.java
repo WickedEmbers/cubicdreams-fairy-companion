@@ -422,6 +422,9 @@ public final class FairyArch {
         }
     }
 
+    /** 0.40.0 (sweep): game times from one world mean nothing in the next (single player switches worlds). */
+    public static void forgetAll() { SORRY.clear(); SEEN.clear(); }
+
     public static void forget(UUID key) { SORRY.remove(key); SEEN.keySet().removeIf(k -> k.startsWith(key + "/")); }
 
     public static void registerEvents(IEventBus bus) {

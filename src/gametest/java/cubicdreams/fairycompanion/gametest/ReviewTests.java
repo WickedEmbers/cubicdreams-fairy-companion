@@ -522,20 +522,26 @@ public final class ReviewTests {
         done(h, p);
     }
 
-    @GameTest(template = ARENA, timeoutTicks = 60)
+    @GameTest(template = ARENA, timeoutTicks = 100)
     public static void threeEmptyHandTapsCallItOff(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 8, 1, 8);
         forgetGifts(p);
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
         var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 8));
-        w.befriendBy(p);
         p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        w.interact(p, InteractionHand.MAIN_HAND); // starts the game
+        w.interact(p, InteractionHand.MAIN_HAND); // a double click
         w.interact(p, InteractionHand.MAIN_HAND);
-        w.interact(p, InteractionHand.MAIN_HAND);
-        h.assertTrue(w.getFriend() != null, "two taps: still playing");
-        w.interact(p, InteractionHand.MAIN_HAND);
-        h.assertTrue(w.getFriend() == null, "three taps: she goes");
-        done(h, p);
+        h.assertTrue(p.getUUID().equals(w.getFriend()), "clicks right after the start don't call it off");
+        h.runAfterDelay(45, () -> {
+            w.interact(p, InteractionHand.MAIN_HAND);
+            w.interact(p, InteractionHand.MAIN_HAND);
+            h.assertTrue(w.getFriend() != null, "two taps: still playing");
+            w.interact(p, InteractionHand.MAIN_HAND);
+            h.assertTrue(w.getFriend() == null, "three taps: she goes");
+            done(h, p);
+        });
     }
 
     @GameTest(template = ARENA, timeoutTicks = 200)
@@ -569,5 +575,54 @@ public final class ReviewTests {
         h.assertTrue(FairyTraining.startBigJob(p, h.absolutePos(at)) == 0, "she won't touch iron ore");
         h.setBlock(at, Blocks.AIR);
         done(h, p);
+    }
+
+    // ------------------------------------------------------------------ 0.40.0 sweep
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void oneBefriendingAtATime(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        forgetGifts(p);
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
+        var a = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 8));
+        var b = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(7, 2, 8));
+        p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        h.assertTrue(a.startBefriending(p) && p.getUUID().equals(a.getFriend()), "the first one starts");
+        b.startBefriending(p);
+        h.assertTrue(b.getFriend() == null, "the second one waits her turn");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void aFullRosterIsSaidBeforeTheGame(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
+        var d = p.getData(FairyCompanion.FAIRY_DATA);
+        for (int i = 0; i < cubicdreams.fairycompanion.data.FairyData.MAX_ROSTER; i++) d = d.withNewFairy(cubicdreams.fairycompanion.data.FairyProfile.create(p.getRandom()));
+        p.setData(FairyCompanion.FAIRY_DATA, d);
+        var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 8));
+        p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        w.startBefriending(p);
+        h.assertTrue(w.getFriend() == null, "sixteen friends: she doesn't start a game you can't finish");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void stuckBehindAWallSheHopsToYou(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 1, 1, 1);
+        forgetGifts(p);
+        var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(2, 2, 1));
+        w.befriendBy(p);
+        BlockPos c = new BlockPos(14, 3, 14); // a sealed stone box in the far corner of the arena
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-1, -1, -1), c.offset(1, 1, 1))) if (!q.equals(c)) h.setBlock(q, Blocks.STONE);
+        var at = h.absolutePos(c);
+        w.teleportTo(at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5);
+        h.runAfterDelay(25, () -> {
+            h.assertTrue(w.getFriend() != null && w.distanceTo(p) < 6, "she popped over: " + w.distanceTo(p));
+            done(h, p);
+        });
     }
 }

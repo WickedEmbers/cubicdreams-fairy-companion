@@ -59,6 +59,9 @@ public final class FairyLife {
     /** Per fairy: game time of her next possible sneeze (at most about one a minute). */
     private static final java.util.Map<java.util.UUID, Long> NEXT_SNEEZE = new java.util.HashMap<>();
 
+    /** 0.40.0 (sweep): cleared when the server stops, so another world's later game time can't hold sneezes back. */
+    public static void forgetAll() { NEXT_SNEEZE.clear(); }
+
     public static boolean sneeze(FairyEntity f) {
         if (!(f.level() instanceof ServerLevel sl) || sl.getGameTime() < NEXT_SNEEZE.getOrDefault(f.getProfileId(), 0L)) return false;
         boolean iron = !sl.getEntitiesOfClass(IronGolem.class, f.getBoundingBox().inflate(3)).isEmpty();

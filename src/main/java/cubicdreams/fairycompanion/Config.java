@@ -242,7 +242,7 @@ public final class Config {
                      "below half happiness, none. 0 = no gifts.")
             .defineInRange("personality.giftMinutes", 10, 0, 600);
     public static final ModConfigSpec.BooleanValue WILD_CATCHING = B.comment("Whether wild fairies can be caught with a glass bottle.").define("wild.catching", true);
-    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest rounds a released fairy asks for (one group each: flowers, sweets, fruit, shiny, seeds, colourful, soft, golden; five items of it).").defineInRange("wild.wishesMin", 3, 1, 8);
+    public static final ModConfigSpec.IntValue WILD_WISHES_MIN = B.comment("Fewest rounds a fairy you're befriending asks for (one group each: flowers, sweets, fruit, shiny, seeds, colourful, soft, golden; five kinds of it, from things you've had).").defineInRange("wild.wishesMin", 3, 1, 8);
     public static final ModConfigSpec.IntValue WILD_WISHES_MAX = B.comment("Most rounds a released fairy asks for (picked at random between min and max for each fairy).").defineInRange("wild.wishesMax", 3, 1, 8);
     public static final ModConfigSpec.BooleanValue WILD_HOUSE_LURE = B.comment("Whether a fairy house draws wild fairies within 32 blocks: they circle it and slip inside now and then.").define("wild.houseLure", true);
     public static final ModConfigSpec.BooleanValue WILD_TRAITS = B.comment("0.31.0: whether wild fairies have a trait that changes befriending (Shy flees runners, Bold has longer rounds, Cheeky fakes one wish, Dreamy forgets once, Diligent shows her wishes slowly). The fairy keeps the trait when she becomes yours.").define("wild.traits", true);
@@ -279,10 +279,10 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue RESPECT_CLAIMS = B.comment("0.32.0: pranks only change blocks you could break yourself (asks land-claim mods such as FTB Chunks through the normal block-break event, without breaking anything).").define("general.respectClaims", true);
     public static final ModConfigSpec.IntValue WILD_STRIKES = B.comment("Wrong gifts (anything not on her wish list) before a fairy you're befriending flies off. Iron sends her off at once.").defineInRange("wild.wrongGifts", 3, 1, 20);
     public static final ModConfigSpec.BooleanValue IRON_BOTHERS = B.comment("Whether fairies mind iron you wear or hold: wild ones keep 2 blocks away plus 2 per piece, yours lose a little happiness (never below 50) and grumble now and then.").define("wild.ironBothers", true);
-    public static final ModConfigSpec.IntValue WILD_GIFT_MEMORY = B.comment("How many of your latest gifts that won a round fairies remember (fairies gossip): those are left out of new wish lists.").defineInRange("wild.giftMemory", 10, 0, 100);
+    public static final ModConfigSpec.IntValue WILD_GIFT_MEMORY = B.comment("How many of your latest gifts that won a round fairies remember (fairies gossip): their kinds are left out of new wish lists while other kinds are left.").defineInRange("wild.giftMemory", 10, 0, 100);
 
     public static final ModConfigSpec.IntValue WILD_ROUND_MINUTES = B
-            .comment("0.28.0: minutes a released fairy waits for each wish; the clock starts again when a round is won. She warns you one",
+            .comment("0.28.0: minutes a fairy you're befriending waits for each wish (she follows you meanwhile); the clock starts again when a round is won. She warns you one",
                      "minute before, then flies off. 0 = no limit.")
             .defineInRange("wild.roundMinutes", 5, 0, 600);
     public static final ModConfigSpec.DoubleValue JAR_HEAL_SHARE = B
