@@ -77,6 +77,7 @@ public final class FairySpells {
  */
     static boolean attempt(ServerPlayer p, FairyEntity f, FairyTree.Branch branch, float cost) {
         if (FairyManager.sparkle(p) < cost) { spellLog(p, branch, cost, "not enough sparkle"); return false; }
+        if (branch == FairyTree.Branch.COMBAT && cost > 0 && FairyManager.sparkle(p) - cost < reserve(p, f)) { spellLog(p, branch, cost, "keeping the reserve"); return false; }
         if (f.getRandom().nextDouble() < chance(p, branch)) {
             FairyManager.spend(p, cost);
             FairyManager.jobXp(p, 1);
@@ -88,6 +89,13 @@ public final class FairySpells {
         FairyChatter.sorry(p, f, false);
         spellLog(p, branch, cost, "fizzled");
         return false;
+    }
+
+    /** 0.39.1 (play test): sparkle kept back from Combat for the spells that save you; 0 if she knows none of them. */
+    public static float reserve(ServerPlayer p, FairyEntity f) {
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        if (q == null || q.tier(FairyTree.Branch.HEALING) < 1 && q.tier(FairyTree.Branch.HAZARDS) < 1) return 0;
+        return Config.SPARKLE_RESERVE.get();
     }
 
     /** Names the spell by where in the source it was asked for (method, file and line), which pins down the exact spell. */
@@ -327,17 +335,11 @@ public final class FairySpells {
      * @return true if a fairy saved the player
  */
     public static boolean tryRevive(ServerPlayer p, net.minecraft.world.damagesource.DamageSource source) {
-        if (!Config.REVIVE.get()) return false;
-        if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false; // /kill and the void
-        if (p.getY() < p.level().getMinBuildHeight()) return false;
-        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+        String why = whyNoRekindle(p, source);
+        if (cubicdreams.fairycompanion.FairyLog.on()) cubicdreams.fairycompanion.FairyLog.log(p, "death", "Rekindle: %s", why == null ? "steps in" : why);
+        if (why != null) return false;
         long now = p.server.overworld().getGameTime();
-        FairyEntity ready = null;
-        for (FairyEntity f : FairyManager.all(p)) {
-            FairyProfile q = data.profile(f.getProfileId());
-            if (q != null && q.has(FairyTree.Ability.REKINDLE) && q.ready("revive", now)) { ready = f; break; }
-        }
-        if (ready == null || locked(p, now)) return false;
+        FairyEntity ready = rekindler(p, now);
         revive(p, ready);
         lock(p, now);
         int minutes = FairyHouse.hasHouse(p) ? Config.EXHAUSTED_HOUSE_MINUTES.get() : Config.EXHAUSTED_MINUTES.get();
@@ -345,6 +347,41 @@ public final class FairySpells {
         p.sendSystemMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.revived", ready.getDisplayName(), minutes));
         FairyMoments.rekindled(p, ready);
         return true;
+    }
+
+    /** The fairy out who can Rekindle you now, or null. */
+    @org.jetbrains.annotations.Nullable
+    private static FairyEntity rekindler(ServerPlayer p, long now) {
+        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+        for (FairyEntity f : FairyManager.all(p)) {
+            FairyProfile q = data.profile(f.getProfileId());
+            if (q != null && q.has(FairyTree.Ability.REKINDLE) && q.ready("revive", now)) return f;
+        }
+        return null;
+    }
+
+    /** 0.39.1: why Rekindle won't save you from this death, or null if she will (for the debug log and /fairy info). */
+    @org.jetbrains.annotations.Nullable
+    public static String whyNoRekindle(ServerPlayer p, @org.jetbrains.annotations.Nullable net.minecraft.world.damagesource.DamageSource source) {
+        if (!Config.REVIVE.get()) return "switched off (spells.revive)";
+        if (source != null && source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return "the damage bypasses everything (/kill, the void)";
+        if (p.getY() < p.level().getMinBuildHeight()) return "below the world";
+        long now = p.server.overworld().getGameTime();
+        FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
+        List<FairyEntity> out = FairyManager.all(p);
+        if (out.isEmpty()) return "no fairy out";
+        boolean knows = false, enabled = false;
+        for (FairyEntity f : out) {
+            FairyProfile q = data.profile(f.getProfileId());
+            if (q == null) continue;
+            knows |= q.knows(FairyTree.Ability.REKINDLE);
+            enabled |= q.has(FairyTree.Ability.REKINDLE);
+        }
+        if (!knows) return "no fairy out has Healing 5";
+        if (!enabled) return "Rekindle is switched off in her toggles";
+        if (rekindler(p, now) == null) return "every Rekindle fairy out is still exhausted";
+        if (locked(p, now)) return "another Rekindle less than " + Config.REKINDLE_LOCK.get() + " minutes ago";
+        return null;
     }
 
     private static final String REKINDLED = FairyCompanion.MODID + "_rekindled";

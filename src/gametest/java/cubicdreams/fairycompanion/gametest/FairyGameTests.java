@@ -2204,10 +2204,10 @@ public final class FairyGameTests {
         h.assertTrue(list.stream().allMatch(w -> wild.getGroup().has(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(w))))),
                 "all from her group");
         // something of her group that isn't on the list doesn't count: a wrong gift (dropped nearby)
-        var other = wild.getGroup().items().stream().filter(i -> !list.contains(id(i))).findFirst();
+        var other = wild.getGroup().items().stream().filter(i -> wild.wishFor(new ItemStack(i)) == null).findFirst(); // 0.39.1: another kind
         var wrongItem = other.isPresent() ? other.get() : Items.DIRT;
         var wrong = new ItemStack(wrongItem);
-        h.assertTrue(wild.verdict(p, wrong) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.NEUTRAL, "not on the list: no good, even from her group");
+        h.assertTrue(wild.verdict(p, wrong) == cubicdreams.fairycompanion.entity.WildFairyEntity.Verdict.NEUTRAL, "not a kind on the list: no good, even from her group");
         offer(p, wild, wrong);
         var dropped = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(6), e -> e.getItem().is(wrongItem));
         h.assertTrue(!wild.isPondering() && p.getMainHandItem().isEmpty() && dropped.size() == 1 && wild.getStrikes() == 1 && wild.getFriend() != null,

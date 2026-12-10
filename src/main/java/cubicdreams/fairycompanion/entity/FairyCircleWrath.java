@@ -108,6 +108,13 @@ public final class FairyCircleWrath {
         FairyShun.crime(p, sl);
     }
 
+    /** 0.39.1: whether this fairy is in a circle swarm that is after this player (then nothing keeps her away from you). */
+    public static boolean swarmingFor(Player p, WildFairyEntity w) {
+        if (w.getRole() != WildFairyEntity.Role.CIRCLE || w.getHome() == null) return false;
+        Swarm s = SWARMS.get(w.getHome());
+        return s != null && s.target().equals(p.getUUID()) && s.until() > w.level().getGameTime();
+    }
+
     /** Whether this circle's swarm is out after someone. */
     public static boolean swarming(HeartStoneBlockEntity be) {
         Swarm s = SWARMS.get(be.getBlockPos());

@@ -71,9 +71,9 @@ public final class ReviewTests {
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
         w.interact(p, MAIN);
         h.assertTrue(p.getUUID().equals(w.getFriend()), "an empty hand and no iron: she starts her game");
-        p.setPos(p.getX() + 30, p.getY(), p.getZ());
+        p.setPos(p.getX() + 40, p.getY(), p.getZ()); // 0.39.1: she follows, but not past 32 blocks
         h.succeedWhen(() -> {
-            h.assertTrue(w.getFriend() == null || w.isLeaving() || w.isRemoved(), "past 24 blocks she gives up");
+            h.assertTrue(w.getFriend() == null || w.isLeaving() || w.isRemoved(), "left behind past 32 blocks she gives up");
             w.discard();
             FairyManager.remove(p);
             h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
@@ -369,5 +369,205 @@ public final class ReviewTests {
             for (String fx : List.of("fx.flute", "fx.pling")) h.assertTrue(json.has(fx), "the tune notes: " + fx);
         } catch (java.io.IOException ex) { throw new RuntimeException(ex); }
         h.succeed();
+    }
+
+    // ------------------------------------------------------------------ 0.39.1: play test 1
+
+    @GameTest(template = ARENA, timeoutTicks = 40, batch = "rekindle")
+    public static void rekindleSavesYouFromARealDeath(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        cubicdreams.fairycompanion.entity.FairySpells.clearLock(p);
+        teach(p, FairyTree.Branch.HEALING, 5);
+        summon(p);
+        h.runAfterDelay(2, () -> {
+            p.hurt(h.getLevel().damageSources().stalagmite(), 1000F);
+            h.assertTrue(p.isAlive() && p.getHealth() > 0, "a fall onto a stalagmite: she brings you back, health " + p.getHealth());
+            cubicdreams.fairycompanion.entity.FairySpells.clearLock(p);
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void anAngrySwarmIsNotKeptAwayByACatch(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 12);
+        BlockPos at = new BlockPos(8, 0, 8);
+        h.setBlock(at, cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE.get());
+        var be = (cubicdreams.fairycompanion.block.HeartStoneBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(at));
+        be.setNatural(true);
+        var w = wildAt(h, 8, 10);
+        w.setRole(WildFairyEntity.Role.CIRCLE, h.absolutePos(at), null);
+        WildFairyEntity.scare(p);
+        boolean before = w.keepFromIron();
+        cubicdreams.fairycompanion.entity.FairyCircleWrath.hostile(h.getLevel(), be, p);
+        boolean swarming = cubicdreams.fairycompanion.entity.FairyCircleWrath.swarmingFor(p, w), after = w.keepFromIron();
+        h.setBlock(at, Blocks.AIR);
+        cubicdreams.fairycompanion.entity.FairyCircleWrath.forget(p);
+        WildFairyEntity.forgetScares();
+        cubicdreams.fairycompanion.entity.FairyShun.clear(p);
+        h.getLevel().getEntitiesOfClass(WildFairyEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(at)).inflate(30), wf -> wf.getFriend() == null).forEach(net.minecraft.world.entity.Entity::discard);
+        h.assertTrue(before, "after a catch she keeps away");
+        h.assertTrue(swarming && !after, "but not while her circle swarms you: " + swarming + " " + after);
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void combatKeepsASparkleReserveForSavingYou(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        var f = FairyManager.get(p);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.reserve(p, f) == 0, "no lifesavers known: no reserve");
+        teach(p, FairyTree.Branch.HAZARDS, 2);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.reserve(p, f) == Config.SPARKLE_RESERVE.get() && Config.SPARKLE_RESERVE.getDefault() == 25, "Featherfall known: 25 kept back");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void fairyInfoSaysWhyRekindleWontSaveYou(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        cubicdreams.fairycompanion.entity.FairySpells.clearLock(p);
+        summon(p);
+        h.assertTrue("no fairy out has Healing 5".equals(cubicdreams.fairycompanion.entity.FairySpells.whyNoRekindle(p, null)), "without Healing 5");
+        teach(p, FairyTree.Branch.HEALING, 5);
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairySpells.whyNoRekindle(p, null) == null, "with it: ready");
+        FairyManager.updateLeader(p, q -> q.withEnabled(FairyTree.Ability.REKINDLE, false));
+        h.assertTrue(String.valueOf(cubicdreams.fairycompanion.entity.FairySpells.whyNoRekindle(p, null)).contains("switched off"), "switched off in her toggles");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void vengeanceSpiritsAreNoDread(GameTestHelper h) {
+        try (var in = ReviewTests.class.getResourceAsStream("/data/cubicdreams_fairy_companion/tags/entity_type/dreads.json")) {
+            String s = new String(in.readAllBytes());
+            h.assertTrue(!s.contains("vengeance_spirit"), "EvilCraft's spirits appear after every kill: not a dread");
+        } catch (java.io.IOException ex) { throw new RuntimeException(ex); }
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void noBarePercentInMessagesWithPlaceholders(GameTestHelper h) {
+        try (var lang = ReviewTests.class.getResourceAsStream("/assets/cubicdreams_fairy_companion/lang/en_us.json")) {
+            var en = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(lang)).getAsJsonObject();
+            var bad = java.util.regex.Pattern.compile("%(?!%|s|\\d+\\$s)");
+            for (var e : en.entrySet()) {
+                String v = e.getValue().getAsString();
+                if (!v.contains("%s") && !v.matches("(?s).*%\\d+\\$s.*")) continue; // no placeholders: Minecraft shows it as it is
+                String rest = v.replace("%%", "");
+                h.assertTrue(!bad.matcher(rest).find(), "a bare % breaks the whole message (write %%): " + e.getKey());
+            }
+        } catch (java.io.IOException ex) { throw new RuntimeException(ex); }
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void fairyWishesListsEveryGroup(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        var server = h.getLevel().getServer();
+        int n;
+        try { n = server.getCommands().getDispatcher().execute("fairy wishes", p.createCommandSourceStack().withPermission(0).withSuppressedOutput()); }
+        catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) { throw new RuntimeException(e); }
+        h.assertTrue(n >= cubicdreams.fairycompanion.entity.FairyWishes.Group.values().length, "every group listed, items counted: " + n);
+        done(h, p);
+    }
+
+    // ------------------------------------------------------------------ 0.39.1: befriending by kinds you've had
+
+    private static void had(ServerPlayer p, net.minecraft.world.item.Item i) {
+        p.getStats().setValue(p, net.minecraft.stats.Stats.ITEM_PICKED_UP.get(i), 1);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void sheAsksForKindsYouveHad(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        forgetGifts(p);
+        had(p, Items.RED_WOOL);
+        had(p, Items.STRING);
+        had(p, Items.RAW_GOLD); // one golden kind: not enough for her to ask for golden things
+        var rnd = net.minecraft.util.RandomSource.create(3);
+        for (int i = 0; i < 20; i++) {
+            var g = cubicdreams.fairycompanion.entity.FairyWishes.pick(List.of(), p, rnd);
+            h.assertTrue(g == cubicdreams.fairycompanion.entity.FairyWishes.Group.SOFT, "only soft has two kinds you've had: " + g);
+            var l = cubicdreams.fairycompanion.entity.FairyWishes.wishList(g, p, List.of(), rnd);
+            h.assertTrue(l.size() == 5 && l.contains("minecraft:red_wool") && l.contains("minecraft:string"), "what you've had, shown as you had it: " + l);
+            h.assertTrue(l.stream().noneMatch(x -> x.endsWith("_wool") && !x.equals("minecraft:red_wool")), "one wool, not two: " + l);
+        }
+        // a newcomer who has had nothing never gets golden or shiny things
+        ServerPlayer q = player(h, 9, 1, 9);
+        for (int i = 0; i < 40; i++) {
+            var g = cubicdreams.fairycompanion.entity.FairyWishes.pick(List.of(), q, rnd);
+            h.assertTrue(g != cubicdreams.fairycompanion.entity.FairyWishes.Group.GOLDEN && g != cubicdreams.fairycompanion.entity.FairyWishes.Group.SHINY, "not for a newcomer: " + g);
+        }
+        q.discard();
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void anyColourOfAWishedKindCounts(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        forgetGifts(p);
+        var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 8));
+        w.befriendBy(p);
+        w.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.SOFT, List.of("minecraft:red_wool", "minecraft:white_bed", "minecraft:string"), "minecraft:air");
+        h.assertTrue(w.verdict(p, new ItemStack(Items.BLUE_WOOL)) == WildFairyEntity.Verdict.LIKE, "any wool for red wool");
+        h.assertTrue(w.verdict(p, new ItemStack(Items.PURPLE_BED)) == WildFairyEntity.Verdict.LIKE, "any bed");
+        h.assertTrue(w.verdict(p, new ItemStack(Items.WHITE_CARPET)) == WildFairyEntity.Verdict.NEUTRAL, "a carpet is not wool");
+        w.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.COLOURFUL, List.of("minecraft:red_dye"), "minecraft:red_dye");
+        h.assertTrue(w.verdict(p, new ItemStack(Items.RED_DYE)) == WildFairyEntity.Verdict.LOVE && w.verdict(p, new ItemStack(Items.BLUE_DYE)) == WildFairyEntity.Verdict.NEUTRAL,
+                "dyes: each colour its own kind, and her love counts");
+        w.setRound(cubicdreams.fairycompanion.entity.FairyWishes.Group.GOLDEN, List.of("minecraft:golden_sword"), "minecraft:air");
+        h.assertTrue(w.verdict(p, new ItemStack(Items.GOLDEN_PICKAXE)) == WildFairyEntity.Verdict.LIKE, "any golden tool");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void threeEmptyHandTapsCallItOff(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        forgetGifts(p);
+        var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(9, 2, 8));
+        w.befriendBy(p);
+        p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        w.interact(p, InteractionHand.MAIN_HAND);
+        w.interact(p, InteractionHand.MAIN_HAND);
+        h.assertTrue(w.getFriend() != null, "two taps: still playing");
+        w.interact(p, InteractionHand.MAIN_HAND);
+        h.assertTrue(w.getFriend() == null, "three taps: she goes");
+        done(h, p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void sheFollowsYouWhileYouFetch(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 3, 1, 3);
+        forgetGifts(p);
+        var w = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(4, 2, 3));
+        w.befriendBy(p);
+        move(h, p, net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(13, 1, 13))));
+        h.runAfterDelay(160, () -> {
+            h.assertTrue(w.getFriend() != null && w.distanceTo(p) < 6, "she came along: " + w.distanceTo(p));
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void ironIsAWholeWord(GameTestHelper h) {
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyWishes.isIron(new ItemStack(Items.IRON_INGOT)) && cubicdreams.fairycompanion.entity.FairyWishes.isIron(new ItemStack(Items.RAW_IRON))
+                && cubicdreams.fairycompanion.entity.FairyWishes.isIron(new ItemStack(Items.IRON_DOOR)), "iron things");
+        h.assertTrue(!cubicdreams.fairycompanion.entity.FairyWishes.isIron(new ItemStack(Items.GOLD_INGOT)), "gold is fine");
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void bigJobRefusesIron(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 1, 8);
+        BlockPos at = new BlockPos(10, 1, 8);
+        h.setBlock(at, Blocks.IRON_ORE);
+        h.assertTrue(FairyTraining.startBigJob(p, h.absolutePos(at)) == 0, "she won't touch iron ore");
+        h.setBlock(at, Blocks.AIR);
+        done(h, p);
     }
 }

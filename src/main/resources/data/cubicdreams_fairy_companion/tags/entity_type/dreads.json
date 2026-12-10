@@ -5,7 +5,6 @@
     { "id": "born_in_chaos_v1:lifestealer", "required": false },
     { "id": "deeperdarker:stalker", "required": false },
     { "id": "deeperdarker:shattered", "required": false },
-    { "id": "evilcraft:vengeance_spirit", "required": false },
     { "id": "alexscaves:watcher", "required": false },
     { "id": "alexscaves:forsaken", "required": false },
     { "id": "twilightforest:wraith", "required": false }

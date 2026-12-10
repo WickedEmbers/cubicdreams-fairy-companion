@@ -2,6 +2,28 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.39.1 (2026-12-10): play test 1 fixes, and befriending you can actually win
+
+**Change**.
+- **Befriending: kinds you've had before.** Why: in ATM10 8.6 the groups hold 37 to 734 items (Chipped alone adds 640 soft ones), her 5 exact wishes were drawn from all of them, and since 0.38.0 she stayed put, so you could almost never win without luck or cheats. Now:
+  - Each wish is a **kind**: any wool for wool, any bed, any carpet, any colour of a dye, any golden tool or armour piece, any gold ore. Other items: the same item in any colour ("tulip").
+  - Her 5 wishes are kinds **you've had before** (picked up, crafted or smelted, mined, or in your inventory now), shown as an item you had. Fewer than 5: the **easiest vanilla kinds** of the group fill the gaps (wool before bed, poppy before peony).
+  - She only asks for a **group you've had at least 2 kinds of**. If none qualifies, the group(s) you've had most kinds of, never golden or shiny for a newcomer.
+  - **She follows you** through the round, so you can go and get it. Left behind past 16 blocks she calls after you; past 32, or another dimension, she gives up (no strike).
+  - **Three empty-hand taps** within 5 s call it off, no strike, no grudge.
+  - Gossip now leaves out the **kind** of a recent winning gift (if nothing else is left, it may come back).
+  - **Soft** also holds beds and leather.
+  - `/fairy wishes` adds how many kinds of each group you've had; **`/fairy wishes sample`** shows 10 lists she'd make for you now (green: you've had it; grey: filled in).
+  - Rejected: curated short lists (the "why is this not soft?" problem), whole-group wishes (too easy to fail at), bigger time limits alone (the luck stays).
+- **Circle swarm fixed:** after a second catch the angry circle's fairies hovered 12 to 16 blocks away instead of swarming, because the catch's keep-away won over the swarm. A swarm now ignores the keep-away. Catching one also says why the others keep away.
+- **Iron, refused outright:** a Big job on iron (the `cubicdreams_fairy_companion:iron` block tag, or a block whose item is iron) is refused; she won't fetch any item with "iron" as a whole word in its id or in the iron tags. Iron by name now matches whole words only, so "environment" or "ironwood" items no longer count as iron.
+- **Fetch:** a monster more than 8 blocks from you no longer pulls her off an item she's fetching (she flew back and forth). Reach up to 24 at Companion 5 (`companion.fetchReach`, was `fetchRadius` up to 16).
+- **Big job:** spreads up to 32 blocks from where you point (`companion.bigJobSpread`, was `bigJobRange` 16).
+- **Sparkle reserve:** combat keeps 25 sparkle (`combat.sparkleReserve`) when she knows Healing or Hazards, so Rekindle and Featherfall still have something. `/fairy info` says why Rekindle won't save you right now, and the debug log names what killed you and why Rekindle didn't step in.
+- **Vengeance Spirits** (EvilCraft) are no longer a dread: they appear after every kill.
+- **Texts:** the enemy tooltip showed `%1$s` (a bare % broke it); outdated texts about the bottle and the roster fixed; new lines for calling it off.
+- 260 game tests (13 new in `ReviewTests`).
+
 ### 0.39.0 (2026-12-10): the full review, topics 14 to 21, and the last sounds
 
 **Change**.

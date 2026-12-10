@@ -386,8 +386,8 @@ public final class Config {
             List.of(0, 10, 15, 20, 25), "Focus bonus in percent (everything she does) and in success points, by Companion tier.");
 
     // ---- Companion
-    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FETCH_RADIUS = ints("companion.fetchRadius",
-            List.of(6, 10, 14, 14, 14), "How far (blocks) from you she fetches items lying still, by Companion tier 1 to 5.");
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FETCH_RADIUS = ints("companion.fetchReach",
+            List.of(6, 10, 16, 20, 24), "How far (blocks) from you she fetches items lying still, by Companion tier 1 to 5. 0.39.1 (play test): up to 24 (was 14; key was companion.fetchRadius).");
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FETCH_SECONDS = ints("companion.fetchPause",
             List.of(10, 4, 2, 1, 1), "Seconds she waits between two fetches, by Companion tier (tier 1 fetches only now and then).");
     public static final ModConfigSpec.DoubleValue PRANK_MINUTES = B
@@ -411,8 +411,9 @@ public final class Config {
             .defineInRange("companion.bigJobMaxBlocks", 64, 1, 512);
     public static final ModConfigSpec.IntValue BIG_JOB_REACH = B.comment("0.38.0: Big job: how far (blocks) you can point at the block to start it (in plain sight).")
             .defineInRange("companion.bigJobReach", 32, 4, 64);
-    public static final ModConfigSpec.IntValue BIG_JOB_RANGE = B.comment("Big job: only blocks within this many blocks of the block you point at count (0.38.0: of the block, was of you).")
-            .defineInRange("companion.bigJobRange", 16, 4, 48);
+    public static final ModConfigSpec.IntValue BIG_JOB_RANGE = B.comment("Big job: only blocks within this many blocks of the block you point at count (0.38.0: of the block, was of you).",
+                    "0.39.1 (play test): 32 (was 16; key was companion.bigJobRange).")
+            .defineInRange("companion.bigJobSpread", 32, 4, 64);
     public static final ModConfigSpec.IntValue BIG_JOB_COOLDOWN = B.comment("Big job: the longest rest in minutes (0.32.1: the rest grows with the blocks done, see bigJobBlocksPerMinute), counted from when the job finishes. No sparkle.")
             .defineInRange("companion.bigJobCooldownMinutes", 15, 0, 1440);
     public static final ModConfigSpec.IntValue BIG_JOB_BLOCKS_PER_MINUTE = B.comment("0.32.1: Big job rest is one minute per this many blocks (started), at least 1 minute, at most bigJobCooldownMinutes.",
@@ -484,6 +485,9 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue DREADS = B.comment("0.36.0: fairies fear dreads (tag cubicdreams_fairy_companion:dreads, e.g. the Warden and the Nightmare Stalker): she senses them",
                     "through walls and warns you; how she fights them depends on her courage.").define("combat.dreads", true);
     public static final ModConfigSpec.IntValue DREAD_SENSE = B.comment("0.36.0: how far (blocks, through walls) fairies sense a dread.").defineInRange("combat.dreadSense", 48, 8, 128);
+    public static final ModConfigSpec.IntValue SPARKLE_RESERVE = B.comment("0.39.1 (play test): sparkle a fairy who knows any Healing or Hazards step keeps back from Combat spells,",
+                    "so a long fight never leaves her unable to save you (Featherfall, Air, Safe haven, the Ward). Rekindle needs none. 0 = off.")
+            .defineInRange("combat.sparkleReserve", 25, 0, 200);
 
     // ---- Fairy house, circles, grave watch
     public static final ModConfigSpec.IntValue HOUSES_PER_PLAYER = B.comment("Fairy houses each player may have.").defineInRange("house.perPlayer", 1, 0, 16);

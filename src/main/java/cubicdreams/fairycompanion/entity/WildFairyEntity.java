@@ -252,10 +252,11 @@ public class WildFairyEntity extends PathfinderMob {
 
     /** The next round (0.28.0): a group she hasn't asked yet and its wish list; her love hides in one round's list. */
     private void nextGroup(@Nullable Player p) {
-        group = FairyWishes.pick(asked, random);
+        var sp = p instanceof net.minecraft.server.level.ServerPlayer s ? s : null;
+        group = FairyWishes.pick(asked, sp, random); // 0.39.1: a group you know at least two kinds of
         asked.add(group.key());
         wishList.clear();
-        wishList.addAll(FairyWishes.wishList(group, p == null ? java.util.List.of() : gifts(p), random));
+        wishList.addAll(FairyWishes.wishList(group, sp, p == null ? java.util.List.of() : gifts(p), random));
         if (asked.size() - 1 == loveRound && love.isEmpty() && !wishList.isEmpty()) love = wishList.get(random.nextInt(wishList.size()));
         if (granted == cheekyRound && fake.isEmpty()) { // Cheeky: one wish on this list she only pretends to want
             var pick = wishList.stream().filter(w -> !w.equals(love)).toList();
@@ -278,10 +279,17 @@ public class WildFairyEntity extends PathfinderMob {
     public Verdict verdict(Player p, ItemStack s) {
         if (s.is(FairyCompanion.FAIRY_TREAT.get())) return treatUsed ? Verdict.TREAT_USED : Verdict.TREAT;
         if (FairyWishes.isIron(s)) return Verdict.IRON;
-        String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
-        if (id.equals(fake) && wishList.contains(id)) return Verdict.FAKE;
-        if (wishList.contains(id)) return id.equals(love) ? Verdict.LOVE : Verdict.LIKE;
-        return Verdict.NEUTRAL;
+        String id = wishFor(s);
+        if (id == null) return Verdict.NEUTRAL;
+        if (id.equals(fake)) return Verdict.FAKE;
+        return id.equals(love) ? Verdict.LOVE : Verdict.LIKE;
+    }
+
+    /** The wish on her list this item answers (0.39.1): any item of the same kind, so any wool for "wool". Null if none. */
+    @Nullable public String wishFor(ItemStack s) {
+        if (group == null || s.isEmpty()) return null;
+        for (String w : wishList) if (FairyWishes.answers(group, s.getItem(), w)) return w; // one wish per kind
+        return null;
     }
 
     /** Fairies gossip (0.25.0): the last gifts this player gave any fairy, newest last; kept through death. */
@@ -393,17 +401,22 @@ public class WildFairyEntity extends PathfinderMob {
         flyOff();
     }
 
-    /** 0.38.0 (review): blocks at which she calls after you, and past which befriending ends. */
-    public static double CALL_AFTER = 12, GIVE_UP = 24;
+    /** 0.39.1: she follows you; past {@link #CALL_AFTER} blocks she calls after you, past {@link #GIVE_UP} befriending ends. */
+    public static double CALL_AFTER = 16, GIVE_UP = 32, FOLLOW_FROM = 4;
     private boolean calledAfter;
 
     /**
-     * 0.38.0 (review): she stays where you met her. Past {@link #CALL_AFTER} blocks she calls after you once; past
-     * {@link #GIVE_UP} the befriending ends and she flies off (not a strike). Room to sort your bag or grab something nearby.
+     * 0.39.1 (was 0.38.0's "she stays where you met her"): she follows you through the round, so you can fetch what she
+     * wishes for. Left behind past {@link #CALL_AFTER} blocks (a fast horse, a pearl) she calls after you once; past
+     * {@link #GIVE_UP}, or in another dimension, the befriending ends and she flies off (not a strike).
  */
     private boolean walkedAway(Player f) {
         double d = f.level() == level() ? f.distanceTo(this) : Double.MAX_VALUE;
         if (d > GIVE_UP) { sayOne(f, "befriend_left"); flyOff(); return true; }
+        if (d > FOLLOW_FROM && ponderTicks <= 0 && startled <= 0) {
+            goTo(f.position().add(0, 1.6, 0), d > 10 ? 1.8 : 1.2);
+            home = f.blockPosition(); // her little hops and a Shy fairy's darting stay around you
+        }
         if (d > CALL_AFTER && !calledAfter) { calledAfter = true; sayOne(f, "befriend_where"); playSound(FairyCompanion.SOUND_SAD.get(), 0.6F, 1.6F); }
         else if (d <= CALL_AFTER - 2) calledAfter = false;
         return false;
@@ -454,6 +467,7 @@ public class WildFairyEntity extends PathfinderMob {
         }
         sl.playSound(null, blockPosition(), FairyCompanion.SOUND_SAD.get(), SoundSource.NEUTRAL, 0.8F, 1.9F);
         scare(p);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.scattered"), false); // 0.39.1 (play test): say why they keep away
     }
 
     /**
@@ -532,11 +546,13 @@ public class WildFairyEntity extends PathfinderMob {
     }
 
     /** Wild fairies keep away from iron (0.26.0): 2 blocks plus 2 per piece you wear or hold. True while she's backing off. */
-    private boolean keepFromIron() {
+    public boolean keepFromIron() {
         if (ironGrumble > 0) ironGrumble -= 5;
         Player near = null;
         double gap = 0;
         for (Player p : level().players()) {
+            // 0.39.1 (play test): an angry swarm comes for you anyway, iron, a fresh catch or not
+            if (FairyCircleWrath.swarmingFor(p, this) || friend == null && FairyShun.hostile(p)) continue;
             double r = Math.max(FairyWishes.ironDistance(p), friend == null && scares(p) ? SCARE_DISTANCE : 0); // 0.38.0: after a catch
             if (r == 0 || p.isSpectator()) continue;
             double d = p.distanceTo(this);
@@ -898,6 +914,10 @@ public class WildFairyEntity extends PathfinderMob {
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) grant(sp, held);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if (held.isEmpty() && hand == InteractionHand.MAIN_HAND && friend != null && player.getUUID().equals(friend) && !isLeaving()) {
+            if (!level().isClientSide) cancelClick(player); // 0.39.1: three empty-hand clicks call it off
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (held.isEmpty() && hand == InteractionHand.MAIN_HAND && friend == null) { // 0.38.0: befriending starts here
             if (level().isClientSide) return InteractionResult.SUCCESS;
             return player instanceof net.minecraft.server.level.ServerPlayer sp && startBefriending(sp) ? InteractionResult.CONSUME : InteractionResult.PASS;
@@ -921,6 +941,22 @@ public class WildFairyEntity extends PathfinderMob {
             discard();
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    /** 0.39.1: empty-hand clicks on the fairy you're befriending, and when the last one was. Three within 5 s call it off. */
+    private int cancelClicks;
+    private long cancelClickAt;
+    public static final int CANCEL_CLICKS = 3;
+
+    private void cancelClick(Player p) {
+        long now = level().getGameTime();
+        if (now - cancelClickAt > 100) cancelClicks = 0;
+        cancelClickAt = now;
+        if (++cancelClicks == 1) { sayOne(p, "befriend_cancel_ask"); return; } // "Is something wrong? Tap me twice more to say goodbye."
+        if (cancelClicks < CANCEL_CLICKS) return;
+        cancelClicks = 0;
+        sayOne(p, "befriend_cancelled"); // no strike, no grudge: she just goes
+        flyOff();
     }
 
     /**
@@ -1029,7 +1065,7 @@ public class WildFairyEntity extends PathfinderMob {
         if (friend == null || group == null) return;
         boolean treat = it.is(FairyCompanion.FAIRY_TREAT.get());
         String id = BuiltInRegistries.ITEM.getKey(it.getItem()).toString();
-        boolean loved = !treat && id.equals(love);
+        boolean loved = !treat && !love.isEmpty() && love.equals(wishFor(it)); // 0.39.1: any item of her love's kind
         if (p != null && !treat) remember(p, id);
         if (it.is(Items.HONEY_BOTTLE) && p != null && !p.getAbilities().instabuild) p.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
         granted++;

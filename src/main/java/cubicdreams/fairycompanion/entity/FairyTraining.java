@@ -383,6 +383,10 @@ public final class FairyTraining {
     public static int startBigJob(ServerPlayer p, BlockPos start) {
         ServerLevel level = p.serverLevel();
         BlockState s = level.getBlockState(start);
+        if (FairyLife.isIron(s) || FairyWishes.isIron(new net.minecraft.world.item.ItemStack(s.getBlock()))) { // 0.39.1: she won't touch iron
+            p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_iron", s.getBlock().getName()), true);
+            return 0;
+        }
         if (!bigJobAllowed(level, start, s) || !level.mayInteract(p, start)) {
             p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_cant", s.getBlock().getName()), true);
             return 0;

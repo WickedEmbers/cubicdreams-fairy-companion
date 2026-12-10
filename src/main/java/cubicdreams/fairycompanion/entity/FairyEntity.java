@@ -1223,7 +1223,7 @@ public class FairyEntity extends PathfinderMob {
         owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.says", getDisplayName(), message), true);
         playSound(FairyCompanion.SOUND_ALERT.get(), urgent ? 1.0F : 0.8F, urgent ? 1.9F : 1.4F);
         flashColor(ALERT_MONSTER);
-        if (!canFlyToMonster() || isStopped()) return;
+        if (!canFlyToMonster() || isStopped() || keepsFetching(mob)) return;
         dropCarried();
         monster = mob;
         monsterHoldUntil = level().getGameTime() + 160; // 0.24.0: until you turn to it, at most 8 s (was 2.5 s)
@@ -1242,7 +1242,7 @@ public class FairyEntity extends PathfinderMob {
      * the fairy gives up after a moment and comes back.
  */
     public void engage(LivingEntity mob) {
-        if (!canEngage()) return;
+        if (!canEngage() || keepsFetching(mob)) return;
         long now = level().getGameTime();
         if (state != State.MONSTER || monster != mob) {
             dropCarried();
@@ -1253,6 +1253,13 @@ public class FairyEntity extends PathfinderMob {
 
         monsterHoldUntil = Math.max(monsterHoldUntil, now + 15);
         jitteryTicks = Math.max(jitteryTicks, 40);
+    }
+
+    /** 0.39.1 (play test): a monster further than this from you doesn't pull her off an item she's fetching or carrying. */
+    public static final double FETCH_FOCUS = 8;
+    private boolean keepsFetching(LivingEntity mob) {
+        ServerPlayer o = getOwner();
+        return state == State.FETCH && o != null && mob.distanceToSqr(o) > FETCH_FOCUS * FETCH_FOCUS;
     }
 
     @Nullable public LivingEntity getMonster() { return state == State.MONSTER ? monster : null; }
@@ -1545,6 +1552,7 @@ public class FairyEntity extends PathfinderMob {
                         && it.distanceToSqr(owner) > 3 * 3 && !gaveUpOn(it, owner)
                         && !(planter && it.getAge() < SAPLING_WAIT && FairyTraining.plantableItem(it.getItem()) && leftForPlanting(it))
                         && !ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())
+                        && !FairyWishes.isIron(it.getItem()) // 0.39.1: she won't touch iron
                         && level().getBlockState(it.blockPosition()).getBlock() != Blocks.HOPPER
                         && level().getBlockState(it.blockPosition().below()).getBlock() != Blocks.HOPPER);
         net.minecraft.world.entity.item.ItemEntity best = null;
@@ -1592,7 +1600,7 @@ public class FairyEntity extends PathfinderMob {
     }
 
     private String whyNotFetch(ServerPlayer owner, net.minecraft.world.entity.item.ItemEntity it, int r, List<String> ignore) {
-        if (it.distanceTo(owner) > r) return "further than fetchRadius " + r;
+        if (it.distanceTo(owner) > r) return "further than fetchReach " + r;
         if (it.distanceToSqr(owner) <= 3 * 3) return "within 3 blocks of you";
         if (it.hasPickUpDelay()) return "pickup delay";
         if (it.getAge() <= 20) return "just dropped";
@@ -1601,6 +1609,7 @@ public class FairyEntity extends PathfinderMob {
         if (it.getAge() < SAPLING_WAIT && FairyTraining.plantableItem(it.getItem()) && leftForPlanting(it) && planterOut(owner)) return "left for planting";
         if (it.getTarget() != null && !it.getTarget().equals(owner.getUUID())) return "meant for someone else";
         if (ignore.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).toString())) return "on the ignore list";
+        if (FairyWishes.isIron(it.getItem())) return "iron: she won't touch it";
         if (it.isInWater() && !resting(it)) return "in running water";
         if (!resting(it)) return "not on the ground";
         if (it.getDeltaMovement().horizontalDistanceSqr() >= 1.0E-4) return "still moving";

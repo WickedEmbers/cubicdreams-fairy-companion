@@ -836,6 +836,11 @@ public final class FairyManager {
         });
         // death order: a totem or another mod's save first (vanilla checks totems before this event; other mods
         // cancel it at normal priority), then Rekindle, then a fairy's sacrifice, then grave watch
+        // 0.39.1 (play test: a death Rekindle didn't stop): log the death as it starts, so the debug log shows whether it reached us
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer sp && cubicdreams.fairycompanion.FairyLog.on())
+                cubicdreams.fairycompanion.FairyLog.log(sp, "death", "dying from %s (%s)", e.getSource().getMsgId(), e.getSource().typeHolder().getRegisteredName());
+        });
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp) || e.isCanceled()) return;
             if (FairySpells.tryRevive(sp, e.getSource())) e.setCanceled(true);

@@ -111,6 +111,8 @@ public final class FairyCommand {
                         .then(Commands.literal("on").executes(c -> light(c, true)))
                         .then(Commands.literal("off").executes(c -> light(c, false))))
                 .then(Commands.literal("info").executes(FairyCommand::info))
+                .then(Commands.literal("wishes").executes(FairyCommand::wishes)
+                        .then(Commands.literal("sample").executes(FairyCommand::wishSample)))
                 .then(Commands.literal("mark")
                         .then(Commands.argument("place", StringArgumentType.word())
                                 .executes(c -> mark(c, StringArgumentType.getString(c, "place")))))
@@ -214,13 +216,56 @@ public final class FairyCommand {
                     t == 0 ? Component.translatable("commands.cubicdreams_fairy_companion.info_untrained") : b.tierName(t))
                     .withStyle(t > 0 ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GRAY), false);
         }
-        if (f.knows(FairyTree.Ability.REKINDLE) && Config.REVIVE.get()) {
-            long wait = f.timer("revive") - p.server.overworld().getGameTime();
-            src.sendSuccess(() -> wait > 0
-                    ? Component.translatable("commands.cubicdreams_fairy_companion.info_revive_wait")
-                    : Component.translatable("commands.cubicdreams_fairy_companion.info_revive_ready"), false);
+        if (f.knows(FairyTree.Ability.REKINDLE) || !FairyManager.all(p).isEmpty()) { // 0.39.1: says why not, lock included
+            String why = cubicdreams.fairycompanion.entity.FairySpells.whyNoRekindle(p, null);
+            src.sendSuccess(() -> why == null
+                    ? Component.translatable("commands.cubicdreams_fairy_companion.info_revive_ready")
+                    : Component.translatable("commands.cubicdreams_fairy_companion.info_revive_not", why), false);
         }
         return f.earnedPoints();
+    }
+
+    /** 0.39.1 (play test): every befriending group with how many items it holds in this pack; the full lists go to the log. */
+    private static int wishes(CommandContext<CommandSourceStack> c) {
+        var log = com.mojang.logging.LogUtils.getLogger();
+        int total = 0;
+        for (cubicdreams.fairycompanion.entity.FairyWishes.Group g : cubicdreams.fairycompanion.entity.FairyWishes.Group.values()) {
+            var items = g.items();
+            total += items.size();
+            String ids = String.join(", ", items.stream().map(i -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).toString()).sorted().toList());
+            log.info("[FairyWishes] {} ({} items): {}", g.key(), items.size(), ids);
+            c.getSource().sendSuccess(() -> Component.translatable("commands.cubicdreams_fairy_companion.wishes_group",
+                    Component.translatable("wish.cubicdreams_fairy_companion.group." + g.key()), items.size()), false);
+        }
+        c.getSource().sendSuccess(() -> Component.translatable("commands.cubicdreams_fairy_companion.wishes_log"), false);
+        if (c.getSource().getPlayer() instanceof ServerPlayer p) for (var g : cubicdreams.fairycompanion.entity.FairyWishes.Group.values()) {
+            int n = cubicdreams.fairycompanion.entity.FairyWishes.hadKinds(g, p).size();
+            c.getSource().sendSuccess(() -> Component.translatable("commands.cubicdreams_fairy_companion.wishes_known",
+                    Component.translatable("wish.cubicdreams_fairy_companion.group." + g.key()), n), false);
+        }
+        return total;
+    }
+
+    /** 0.39.1: ten wish lists a wild fairy would make for you right now, to check the befriending in a real world. */
+    private static int wishSample(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        var rnd = p.getRandom();
+        var gifts = cubicdreams.fairycompanion.entity.WildFairyEntity.gifts(p);
+        for (int i = 0; i < 10; i++) {
+            var g = cubicdreams.fairycompanion.entity.FairyWishes.pick(java.util.List.of(), p, rnd);
+            var l = cubicdreams.fairycompanion.entity.FairyWishes.wishList(g, p, gifts, rnd);
+            var names = Component.empty();
+            for (int k = 0; k < l.size(); k++) {
+                var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(l.get(k)));
+                boolean had = cubicdreams.fairycompanion.entity.FairyWishes.hadBefore(p, it);
+                if (k > 0) names.append(", ");
+                names.append(it.getDescription().copy().withStyle(had ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GRAY));
+            }
+            c.getSource().sendSuccess(() -> Component.translatable("commands.cubicdreams_fairy_companion.wishes_sample",
+                    Component.translatable("wish.cubicdreams_fairy_companion.group." + g.key()), names), false);
+        }
+        c.getSource().sendSuccess(() -> Component.translatable("commands.cubicdreams_fairy_companion.wishes_sample_key"), false);
+        return 10;
     }
 
     private static int learn(CommandContext<CommandSourceStack> c, String key) throws CommandSyntaxException {

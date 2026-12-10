@@ -53,15 +53,17 @@ On a full-moon night there are many, many more of us about. It's our favourite n
 
 Walk up to a wild fairy with an empty hand and right-click her. "Oh, you want to be friends? Fine, but first..."
 
-She stays where she is while you play her little game. Wander more than twelve blocks off and she calls after you. Past twenty-four, she gives up.
+She follows you while you play her little game, so you can go and get what she wants. Run off too fast and she calls after you. Leave her far behind and she gives up.
+
+Changed your mind? Tap her three times with an empty hand and she says goodbye. No hard feelings.
 
 ## Step 2: her wishes
 
-She looks you over and asks for something, very dramatically. "Something SOFT!"
+She looks you over and asks for something, very dramatically. "Something SOFT!" She only asks for things she can see you know, so she won't ask a newcomer for gold.
 
 The kinds: a flower, something sweet, fruit or berries, something shiny, seeds, colourful things (dyes), soft things, golden things.
 
-A thought bubble over her head shows five things of that kind, one after another. Only those five count!
+A thought bubble over her head shows five things of that kind, one after another. Only those five count! But any colour or look of one counts: if she shows red wool, any wool will do.
 
 Give her one of them and the round is won. Win three rounds, a new kind each time, and she's your friend forever. Hooray!
 
@@ -226,7 +228,7 @@ Anything we cast on you, like a shield, shows as its own effect with a little fa
 
 ## Companion tree
 
-1 Curious: she fetches items lying near you.
+1 Curious: she fetches items lying near you. Never iron, though. Yuck!
 
 2 Dutiful: Focus, for no pranks and better magic. She plants saplings, flowers and seeds she finds lying around too. Precious seeds she leaves alone.
 
@@ -236,7 +238,7 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 4 Helping hand: your digging sometimes gives an extra drop, and things you craft may get a small enchantment. Look for the sparkle and the giggle!
 
-5 Big job: point at a block up to 32 blocks away, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet! The more fairies helped, the shorter the rest after.
+5 Big job: point at a block up to 32 blocks away, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet! The more fairies helped, the shorter the rest after. Iron? Not a chance.
 
 ## Healing tree
 
