@@ -662,4 +662,13 @@ public final class ReviewTests {
         h.assertTrue(cubicdreams.fairycompanion.entity.FairyWaypoints.entries(p).stream().noneMatch(x -> x.kind().equals("house")), "and gone when it is");
         done(h, p);
     }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void fairiesHaveMapIcons(GameTestHelper h) {
+        for (String e : new String[]{"fairy", "wild_fairy"})
+            for (String path : new String[]{"/assets/journeymap/icon/entity/cubicdreams_fairy_companion/" + e + ".png", "/assets/journeymap/icon/entity/cubicdreams_fairy_companion/" + e + "_outlined.png",
+                    "/assets/ftblibrary/textures/faces/cubicdreams_fairy_companion/" + e + ".png"})
+                h.assertTrue(ReviewTests.class.getResource(path) != null, "map icon missing: " + path);
+        h.succeed();
+    }
 }

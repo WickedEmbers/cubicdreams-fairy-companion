@@ -2,6 +2,14 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.40.3 (2026-12-10): fairy icons on the maps
+
+**Change**.
+- **Map icons:** a 16x16 fairy (glowing body, two pale wings, dark rim) for your fairies (pink) and wild fairies (green). JourneyMap 6 reads `assets/journeymap/icon/entity/cubicdreams_fairy_companion/<fairy|wild_fairy>.png` and `_outlined.png` for its outlined style; FTB Chunks reads FTB Library's `assets/ftblibrary/textures/faces/cubicdreams_fairy_companion/<fairy|wild_fairy>.png`. Made by `tools/make_map_icons.py`. Paths taken from the JourneyMap 6.0 docs and the JourneyMap 6.0.9 and FTB Library 2101.1.39 jars in ATM10 8.6.
+- **Misread in 0.40.2:** "Icons for maps?" meant these icons, not waypoints. The house and circle waypoints from 0.40.2 stay.
+- **Dropped:** a full-moon swarm. Full moon already triples spawns.
+- 266 game tests (1 new: the icon files are in the jar).
+
 ### 0.40.2 (2026-12-10): Rekindle's safe start, and houses and circles on the map
 
 **Change**.
