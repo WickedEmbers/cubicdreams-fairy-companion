@@ -232,7 +232,7 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue WILD_HEAL = B.comment("Whether a wild fairy heals a hurt player who comes close (once, then it flies away).").define("wild.healOnTouch", true);
     public static final ModConfigSpec.BooleanValue BOTTLE_STARTS_FAIRY = B
             .comment("Whether an empty Fairy Bottle gives a player with no fairy a brand-new one (the 0.8 way). Off: fairies are befriended:",
-                     "catch a wild fairy in a glass bottle, release it (sneak + use the jar) and grant its wishes.")
+                     "walk up to a wild fairy with an empty hand, right-click her and grant her wishes (a caught fairy in a jar is never befriended).")
             .define("wild.bottleStartsFairy", false);
     public static final ModConfigSpec.IntValue CIRCLE_SPACING = B.comment("0.35.0: how rare natural fairy circles are, like vanilla villages (34, or about 68 with Sparse Structures): one possible spot per this many by this many chunks, at least half that apart. Many spots stay empty when the biome or ground doesn't suit. Only affects chunks generated after the change.").defineInRange("wild.circleSpacing", 24, 8, 128);
     public static final ModConfigSpec.IntValue CIRCLE_FAIRIES = B.comment("0.35.0: how many wild fairies live at a natural circle at most. The first time a player comes near, it already has a crowd of about half to two thirds of this. 0.38.0: 24 (was 16, key wild.circleFairies); the sanctuary is 1 block per fairy.").defineInRange("wild.circleCrowd", 24, 4, 24);

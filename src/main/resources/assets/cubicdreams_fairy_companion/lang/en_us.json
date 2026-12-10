@@ -470,7 +470,7 @@
   "commands.cubicdreams_fairy_companion.info_sparkle": "Sparkle %s / %s, happiness %s / 100",
   "commands.cubicdreams_fairy_companion.info_branch": "  %s: tier %s (%s)",
   "commands.cubicdreams_fairy_companion.info_untrained": "not learned yet",
-  "commands.cubicdreams_fairy_companion.no_fairy": "You have no fairy yet. Use a Fairy Bottle",
+  "commands.cubicdreams_fairy_companion.no_fairy": "You have no fairy yet. Befriend a wild one: walk up with an empty hand and right-click her",
   "commands.cubicdreams_fairy_companion.unknown_branch": "No tree called %s (companion, healing, hazards, combat, explorer)",
   "commands.cubicdreams_fairy_companion.unknown_ability": "No ability called %s",
   "commands.cubicdreams_fairy_companion.no_points": "Your fairy has no points to spend yet",

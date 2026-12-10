@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: small, fuzzy, winged fairies that follow you, light the way, have moods, and each learn their own five skill trees as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.40.0 (1.0 plan, all 7 build stages, play-test rounds 1 to 3, and the four builds of the creative sweep: her voice; pranks and bond; wild fairies, circles, house and combat; performance, claims and settings; then fixes from the 0.30.0 play-test; then the items put on hold and fixes from the 0.32.1 play-test; then the guidebook, sounds, and the courage, nemesis and prank redesign of 0.34.0 to 0.37.0; then the review of every mechanic in 0.38.0 and 0.39.0, with the last sounds) · **Built:** 2026-12-10
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.40.0.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 0.40.1 (1.0 plan, all 7 build stages, play-test rounds 1 to 3, and the four builds of the creative sweep: her voice; pranks and bond; wild fairies, circles, house and combat; performance, claims and settings; then fixes from the 0.30.0 play-test; then the items put on hold and fixes from the 0.32.1 play-test; then the guidebook, sounds, and the courage, nemesis and prank redesign of 0.34.0 to 0.37.0; then the review of every mechanic in 0.38.0 and 0.39.0, with the last sounds) · **Built:** 2026-12-10
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-0.40.1.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -310,6 +310,7 @@ For testing and admins; everything players need is in the menu. All players can 
 
 NeoForge keeps the values saved in a world's `cubicdreams_fairy_companion-server.toml` when a new version changes a default, so changed defaults only reach new worlds. Since 0.37.0, renamed settings get new keys so they update by themselves. What to edit by hand, newest first:
 
+- **0.40.1:** nothing (no setting changed; one comment reworded).
 - **0.40.0:** nothing (no setting changed).
 - **0.39.1:** no values to edit: the changed defaults have new keys (`companion.fetchReach`, `companion.bigJobSpread`; new `combat.sparkleReserve`). The old keys `companion.fetchRadius` and `companion.bigJobRange` are ignored and can be deleted. **Keys:** if Shift+Y doesn't open the menu, your `options.txt` still holds the bind from before 0.33.1: set "Fairy menu" to Shift+Y under Options, Controls, Key Binds.
 - **0.39.0:** nothing (no setting changed).
@@ -532,6 +533,13 @@ Earlier versions:
 
 ## Changelog
 
+### 0.40.1 (2026-12-10): sweep part 2: wording left over from the jar days
+
+**Change**.
+- **No fairy yet:** commands answered "Use a Fairy Bottle", which only gives a fairy with `wild.bottleStartsFairy` on (off by default). Now they say how to befriend one.
+- **Config comment** for `wild.bottleStartsFairy` described the old way (catch, release from the jar). Updated.
+- Checked and unchanged: claim protection (Big job and pranks ask protection mods first), XP farming (the shared 10-minute cap holds), the sparkle economy, spell order, tooltips on every item and block.
+
 ### 0.40.0 (2026-12-10): sweep part 1: befriending edge cases, iron, and world switching
 
 **Change**.
@@ -566,18 +574,6 @@ Earlier versions:
 - **Vengeance Spirits** (EvilCraft) are no longer a dread: they appear after every kill.
 - **Texts:** the enemy tooltip showed `%1$s` (a bare % broke it); outdated texts about the bottle and the roster fixed; new lines for calling it off.
 - 260 game tests (13 new in `ReviewTests`).
-
-### 0.39.0 (2026-12-10): the full review, topics 14 to 21, and the last sounds
-
-**Change**.
-- **Fairy hop (14):** no longer resets your fall. Why: it was a free fall save that never failed. A hopping fairy with Hazards 2 halves the fall so far instead.
-- **Phantoms (14):** each fairy out pushes one phantom, then waits 5 s (was up to two a second for all). All phantoms within 24 blocks still glow.
-- **Grave watch (15):** the reunion's halved cooldowns no longer apply to Rekindle and its lock, the Swarm, Safe haven or the Fairy ring.
-- **Chatter (19):** one idle-chatter clock per player, shared by the fairies out, running faster with more out: 1 out every 5 to 10 minutes, 2 out about 3.8 to 7.5, 3 out 3 to 6, 4 out 2.5 to 5. Why: a crowd should feel chatty but not obnoxious. Moments, warnings and conversations are unchanged.
-- **Sounds (20):** her own voice pitch, 4 to 20% higher by her id (the samples' lowest step, today's pitch, was dropped); tunes for befriending, a new step, the full-moon gift and the Swarm (all option A); the hummed flute melody A with a second fairy a third higher; a soft amethyst tap when she lands. Not built: the trait nudge on top of her pitch (the samples had no trait version to listen to). New sound events `fairy.tune.befriend`, `fairy.tune.tier`, `fairy.tune.moon`, `fairy.tune.swarm`, `fairy.hum`, `fairy.hum.harmony`, `fairy.land`, with subtitles.
-- **Kept as they are (16, 17, 18):** personality, pranks (waking you in bed stays, also on servers), bond.
-- **Docs (21):** guide book updated (100 pages, every page checked to fit). Feature freeze from here: only fixes and the ability sweep until 1.0.
-- 247 game tests (6 new in `ReviewTests`: one phantom per fairy then a wait, the hop keeps the fall unless Hazards 2, the reunion doesn't halve the ring or Safe haven, the chatter clock, every fairy's own voice, every sound defined with a subtitle).
 
 ## Developer notes
 

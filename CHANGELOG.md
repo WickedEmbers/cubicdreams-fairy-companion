@@ -2,6 +2,13 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.40.1 (2026-12-10): sweep part 2: wording left over from the jar days
+
+**Change**.
+- **No fairy yet:** commands answered "Use a Fairy Bottle", which only gives a fairy with `wild.bottleStartsFairy` on (off by default). Now they say how to befriend one.
+- **Config comment** for `wild.bottleStartsFairy` described the old way (catch, release from the jar). Updated.
+- Checked and unchanged: claim protection (Big job and pranks ask protection mods first), XP farming (the shared 10-minute cap holds), the sparkle economy, spell order, tooltips on every item and block.
+
 ### 0.40.0 (2026-12-10): sweep part 1: befriending edge cases, iron, and world switching
 
 **Change**.
