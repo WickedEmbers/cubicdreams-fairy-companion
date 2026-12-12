@@ -133,6 +133,15 @@ public class FairyScreen extends Screen {
                 .bounds(x + 188, by, 90, 20).build();
         stop.active = s.out();
         addRenderableWidget(stop);
+        // 0.41.1 (play test 2): a mute button; your own game only (cubicdreams_fairy_companion-client.toml, sounds.fairySounds)
+        var mode = cubicdreams.fairycompanion.ClientConfig.SOUNDS.get();
+        addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.sounds." + mode.name().toLowerCase(java.util.Locale.ROOT)), b -> {
+                    var all = cubicdreams.fairycompanion.ClientConfig.Sounds.values();
+                    cubicdreams.fairycompanion.ClientConfig.SOUNDS.set(all[(cubicdreams.fairycompanion.ClientConfig.SOUNDS.get().ordinal() + 1) % all.length]);
+                    cubicdreams.fairycompanion.ClientConfig.SOUNDS.save();
+                    rebuildWidgets();
+                }).bounds(x + 282, by, 58, 20)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.sounds_tip"))).build());
         // 0.30.0 (B3): copy her diary into a book and quill
         String[] bond = bond();
         if (!bond[6].equals("-1")) {

@@ -3178,6 +3178,7 @@ public final class FairyGameTests {
         for (var st : cubicdreams.fairycompanion.data.FairyProfile.Style.values()) { keys.add("style.cubicdreams_fairy_companion." + st.key()); keys.add("style.cubicdreams_fairy_companion." + st.key() + ".desc"); }
         for (var w : cubicdreams.fairycompanion.entity.FairyCombat.Wild.values()) keys.add("message.cubicdreams_fairy_companion.wild." + w.name().toLowerCase(java.util.Locale.ROOT));
         for (String g : cubicdreams.fairycompanion.entity.FairyExplorer.GROUPS.keySet()) keys.add("screen.cubicdreams_fairy_companion.group." + g);
+        for (var m : cubicdreams.fairycompanion.ClientConfig.Sounds.values()) keys.add("screen.cubicdreams_fairy_companion.sounds." + m.name().toLowerCase(java.util.Locale.ROOT)); // 0.41.1
         for (String d : new String[]{"above", "below", "ahead", "behind", "left", "right", "near"}) keys.add("message.cubicdreams_fairy_companion.dir." + d);
         for (var hue : cubicdreams.fairycompanion.data.FairyColors.HUES) for (var sw : hue) keys.add("color.cubicdreams_fairy_companion." + sw.id());
         keys.add("color.cubicdreams_fairy_companion.white"); keys.add("color.cubicdreams_fairy_companion.black");

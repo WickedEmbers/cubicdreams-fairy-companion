@@ -167,4 +167,18 @@ public final class PlayTest2Tests {
             done(h, p);
         });
     }
+
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void theSoundButtonMutesFairySoundsOnly(GameTestHelper h) {
+        var all = cubicdreams.fairycompanion.ClientConfig.Sounds.ALL;
+        var alerts = cubicdreams.fairycompanion.ClientConfig.Sounds.ALERTS;
+        var off = cubicdreams.fairycompanion.ClientConfig.Sounds.OFF;
+        h.assertTrue(cubicdreams.fairycompanion.ClientConfig.SOUNDS.getDefault() == all, "everything audible by default");
+        h.assertTrue(!cubicdreams.fairycompanion.ClientConfig.muted("cubicdreams_fairy_companion", "fairy.hum", all), "All: the hum plays");
+        h.assertTrue(cubicdreams.fairycompanion.ClientConfig.muted("cubicdreams_fairy_companion", "fairy.hum", alerts) && cubicdreams.fairycompanion.ClientConfig.muted("cubicdreams_fairy_companion", "fairy.giggle", alerts), "Alerts: no hum, no giggle");
+        h.assertTrue(!cubicdreams.fairycompanion.ClientConfig.muted("cubicdreams_fairy_companion", "fairy.alert", alerts) && !cubicdreams.fairycompanion.ClientConfig.muted("cubicdreams_fairy_companion", "fx.chime", alerts), "Alerts: warnings and their notes stay");
+        h.assertTrue(cubicdreams.fairycompanion.ClientConfig.muted("cubicdreams_fairy_companion", "fairy.alert", off) && cubicdreams.fairycompanion.ClientConfig.muted("cubicdreams_fairy_companion", "fx.chime", off), "Off: everything of hers is muted");
+        h.assertTrue(!cubicdreams.fairycompanion.ClientConfig.muted("minecraft", "entity.allay.ambient_without_item", off), "never another mod's or vanilla sounds");
+        h.succeed();
+    }
 }

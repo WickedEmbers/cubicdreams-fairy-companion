@@ -111,10 +111,19 @@ public final class ClientSfx {
         return key;
     }
 
+    /**
+     * 0.41.1: whether the sound button mutes this. ALERTS keeps her warnings ({@code fairy.alert}) and their layered
+     * notes ({@code fx.*}, which only this class queues, and only for sounds that weren't muted).
+ */
+    static boolean muted(SoundInstance s) {
+        return cubicdreams.fairycompanion.ClientConfig.muted(s.getLocation().getNamespace(), s.getLocation().getPath(), cubicdreams.fairycompanion.ClientConfig.SOUNDS.get());
+    }
+
     @SubscribeEvent
     public static void onPlay(PlaySoundEvent e) {
         SoundInstance s = e.getSound();
         if (s == null) return;
+        if (muted(s)) { e.setSound(null); return; } // 0.41.1: the sound button
         String key = layerFor(s);
         if (key == null) return;
         long now = System.currentTimeMillis();

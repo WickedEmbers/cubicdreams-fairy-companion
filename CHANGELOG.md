@@ -2,6 +2,12 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.41.1 (2026-12-12): a sound button
+
+- **New: a sound button** on her Fairy tab: All, Alerts (only her warnings) or Off. It's client-side only, so each player picks their own, and there's no network change (protocol still "14"). Why client-side: a per-fairy mute kept on the server would need new saved data and a protocol change, for the same result. Not muted: vanilla sounds a fairy causes (a note block, a cat's hiss).
+- **Checked, not changed: the Fairy ring.** The code moves only you and your own fairies. Pets jumping after you is the pets' own follow-the-owner behaviour (vanilla and Doggy Talents). Other players coming along isn't explained by this mod's code yet; that needs more details.
+- 274 game tests (1 new: the sound button's rules).
+
 ### 0.41.0 (2026-12-12): play test 2 fixes: earned happiness, rarer hum duets, Skills
 
 - **Change: happiness has to be earned, not bought with a stack of seeds.** Why: a stack of seeds took her to 100% in about a minute, and at 100% every prank is a happy one, so nobody saw a mean prank. Snacks give +3 at most once a minute per fairy (they still refill sparkle in between). The Fairy Treat shares that minute. Petting counts once every 3 minutes (was 30 s). Company (+1 a minute) stops at 75. Considered and not chosen: capping all snack joy at 75; weaker snacks only (company still took her to 100 within an hour).
