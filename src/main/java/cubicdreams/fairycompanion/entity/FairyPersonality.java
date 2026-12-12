@@ -61,7 +61,8 @@ public final class FairyPersonality {
             FairyProfile q = d.profile(f.getProfileId());
             if (q == null || !f.canWork() || f.isSulking() || FairyFocus.on(q) || FairyFocus.hiding(q) || q.happiness() < 25) continue;
             UUID id = f.getProfileId();
-            if (now >= NEXT_PLAYDATE.getOrDefault(id, now + 2400) && p.getRandom().nextInt(60) == 0 && playdate(level, f, now)) return;
+            if (now >= NEXT_PLAYDATE.getOrDefault(id, now + 2400) && p.getRandom().nextInt(60) == 0
+                    && playdateFree(p, f, now) && playdate(level, f, now)) { noteRecent(DATES, p, f, now); return; }
             NEXT_PLAYDATE.putIfAbsent(id, now + 2400);
             if (now >= NEXT_VISIT.getOrDefault(id, 0L) && p.getRandom().nextInt(90) == 0 && visitHouse(p, f, q)) { NEXT_VISIT.put(id, now + 12000); return; }
             long due = NEXT_IDLE.computeIfAbsent(id, k -> now + 400 + p.getRandom().nextInt(800));
@@ -156,6 +157,8 @@ public final class FairyPersonality {
                 }, 1.4), rounds(rnd, 100));
             }
             case HUM -> {
+                long now = level.getGameTime();
+                if (!humFree(p, f, now)) yield false; // 0.41.0 (play test 2): far rarer
                 FairyEntity other = null;
                 for (FairyEntity e : FairyManager.all(p)) if (e != f && e.canWork()) { other = e; break; }
                 if (other == null) yield false;
@@ -169,6 +172,7 @@ public final class FairyPersonality {
                         if (o.isAlive()) o.playSound(FairyCompanion.SOUND_HUM_HARMONY.get(), 1.0F, 1.0F);
                     }
                 }, 1.0), hum);
+                if (started) noteRecent(HUMS, p, f, now);
                 if (started) o.play(routine(t -> c.add(Math.cos(t * 0.1 + Math.PI) * 0.7, 0.1 * Math.sin(t * 0.3 + 1), Math.sin(t * 0.1 + Math.PI) * 0.7), t -> {}, 1.0), hum);
                 yield started;
             }
@@ -180,8 +184,44 @@ public final class FairyPersonality {
         return q != null && q.has(a);
     }
 
-    /** 0.39.0: the hummed melody lasts 3.4 s; it starts again every 4 s. */
-    public static final int HUM_EVERY = 80;
+    /** 0.39.0: the hummed melody lasts 3.4 s. 0.41.0 (play test 2): it starts again every 8 s (was 4). */
+    public static final int HUM_EVERY = 160;
+
+    /**
+     * 0.41.0 (play test 2): with 3 to 5 fairies the hum duet played every few seconds. Hum duets and playdates now each
+     * keep a clock shared by all of a player's fairies ({@link Config#HUM_MINUTES}, {@link Config#PLAYDATE_MINUTES}), and
+     * none starts while one started within 16 blocks that recently, so two players' fairies together don't double it.
+ */
+    record Recent(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, Vec3 at, long time, UUID player) {}
+    private static final List<Recent> HUMS = new ArrayList<>(), DATES = new ArrayList<>();
+
+    static boolean clockFree(List<Recent> list, ServerPlayer p, Vec3 at, long now, int minutes) {
+        if (minutes <= 0) return true;
+        long span = minutes * 1200L;
+        list.removeIf(r -> now - r.time() >= span || now < r.time());
+        for (Recent r : list)
+            if (r.player().equals(p.getUUID()) || r.dim() == p.level().dimension() && r.at().distanceToSqr(at) <= 16 * 16) return false;
+        return true;
+    }
+
+    static void noteRecent(List<Recent> list, ServerPlayer p, FairyEntity f, long now) {
+        list.add(new Recent(p.level().dimension(), f.position(), now, p.getUUID()));
+    }
+
+    /** Whether a hum duet may start for this player's fairy (at {@code at}) now. Public for the tests. */
+    public static boolean humFree(ServerPlayer p, Vec3 at, long now) { return clockFree(HUMS, p, at, now, Config.HUM_MINUTES.get()); }
+    static boolean humFree(ServerPlayer p, FairyEntity f, long now) { return humFree(p, f.position(), now); }
+
+    /** Whether a playdate may start for this player's fairy (at {@code at}) now. Public for the tests. */
+    public static boolean playdateFree(ServerPlayer p, Vec3 at, long now) { return clockFree(DATES, p, at, now, Config.PLAYDATE_MINUTES.get()); }
+    static boolean playdateFree(ServerPlayer p, FairyEntity f, long now) { return playdateFree(p, f.position(), now); }
+
+    /** Test hooks: record a hum or a playdate as if tickSecond had started it. */
+    public static void noteHum(ServerPlayer p, FairyEntity f, long now) { noteRecent(HUMS, p, f, now); }
+    public static void notePlaydate(ServerPlayer p, FairyEntity f, long now) { noteRecent(DATES, p, f, now); }
+
+    /** Test hook: forgets every recent hum and playdate. */
+    public static void forgetClocks() { HUMS.clear(); DATES.clear(); }
 
     /** How long one idle activity lasts: 6 to 30 seconds . */
     static int span(net.minecraft.util.RandomSource rnd) { return 120 + rnd.nextInt(481); }
@@ -334,5 +374,5 @@ public final class FairyPersonality {
         for (UUID k : FairyManager.keys(p)) { NEXT_IDLE.remove(k); NEXT_PLAYDATE.remove(k); NEXT_VISIT.remove(k); }
     }
 
-    public static void forgetAll() { NEXT_IDLE.clear(); NEXT_PLAYDATE.clear(); NEXT_VISIT.clear(); WILD_PLAYDATE.clear(); }
+    public static void forgetAll() { NEXT_IDLE.clear(); NEXT_PLAYDATE.clear(); NEXT_VISIT.clear(); WILD_PLAYDATE.clear(); forgetClocks(); }
 }

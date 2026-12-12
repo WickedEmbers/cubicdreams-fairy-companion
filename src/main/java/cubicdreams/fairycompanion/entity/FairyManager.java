@@ -319,7 +319,7 @@ public final class FairyManager {
                 // once a minute: happiness drifts up with company, down when ignored, in the rain or in the dark
                 int h = next.happiness();
                 if (f.secondsSincePetted() > 30 * 60) h -= 2;
-                else if (active) h += 1;
+                else if (active && h < cubicdreams.fairycompanion.Config.COMPANY_JOY_CAP.get()) h += 1; // 0.41.0 (play test 2): company only up to 75
                 if (f.isRainedOn() && !FairyBond.lovesRain(prof)) h -= 2; // 0.30.0 (B6): a Dreamy fairy loves the rain
                 if (f.isInDarkness()) h -= 1;
                 int iron = FairyWishes.ironPieces(p); // 0.26.0: iron bothers her, but never below 50 from that alone

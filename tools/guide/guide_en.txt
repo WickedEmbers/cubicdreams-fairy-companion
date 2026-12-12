@@ -127,7 +127,7 @@ Happy after petting, treats or being clever. Sleepy at night. Jittery in the Net
 
 ## Happiness
 
-Underneath our moods is happiness, from 0 to 100. It grows when you pet us, feed us and spend time with us. Rain, the dark and being ignored make it drop. So does iron.
+Underneath our moods is happiness, from 0 to 100. It grows when you pet us, feed us and spend time with us. A snack cheers us once a minute, a pat every three. Company lifts us to three quarters. Rain, the dark and being ignored make it drop. So does iron.
 
 At the fairy house we settle at a content half. Above that, only you can make us happier.
 
@@ -159,7 +159,7 @@ And once each full moon, one of us brings you a gift. We take turns. Stay awake 
 
 ## Fairy magic
 
-Our magic doesn't always work. When a fairy has only just started a tree, it works about half the time. Each step she learns makes it more reliable, up to nine times in ten. A fizzle is a grey puff. She'll try again soon.
+Our magic doesn't always work. When a fairy has only just started a skill, it works about half the time. Each step she learns makes it more reliable, up to nine times in ten. A fizzle is a grey puff. She'll try again soon.
 
 ## Colour signals
 
@@ -196,7 +196,7 @@ Fairy: name, colour, mood, Focus, fighting style, nemesis and her snack pouch.
 
 Fairies: all of us in a list. Click one to see her own pages.
 
-Toggles: a switch for everything she has learned, one page per tree.
+Toggles: a switch for everything she has learned, one page per skill.
 
 Places: guiding you home, to your bed, your saved places, and the Fairy ring.
 
@@ -204,7 +204,7 @@ Find: search for biomes, buildings, blocks and items, and send her on trips.
 
 Fetch: items she should leave alone.
 
-Tree: choose what she learns next.
+Skills: choose what she learns next.
 
 ## The keys
 
@@ -220,13 +220,13 @@ We learn by spending time with you, and much faster when we do things together: 
 
 Happy fairies learn faster, and everyone learns twice as fast at night in the Overworld. The first points come quickly!
 
-There are five trees, each with five steps. The fifth is an ultimate, a really big ability. Mix trees as you like! Each fairy learns her own way.
+There are five skills, each with five steps. The fifth is an ultimate, a really big ability. Mix skills as you like! Each fairy learns her own way.
 
-Changed your mind? The Reset button in her Tree tab gives back all her points, once an hour.
+Changed your mind? The Reset button in her Skills tab gives back all her points, once an hour.
 
 Anything we cast on you, like a shield, shows as its own effect with a little fairy frame around the icon.
 
-## Companion tree
+## Companion skills
 
 1 Curious: she fetches items lying near you. Never iron, though. Yuck!
 
@@ -240,7 +240,7 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 5 Big job: point at a block up to 32 blocks away, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet! The more fairies helped, the shorter the rest after. Iron? Not a chance.
 
-## Healing tree
+## Healing skills
 
 1 Dewdrop: a small heal when you're hurt.
 
@@ -252,7 +252,7 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 5 Rekindle: when you would die, she brings you back! Then she's exhausted for 30 minutes. Only once every ten minutes, whoever does it. That's how much we love you.
 
-## Hazards tree
+## Hazards skills
 
 1 Warnings and lights: she glows yellow over deep drops, and shows dark spots while you hold a torch.
 
@@ -264,7 +264,7 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 5 Safe haven: lava, the void or no air? She whisks you back to safe ground! Once every ten minutes.
 
-## Combat tree
+## Combat skills
 
 We never hurt players, pets or villagers. Only monsters!
 
@@ -305,7 +305,7 @@ Beat a dread with her close by, and she finds her courage. After one she's Wary:
 
 If a dread ever defeats you, she loses heart. Most of us drop two stages. A shy fairy is back to Scared, a bold one drops only one.
 
-## Explorer tree
+## Explorer skills
 
 1 Waypoints: she guides you home, to your bed, and to places you save.
 
@@ -357,7 +357,7 @@ Press Y right while she's pranking and she is caught red-handed. She puts it all
 
 We never touch levers or redstone, and never prank inside anyone else's land claim.
 
-A fairy you've just befriended is a little troublemaker. The happier she is, the nicer her pranks. Every step she learns, in any tree, makes her prank less. Mostly. Hehe.
+A fairy you've just befriended is a little troublemaker. The happier she is, the nicer her pranks. Every step she learns, in any skill, makes her prank less. Mostly. Hehe.
 
 ## Your bond
 

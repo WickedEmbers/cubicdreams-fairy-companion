@@ -100,7 +100,6 @@ public class FairyEntity extends PathfinderMob {
     private UUID profileId = new UUID(0, 0);
     private int happiness = FairyProfile.DEFAULT_HAPPINESS;
     private long lastPetted;
-    private int petCooldown;
     private int treatCooldown;
     private int stopTicks;
     private int alertCounter;
@@ -420,14 +419,19 @@ public class FairyEntity extends PathfinderMob {
     private void feedTreat(ServerPlayer owner, ItemStack stack) {
         FairyProfile p = owner.getData(FairyCompanion.FAIRY_DATA).profile(profileId);
         if (p == null) return;
-        if (treatCooldown > 0 || p.sparkleFraction() >= 0.999F && p.happiness() >= 100) { // full: a polite no, nothing eaten
+        long now = owner.server.overworld().getGameTime();
+        boolean joy = snackJoyReady(p, now) && p.happiness() < 100; // 0.41.0 (play test 2): happiness at most once a minute
+        if (treatCooldown > 0 || p.sparkleFraction() >= 0.999F && !joy) { // full: a polite no, nothing eaten
             playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.4F, 0.9F);
             return;
         }
         treatCooldown = 20;
         if (stack.is(Items.HONEY_BOTTLE)) owner.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
         stack.consume(1, owner);
-        updateSelf(owner, q -> q.withSparkle((float) (q.currentSparkle() + Config.SPARKLE_TREAT.get())).withHappiness(q.happiness() + 3));
+        updateSelf(owner, q -> {
+            FairyProfile n = q.withSparkle((float) (q.currentSparkle() + Config.SPARKLE_TREAT.get()));
+            return joy ? snackJoy(n.withHappiness(Math.min(100, q.happiness() + 3)), now) : n;
+        });
         playSound(FairyCompanion.SOUND_EAT.get(), 0.6F, 1.4F + random.nextFloat() * 0.3F);
         burst(ParticleTypes.HAPPY_VILLAGER, 6);
         react(Reaction.EAT);
@@ -447,10 +451,20 @@ public class FairyEntity extends PathfinderMob {
     private void fairyTreat(ServerPlayer owner, ItemStack stack) {
         FairyProfile p = owner.getData(FairyCompanion.FAIRY_DATA).profile(profileId);
         if (p == null || treatCooldown > 0) return;
+        long now = owner.server.overworld().getGameTime();
+        boolean tired = cubicdreams.fairycompanion.entity.FairySpells.exhausted(p, now);
+        // 0.41.0 (play test 2): the Fairy Treat shares the snack minute; in between it only fills her sparkle, and a full fairy hands it back
+        boolean joy = snackJoyReady(p, now);
+        if (!joy && (tired || p.sparkleFraction() >= 0.999F)) {
+            playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.4F, 0.9F);
+            return;
+        }
         treatCooldown = 20;
-        boolean tired = cubicdreams.fairycompanion.entity.FairySpells.exhausted(p, owner.server.overworld().getGameTime());
         stack.consume(1, owner);
-        updateSelf(owner, q -> (tired ? q : q.withSparkle(q.maxSparkle())).withHappiness(Math.min(100, q.happiness() + 30)));
+        updateSelf(owner, q -> {
+            FairyProfile n = tired ? q : q.withSparkle(q.maxSparkle());
+            return joy ? snackJoy(n.withHappiness(Math.min(100, q.happiness() + 30)), now) : n;
+        });
         playSound(FairyCompanion.SOUND_EAT.get(), 0.7F, 1.3F);
         playSound(FairyCompanion.SOUND_HAPPY.get(), 0.7F, 1.4F);
         burst(ParticleTypes.HEART, 8);
@@ -458,14 +472,22 @@ public class FairyEntity extends PathfinderMob {
         if (tired) owner.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.treat_tired", getDisplayName()), true);
     }
 
-    /** A pet: hearts, a giggle and (once every half minute) a little more happiness. A sad fairy cheers up. */
+    /** 0.41.0: profile timers for the happiness cooldowns (snacks and the Fairy Treat share one; petting has its own). */
+    public static final String SNACK_JOY = "snackjoy", PET_JOY = "petjoy";
+
+    static boolean snackJoyReady(FairyProfile p, long now) { return p.ready(SNACK_JOY, now); }
+
+    static FairyProfile snackJoy(FairyProfile p, long now) { return p.withTimer(SNACK_JOY, now + Config.SNACK_JOY_MINUTES.get() * 1200L); }
+
+    /** A pet: hearts, a giggle and (0.41.0: once every 3 minutes) a little more happiness. A sad fairy cheers up. */
 
     public void pet(ServerPlayer owner) {
         boolean wasSad = getMood() == Mood.SAD;
         lastPetted = owner.server.overworld().getGameTime();
-        if (petCooldown <= 0) {
-            petCooldown = 600;
-            updateSelf(owner, q -> q.withHappiness(q.happiness() + (wasSad ? 10 : 4)));
+        long now = owner.server.overworld().getGameTime();
+        FairyProfile me = owner.getData(FairyCompanion.FAIRY_DATA).profile(profileId);
+        if (me != null && me.ready(PET_JOY, now)) { // 0.41.0 (play test 2): petting cheers her at most every 3 minutes
+            updateSelf(owner, q -> q.withHappiness(Math.min(100, q.happiness() + (wasSad ? 10 : 4))).withTimer(PET_JOY, now + Config.PET_JOY_MINUTES.get() * 1200L));
         }
         react(Reaction.PET);
         if (wasSad) entityData.set(MOOD, (byte) Mood.HAPPY.ordinal());
@@ -615,7 +637,6 @@ public class FairyEntity extends PathfinderMob {
         if (fetchCooldown > 0) fetchCooldown--;
         if (jitteryTicks > 0) jitteryTicks--;
         if (stopTicks > 0) stopTicks--;
-        if (petCooldown > 0) petCooldown--;
         if (treatCooldown > 0) treatCooldown--;
         if (alertTicks > 0 && --alertTicks == 0) entityData.set(ALERT, 0);
         if (startleCooldown > 0) startleCooldown--;

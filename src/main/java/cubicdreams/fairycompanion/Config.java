@@ -399,6 +399,20 @@ public final class Config {
             .defineInRange("companion.prankCutPerStep", 5, 0, 100);
     public static final ModConfigSpec.IntValue PRANK_CUT_MAX = B.comment("0.37.0: the most pranks can be cut by training, in percent (100 = a fully trained fairy plays none).")
             .defineInRange("companion.prankCutMax", 85, 0, 100);
+    // 0.41.0 (play test 2): happiness has to be earned, not bought with a stack of seeds
+    public static final ModConfigSpec.IntValue SNACK_JOY_MINUTES = B.comment("0.41.0: snacks and the Fairy Treat make her happier at most once in this many minutes (per fairy).",
+            "In between, snacks still refill her sparkle. 0 = every snack counts.")
+            .defineInRange("companion.snackJoyMinutes", 1, 0, 1440);
+    public static final ModConfigSpec.IntValue PET_JOY_MINUTES = B.comment("0.41.0: petting makes her happier at most once in this many minutes (per fairy). You can always pet her.")
+            .defineInRange("companion.petJoyMinutes", 3, 0, 1440);
+    public static final ModConfigSpec.IntValue COMPANY_JOY_CAP = B.comment("0.41.0: being out with you (+1 a minute while you're active) lifts her happiness up to this.",
+            "Above it, only snacks, petting, the Fairy Treat, her favourite thing and play raise it.")
+            .defineInRange("companion.companyJoyCap", 75, 0, 100);
+    // 0.41.0 (play test 2): the hum duet and the playdate, shared by all of a player's fairies and anyone's fairies nearby
+    public static final ModConfigSpec.IntValue HUM_MINUTES = B.comment("0.41.0: at most one hum duet in this many minutes per player, and none while a fairy within 16 blocks hummed that recently.")
+            .defineInRange("personality.humMinutes", 5, 0, 1440);
+    public static final ModConfigSpec.IntValue PLAYDATE_MINUTES = B.comment("0.41.0: at most one playdate (the ring dance) in this many minutes per player, whatever the number of fairies.")
+            .defineInRange("personality.playdateMinutes", 5, 0, 1440);
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> FARM_RADIUS = ints("companion.farmRadius",
             List.of(0, 0, 8, 12, 12), "How far (blocks) from you farm help works, by Companion tier (from 3).");
     public static final ModConfigSpec.ConfigValue<List<? extends Double>> HELPING_DROPS = doubles("companion.helpingHandDrops",

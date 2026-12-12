@@ -2,6 +2,14 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 0.41.0 (2026-12-12): play test 2 fixes: earned happiness, rarer hum duets, Skills
+
+- **Change: happiness has to be earned, not bought with a stack of seeds.** Why: a stack of seeds took her to 100% in about a minute, and at 100% every prank is a happy one, so nobody saw a mean prank. Snacks give +3 at most once a minute per fairy (they still refill sparkle in between). The Fairy Treat shares that minute. Petting counts once every 3 minutes (was 30 s). Company (+1 a minute) stops at 75. Considered and not chosen: capping all snack joy at 75; weaker snacks only (company still took her to 100 within an hour).
+- **Fix: the hum duet played every few seconds with 3 to 5 fairies.** Why: each fairy picks an idle activity every 20 to 60 s, and the duet only needs a second fairy, so it came up almost every time. Now at most one duet every 5 minutes per player, none while any fairy within 16 blocks hummed that recently (so two players' fairies don't double it), and the tune repeats every 8 s instead of 4. The ring dance (playdate) gets the same shared 5-minute clock. The sound itself is unchanged; allay versions were rendered as samples and not chosen.
+- **Wording: "Tree" is now "Skills"** in the menu tab, the Reset button ("Reset skills"), messages and the guidebook. Code names and config keys are unchanged.
+- **Docs fixes:** README header version and jar name, Setup step 2 (no fixed version any more), network protocol "14" (was written as "12").
+- 273 game tests (6 new in `PlayTest2Tests`).
+
 ### 0.40.4 (2026-12-10): machines can't catch or befriend fairies
 
 **Change**.
