@@ -2,6 +2,14 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 1.0.0 (2026-12-15): play test 3 fixes, and 1.0
+
+- **Fix: a fairy stayed behind at your grave.** Why: Tombstone can place its grave a few blocks from where you fell, or just after this mod looks, so the watch stayed on the old spot. Picking up the grave never counted as coming back, and her stand-in stayed, untouchable. Now the watch moves onto the grave, collecting it is the reunion, and touching your guarding fairy brings her back.
+- **Improvement: "help my friend" is clearer.** The fairy who asked glows until it's done, and a sparkle trail only you can see points to what to do next. Why: with many fairies around, it was hard to tell who asked or where to go.
+- **Change: more fairies.** 5 out at once by default (was 4), and the setting goes up to 8 (was 5), on the new key `general.fairiesOutAtOnce`. Up to 64 fairy friends (was 16). Why: running through the world with several fairies is fun.
+- **Known limit:** the Fairies tab doesn't know your server's setting, so its "Bring out" button stays active up to 8. The server still stops at its own number.
+- 277 game tests (3 new in `PlayTest3Tests`; the four-out test and the keepsake request test were updated for 5 out and the glow).
+
 ### 0.41.1 (2026-12-12): a sound button
 
 - **New: a sound button** on her Fairy tab: All, Alerts (only her warnings) or Off. It's client-side only, so each player picks their own, and there's no network change (protocol still "14"). Why client-side: a per-fairy mute kept on the server would need new saved data and a protocol change, for the same result. Not muted: vanilla sounds a fairy causes (a note block, a cat's hiss).

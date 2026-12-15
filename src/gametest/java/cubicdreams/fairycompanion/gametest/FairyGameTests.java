@@ -2639,7 +2639,7 @@ public final class FairyGameTests {
         for (int i = 0; i < 5; i++) FairyManager.befriend(p, 0x8AF0E6 + i);
         var d = p.getData(FairyCompanion.FAIRY_DATA);
         h.assertTrue(d.roster().size() == 6, "six befriended: " + d.roster().size());
-        h.assertTrue(d.outIds().size() == 4 && FairyManager.all(p).size() == 4, "0.38.0: four out, the others at home: " + d.outIds().size());
+        h.assertTrue(d.outIds().size() == 5 && FairyManager.all(p).size() == 5, "1.0.0: five out, the others at home: " + d.outIds().size());
         var second = d.outIds().get(1);
         // each fairy has her own tree: teaching the second leaves the first untrained
         p.setData(FairyCompanion.FAIRY_DATA, d.withProfile(second, q -> q.addBonusPoints(2).learn(FairyTree.Branch.HEALING).learn(FairyTree.Branch.HEALING)));
@@ -2650,7 +2650,7 @@ public final class FairyGameTests {
         h.assertTrue(best != null && best.getProfileId().equals(second), "the one who knows Balm casts it");
         p.setData(FairyCompanion.FAIRY_DATA, d.withOut(second, false));
         FairyManager.ensure(p);
-        h.assertTrue(FairyManager.all(p).size() == 3, "resting one leaves three out");
+        h.assertTrue(FairyManager.all(p).size() == 4, "resting one leaves four out (1.0.0: five out by default)");
         done(h, p);
     }
     @GameTest(template = ARENA, timeoutTicks = 40)

@@ -123,6 +123,7 @@ public final class FairyRequests {
         w.requestUntil = now + TICKS;
         w.reqStone = stone;
         w.setPersistenceRequired();
+        w.setGlowingTag(true); // 1.0.0 (play test 3): you can see who asked, among many fairies
     }
 
     /** A spot on the ground {@code min} to {@code max} blocks from {@code c}: open air over a solid block, close to its height. */
@@ -158,6 +159,7 @@ public final class FairyRequests {
         if (w.request.isEmpty()) return;
         ServerPlayer p = w.helper == null ? null : (level.getPlayerByUUID(w.helper) instanceof ServerPlayer sp0 ? sp0 : null);
         if (now >= w.requestUntil) { timeOut(level, w, p); return; }
+        trail(level, w, p);
         if (w.request.equals("home") && w.reqStone != null) {
             Vec3 stone = Vec3.atCenterOf(w.reqStone);
             if (w.position().distanceToSqr(stone) < 5 * 5) { home(level, w, p); return; }
@@ -167,6 +169,34 @@ public final class FairyRequests {
             if (w.stuckAt == null && w.reqStone != null && w.position().distanceToSqr(Vec3.atCenterOf(w.reqStone)) > 10 * 10)
                 w.goToward(Vec3.atCenterOf(w.reqStone).add(0, 1.5, 0), 0.8);
             if (w.stuckAt != null && now % 40 < 10) cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.CLOUD, w.getX(), w.getY() + 0.3, w.getZ(), 1, 0.15, 0.1, 0.15, 0.005);
+        }
+    }
+
+    /**
+     * 1.0.0 (): a line of sparkles, seen only by the
+     * player she asked, from them towards what to do next: the cobweb (from the stuck fairy), the keepsake on the ground or,
+     * once you carry it, back to her, and the circle when you're walking a lost fairy home. Like the grave-watch trail.
+ */
+    static void trail(ServerLevel level, WildFairyEntity w, @Nullable ServerPlayer p) {
+        if (p == null || p.level() != level || p.distanceToSqr(w) > 64 * 64) return;
+        Vec3 to = null;
+        if (w.stuckAt != null) to = Vec3.atCenterOf(w.stuckAt);
+        else if (w.request.equals("web")) return; // the stuck one draws it
+        else if (w.request.equals("home") && w.reqStone != null) to = Vec3.atCenterOf(w.reqStone);
+        else if (w.request.equals("lost")) {
+            boolean carrying = isKeepsakeFor(p.getMainHandItem(), w) || isKeepsakeFor(p.getOffhandItem(), w);
+            for (int i = 0; !carrying && i < p.getInventory().getContainerSize(); i++) carrying = isKeepsakeFor(p.getInventory().getItem(i), w);
+            if (carrying) to = w.position();
+            else if (w.reqStone != null)
+                for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(w.reqStone).inflate(32), e -> isKeepsakeFor(e.getItem(), w))) to = e.position();
+        }
+        if (to == null) return;
+        double dist = p.position().distanceTo(to);
+        if (dist < 3) return;
+        Vec3 dir = to.subtract(p.position()).normalize();
+        for (int i = 2; i <= Math.min(14, (int) dist); i++) {
+            Vec3 q = p.position().add(dir.scale(i)).add(0, 0.6 + Math.sin((p.tickCount + i) * 0.4) * 0.15, 0);
+            level.sendParticles(p, new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.75F, 1F, 0.6F), 0.9F), true, q.x, q.y, q.z, 1, 0.05, 0.05, 0.05, 0);
         }
     }
 
@@ -228,6 +258,7 @@ public final class FairyRequests {
     }
 
     private static void clear(WildFairyEntity w) {
+        w.setGlowingTag(false);
         w.request = "";
         w.helper = null;
         w.webFriend = null;

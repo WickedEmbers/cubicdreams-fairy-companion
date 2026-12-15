@@ -38,9 +38,9 @@ public record FairyData(boolean summoned, boolean light, Map<String, GlobalPos> 
     public static final int DEFAULT_COLOR = FairyProfile.DEFAULT_COLOR;
     public static final int MAX_MARKS = 32;
     public static final int MAX_IGNORE = 64;
-    public static final int MAX_ROSTER = 16;
+    public static final int MAX_ROSTER = 64; // 1.0.0 (play test 3): was 16
     /** Hard limit of fairies out at once; the config can only lower it. */
-    public static final int MAX_OUT = 5;
+    public static final int MAX_OUT = 8; // 1.0.0: the most the setting allows (was 5)
     public static final int VERSION = 1;
     public static final FairyData DEFAULT = new FairyData(false, true, Map.of(), List.of(), List.of(), Optional.empty(), List.of(), VERSION);
 

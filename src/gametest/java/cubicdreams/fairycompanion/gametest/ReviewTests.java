@@ -45,7 +45,7 @@ public final class ReviewTests {
 
     @GameTest(template = ARENA, timeoutTicks = 20)
     public static void fourOutAndNewDefaults(GameTestHelper h) {
-        h.assertTrue(Config.MAX_OUT.getDefault() == 4, "four fairies out by default");
+        h.assertTrue(Config.MAX_OUT.getDefault() == 5, "1.0.0: five fairies out by default (0.38.0 had four)");
         h.assertTrue(Config.WILD_SPAWN_CHANCE.getDefault() == 0.25 && Config.WILD_GROUP_MAX.getDefault() == 2, "spawns: doubled chance, groups of 1 to 2");
         h.assertTrue(Config.CIRCLE_FAIRIES.getDefault() == 24 && Config.SHUN_MINUTES.getDefault() == 30 && Config.SHUN_MAX_MINUTES.getDefault() == 120, "circle crowd 24, shun 30 min, at most 2 h");
         h.assertTrue(Config.DEWDROP_PERCENT.getDefault().equals(List.of(5.0, 7.0, 9.0, 10.0, 12.0))

@@ -927,6 +927,11 @@ public class WildFairyEntity extends PathfinderMob {
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (cubicdreams.fairycompanion.Machines.is(player)) return InteractionResult.PASS; // 0.40.4: no machines
         ItemStack held = player.getItemInHand(hand);
+        // 1.0.0 (play test 3): your fairy guarding your grave comes back to you when you touch her
+        if (role == Role.GRAVE && owner != null && player.getUUID().equals(owner)) {
+            if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) FairyGrave.end(sp, true);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (!isFree()) return InteractionResult.PASS;
         if ("lost".equals(request) && FairyRequests.isKeepsakeFor(held, this)) { // 0.31.0 (W4): her lost keepsake, back
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) FairyRequests.returned(this, sp, held);

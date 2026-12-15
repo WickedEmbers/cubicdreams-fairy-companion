@@ -316,9 +316,9 @@ public final class Config {
 
     // ================================================================== 1.0
     public static final ModConfigSpec.IntValue MAX_OUT = B
-            .comment("How many fairies a player can have out at once (1 to 5). Each one is her own companion with her own skills.",
-                     "0.38.0: default 4 (was 5, key general.maxOut), a middle ground between noise and a working crowd.")
-            .defineInRange("general.fairiesOut", 4, 1, 5);
+            .comment("How many fairies a player can have out at once (1 to 8). Each one is her own companion with her own skills.",
+                     "1.0.0 (play test 3): default 5 and up to 8 (was 4 and up to 5, key general.fairiesOut).")
+            .defineInRange("general.fairiesOutAtOnce", 5, 1, 8);
     public static final ModConfigSpec.IntValue RESET_MINUTES = B
             .comment("Minutes between two tree resets of the same fairy (the Reset button in her Tree tab).")
             .defineInRange("tree.resetMinutes", 60, 0, 100000);

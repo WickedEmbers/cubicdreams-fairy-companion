@@ -260,6 +260,7 @@ public final class WildTests {
         try {
             var asker = cubicdreams.fairycompanion.entity.FairyRequests.start(h.getLevel(), be, p, "lost");
             h.assertTrue(asker != null && asker.getRequest().equals("lost"), "she asks");
+            h.assertTrue(asker.hasGlowingTag(), "1.0.0: the fairy who asked glows, so you can tell her apart");
             var keep = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(8, 0, 8))).inflate(10),
                     e -> cubicdreams.fairycompanion.entity.FairyRequests.isKeepsakeFor(e.getItem(), asker));
             h.assertTrue(keep.size() == 1 && keep.get(0).hasGlowingTag(), "her keepsake lies near the circle, glowing");
@@ -270,6 +271,7 @@ public final class WildTests {
             offer(p, asker, it);
             h.assertTrue(asker.getRequest().isEmpty() && p.getInventory().countItem(FairyCompanion.FAIRY_TREAT.get()) == treats + 1 && be.standing(p) == cubicdreams.fairycompanion.block.HeartStoneBlockEntity.HELP_STANDING,
                     "given back: a treat and standing: " + be.standing(p));
+            h.assertTrue(!asker.hasGlowingTag(), "1.0.0: done, she stops glowing");
             // a second one, left to time out: the keepsake disappears
             cubicdreams.fairycompanion.entity.FairyRequests.forgetAll();
             var a2 = cubicdreams.fairycompanion.entity.FairyRequests.start(h.getLevel(), be, p, "lost");

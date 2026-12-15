@@ -83,16 +83,51 @@ public final class FairyGrave {
      * so there's no hard dependency.
  */
     @Nullable
-    static BlockPos tombstoneNear(ServerLevel level, BlockPos at) {
+    static BlockPos tombstoneNear(ServerLevel level, BlockPos at) { return tombstoneNear(level, at, 6); }
+
+    /** 1.0.0: the same within {@code r} blocks (3 up and down at 6, half of r otherwise). */
+    @Nullable
+    static BlockPos tombstoneNear(ServerLevel level, BlockPos at, int r) {
+        int h = Math.max(3, r / 2);
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
-        for (BlockPos q : BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 3, 6))) {
-            var id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(q).getBlock());
-            if (!"tombstone".equals(id.getNamespace()) || !(id.getPath().startsWith("grave_") || id.getPath().equals("subaraki_grave"))) continue;
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-r, -h, -r), at.offset(r, h, r))) {
+            if (!isTombstone(level, q)) continue;
             double d = q.distSqr(at);
-            if (d < bestD && level.getBlockEntity(q) != null) { best = q.immutable(); bestD = d; }
+            if (d < bestD) { best = q.immutable(); bestD = d; }
         }
         return best;
+    }
+
+    /** Whether this block is a Corail Tombstone player grave (see above). Public for the tests. */
+    public static boolean isTombstone(ServerLevel level, BlockPos q) {
+        if (TOMBSTONE_FOR_TESTS != null) return TOMBSTONE_FOR_TESTS.test(q);
+        var id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(q).getBlock());
+        return "tombstone".equals(id.getNamespace()) && (id.getPath().startsWith("grave_") || id.getPath().equals("subaraki_grave"))
+                && level.getBlockEntity(q) != null;
+    }
+
+    /**
+     * 1.0.0 (play test 3: a fairy stayed behind at the grave after it was picked up). Tombstone may place its grave after
+     * this mod has looked, or a few blocks away (out of lava, onto ground), so the watch could stay on the spot where you fell:
+     * picking up the grave never came within reunion range and her stand-in stayed. Now the watch moves onto a grave that
+     * appears within {@link #FIND_RANGE} blocks, and once it's on a grave, collecting that grave is the reunion. Players who
+     * have seen a grave at their spot are kept in {@code SETTLED}.
+ */
+    public static final int FIND_RANGE = 12;
+    /** Tests only (Tombstone isn't installed there): which positions count as a grave; also searches every second. */
+    @Nullable public static java.util.function.Predicate<BlockPos> TOMBSTONE_FOR_TESTS;
+    private static final java.util.Set<UUID> SETTLED = new java.util.HashSet<>();
+
+    /** Moves the watch to a new spot (the guards follow on the next tick). */
+    static void moveTo(ServerPlayer p, ServerLevel level, BlockPos at) {
+        FairyWorldData w = FairyWorldData.get(p.server);
+        GlobalPos old = w.graves.get(p.getUUID());
+        if (old != null && level.isLoaded(old.pos()) && FairyLights.isTracked(level, old.pos().above())) FairyLights.remove(level, old.pos().above());
+        w.graves.put(p.getUUID(), GlobalPos.of(level.dimension(), at.immutable()));
+        w.setDirty();
+        removeGuards(p);
+        FairyWaypoints.send(p);
     }
 
     /** Back from a real death: they're guarding your things (follow the sparkles), or they're just overjoyed. */
@@ -128,6 +163,16 @@ public final class FairyGrave {
         List<UUID> guards = GUARDS.computeIfAbsent(p.getUUID(), k -> new ArrayList<>());
         guards.removeIf(id -> !(level.getEntity(id) instanceof WildFairyEntity w) || !w.isAlive());
         if (loaded) {
+            // 1.0.0: follow the grave, and collecting it is the reunion
+            boolean onGrave = isTombstone(level, at.below()) || isTombstone(level, at);
+            if (onGrave) SETTLED.add(p.getUUID());
+            else if (SETTLED.contains(p.getUUID())) {
+                end(p, p.level() == level && p.position().distanceTo(Vec3.atCenterOf(at)) < 16);
+                return;
+            } else if (p.server.getTickCount() % 100 < 20 || TOMBSTONE_FOR_TESTS != null) {
+                BlockPos found = tombstoneNear(level, at, FIND_RANGE);
+                if (found != null) { moveTo(p, level, found.above()); SETTLED.add(p.getUUID()); return; }
+            }
             FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
             if (guards.isEmpty()) for (UUID id : d.outIds()) {
                 FairyProfile q = d.profile(id);
@@ -168,6 +213,7 @@ public final class FairyGrave {
         GlobalPos g = grave(p);
         FairyWorldData w = FairyWorldData.get(p.server);
         w.graves.remove(p.getUUID());
+        SETTLED.remove(p.getUUID());
         FairyWaypoints.send(p);
         w.setDirty();
         removeGuards(p);
@@ -205,5 +251,5 @@ public final class FairyGrave {
     /** Tests only: start the after-reunion recovery now. */
     public static void startRecoveryForTest(ServerPlayer p) { RECOVERY_UNTIL.put(p.getUUID(), p.server.overworld().getGameTime() + Config.RECOVERY_MINUTES.get() * 1200L); }
 
-    public static void forgetAll() { GUARDS.clear(); RECOVERY_UNTIL.clear(); LAST_RECOVERY.clear(); TOLD.clear(); }
+    public static void forgetAll() { GUARDS.clear(); RECOVERY_UNTIL.clear(); LAST_RECOVERY.clear(); TOLD.clear(); SETTLED.clear(); }
 }
