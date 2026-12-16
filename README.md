@@ -4,8 +4,8 @@
 
 A NeoForge mod for Minecraft 1.21.1: small, fuzzy, winged fairies that follow you, light the way, have moods, and each learn their own five skill trees as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 1.0.2 · **Built:** 2026-12-16
-- **Jar:** `cubicdreams_fairy_companion-1.21.1-1.0.2.jar`.
+- **Mod id:** `cubicdreams_fairy_companion` · **Version:** 1.0.3 · **Built:** 2026-12-16
+- **Jar:** `cubicdreams_fairy_companion-1.21.1-1.0.3.jar`.
 - **License:** LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
 ## Purpose
@@ -315,6 +315,7 @@ NeoForge keeps the values saved in a world's `cubicdreams_fairy_companion-server
 
 - **1.0.1:** nothing (no setting changed).
 - **1.0.2:** nothing (no setting changed).
+- **1.0.3:** nothing (no setting changed).
 - **1.0.0:** nothing to edit: 5 out at once has a new key, `general.fairiesOutAtOnce` (1 to 8). The old `general.fairiesOut` is ignored and can be deleted. The roster cap (64) isn't a setting.
 - **0.41.1:** nothing to edit (the new client setting `sounds.fairySounds` is added by itself).
 - **0.41.0:** nothing to edit: the new settings have new keys (`companion.snackJoyMinutes` 1, `companion.petJoyMinutes` 3, `companion.companyJoyCap` 75, `personality.humMinutes` 5, `personality.playdateMinutes` 5).
@@ -544,6 +545,14 @@ Earlier versions:
 
 ## Changelog
 
+### 1.0.3 (2026-12-16): colour preview before Apply
+
+- **Fix: clicking a colour swatch changed her colour at once.** It wasn't a preview: the click went straight to the server, and Apply only applied the hex box. Now a swatch (or typing a hex code) only picks a colour, and her colour changes when you press Apply. Closing the menu without Apply changes nothing. Rejected: changing her colour and reverting it after 30 seconds or on close; picking first needs no timer and nothing to undo.
+- **New: a small fairy on the Fairy tab** in the colour you picked (where the colour dot was), drawn the same way as in the world, so you see her glow and wings before you apply. The tab's border still shows her real colour.
+- Checked, not changed: the name only changes when you press Save.
+- Client-side only, no network change (protocol still "14"). Checked in a headless test client with screenshots.
+- 281 game tests (none new: the game tests run on a server and can't open screens).
+
 ### 1.0.2 (2026-12-16): abilities with several fairies, Big job range, a happiness floor
 
 - **Fix: the Fairy ring with several fairies.** Each fairy already had her own rest, but the ring always asked the most skilled one, so when she rested nobody could ring. Now it asks a ready fairy who knows enough for that kind of target (most skilled first), and the wait message names the fairy who is ready soonest.
@@ -560,14 +569,6 @@ Earlier versions:
 - **Safety net:** a fairy that her owner's record doesn't point to (a stray copy, or one whose owner is gone) removes herself within a second.
 - Not tested in a real portal (game tests can't use one); please check one Nether round trip.
 - 278 game tests (1 new: neither kind of fairy uses portals, and a stray copy goes while your own fairy stays).
-
-### 1.0.0 (2026-12-15): play test 3 fixes, and 1.0
-
-- **Fix: a fairy stayed behind at your grave.** Why: Tombstone can place its grave a few blocks from where you fell, or just after this mod looks, so the watch stayed on the old spot. Picking up the grave never counted as coming back, and her stand-in stayed, untouchable. Now the watch moves onto the grave, collecting it is the reunion, and touching your guarding fairy brings her back.
-- **Improvement: "help my friend" is clearer.** The fairy who asked glows until it's done, and a sparkle trail only you can see points to what to do next. Why: with many fairies around, it was hard to tell who asked or where to go.
-- **Change: more fairies.** 5 out at once by default (was 4), and the setting goes up to 8 (was 5), on the new key `general.fairiesOutAtOnce`. Up to 64 fairy friends (was 16). Why: running through the world with several fairies is fun.
-- **Known limit:** the Fairies tab doesn't know your server's setting, so its "Bring out" button stays active up to 8. The server still stops at its own number.
-- 277 game tests (3 new in `PlayTest3Tests`; the four-out test and the keepsake request test were updated for 5 out and the glow).
 
 ## Developer notes
 
@@ -602,6 +603,7 @@ For anyone who continues this mod:
 - **0.32.0 (performance, claims, settings):** `FairyScan.box(level, a, b, match, visit)` / `any(...)` walk chunk sections and skip any whose `PalettedContainer.maybeHas(match)` is false; used by `FairyManager.checkExplosives`/`nearbyLava`, `FairyGuard.lavaWithin`, `FairyTraining.ripeCrop`, `FairyHouseBlockEntity.measureComfort` (`decoration(state)` 0-4 or -1) and the house harvest. `FairyClaims.mayChange(p, pos)` posts a `BreakEvent` with `asking()` true (the mod's own break listeners in `HeartStoneBlockEntity` and `FairyBlessing` return early while asking); `FairyTraining.prank` runs `prankAt` inside `claimed(p, …)`, which sets the `CLAIMANT` ThreadLocal read by `nearest`; the sheep dye checks the sheep's position. `Config.PRESET` and `prankMinutes()`/`chatterMinutes()`/`curiosity()` (scale only when `get() == getDefault()`); callers use these instead of the raw values. Client: `ClientConfig.SPEC` (CLIENT type), `client/ClientPrefs` applies it on load/reload (sets `FairyEntity.ALERT_VIEW`, an `IntUnaryOperator` used by `getDisplayColor` and `ClientHighlights`, and `FairyEntity.FEWER_PARTICLES` for client-side glitter) and sends `PrefsPayload` (palette ordinal, 3 custom RGB, fewerParticles) on login and reload. Server: `FairyFx` keeps the prefs per UUID (forgotten on logout and server stop); `FairyFx.particles(level, …)` replaces every broadcast `sendParticles` (per-player sends with `count(p, n)`, a quarter, or a lone particle one time in four; plain broadcast when nobody sent prefs); `alertDust` maps alert colours per player; `FairyTrails` uses `color(p, rgb)` and doubles the gap. `FairyGrave`'s path and the heart stone's range ring call `sendParticles` directly on purpose (navigation). Protocol "12".
 - **1.0.1:** `FairyEntity.canUsePortal` and `WildFairyEntity.canUsePortal` return false. `FairyEntity.isStray()` (her `ownerId` is null, the owner isn't in any level, or `FairyManager.entityOf(owner, profileId)` isn't this entity) is checked in `serverStep` every 20 ticks (offset 11) and discards her. It looks through every level, because FakePlayers aren't in the player list.
 - **1.0.2:** `FairyExplorer.ringFairy(p, minTier)` picks the ring fairy (ready and most skilled, else soonest ready); `ring` and `ringWaitMinutes` use it. `FairyTraining.Job.lead` is the profile id of the Big-job lead (`bigJobLead(p)`: first rested Big-job fairy out, not hiding); `finishJob` sets the `bigjob` timer only on her (on every Big-job fairy if null). `FairyEntity.BIG_JOB_LEASH` 64 replaces the teleport distance and the stuck check while `state == WORK` and a Big job runs. `FairyManager.weatherLoss(h, loss)` with `WEATHER_FLOOR` 25 applies the ignored, rain and dark losses once a minute.
+- **1.0.3:** `FairyScreen.picked` holds the colour picked on the Fairy tab; swatches (`pick`) and the hex box's responder set it, Apply sends it, and `update` resets it when the server's colour changes. `FairyRenderer.drawPreview(g, x, y, size, color, t)` draws the fairy flat in a screen (`drawFairy` with the y axis flipped). Dev check: `devclient/MenuShot` (env `FAIRY_MENU_SHOT`) opens the screen on the title screen with a made-up payload and takes screenshots; run `xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient`.
 - **1.0.0:** `FairyGrave`: `tombstoneNear(level, at, r)`, `isTombstone` (test hook `TOMBSTONE_FOR_TESTS`, which also makes the search run every second), `FIND_RANGE` 12, in-memory `SETTLED` (players whose spot has been on a grave), `moveTo`. In `tickSecond`, while the spot is loaded: on a grave, the player is marked SETTLED; a SETTLED spot with no grave ends the watch (a reunion if the player is within 16 blocks); otherwise it searches every 5 s. `WildFairyEntity.mobInteract`: a GRAVE stand-in touched by her owner calls `FairyGrave.end(sp, true)`. `FairyRequests`: `begin` sets the glowing tag and `clear` removes it; `trail(level, w, p)` runs from `tick`. `FairyData.MAX_OUT` 8, `MAX_ROSTER` 64; `Config.MAX_OUT` key `general.fairiesOutAtOnce`, default 5.
 - **0.41.1:** `ClientConfig.SOUNDS` (enum `Sounds` ALL, ALERTS, OFF; key `sounds.fairySounds`) and the pure `ClientConfig.muted(namespace, path, mode)`; `ClientSfx.onPlay` calls `e.setSound(null)` for muted ones before layering, so muted sounds never queue `fx.*` notes. The button is on the Fairy tab at `x + 282, by` and saves with `SOUNDS.save()`. Lang keys `screen.cubicdreams_fairy_companion.sounds.<mode>` and `sounds_tip` (listed in `languageFileHasEveryBuiltKey`).
 - **0.41.0:** profile timers `snackjoy` and `petjoy` (`FairyEntity.SNACK_JOY`, `PET_JOY`; `snackJoyReady`, `snackJoy`); `feedTreat` and `fairyTreat` share `snackjoy`, `pet` uses `petjoy` (the entity field `petCooldown` is gone; `treatCooldown` 20 ticks stays as the eating guard). `FairyManager.tickSecond` company drift checks `Config.COMPANY_JOY_CAP`. `FairyPersonality`: `Recent` records (dimension, position, time, player) in `HUMS` and `DATES`; `clockFree` blocks the same player anywhere, or anyone within 16 blocks, for `personality.humMinutes`/`playdateMinutes`; HUM checks `humFree` in `idle(p, f, HUM)`, playdates check `playdateFree` in `tickSecond` (the static `playdate(...)` itself is unchanged, so tests can call it); `HUM_EVERY` 160. Test hooks `noteHum`, `notePlaydate`, `forgetClocks`. Player-facing "Tree" became "Skills" (lang only; `screen.cubicdreams_fairy_companion.tab.tree` keeps its key).

@@ -77,6 +77,18 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         }
     }
 
+    /** 1.0.3: the fairy drawn flat in a screen (the colour preview on the Fairy tab), {@code size} pixels a block, at full glow. */
+    public static void drawPreview(net.minecraft.client.gui.GuiGraphics g, int x, int y, float size, int color, float t) {
+        float r = ((color >> 16) & 255) / 255F, gr = ((color >> 8) & 255) / 255F, b = (color & 255) / 255F;
+        PoseStack pose = g.pose();
+        pose.pushPose();
+        pose.translate(x, y, 100);
+        pose.scale(size, -size, size);
+        drawFairy(pose, g.bufferSource(), r, gr, b, 1F + 0.04F * Mth.sin(t * 0.15F), 1F, t * 1.7F);
+        g.flush();
+        pose.popPose();
+    }
+
     static final ResourceLocation SHEET = FairyCompanion.id("textures/entity/fairy.png");
 
     /**

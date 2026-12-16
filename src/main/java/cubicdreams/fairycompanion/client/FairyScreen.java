@@ -35,10 +35,13 @@ public class FairyScreen extends Screen {
     private int left, top;
     private EditBox nameBox, hexBox, markBox, findBox;
     private int scroll; // first row shown in the Places and Fetch lists
+    /** 1.0.3: the colour picked on the Fairy tab; it only becomes hers when you press Apply. */
+    private int picked;
 
     public FairyScreen(FairyMenuPayload state) {
         super(Component.translatable("screen.cubicdreams_fairy_companion.menu"));
         this.s = state;
+        this.picked = state.color() & 0xFFFFFF;
     }
 
     /** Network entry point (client thread). */
@@ -54,6 +57,7 @@ public class FairyScreen extends Screen {
         if (findBox != null) findQuery = findBox.getValue();
         boolean findFocused = findBox != null && findBox.isFocused();
         boolean markFocused = markBox != null && markBox.isFocused();
+        if ((p.color() & 0xFFFFFF) != (s.color() & 0xFFFFFF)) picked = p.color() & 0xFFFFFF; // applied, or another fairy shown
         this.s = p;
         rebuildWidgets();
         if (typedName != null && nameBox != null) { nameBox.setValue(typedName); setFocused(nameBox); nameBox.setFocused(true); }
@@ -114,13 +118,12 @@ public class FairyScreen extends Screen {
         addRenderableWidget(new Swatch(x + hues.length * 12 + 2, sy + 24, cubicdreams.fairycompanion.data.FairyColors.BLACK.rgb(), "black"));
         hexBox = new EditBox(font, x + 150, sy, 54, 16, Component.translatable("screen.cubicdreams_fairy_companion.hex"));
         hexBox.setMaxLength(7);
-        hexBox.setValue(String.format(Locale.ROOT, "#%06X", s.color()));
+        hexBox.setValue(String.format(Locale.ROOT, "#%06X", picked));
         hexBox.setFilter(v -> v.matches("#?[0-9a-fA-F]{0,6}"));
+        hexBox.setResponder(v -> { String h = v.replace("#", ""); if (h.length() == 6) picked = Integer.parseInt(h, 16); });
         addRenderableWidget(hexBox);
-        addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.apply"), b -> {
-                    String v = hexBox.getValue().replace("#", "");
-                    if (v.length() == 6) send(FairyActionPayload.COLOR, v);
-                }).bounds(x + 150, sy + 18, 54, 16).build());
+        addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.apply"),
+                b -> send(FairyActionPayload.COLOR, String.format(Locale.ROOT, "%06X", picked))).bounds(x + 150, sy + 18, 54, 16).build());
 
         int by = top + H - 40;
         addRenderableWidget(Button.builder(Component.translatable(s.light() ? "screen.cubicdreams_fairy_companion.light_on" : "screen.cubicdreams_fairy_companion.light_off"),
@@ -201,18 +204,23 @@ public class FairyScreen extends Screen {
     private class Swatch extends Button {
         final int color;
         Swatch(int x, int y, int color, String name) {
-            super(x, y, 11, 11, Component.empty(), b -> send(FairyActionPayload.COLOR, String.format(Locale.ROOT, "%06X", color)), DEFAULT_NARRATION);
+            super(x, y, 11, 11, Component.empty(), b -> pick(color), DEFAULT_NARRATION); // 1.0.3: only picks; Apply makes it hers
             this.color = color;
             setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("color.cubicdreams_fairy_companion." + name)));
         }
 
         @Override
         protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
-            boolean sel = (s.color() & 0xFFFFFF) == color;
+            boolean sel = picked == color;
             g.fill(getX(), getY(), getX() + 11, getY() + 11, sel || isHovered() ? 0xFFFFFFFF : 0xFF202020);
             g.fill(getX() + 1, getY() + 1, getX() + 10, getY() + 10, 0xFF000000 | color);
 
         }
+    }
+
+    private void pick(int color) {
+        picked = color;
+        if (hexBox != null) hexBox.setValue(String.format(Locale.ROOT, "#%06X", color));
     }
 
     private void renderFairy(GuiGraphics g, int mx, int my) {
@@ -270,10 +278,8 @@ public class FairyScreen extends Screen {
             g.renderTooltip(font, tip, mx, my);
         }
         if (traitHover) g.renderTooltip(font, font.split(Component.translatable("trait.cubicdreams_fairy_companion." + s.trait() + ".desc"), 200), mx, my);
-        // a preview dot in its colour
-        int px = left + W - 40, py = top + 50;
-        g.fill(px - 9, py - 9, px + 9, py + 9, 0x40000000 | (s.color() & 0xFFFFFF));
-        g.fill(px - 5, py - 5, px + 5, py + 5, 0xFF000000 | s.color());
+        // 1.0.3: a small fairy in the colour you picked, so you see her look before pressing Apply
+        FairyRenderer.drawPreview(g, left + W - 40, top + 52, 64F, picked, (Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime()) + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
     }
 
     private void bar(GuiGraphics g, int x, int y, Component label, float frac, int color) {

@@ -2,6 +2,14 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 1.0.3 (2026-12-16): colour preview before Apply
+
+- **Fix: clicking a colour swatch changed her colour at once.** It wasn't a preview: the click went straight to the server, and Apply only applied the hex box. Now a swatch (or typing a hex code) only picks a colour, and her colour changes when you press Apply. Closing the menu without Apply changes nothing. Rejected: changing her colour and reverting it after 30 seconds or on close; picking first needs no timer and nothing to undo.
+- **New: a small fairy on the Fairy tab** in the colour you picked (where the colour dot was), drawn the same way as in the world, so you see her glow and wings before you apply. The tab's border still shows her real colour.
+- Checked, not changed: the name only changes when you press Save.
+- Client-side only, no network change (protocol still "14"). Checked in a headless test client with screenshots.
+- 281 game tests (none new: the game tests run on a server and can't open screens).
+
 ### 1.0.2 (2026-12-16): abilities with several fairies, Big job range, a happiness floor
 
 - **Fix: the Fairy ring with several fairies.** Each fairy already had her own rest, but the ring always asked the most skilled one, so when she rested nobody could ring. Now it asks a ready fairy who knows enough for that kind of target (most skilled first), and the wait message names the fairy who is ready soonest.
