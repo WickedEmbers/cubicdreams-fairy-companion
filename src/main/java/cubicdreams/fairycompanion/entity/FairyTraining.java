@@ -346,9 +346,11 @@ public final class FairyTraining {
         final java.util.ArrayDeque<BlockPos> queue;
         final BlockPos origin;
         final int total;
+        /** 1.0.2: the Big-job fairy who leads it; only she rests afterwards. Null: every Big-job fairy rests (as before). */
+        @javax.annotation.Nullable final UUID lead;
         int done;
-        Job(ServerLevel level, Block block, java.util.ArrayDeque<BlockPos> queue, BlockPos origin) {
-            this.level = level; this.block = block; this.queue = queue; this.origin = origin; this.total = queue.size();
+        Job(ServerLevel level, Block block, java.util.ArrayDeque<BlockPos> queue, BlockPos origin, @javax.annotation.Nullable UUID lead) {
+            this.level = level; this.block = block; this.queue = queue; this.origin = origin; this.total = queue.size(); this.lead = lead;
         }
     }
 
@@ -376,11 +378,24 @@ public final class FairyTraining {
             p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_point"), true);
             return;
         }
-        startBigJob(p, hit.getBlockPos());
+        startBigJob(p, hit.getBlockPos(), lead.id());
+    }
+
+    /** 1.0.2: the first rested Big-job fairy out (not hiding), or null. */
+    @javax.annotation.Nullable public static UUID bigJobLead(ServerPlayer p) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        long now = p.server.overworld().getGameTime();
+        for (FairyEntity f : FairyManager.all(p)) {
+            FairyProfile q = d.profile(f.getProfileId());
+            if (q != null && q.has(FairyTree.Ability.BIG_JOB) && !FairyFocus.hiding(q) && q.ready("bigjob", now)) return q.id();
+        }
+        return null;
     }
 
     /** Starts a Big job on this block (the key handler checks who knows it and the cooldown first). @return blocks in the job. */
-    public static int startBigJob(ServerPlayer p, BlockPos start) {
+    public static int startBigJob(ServerPlayer p, BlockPos start) { return startBigJob(p, start, bigJobLead(p)); }
+
+    public static int startBigJob(ServerPlayer p, BlockPos start, @javax.annotation.Nullable UUID lead) {
         ServerLevel level = p.serverLevel();
         BlockState s = level.getBlockState(start);
         if (FairyLife.isIron(s) || FairyWishes.isIron(new net.minecraft.world.item.ItemStack(s.getBlock()))) { // 0.39.1: she won't touch iron
@@ -407,7 +422,7 @@ public final class FairyTraining {
                 if (level.getBlockState(ni).is(s.getBlock()) && level.mayInteract(p, ni)) open.add(ni);
             }
         }
-        JOBS.put(p.getUUID(), new Job(level, s.getBlock(), found, start));
+        JOBS.put(p.getUUID(), new Job(level, s.getBlock(), found, start, lead));
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.big_job_start", found.size(), s.getBlock().getName()), true);
         level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.4F);
         for (FairyEntity f : FairyManager.all(p)) f.react(FairyEntity.Reaction.LEVEL_UP);
@@ -507,7 +522,8 @@ public final class FairyTraining {
         for (FairyEntity f : FairyManager.all(p)) { FairyProfile q = d.profile(f.getProfileId()); if (q != null && q.has(FairyTree.Ability.BIG_JOB)) helpers++; }
         int minutes = restMinutes(job.done, helpers);
         long cd = FairySpells.cooldown(p, minutes * 60.0);
-        for (FairyEntity f : FairyManager.all(p)) {
+        if (job.lead != null) FairyManager.updateFairy(p, job.lead, x -> x.withTimer("bigjob", now + cd)); // even if she was put away meanwhile
+        else for (FairyEntity f : FairyManager.all(p)) {
             FairyProfile q = d.profile(f.getProfileId());
             if (q != null && q.has(FairyTree.Ability.BIG_JOB)) FairyManager.updateFairy(p, q.id(), x -> x.withTimer("bigjob", now + cd));
         }

@@ -780,7 +780,7 @@ public final class FairyGameTests {
         return e;
     }
 
-    private static java.util.List<net.minecraft.world.entity.item.ItemEntity> itemsNear(GameTestHelper h, Vec3 at, double r, net.minecraft.world.item.Item item) {
+    static java.util.List<net.minecraft.world.entity.item.ItemEntity> itemsNear(GameTestHelper h, Vec3 at, double r, net.minecraft.world.item.Item item) {
         return h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(r),
                 e -> e.isAlive() && e.getItem().is(item));
     }

@@ -127,7 +127,7 @@ Happy after petting, treats or being clever. Sleepy at night. Jittery in the Net
 
 ## Happiness
 
-Underneath our moods is happiness, from 0 to 100. It grows when you pet us, feed us and spend time with us. A snack cheers us once a minute, a pat every three. Company lifts us to three quarters. Rain, the dark and being ignored make it drop. So does iron.
+Underneath our moods is happiness, from 0 to 100. Petting, food and company raise it. A snack cheers us once a minute, a pat every three. Company lifts us to three quarters. Rain, dark and neglect drop it, never below a quarter. Iron too.
 
 At the fairy house we settle at a content half. Above that, only you can make us happier.
 
@@ -238,7 +238,7 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 4 Helping hand: your digging sometimes gives an extra drop, and things you craft may get a small enchantment. Look for the sparkle and the giggle!
 
-5 Big job: point at a block up to 32 blocks away, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet! The more fairies helped, the shorter the rest after. Iron? Not a chance.
+5 Big job: point at a block up to 32 blocks away, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet! The more helped, the shorter the rest, and only the leader rests. Iron? Not a chance.
 
 ## Healing skills
 

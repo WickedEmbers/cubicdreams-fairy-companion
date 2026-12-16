@@ -234,6 +234,12 @@ public final class FairyManager {
     }
 
     /** Changes one fairy's profile and shows the result on her entity if she's out. */
+    /** 1.0.2 (play test 3): being ignored, rain and darkness can't take her below this on their own. */
+    public static final int WEATHER_FLOOR = 25;
+
+    /** Happiness after these minute losses: they stop at {@link #WEATHER_FLOOR}, and never lower her if she's already below it. */
+    public static int weatherLoss(int h, int loss) { return h <= WEATHER_FLOOR ? h : Math.max(WEATHER_FLOOR, h - loss); }
+
     public static void updateFairy(ServerPlayer p, UUID profile, java.util.function.UnaryOperator<FairyProfile> change) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA).withProfile(profile, change);
         p.setData(FairyCompanion.FAIRY_DATA, d);
@@ -318,10 +324,12 @@ public final class FairyManager {
             if (minute && f != null) {
                 // once a minute: happiness drifts up with company, down when ignored, in the rain or in the dark
                 int h = next.happiness();
-                if (f.secondsSincePetted() > 30 * 60) h -= 2;
+                int loss = 0;
+                if (f.secondsSincePetted() > 30 * 60) loss += 2;
                 else if (active && h < cubicdreams.fairycompanion.Config.COMPANY_JOY_CAP.get()) h += 1; // 0.41.0 (play test 2): company only up to 75
-                if (f.isRainedOn() && !FairyBond.lovesRain(prof)) h -= 2; // 0.30.0 (B6): a Dreamy fairy loves the rain
-                if (f.isInDarkness()) h -= 1;
+                if (f.isRainedOn() && !FairyBond.lovesRain(prof)) loss += 2; // 0.30.0 (B6): a Dreamy fairy loves the rain
+                if (f.isInDarkness()) loss += 1;
+                h = weatherLoss(h, loss);
                 int iron = FairyWishes.ironPieces(p); // 0.26.0: iron bothers her, but never below 50 from that alone
                 if (iron >= 2 && h > 50) h = Math.max(50, h - iron / 2);
                 next = next.withHappiness(h);

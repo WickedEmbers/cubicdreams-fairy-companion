@@ -671,7 +671,8 @@ public class FairyEntity extends PathfinderMob {
                 owner.displayClientMessage(FairyVoice.msg(this, "message.cubicdreams_fairy_companion.returned", getDisplayName()), true);
                 teleportToOwner(owner);
             } else tickStay();
-        } else if (state == State.PLAY ? dist > playLeash() : dist > Config.TELEPORT_DISTANCE.get() || (state != State.PERCH_SHOULDER && isStuck(owner, dist))) {
+        } else if (state == State.PLAY ? dist > playLeash() : bigJobWork(owner) ? dist > BIG_JOB_LEASH
+                : dist > Config.TELEPORT_DISTANCE.get() || (state != State.PERCH_SHOULDER && isStuck(owner, dist))) {
             if (state != State.FOLLOW && state != State.GUIDE && state != State.FETCH && state != State.DARK) setState(State.FOLLOW);
             teleportToOwner(owner);
         } else {
@@ -869,6 +870,10 @@ public class FairyEntity extends PathfinderMob {
         getNavigation().stop();
         getMoveControl().setWantedPosition(p.x, p.y, p.z, speed);
     }
+
+    /** 1.0.2: during a Big job a working fairy may fly this far from you, and hovering at her block doesn't count as stuck. */
+    public static final double BIG_JOB_LEASH = 64;
+    private boolean bigJobWork(ServerPlayer owner) { return state == State.WORK && FairyTraining.bigJobRunning(owner); }
 
     private boolean isStuck(ServerPlayer owner, double dist) {
         if (dist < Config.FOLLOW_RADIUS.get() + 3) { noProgressTicks = 0; lastProgressPos = position(); return false; }

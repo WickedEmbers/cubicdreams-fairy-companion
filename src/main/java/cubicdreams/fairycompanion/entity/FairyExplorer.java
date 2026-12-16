@@ -435,11 +435,32 @@ public final class FairyExplorer {
 
     /** Minutes until the ring is ready for the fairy best at it (0 = ready, -1 = nobody knows it). */
     public static long ringWaitMinutes(ServerPlayer p) {
-        FairyEntity f = FairyManager.best(p, FairyTree.Branch.EXPLORER, FairyTree.Ability.FAIRY_RING);
+        FairyEntity f = ringFairy(p, 0);
         if (f == null) return -1;
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         long left = q == null ? 0 : q.timer("ring") - p.server.overworld().getGameTime();
         return left > 0 ? (left + 1199) / 1200 : 0;
+    }
+
+    /**
+     * 1.0.2 (): every fairy keeps her own ring cooldown, and
+     * the ring now asks one who is ready: the most skilled ready one with at least {@code minTier} in Explorer, else (to say
+     * how long to wait) the one ready soonest. Public for the tests.
+ */
+    @Nullable
+    public static FairyEntity ringFairy(ServerPlayer p, int minTier) {
+        var d = p.getData(FairyCompanion.FAIRY_DATA);
+        long now = p.server.overworld().getGameTime();
+        FairyEntity ready = null, soonest = null;
+        int readyTier = -1;
+        long soonestAt = Long.MAX_VALUE;
+        for (FairyEntity f : FairyManager.all(p)) {
+            FairyProfile q = d.profile(f.getProfileId());
+            if (q == null || !q.has(FairyTree.Ability.FAIRY_RING) || q.happiness() <= 0 || q.tier(FairyTree.Branch.EXPLORER) < minTier) continue;
+            if (q.ready("ring", now)) { if (q.tier(FairyTree.Branch.EXPLORER) > readyTier) { readyTier = q.tier(FairyTree.Branch.EXPLORER); ready = f; } }
+            else if (q.timer("ring") < soonestAt) { soonestAt = q.timer("ring"); soonest = f; }
+        }
+        return ready != null ? ready : soonest;
     }
 
     /**
@@ -453,13 +474,13 @@ public final class FairyExplorer {
         int colon = arg.indexOf(':');
         if (colon < 0) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown");
         String kind = arg.substring(0, colon), what = arg.substring(colon + 1);
-        FairyEntity f = FairyManager.best(p, FairyTree.Branch.EXPLORER, FairyTree.Ability.FAIRY_RING);
-        if (f == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", 3);
+        FairyEntity f = ringFairy(p, ringTier(kind));
+        if (f == null) return FairyManager.best(p, FairyTree.Branch.EXPLORER, FairyTree.Ability.FAIRY_RING) == null
+                ? FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", 3) : FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", ringTier(kind));
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         int tier = q.tier(FairyTree.Branch.EXPLORER);
-        if (tier < ringTier(kind)) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", ringTier(kind));
         long now = p.server.overworld().getGameTime();
-        if (!q.ready("ring", now)) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_wait", f.getDisplayName(), ringWaitMinutes(p));
+        if (!q.ready("ring", now)) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_wait", f.getDisplayName(), (q.timer("ring") - now + 1199) / 1200);
         ServerLevel level = p.serverLevel();
         BlockPos target;
         Component label;
