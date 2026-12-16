@@ -2,6 +2,14 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 1.0.1 (2026-12-16): no more fairy copies after the Nether
+
+**Fix**.
+- **Fairies no longer go through portals by themselves**, your own and wild ones. Why: they hover around you, so they flew into the portal while you waited in it. The game then made an untracked copy in the other dimension on each pass. Your real fairies always came along through the mod's own dimension change, so the copies piled up, frozen, and weren't saved (which is why a reload cleared them).
+- **Safety net:** a fairy that her owner's record doesn't point to (a stray copy, or one whose owner is gone) removes herself within a second.
+- Not tested in a real portal (game tests can't use one); please check one Nether round trip.
+- 278 game tests (1 new: neither kind of fairy uses portals, and a stray copy goes while your own fairy stays).
+
 ### 1.0.0 (2026-12-15): play test 3 fixes, and 1.0
 
 - **Fix: a fairy stayed behind at your grave.** Why: Tombstone can place its grave a few blocks from where you fell, or just after this mod looks, so the watch stayed on the old spot. Picking up the grave never counted as coming back, and her stand-in stayed, untouchable. Now the watch moves onto the grave, collecting it is the reunion, and touching your guarding fairy brings her back.

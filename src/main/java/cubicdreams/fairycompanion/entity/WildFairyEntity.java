@@ -115,6 +115,9 @@ public class WildFairyEntity extends PathfinderMob {
     private double roam() { return switch (role) { case WILD -> 24; case CIRCLE -> 8; case HOUSE -> 8; case GRAVE -> 2.5; }; }
 
     @Override public boolean shouldBeSaved() { return isFree() && super.shouldBeSaved(); }
+
+    /** 1.0.0: wild fairies don't go through portals either (a stand-in would turn up loose in the other world). */
+    @Override public boolean canUsePortal(boolean allowPassengers) { return false; }
     private int leaveIn = -1;
     /** 0.25.2: when she storms off, she flies away from here, fast. */
     @Nullable private Vec3 fleeFrom;

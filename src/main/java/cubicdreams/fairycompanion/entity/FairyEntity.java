@@ -627,7 +627,24 @@ public class FairyEntity extends PathfinderMob {
         cubicdreams.fairycompanion.data.Acting.as(profileId, this::serverStep);
     }
 
+    /**
+     * 1.0.0 (after the Nether, 20 frozen copies at the portal): a fairy her owner's record doesn't point to is a stray
+     * (left behind by a dimension change, or a copy) and goes. Looks in every dimension, because test players aren't in the
+     * player list.
+ */
+    private boolean isStray() {
+        if (!(level() instanceof ServerLevel sl)) return false;
+        if (ownerId == null) return true; // a copy made without her owner (a portal copy doesn't keep it)
+        for (ServerLevel lv : sl.getServer().getAllLevels())
+            if (lv.getPlayerByUUID(ownerId) instanceof ServerPlayer p) return FairyManager.entityOf(p, profileId) != this;
+        return true; // owner gone
+    }
+
+    /** 1.0.0: she never goes through portals by herself; she comes with you when you change dimension. */
+    @Override public boolean canUsePortal(boolean allowPassengers) { return false; }
+
     private void serverStep() {
+        if (tickCount % 20 == 11 && isStray()) { discard(); return; }
         ServerPlayer owner = getOwner();
         if (owner == null) return; // FairyManager removes orphaned fairies
         stateTicks++;

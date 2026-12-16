@@ -82,4 +82,28 @@ public final class PlayTest3Tests {
             done(h, p);
         });
     }
+
+    /** 1.0.1 (after each Nether trip, frozen copies of her fairies at the portal). */
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void fairiesDontUsePortalsAndStrayCopiesGo(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        var wild = h.spawn(FairyCompanion.WILD_FAIRY.get(), new BlockPos(4, 1, 4));
+        h.runAfterDelay(2, () -> {
+            var mine = FairyManager.get(p);
+            h.assertTrue(!mine.canUsePortal(false) && !wild.canUsePortal(false), "neither kind of fairy goes through a portal");
+            // a copy like the one a portal used to make: same kind, nobody's record points to it
+            var copy = FairyCompanion.FAIRY.get().create(h.getLevel());
+            Vec3 at = mine.position().add(2, 0, 0);
+            copy.moveTo(at.x, at.y, at.z, 0, 0);
+            h.getLevel().addFreshEntity(copy);
+            h.runAfterDelay(45, () -> {
+                h.assertTrue(copy.isRemoved(), "the stray copy is gone");
+                h.assertTrue(!mine.isRemoved() && FairyManager.get(p) == mine, "your own fairy stays");
+                wild.discard();
+                done(h, p);
+            });
+        });
+    }
 }
