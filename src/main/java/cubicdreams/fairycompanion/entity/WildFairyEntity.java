@@ -377,7 +377,9 @@ public class WildFairyEntity extends PathfinderMob {
             "befriend_start", "befriend_start_cheeky", "befriend_start_shy", "befriend_start_bold", "befriend_start_dreamy", "befriend_start_diligent",
             "befriend_where", "befriend_left", "befriend_iron",
             // 0.38.0: circle warnings, the swarm and the shun
-            "circle_warn_break", "circle_warn_bottle", "circle_warn_catch", "circle_swarm", "circle_swarm_gone", "shun_longer"};
+            "circle_warn_break", "circle_warn_bottle", "circle_warn_catch", "circle_swarm", "circle_swarm_gone", "shun_longer",
+            // 1.0.5: the fairy from the jar who helped build a heart stone
+            "stone_helper"};
     public static net.minecraft.network.chat.Component line(RandomSource r, String key, Object... args) {
         return FairyVoice.msg("message.cubicdreams_fairy_companion." + key + "." + r.nextInt(LINES), args);
     }
@@ -594,6 +596,28 @@ public class WildFairyEntity extends PathfinderMob {
         return true;
     }
 
+    /** 1.0.5: circling the heart stone she helped make, for this many more ticks; then she flies off. */
+    private int helperTicks;
+    @javax.annotation.Nullable private Vec3 helperAt;
+
+    /**
+     * 1.0.5 (): the fairy
+     * from the jar pops out where the heart stone was made, circles it three times scattering sparkles, says a line and flies off.
+ */
+    public static void helpedBuild(net.minecraft.server.level.ServerPlayer p, Vec3 at, int color) {
+        ServerLevel sl = p.serverLevel();
+        WildFairyEntity w = FairyCompanion.WILD_FAIRY.get().create(sl);
+        if (w == null) return;
+        w.moveTo(at.x, at.y, at.z, 0, 0);
+        w.setColor(color);
+        w.helperAt = at;
+        w.helperTicks = 70;
+        sl.addFreshEntity(w);
+        w.poof();
+        sl.playSound(null, BlockPos.containing(at), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.8F, 1.3F);
+        w.sayOne(p, "stone_helper");
+    }
+
     /** Let out of a jar too late, or after healing you: she zooms off and is gone. */
     public void zoomOff() { flyOff(); leaveIn = 30; }
 
@@ -697,6 +721,14 @@ public class WildFairyEntity extends PathfinderMob {
         if (home == null) home = blockPosition();
         if (swarmTicks > 0) { // 0.33.0: in a Swarm; if it stops renewing her (server hiccup), she just leaves
             if (--swarmTicks == 0) swarmScatter();
+            return;
+        }
+        if (helperTicks > 0 && helperAt != null) { // 1.0.5: three quick circles over the new heart stone, then away
+            double a = helperTicks * 0.27;
+            getMoveControl().setWantedPosition(helperAt.x + Math.cos(a) * 0.9, helperAt.y + 0.3 + 0.15 * Math.sin(a * 2), helperAt.z + Math.sin(a) * 0.9, 1.4);
+            if (helperTicks % 5 == 0 && level() instanceof ServerLevel sl)
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, getX(), getY() + 0.1, getZ(), 2, 0.1, 0.1, 0.1, 0.01);
+            if (--helperTicks == 0) zoomOff();
             return;
         }
         if (leaveIn >= 0) { // flutter up and away, then vanish in a puff

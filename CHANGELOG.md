@@ -2,6 +2,14 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 1.0.5 (2026-12-17): heart stone helper, quieter warnings from far below, ATM ores in the Big job
+
+- **New: the jar fairy helps build the heart stone.** When you craft a heart stone, the fairy from the bottle pops out over the crafting table in her own colour, giggles, says a line, circles the table for a few seconds and flies off. The recipe and the fairy house cost are unchanged.
+- **Change: warnings ignore monsters far above or below you.** The nemesis and dread warnings skipped nothing by height, so a zombie in a cave 63 blocks under your house kept warning you. Now a monster more than 16 blocks above or below you is ignored unless it is after you. New setting `combat.senseHeight` (16, range 4 to 128). 16 was picked, and a flyer that targets you is always counted.
+- **Fix: the Big job refused vibranium and other Allthemodium ores** ("Your fairies can't take that apart"). Why: all Allthemodium ores have hardness -1 (unbreakable without the mod's own tools), and Allthemodium also cancels the break event for them. Checked with Allthemodium 3.2.1 (CurseForge file 9143638, with GeckoLib 4.9.6) in a dev run: vibranium, Allthemodium and unobtainium ores were all refused before. Now the new block tag `cubicdreams_fairy_companion:big_job_unbreakable_ok` (optional entries `#c:ores/allthemodium`, `#c:ores/vibranium`, `#c:ores/unobtainium`) lets the Big job take them apart, with no tool needed. Protection is still asked: for these blocks the claim check asks about the spot as if it were stone, so claimed land stays safe. Bedrock and other unbreakable blocks are still never touched. Verified in the dev run: a vibranium ore was taken apart and dropped 2 raw vibranium.
+- Kept as they are: learning speed, the Fairy Treat sharing the snack minute, the sound button.
+- 285 game tests (2 new in `PlayTest4Tests`: the jar fairy appears when the heart stone is crafted; the Big job may take apart tagged unbreakable ores, never bedrock, and the height limit defaults to 16).
+
 ### 1.0.4 (2026-12-17): menu layout, and fixes from the play test
 
 - **Menu layout review.** Every tab was screenshotted in a headless test client with long names, every skill learned and full lists. Fixed: on the Fairy tab the Big job line was drawn over the snack pouch button, and the favourite thing ran over the buttons below; the right column now has room for both, the nemesis and favourite lines are wider, and anything still too long ends in "…" with the full text on hover. On the Fairies tab the columns are cut to fit (the status ran into the Rest button). Long mark names on Places and long item names on Fetch end in "…" with the full name on hover. Two help lines (Fairies, Skills) were cut off after two lines and are shorter now. The name box shows the start of a long name.

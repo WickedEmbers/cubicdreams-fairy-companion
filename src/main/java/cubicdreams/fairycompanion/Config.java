@@ -498,6 +498,8 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue COURAGE_SETBACKS = B.comment("0.36.0: when a dread kills you, she loses courage: two stages, a Shy fairy all of it, a Bold one stage.").define("combat.courageSetbacks", true);
     public static final ModConfigSpec.BooleanValue DREADS = B.comment("0.36.0: fairies fear dreads (tag cubicdreams_fairy_companion:dreads, e.g. the Warden and the Nightmare Stalker): she senses them",
                     "through walls and warns you; how she fights them depends on her courage.").define("combat.dreads", true);
+    public static final ModConfigSpec.IntValue SENSE_HEIGHT = B.comment("1.0.5: her nemesis and dreads are sensed only this far above or below you (blocks), unless one is already after you.")
+            .defineInRange("combat.senseHeight", 16, 4, 128);
     public static final ModConfigSpec.IntValue DREAD_SENSE = B.comment("0.36.0: how far (blocks, through walls) fairies sense a dread.").defineInRange("combat.dreadSense", 48, 8, 128);
     public static final ModConfigSpec.IntValue SPARKLE_RESERVE = B.comment("0.39.1 (play test): sparkle a fairy who knows any Healing or Hazards step keeps back from Combat spells,",
                     "so a long fight never leaves her unable to save you (Featherfall, Air, Safe haven, the Ward). Rekindle needs none. 0 = off.")

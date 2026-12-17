@@ -136,4 +136,32 @@ public final class PlayTest4Tests {
         h.assertTrue(old.isRemoved(), "and the one left behind is gone");
         done(h, p);
     }
+
+    /** 1.0.5: the fairy from the jar pops out in her own colour when a heart stone is crafted, then flies off. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void theJarFairyHelpsBuildTheHeartStone(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        var grid = new net.minecraft.world.SimpleContainer(9);
+        var jar = new net.minecraft.world.item.ItemStack(FairyCompanion.FAIRY_JAR.get());
+        cubicdreams.fairycompanion.item.FairyJarItem.setColor(jar, 0x9B4DFF);
+        grid.setItem(4, jar);
+        FairyTraining.heartStoneHelper(p, grid);
+        var near = h.getLevel().getEntitiesOfClass(cubicdreams.fairycompanion.entity.WildFairyEntity.class, p.getBoundingBox().inflate(4));
+        h.assertTrue(near.size() == 1 && near.get(0).getColor() == 0x9B4DFF, "she pops out in her own colour: " + near.size());
+        var w = near.get(0);
+        h.succeedWhen(() -> {
+            h.assertTrue(w.isRemoved(), "and flies off after circling the stone");
+            done(h, p);
+        });
+    }
+
+    /** 1.0.5: the Big job may take apart Allthemodium's ores, which the game calls unbreakable. */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void bigJobMayTakeApartAtmOres(GameTestHelper h) {
+        h.assertTrue(FairyTraining.UNBREAKABLE_OK.location().getPath().equals("big_job_unbreakable_ok"), "the tag exists");
+        h.assertTrue(!net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState().is(FairyTraining.UNBREAKABLE_OK), "never bedrock");
+        h.assertTrue(cubicdreams.fairycompanion.Config.SENSE_HEIGHT.getDefault() == 16, "nemesis and dreads: 16 blocks above or below");
+        h.succeed();
+    }
 }

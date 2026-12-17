@@ -79,6 +79,13 @@ public final class FairyTraining {
     public static final TagKey<Block> PRANK_DOORS = TagKey.create(Registries.BLOCK, FairyCompanion.id("prank_doors"));
     public static final TagKey<Block> PRANK_CONTAINERS = TagKey.create(Registries.BLOCK, FairyCompanion.id("prank_containers"));
     public static final TagKey<Block> NEVER_TOUCH = TagKey.create(Registries.BLOCK, FairyCompanion.id("never_touch"));
+    /**
+     * 1.0.5 (the fairies refused vibranium): blocks the game calls unbreakable that a Big job may still take apart.
+     * Allthemodium's ores (Allthemodium, Vibranium, Unobtainium) have a hardness of -1, like bedrock, and the mod lets only the
+     * right pickaxe mine them; checked in a dev run with allthemodium-3.2.1_mc_1.21.1. The 1.0 plan says fairies take apart
+     * anything, ATM ores included, with plain drops.
+ */
+    public static final TagKey<Block> UNBREAKABLE_OK = TagKey.create(Registries.BLOCK, FairyCompanion.id("big_job_unbreakable_ok"));
     public static final TagKey<Item> PRANK_JUNK = TagKey.create(Registries.ITEM, FairyCompanion.id("prank_junk"));
     public static final TagKey<Item> NIBBLES = TagKey.create(Registries.ITEM, FairyCompanion.id("nibbles"));
 
@@ -431,7 +438,7 @@ public final class FairyTraining {
 
     /** Anything breakable without a block entity (machines and chests keep their contents), not in never_touch. */
     private static boolean bigJobAllowed(ServerLevel level, BlockPos pos, BlockState s) {
-        return !s.isAir() && !s.liquid() && s.getDestroySpeed(level, pos) >= 0 && !s.hasBlockEntity() && !s.is(NEVER_TOUCH);
+        return !s.isAir() && !s.liquid() && (s.getDestroySpeed(level, pos) >= 0 || s.is(UNBREAKABLE_OK)) && !s.hasBlockEntity() && !s.is(NEVER_TOUCH);
     }
 
     /** One fairy's share of the Big job. @return true while the job keeps her busy. */
@@ -476,7 +483,10 @@ public final class FairyTraining {
         ServerLevel level = job.level;
         BlockState s = level.getBlockState(pos);
         if (!s.is(job.block) || !level.mayInteract(p, pos)) return;
-        var ev = new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, s, p);
+        // 1.0.5: Allthemodium refuses the break event for its ores unless you hold the right pickaxe. Claims care about the spot,
+        // not the block, so for those ores the claim question is asked as if the spot held plain stone.
+        var asked = s.is(UNBREAKABLE_OK) ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState() : s;
+        var ev = new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, asked, p);
         breaking = true;
         try { if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(ev).isCanceled()) return; } // claim and protection mods
         finally { breaking = false; }
@@ -616,10 +626,23 @@ public final class FairyTraining {
         }
     }
 
+    /** 1.0.5: the fairy in the jar helped build the stone; she pops out above the crafting table you're using (or in front of you). */
+    public static void heartStoneHelper(ServerPlayer p, net.minecraft.world.Container grid) {
+        int color = WildFairyEntity.PALETTE[0];
+        for (int i = 0; i < grid.getContainerSize(); i++) {
+            ItemStack s = grid.getItem(i);
+            if (s.is(FairyCompanion.FAIRY_JAR.get())) { color = cubicdreams.fairycompanion.item.FairyJarItem.getColor(s); break; }
+        }
+        Vec3 at = p.getEyePosition().add(p.getLookAngle().scale(1.5));
+        if (p.pick(5, 0, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) at = Vec3.atCenterOf(hit.getBlockPos()).add(0, 0.9, 0);
+        WildFairyEntity.helpedBuild(p, at, color);
+    }
+
     /** Hand-crafted gear: now and then a low-level enchantment, never a curse. Only crafting by hand (no fake players). */
     private static void craftEnchant(net.neoforged.neoforge.event.entity.player.PlayerEvent.ItemCraftedEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || p instanceof net.neoforged.neoforge.common.util.FakePlayer) return;
         ItemStack made = e.getCrafting();
+        if (made.is(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE_ITEM.get())) { heartStoneHelper(p, e.getInventory()); return; }
         if (made.isEmpty() || made.getMaxStackSize() != 1 || !made.isEnchantable() || made.isEnchanted()) return;
         // a normal click hands you the very stack; a shift-click moves a copy into your inventory, so find that one
         ItemStack target = p.containerMenu.getCarried() == made ? made : null;

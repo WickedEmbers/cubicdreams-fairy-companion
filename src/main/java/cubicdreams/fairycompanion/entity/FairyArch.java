@@ -229,7 +229,10 @@ public final class FairyArch {
     private static Near nearest(ServerPlayer p, int r, java.util.function.Predicate<Mob> which) {
         Mob best = null;
         double bd = Double.MAX_VALUE;
-        for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(r), e -> e.isAlive() && which.test(e))) {
+        // 1.0.5 ( while at home): not more than senseHeight above or below you, unless it's after you
+        int up = Config.SENSE_HEIGHT.get();
+        for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(r), e -> e.isAlive() && which.test(e)
+                && (Math.abs(e.getY() - p.getY()) <= up || FairyManager.isHostileTo(e, p)))) {
             double dd = m.distanceToSqr(p);
             if (dd <= (double) r * r && dd < bd) { bd = dd; best = m; }
         }
