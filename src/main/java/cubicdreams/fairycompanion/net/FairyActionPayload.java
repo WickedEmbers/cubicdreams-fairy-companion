@@ -22,7 +22,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
     public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
             GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
             FIND_QUERY = 14, FIND = 15, SPAWNER = 16, OUT = 18, REST = 19, VIEW = 20, BIG_JOB = 22, FOCUS = 23, RESET = 24, STYLE = 25,
-            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31, IGNORE = 32, POUCH = 33;
+            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31, IGNORE = 32, POUCH = 33, FAREWELL = 34;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
@@ -43,6 +43,10 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
             case OPEN -> { FairyMenuPayload.open(p); return; }
             case STOP -> { for (FairyEntity e : FairyManager.all(p)) e.stop(p); cubicdreams.fairycompanion.entity.FairyTraining.stop(p); return; }
             case BIG_JOB -> { cubicdreams.fairycompanion.entity.FairyTraining.bigJob(p); return; }
+            case FAREWELL -> { // 1.1.0: the third click of "Say goodbye" on her Fairy tab
+                cubicdreams.fairycompanion.entity.FairyFarewell.release(p, pid); // the menu closes on the client
+                return;
+            }
             case RENAME -> {
                 String name = ChatFormatting.stripFormatting(a.arg).replaceAll("\\p{Cntrl}", "").strip();
                 if (name.length() > MAX_NAME) name = name.substring(0, MAX_NAME);

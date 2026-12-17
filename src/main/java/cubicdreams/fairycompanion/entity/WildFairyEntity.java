@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -88,7 +89,7 @@ public class WildFairyEntity extends PathfinderMob {
     public Role getRole() { return role; }
     @Nullable public BlockPos getHome() { return home; }
     @Nullable public java.util.UUID getOwnerId() { return owner; }
-    public boolean isFree() { return (role == Role.WILD || role == Role.CIRCLE) && swarmTicks <= 0; }
+    public boolean isFree() { return (role == Role.WILD || role == Role.CIRCLE) && swarmTicks <= 0 && actor == 0; }
 
     /** 0.33.0: ticks left flying in a Swarm (FairySwarm moves her; renewed while it lasts). Not saved: a Swarm never outlives the server. */
     private int swarmTicks;
@@ -114,7 +115,7 @@ public class WildFairyEntity extends PathfinderMob {
 
     private double roam() { return switch (role) { case WILD -> 24; case CIRCLE -> 8; case HOUSE -> 8; case GRAVE -> 2.5; }; }
 
-    @Override public boolean shouldBeSaved() { return isFree() && super.shouldBeSaved(); }
+    @Override public boolean shouldBeSaved() { return isFree() && !trail && super.shouldBeSaved(); }
 
     /** 1.0.0: wild fairies don't go through portals either (a stand-in would turn up loose in the other world). */
     @Override public boolean canUsePortal(boolean allowPassengers) { return false; }
@@ -223,11 +224,21 @@ public class WildFairyEntity extends PathfinderMob {
         asked.clear();
         int lo = Config.WILD_WISHES_MIN.get(), hi = Math.max(lo, Config.WILD_WISHES_MAX.get());
         wishes = lo + random.nextInt(hi - lo + 1);
+        wishes = FairyFarewell.locketWishes(p, wishes); // 1.1.0: a Fairy Locket makes it one fewer
         loveRound = random.nextInt(wishes);
         love = "";
         fake = "";
         forgot = false;
         cheekyRound = traitIs(cubicdreams.fairycompanion.data.FairyProfile.Trait.CHEEKY) ? random.nextInt(wishes) : -1;
+        riddle = null;
+        riddleTries = 0;
+        riddleRound = Config.RIDDLES.get() && random.nextInt(3) == 0 ? random.nextInt(wishes) : -1; // 1.1.0: 1 in 3, one wish is a riddle
+        precious = ItemStack.EMPTY;
+        showTicks = 0;
+        if (random.nextDouble() < Config.PRECIOUS_CHANCE.get()) { // 1.1.0: a precious wish, alongside the first round
+            ItemStack best = FairyPrecious.pick(p);
+            if (!best.isEmpty()) { precious = best.copy(); preciousTicks = FairyPrecious.WISH_TICKS; }
+        }
         setPersistenceRequired();
         nextGroup(p);
     }
@@ -266,11 +277,44 @@ public class WildFairyEntity extends PathfinderMob {
             if (pick.size() > 1) fake = pick.get(random.nextInt(pick.size()));
         }
         outTicks = 0; // 0.28.0: each round has its own clock
+        if (granted == riddleRound && riddle == null) { riddle = FairyRiddles.pick(random); riddleTries = 0; riddleRound = -1; askRiddle(p); }
         showWish();
     }
 
+    private void askRiddle(@Nullable Player p) {
+        if (p == null || riddle == null) return;
+        sayOne(p, "riddle_ask");
+        p.displayClientMessage(Component.translatable("riddle.cubicdreams_fairy_companion." + riddle.index()).withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), false);
+        sayOne(p, "riddle_how");
+    }
+
+    /** An empty-handed click during a riddle: the answer showing now. */
+    private void answerRiddle(net.minecraft.server.level.ServerPlayer p) {
+        if (riddle == null || ponderTicks > 0) return;
+        ServerLevel sl = (ServerLevel) level();
+        if (rightShowing()) {
+            sayOne(p, "riddle_right");
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), 6, 0.25, 0.25, 0.25, 0);
+            pondering = new ItemStack(riddle.shown().get(riddle.right())); // counts as a granted wish (decide), though it's nothing you gave
+            riddleAnswered = true;
+            riddle = null;
+            entityData.set(WISH, pondering.copy());
+            ponderTicks = 30;
+            level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.7F, FairyPitch.apply(FairyCompanion.SOUND_GIGGLE.get(), 1.4F, getUUID()));
+            return;
+        }
+        level().playSound(null, blockPosition(), FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.6F, FairyPitch.apply(FairyCompanion.SOUND_GIGGLE.get(), 1.7F, getUUID()));
+        if (++riddleTries < 2) { sayOne(p, "riddle_wrong"); return; }
+        sayOne(p, "riddle_wrong_again", askName()); // no harm done: back to an ordinary wish
+        riddle = null;
+        showWish();
+    }
+    private boolean riddleAnswered;
+
     /** The thought bubble shows her wishes one after another. */
     private void showWish() {
+        if (!precious.isEmpty() && (tickCount / 40) % 2 == 0) { entityData.set(WISH, precious.copyWithCount(1)); return; } // 1.1.0: her precious wish, every other turn
+        if (riddle != null) { entityData.set(WISH, new ItemStack(riddle.shown().get(shownAnswer()))); return; } // 1.1.0: the riddle's answers in turn
         if (wishList.isEmpty()) { entityData.set(WISH, ItemStack.EMPTY); return; }
         String id = wishList.get((tickCount / 40) % Math.max(1, revealed()));
         entityData.set(WISH, new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id))));
@@ -379,7 +423,9 @@ public class WildFairyEntity extends PathfinderMob {
             // 0.38.0: circle warnings, the swarm and the shun
             "circle_warn_break", "circle_warn_bottle", "circle_warn_catch", "circle_swarm", "circle_swarm_gone", "shun_longer",
             // 1.0.5: the fairy from the jar who helped build a heart stone
-            "stone_helper"};
+            "stone_helper",
+            // 1.1.0: precious wishes and riddles
+            "precious_ask", "precious_thanks", "precious_admire", "precious_pout", "riddle_ask", "riddle_how", "riddle_right", "riddle_wrong", "riddle_wrong_again", "riddle_click"};
     public static net.minecraft.network.chat.Component line(RandomSource r, String key, Object... args) {
         return FairyVoice.msg("message.cubicdreams_fairy_companion." + key + "." + r.nextInt(LINES), args);
     }
@@ -394,7 +440,8 @@ public class WildFairyEntity extends PathfinderMob {
             return;
         }
         if (f != null && tickCount % 10 == 0 && walkedAway(f)) return;
-        if (group != null && tickCount % 40 == 0) showWish(); // the thought bubble shows her wishes in turn
+        if (group != null && tickCount % 40 == 0 || riddle != null && tickCount % 20 == 0) showWish(); // the thought bubble shows her wishes in turn
+        if (!precious.isEmpty() && tickCount % 10 == 0 && f instanceof net.minecraft.server.level.ServerPlayer sp0 && tickPrecious(sl, sp0)) return;
         if (tickCount % 5 == 0 && f instanceof net.minecraft.server.level.ServerPlayer sp) react(sl, sp);
         int limit = roundTicks();
         if (limit <= 0) return;
@@ -461,8 +508,10 @@ public class WildFairyEntity extends PathfinderMob {
         String voice = Config.WILD_TRAITS.get() ? "befriend_start_" + getTrait().key() : "befriend_start";
         sayOne(p, voice, askName());
         if (Config.WILD_ROUND_MINUTES.get() > 0) sayOne(p, "wish_timer"); // in her words, no numbers (0.25.0)
+        if (!precious.isEmpty()) sayOne(p, "precious_ask", precious.getHoverName()); // 1.1.0
         level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.7F, FairyPitch.apply(FairyCompanion.SOUND_HAPPY.get(), 1.7F, getUUID()));
         if (level() instanceof ServerLevel sl) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.5, getZ(), 3, 0.2, 0.1, 0.2, 0);
+        FairyFarewell.befriending(p); // 1.1.0: a fairy you said goodbye to may rush in
         return true;
     }
 
@@ -600,6 +649,174 @@ public class WildFairyEntity extends PathfinderMob {
     private int helperTicks;
     @javax.annotation.Nullable private Vec3 helperAt;
 
+    // ---- 1.1.0: goodbyes and reunions (FairyFarewell). An "actor" is a fairy you said goodbye to, playing her part.
+
+    /** 0 none, 1 saying goodbye, 2 flying by, 3 "HEY! It's you!" (waits to be clicked), 4 the same, rushing into a group. */
+    public static final int FAREWELL = 1, FLYBY = 2, HEY = 3, GROUP = 4;
+    private int actor, actorTicks, actorTier;
+    @Nullable private java.util.UUID actorFor, actorProfile;
+    private String actorName = "";
+    @Nullable private cubicdreams.fairycompanion.data.FairyProfile.Trait actorTrait;
+    private java.util.List<ItemStack> actorGifts = java.util.List.of();
+    @Nullable private Vec3 actorFrom, actorTo;
+    private boolean actorWaved;
+    @Nullable private Component actorMemory;
+
+    public boolean isActor() { return actor != 0; }
+    public int actorKind() { return actor; }
+    @Nullable java.util.UUID actorProfile() { return actorProfile; }
+
+    /** Reunions are seen only by her former owner; a goodbye by everyone around. */
+    @Override
+    public boolean broadcastToPlayer(net.minecraft.server.level.ServerPlayer p) {
+        if (actor >= FLYBY) return p.getUUID().equals(actorFor);
+        return super.broadcastToPlayer(p);
+    }
+
+    private static WildFairyEntity actor(net.minecraft.server.level.ServerPlayer p, Vec3 at, cubicdreams.fairycompanion.data.FairyProfile q, int kind) {
+        WildFairyEntity w = FairyCompanion.WILD_FAIRY.get().create(p.serverLevel());
+        if (w == null) return null;
+        w.moveTo(at.x, at.y, at.z, 0, 0);
+        w.setColor(q.color());
+        w.actor = kind;
+        w.actorFor = p.getUUID();
+        w.actorProfile = q.id();
+        w.actorName = q.name();
+        w.actorTrait = q.traitEnum();
+        w.home = BlockPos.containing(at);
+        if (!q.name().isEmpty()) { w.setCustomName(Component.literal(q.name())); w.setCustomNameVisible(kind != FLYBY); }
+        p.serverLevel().addFreshEntity(w);
+        return w;
+    }
+
+    /** She says goodbye: {@code tier} 0 (under 3 days), 1 (3 to 30 days) or 2 (30 days or more); the gifts come near the end. */
+    static void farewell(net.minecraft.server.level.ServerPlayer p, Vec3 at, cubicdreams.fairycompanion.data.FairyProfile q, int tier,
+                         java.util.List<ItemStack> gifts, @Nullable Component memory) {
+        WildFairyEntity w = actor(p, at, q, FAREWELL);
+        if (w == null) { for (ItemStack g : gifts) FairyFarewell.give(p, g); return; }
+        w.actorTier = tier;
+        w.actorGifts = java.util.List.copyOf(gifts);
+        w.actorMemory = memory;
+        w.poof();
+    }
+
+    /** A reunion: she flies by and waves ({@link #FLYBY}), or stops and waits for you ({@link #HEY}, {@link #GROUP}). */
+    public static void reunion(net.minecraft.server.level.ServerPlayer p, cubicdreams.fairycompanion.data.FairyProfile q, int kind) {
+        Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+        look = look.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : look.normalize();
+        Vec3 side = new Vec3(-look.z, 0, look.x);
+        Vec3 eye = p.getEyePosition();
+        Vec3 from = kind == FLYBY ? eye.add(side.scale(-14)).add(look.scale(4)).add(0, 2.5, 0) : eye.add(side.scale(kind == GROUP ? 6 : 9)).add(look.scale(6)).add(0, 1.5, 0);
+        WildFairyEntity w = actor(p, from, q, kind);
+        if (w == null) return;
+        w.actorFrom = from;
+        w.actorTo = kind == FLYBY ? eye.add(side.scale(14)).add(look.scale(4)).add(0, 2.5, 0) : null;
+        w.sendTo(p, net.minecraft.core.particles.ParticleTypes.END_ROD, 6);
+        if (kind != FLYBY) p.playNotifySound(FairyCompanion.SOUND_GIGGLE.get(), SoundSource.NEUTRAL, 0.8F, 1.5F);
+    }
+
+    private void sendTo(net.minecraft.server.level.ServerPlayer p, net.minecraft.core.particles.ParticleOptions type, int n) {
+        p.serverLevel().sendParticles(p, type, false, getX(), getY() + 0.2, getZ(), n, 0.2, 0.2, 0.2, 0.02);
+    }
+
+    private void actorSay(Player p, String key, Object... args) {
+        Object[] all = new Object[args.length + 1];
+        all[0] = cubicdreams.fairycompanion.entity.FairyManager.displayName(actorName);
+        System.arraycopy(args, 0, all, 1, args.length);
+        p.displayClientMessage(FairyVoice.msg(actorTrait, "message.cubicdreams_fairy_companion." + key, all), false);
+    }
+
+    /** One tick of her part; false when she's done (then she drifts off or is gone). */
+    private void actorStep(ServerLevel sl) {
+        int t = actorTicks++;
+        net.minecraft.server.level.ServerPlayer p = actorFor == null || !(sl.getPlayerByUUID(actorFor) instanceof net.minecraft.server.level.ServerPlayer sp) ? null : sp;
+        if (p == null || p.level() != sl || (actor != FAREWELL && p.distanceToSqr(this) > 64 * 64)) { poof(); discard(); return; }
+        Vec3 eye = p.getEyePosition();
+        Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+        look = look.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : look.normalize();
+        Vec3 front = eye.add(look.scale(2.2)).add(0, -0.2 + 0.12 * Math.sin(t * 0.15), 0);
+        getLookControl().setLookAt(p);
+        switch (actor) {
+            case FAREWELL -> farewellStep(sl, p, t, eye, front);
+            case FLYBY -> {
+                if (actorTo == null) { discard(); return; }
+                getMoveControl().setWantedPosition(actorTo.x, actorTo.y, actorTo.z, 0.9);
+                if (!actorWaved && distanceToSqr(p) < 7 * 7) {
+                    actorWaved = true;
+                    sendTo(p, ParticleTypes.HEART, 2);
+                    p.playNotifySound(FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.7F, 1.4F);
+                    actorSay(p, "reunion_flyby");
+                }
+                if (t > 220 || position().distanceToSqr(actorTo) < 1) { sendTo(p, ParticleTypes.END_ROD, 4); discard(); }
+            }
+            default -> { // HEY and GROUP: she rushes to you, then waits a minute for a click
+                getMoveControl().setWantedPosition(front.x, front.y, front.z, t < 60 ? 1.8 : 1.0);
+                if (t == 25) { actorSay(p, actor == GROUP ? "reunion_group" : "reunion_hey"); sendTo(p, ParticleTypes.HEART, 3); p.playNotifySound(FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.9F, 1.5F); }
+                if (t == 600) actorSay(p, "reunion_wait");
+                if (t % 20 == 0) sendTo(p, ParticleTypes.END_ROD, 1);
+                if (t >= 1200) { actorSay(p, "reunion_later"); actor = 0; leaveIn = 60; }
+            }
+        }
+    }
+
+    private void farewellStep(ServerLevel sl, net.minecraft.server.level.ServerPlayer p, int t, Vec3 eye, Vec3 front) {
+        int giftAt = actorTier == 0 ? 60 : actorTier == 1 ? 120 : 190;
+        if (actorTier == 2 && t < 130) { // a slow circle around you
+            double a = t * 0.07;
+            getMoveControl().setWantedPosition(eye.x + Math.cos(a) * 1.8, eye.y + 0.2 + 0.2 * Math.sin(t * 0.2), eye.z + Math.sin(a) * 1.8, 1.1);
+        } else if (actorTier == 2 && t < 175) { // then she sits on your shoulder for a moment
+            Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+            look = look.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : look.normalize();
+            Vec3 sh = p.position().add(-look.z * 0.45, p.getBbHeight() - 0.15, look.x * 0.45);
+            moveTo(sh.x, sh.y, sh.z);
+            setDeltaMovement(Vec3.ZERO);
+        } else getMoveControl().setWantedPosition(front.x, front.y, front.z, 1.0);
+        if (t % 15 == 0) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.END_ROD, getX(), getY() + 0.1, getZ(), 1, 0.1, 0.1, 0.1, 0.01);
+        String tier = actorTier == 0 ? "short" : actorTier == 1 ? "mid" : "long";
+        if (t == 0) actorSay(p, "farewell_" + tier);
+        if (actorTier >= 1 && t == 55) {
+            if (actorMemory != null) actorSay(p, "farewell_memory", actorMemory); else actorSay(p, "farewell_memory_plain");
+        }
+        if (actorTier == 2 && t == 110) actorSay(p, "farewell_thanks");
+        if (actorTier == 2 && t == 140) { cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.3, getZ(), 2, 0.1, 0.1, 0.1, 0); playSound(FairyCompanion.SOUND_HAPPY.get(), 0.6F, 1.3F); }
+        if (t == giftAt) {
+            for (ItemStack g : actorGifts) FairyFarewell.give(p, g);
+            playSound(FairyCompanion.SOUND_CHIME.get(), 0.8F, 1.4F);
+            actorSay(p, actorGifts.size() > 1 ? "farewell_gifts" : "farewell_gift");
+        }
+        if (t == giftAt + 30) {
+            actorSay(p, "farewell_bye_" + tier);
+            playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.2F);
+            actor = 0; // drifts up and away, in her own colour
+            leaveIn = actorTier == 2 ? 90 : 60;
+            trail = true;
+        }
+    }
+    private boolean trail;
+    @Nullable private BlockPos doorPlay;
+    private int doorPlayTicks;
+
+    // ---- 1.1.0: a precious wish (FairyPrecious) and a riddle (FairyRiddles) while you befriend her
+    private ItemStack precious = ItemStack.EMPTY;
+    private int preciousTicks, showTicks;
+    private int riddleRound = -1, riddleTries;
+    @Nullable private FairyRiddles.Riddle riddle;
+
+    public ItemStack getPrecious() { return precious; }
+    @Nullable public FairyRiddles.Riddle getRiddle() { return riddle; }
+    /** Tests: the riddle, and which answer shows now. */
+    public void setRiddle(@Nullable FairyRiddles.Riddle r) { riddle = r; riddleTries = 0; showWish(); }
+    public int shownAnswer() { return riddle == null ? -1 : (tickCount / RIDDLE_TICKS) % 3; }
+    /** Each answer shows for 3 s; a click just after it changed still counts for the one before (the bubble lags a little). */
+    static final int RIDDLE_TICKS = 60, RIDDLE_GRACE = 8;
+    private boolean rightShowing() {
+        if (riddle == null) return false;
+        if (shownAnswer() == riddle.right()) return true;
+        return tickCount % RIDDLE_TICKS < RIDDLE_GRACE && (shownAnswer() + 2) % 3 == riddle.right();
+    }
+    /** Tests: the precious wish. */
+    public void setPrecious(ItemStack s) { precious = s.copy(); preciousTicks = FairyPrecious.WISH_TICKS; showTicks = 0; showWish(); }
+
     /**
      * 1.0.5 (): the fairy
      * from the jar pops out where the heart stone was made, circles it three times scattering sparkles, says a line and flies off.
@@ -723,6 +940,13 @@ public class WildFairyEntity extends PathfinderMob {
             if (--swarmTicks == 0) swarmScatter();
             return;
         }
+        if (actor != 0 && level() instanceof ServerLevel sla) { actorStep(sla); return; } // 1.1.0: a goodbye or a reunion
+        if (doorPlayTicks > 0 && doorPlay != null && level() instanceof ServerLevel sld) { // 1.1.0: a home fairy playing with a door
+            doorPlayTicks--;
+            if (FairyDoors.tryOpen(this, null, sld, doorPlay, sld.getGameTime())) playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.4F, 1.6F);
+            FairyDoors.tickPlay(this);
+            if (doorPlayTicks == 0) { FairyDoors.forget(this); doorPlay = null; }
+        }
         if (helperTicks > 0 && helperAt != null) { // 1.0.5: three quick circles over the new heart stone, then away
             double a = helperTicks * 0.27;
             getMoveControl().setWantedPosition(helperAt.x + Math.cos(a) * 0.9, helperAt.y + 0.3 + 0.15 * Math.sin(a * 2), helperAt.z + Math.sin(a) * 0.9, 1.4);
@@ -737,6 +961,10 @@ public class WildFairyEntity extends PathfinderMob {
                 away = away.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : away.normalize();
                 setDeltaMovement(away.x * 0.6, 0.15, away.z * 0.6);
                 getMoveControl().setWantedPosition(getX() + away.x * 4, getY() + 1, getZ() + away.z * 4, 3.0);
+            } else if (trail) { // 1.1.0: after a goodbye, a slow climb with her colour trailing behind
+                getMoveControl().setWantedPosition(getX() + 0.3, getY() + 2, getZ() + 0.3, 0.6);
+                if (tickCount % 3 == 0 && level() instanceof ServerLevel slt) { int c = getColor();
+                    cubicdreams.fairycompanion.entity.FairyFx.particles(slt, new DustParticleOptions(new Vector3f(((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F), 0.8F), getX(), getY() + 0.1, getZ(), 2, 0.05, 0.05, 0.05, 0); }
             } else getMoveControl().setWantedPosition(getX() + 0.5, getY() + 3, getZ() + 0.5, 1.5); // asked again every tick
             if (leaveIn-- == 0) { poof(); discard(); }
             return;
@@ -846,6 +1074,10 @@ public class WildFairyEntity extends PathfinderMob {
     private void wander() {
         if (!isFree()) { // a stand-in flutters around its house or hovers over the grave
             wanderIn = 20 + random.nextInt(40);
+            if (role == Role.HOUSE && Config.OPEN_DOORS.get() && random.nextInt(12) == 0 && level() instanceof ServerLevel sl) { // 1.1.0: opens and shuts a door, just for fun
+                BlockPos door = FairyDoors.nearDoor(sl, home, 6, random);
+                if (door != null) { doorPlay = door; doorPlayTicks = 80; goTo(Vec3.atCenterOf(door), 0.9); return; }
+            }
             flyNear(Vec3.atCenterOf(home), roam() * 0.6, role == Role.GRAVE ? 0.8 : 0.5, role == Role.GRAVE ? 2.0 : 3.0, 0.7);
             return;
         }
@@ -867,16 +1099,54 @@ public class WildFairyEntity extends PathfinderMob {
             flyNear(lead.position(), 1.8, -0.5, 1.2, 1.1);
             return;
         }
+        if (role == Role.WILD) { // 1.1.0 (): she notices you
+            Player seen = noticer();
+            if (seen != null) {
+                wanderIn = 20 + random.nextInt(20);
+                Vec3 to = position().subtract(seen.position()).multiply(1, 0, 1);
+                to = to.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : to.normalize();
+                flyNear(seen.getEyePosition().add(to.scale(2.5)), 0.6, -0.4, 0.4, 0.7);
+                return;
+            }
+        }
         wanderIn = 50 + random.nextInt(90);
         Vec3 from = position();
+        boolean swoop = random.nextInt(8) == 0; // now and then a high loop for show, then back down
         for (int i = 0; i < 8; i++) {
             double a = random.nextDouble() * Math.PI * 2, d = 4 + random.nextDouble() * 6;
-            Vec3 t = new Vec3(from.x + Math.cos(a) * d, home.getY() + 0.8 + random.nextDouble() * 3, from.z + Math.sin(a) * d);
+            double tx = from.x + Math.cos(a) * d, tz = from.z + Math.sin(a) * d;
+            Vec3 t = new Vec3(tx, flightY(tx, tz, swoop), tz);
             if (t.distanceToSqr(Vec3.atCenterOf(home)) > roam() * roam()) continue; // it keeps to its own patch
             if (!level().noCollision(this, getBoundingBox().move(t.subtract(position())))) continue;
             goTo(t, 0.8);
             return;
         }
+    }
+
+    /**
+     * 1.1.0: how high she flies over (x, z): 1 to 8 blocks above whatever is below (ground, water or tree tops), so she rises
+     * and dips with the land instead of keeping the height where she first appeared. Under a roof or in a cave (her home
+     * well below the open sky) she keeps the old 0.8 to 3.8 above her home. A swoop goes 8 to 13 up.
+ */
+    public double flightY(double x, double z, boolean swoop) {
+        int top = level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(z));
+        BlockPos h = home != null ? home : blockPosition();
+        if (h.getY() < top - 6) return h.getY() + 0.8 + random.nextDouble() * 3;
+        return top + (swoop ? 8 + random.nextDouble() * 5 : 1 + random.nextDouble() * 7);
+    }
+
+    /** 1.1.0: a player within 12 blocks holding a glass bottle, a Fairy Treat or something she likes, whom she comes down to. */
+    @Nullable
+    public Player noticer() {
+        return level().getNearestPlayer(getX(), getY(), getZ(), NOTICE_RANGE, e -> e instanceof Player pl && !pl.isSpectator()
+                && (holdsLure(pl.getMainHandItem()) || holdsLure(pl.getOffhandItem())));
+    }
+    static final double NOTICE_RANGE = 12;
+    static boolean holdsLure(ItemStack s) {
+        if (s.isEmpty()) return false;
+        if (s.is(Items.GLASS_BOTTLE) || s.is(FairyCompanion.FAIRY_TREAT.get())) return true;
+        for (FairyWishes.Group g : FairyWishes.Group.values()) if (g.has(s)) return true;
+        return false;
     }
 
     @Nullable private Vec3 goal;
@@ -967,6 +1237,10 @@ public class WildFairyEntity extends PathfinderMob {
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) FairyGrave.end(sp, true);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if ((actor == HEY || actor == GROUP) && player.getUUID().equals(actorFor)) { // 1.1.0: a reunion; one click brings her home
+            if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp && actorProfile != null && FairyFarewell.rejoin(sp, actorProfile)) { poof(); discard(); }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (!isFree()) return InteractionResult.PASS;
         if ("lost".equals(request) && FairyRequests.isKeepsakeFor(held, this)) { // 0.31.0 (W4): her lost keepsake, back
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) FairyRequests.returned(this, sp, held);
@@ -974,6 +1248,10 @@ public class WildFairyEntity extends PathfinderMob {
         }
         if (friend != null && player.getUUID().equals(friend) && !held.isEmpty() && !held.is(Items.GLASS_BOTTLE) && !isLeaving()) {
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) grant(sp, held);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        if (held.isEmpty() && hand == InteractionHand.MAIN_HAND && friend != null && player.getUUID().equals(friend) && !isLeaving() && riddle != null) {
+            if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) answerRiddle(sp); // 1.1.0: the answer showing now
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         if (held.isEmpty() && hand == InteractionHand.MAIN_HAND && friend != null && player.getUUID().equals(friend) && !isLeaving()) {
@@ -1011,6 +1289,46 @@ public class WildFairyEntity extends PathfinderMob {
     private long cancelClickAt;
     public static final int CANCEL_CLICKS = 3;
 
+    /** Every 10 ticks while her precious wish stands: showing it to her for 3 s counts as two wishes; after a minute she pouts. @return whether she's now yours. */
+    private boolean tickPrecious(ServerLevel sl, net.minecraft.server.level.ServerPlayer p) {
+        preciousTicks -= 10;
+        if (p.distanceToSqr(this) < 5 * 5 && FairyPrecious.showing(p, precious)) {
+            showTicks += 10;
+            if (showTicks % 20 == 0) cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.WAX_ON, getX(), getY() + 0.3, getZ(), 2, 0.2, 0.1, 0.2, 0.02);
+            if (showTicks >= FairyPrecious.SHOW_TICKS) {
+                sayOne(p, "precious_admire", precious.getHoverName());
+                precious = ItemStack.EMPTY;
+                cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), 5, 0.25, 0.25, 0.25, 0);
+                level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, FairyPitch.apply(FairyCompanion.SOUND_HAPPY.get(), 1.4F, getUUID()));
+                granted = Math.min(wishes, granted + 2);
+                if (granted >= wishes) { won(p, love); return true; }
+                nextGroup(p);
+                sayOne(p, granted == wishes - 1 ? "wish_last" : "wish_next", askName());
+                return false;
+            }
+        } else showTicks = 0;
+        if (preciousTicks <= 0) { sayOne(p, "precious_pout"); precious = ItemStack.EMPTY; showWish(); }
+        return false;
+    }
+
+    /** She's yours: a companion with her love as her favourite thing and her own trait. */
+    private void won(net.minecraft.server.level.ServerPlayer sp, String favourite) {
+        FairyManager.befriend(sp, getColor(), favourite, Config.WILD_TRAITS.get() ? getTrait() : null);
+        poof();
+        discard();
+    }
+
+    /** You gave her your precious thing: she's yours at once, and gives it back in a game day. */
+    private void borrow(net.minecraft.server.level.ServerPlayer p, ItemStack held) {
+        ItemStack lent = held.split(held.getCount());
+        precious = ItemStack.EMPTY;
+        sayOne(p, "precious_thanks", lent.getHoverName());
+        int before = p.getData(FairyCompanion.FAIRY_DATA).roster().size();
+        won(p, love);
+        var roster = p.getData(FairyCompanion.FAIRY_DATA).roster();
+        FairyPrecious.lend(p, lent, roster.size() > before ? roster.get(roster.size() - 1) : null); // safe in your data even if she weren't befriended
+    }
+
     private void cancelClick(Player p) {
         long now = level().getGameTime();
         if (now - startedAt < 40) return; // 0.40.0 (sweep): a double click that started the game doesn't count
@@ -1046,6 +1364,8 @@ public class WildFairyEntity extends PathfinderMob {
             if (startledSaid <= 0) { startledSaid = 600; sayOne(p, "wish_shy_run"); }
             return;
         }
+        if (!precious.isEmpty() && FairyPrecious.matches(held, precious)) { borrow(p, held); return; } // 1.1.0
+        if (riddle != null) { sayOne(p, "riddle_click"); return; } // 1.1.0: a riddle wants an answer, not a gift
         switch (verdict(p, held)) {
             case FAKE -> { // Cheeky: she only pretended; back it comes, at your feet, and no harm done
                 toss(sl, p, held.split(1), 0, true);
@@ -1129,9 +1449,11 @@ public class WildFairyEntity extends PathfinderMob {
         if (friend == null || group == null) return;
         boolean treat = it.is(FairyCompanion.FAIRY_TREAT.get());
         String id = BuiltInRegistries.ITEM.getKey(it.getItem()).toString();
-        boolean loved = !treat && !love.isEmpty() && love.equals(wishFor(it)); // 0.39.1: any item of her love's kind
-        if (p != null && !treat) remember(p, id);
-        if (it.is(Items.HONEY_BOTTLE) && p != null && !p.getAbilities().instabuild) p.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
+        boolean loved = !treat && !riddleAnswered && !love.isEmpty() && love.equals(wishFor(it)); // 0.39.1: any item of her love's kind
+        boolean fromRiddle = riddleAnswered;
+        riddleAnswered = false;
+        if (p != null && !treat && !fromRiddle) remember(p, id);
+        if (it.is(Items.HONEY_BOTTLE) && !fromRiddle && p != null && !p.getAbilities().instabuild) p.getInventory().placeItemBackInInventory(new ItemStack(Items.GLASS_BOTTLE));
         granted++;
         cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, getX(), getY() + 0.4, getZ(), loved ? 12 : 3, 0.25, 0.25, 0.25, 0);
         level().playSound(null, blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, FairyPitch.apply(FairyCompanion.SOUND_HAPPY.get(), 1.2F + granted * 0.1F, getUUID()));

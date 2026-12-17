@@ -647,6 +647,8 @@ public class FairyEntity extends PathfinderMob {
         if (tickCount % 20 == 11 && isStray()) { discard(); return; }
         ServerPlayer owner = getOwner();
         if (owner == null) return; // FairyManager removes orphaned fairies
+        if (tickCount % 100 == 3) FairyDoors.allowPaths(this); // 1.1.0: doors
+        if (tickCount % 2 == 0) FairyDoors.tick(this, owner);
         stateTicks++;
         if (happyTicks > 0) happyTicks--;
         if (sulkTicks > 0) sulkTicks--;
@@ -2014,6 +2016,7 @@ public class FairyEntity extends PathfinderMob {
 
     /** Removes the fairy and its light. */
     public void vanish() {
+        FairyDoors.forget(this); // 1.1.0: no door left open behind her
         if (level() instanceof ServerLevel sl && lightPos != null) FairyLights.remove(sl, lightPos);
         lightPos = null;
         if (state == State.CURIOUS) closeChestIfOpened();

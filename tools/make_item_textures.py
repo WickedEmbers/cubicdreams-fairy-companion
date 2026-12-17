@@ -39,3 +39,32 @@ for x, y, c in ((8, 7, (255, 255, 230)), (7, 7, (255, 230, 250)), (9, 7, (255, 2
 for x in range(6, 11): px[x, 11] = (240, 200, 90, 255)     # a gold title line
 for x, y, a in ((12, 0, 255), (11, 0, 150), (13, 0, 150), (12, 1, 150)): px[x, y] = (255, 250, 200, a)  # sparkle
 im.save(f"{out}/fairy_guide.png")
+# 1.1.0: the pressed-flower keepsake, a cream card with a flat pink flower, and the Fairy Locket, a small gold heart on a chain.
+im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load()
+paper, edge = (245, 235, 210), (190, 170, 140)
+for y in range(2, 15):
+    for x in range(3, 13):
+        px[x, y] = (*(edge if x in (3, 12) or y in (2, 14) else paper), 255)
+for y in range(8, 14): px[8, y] = (90, 150, 80, 255)                     # stem
+for x, y in ((7, 11), (6, 10), (9, 12), (10, 11)): px[x, y] = (110, 170, 90, 255)  # leaves
+petal, core = (235, 130, 175), (250, 215, 110)
+for x, y in ((8, 4), (7, 5), (9, 5), (6, 6), (10, 6), (7, 7), (9, 7), (8, 8), (6, 5), (10, 5), (7, 4), (9, 4)): px[x, y] = (*petal, 255)
+px[8, 6] = (*core, 255); px[8, 5] = (*core, 255)
+for x, y in ((7, 6), (9, 6)): px[x, y] = (215, 105, 150, 255)
+im.save(f"{out}/pressed_flower.png")
+im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load()
+chain = (200, 200, 210)
+for x, y in ((5, 1), (6, 2), (7, 3), (8, 3), (9, 2), (10, 1), (4, 0), (11, 0)): px[x, y] = (*chain, 255)
+gold, dark, light = (240, 190, 60), (170, 120, 30), (255, 235, 150)
+heart = ["  ##   ##  ", " #### #### ", "###########", "###########", "###########", " ######### ", "  #######  ", "   #####   ", "    ###    ", "     #     "]
+for j, row in enumerate(heart):
+    for i, c in enumerate(row):
+        if c == "#": px[2 + i, 4 + j] = (*gold, 255)
+for j, row in enumerate(heart):  # outline
+    for i, c in enumerate(row):
+        if c != "#": continue
+        n = [(i + di, j + dj) for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        if any(not (0 <= a < 11 and 0 <= b < len(heart)) or heart[b][a] != "#" for a, b in n): px[2 + i, 4 + j] = (*dark, 255)
+for x, y in ((4, 6), (5, 6), (4, 7)): px[x, y] = (*light, 255)  # shine
+for x, y in ((7, 8), (8, 8), (7, 9)): px[x, y] = (255, 150, 200, 255)  # a pink gem
+im.save(f"{out}/fairy_locket.png")

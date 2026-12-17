@@ -94,6 +94,48 @@ public final class FairyWaypoints {
         }
     }
 
+    /**
+     * 1.1.0 (): you came into another dimension through a portal (a block with "portal" in its name within 2 blocks), with
+     * a fairy out: she marks it as "Portal home: <dimension>", one per dimension, replaced when you arrive through another.
+     * It's an ordinary place: on the Places tab, in JourneyMap, and you can delete it.
+ */
+    public static void arrived(ServerPlayer p, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> from) {
+        if (!cubicdreams.fairycompanion.Config.PORTAL_WAYPOINTS.get() || p.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) return;
+        FairyEntity f = FairyManager.get(p);
+        if (f == null) return;
+        net.minecraft.core.BlockPos portal = portalNear(p.serverLevel(), p.blockPosition());
+        if (portal == null) return;
+        String key = portalKey(p.level().dimension());
+        var d = p.getData(FairyCompanion.FAIRY_DATA);
+        GlobalPos at = GlobalPos.of(p.level().dimension(), portal);
+        if (at.equals(d.marks().get(key))) return; // the same portal as last time: nothing new to say
+        if (!d.marks().containsKey(key) && d.marks().size() >= cubicdreams.fairycompanion.data.FairyData.MAX_MARKS) {
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.portal_full", f.getDisplayName()), false);
+            return;
+        }
+        p.setData(FairyCompanion.FAIRY_DATA, d.withMark(key, at));
+        p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.portal_home", f.getDisplayName()), false);
+        send(p);
+    }
+
+    /** "Portal home: Nether", from the dimension's id (at most 24 characters, the longest a place name may be). */
+    public static String portalKey(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim) {
+        String path = dim.location().getPath().replaceFirst("^the_", "");
+        StringBuilder b = new StringBuilder();
+        for (String w : path.split("[_/]")) if (!w.isEmpty()) b.append(b.length() > 0 ? " " : "").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        String s = Component.translatable("place.cubicdreams_fairy_companion.portal_home", b.toString()).getString();
+        return s.length() > FairyPlaces.MAX_NAME ? s.substring(0, FairyPlaces.MAX_NAME) : s;
+    }
+
+    @javax.annotation.Nullable
+    static net.minecraft.core.BlockPos portalNear(net.minecraft.server.level.ServerLevel lv, net.minecraft.core.BlockPos at) {
+        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, 2, 2))) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(q).getBlock());
+            if (id.getPath().contains("portal")) return q.immutable();
+        }
+        return null;
+    }
+
     public static void forget(ServerPlayer p) { LAST_FIND.remove(p.getUUID()); }
 
     public static void forgetAll() { LAST_FIND.clear(); }

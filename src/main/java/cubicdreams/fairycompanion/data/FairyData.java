@@ -167,6 +167,19 @@ public record FairyData(boolean summoned, boolean light, Map<String, GlobalPos> 
         return new FairyData(summoned, light, marks, ignore, r, firstProfile() == null ? Optional.of(p.id()) : leader, helpers, version);
     }
 
+    /** 1.1.0: a fairy leaves the roster (said goodbye). If she was first, the next one out (or in the roster) becomes first. */
+    public FairyData withoutFairy(UUID id) {
+        if (profile(id) == null) return this;
+        List<FairyProfile> r = new ArrayList<>(roster);
+        r.removeIf(p -> p.id().equals(id));
+        List<UUID> h = new ArrayList<>(helpers);
+        h.remove(id);
+        Optional<UUID> first = leader.filter(l -> !l.equals(id));
+        if (first.isEmpty() && !h.isEmpty()) first = Optional.of(h.remove(0));
+        if (first.isEmpty() && !r.isEmpty()) first = Optional.of(r.get(0).id());
+        return new FairyData(summoned, light, marks, ignore, r, first, h, version);
+    }
+
     /** The fairies chosen to be out, in order (first one first), whether or not they're away on a trip right now. */
     public List<UUID> chosenIds() {
         List<UUID> out = new ArrayList<>();

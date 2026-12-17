@@ -498,6 +498,14 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue COURAGE_SETBACKS = B.comment("0.36.0: when a dread kills you, she loses courage: two stages, a Shy fairy all of it, a Bold one stage.").define("combat.courageSetbacks", true);
     public static final ModConfigSpec.BooleanValue DREADS = B.comment("0.36.0: fairies fear dreads (tag cubicdreams_fairy_companion:dreads, e.g. the Warden and the Nightmare Stalker): she senses them",
                     "through walls and warns you; how she fights them depends on her courage.").define("combat.dreads", true);
+    public static final ModConfigSpec.BooleanValue RIDDLES = B.comment("1.1.0: one befriending in three, one of her wishes is a children's riddle: click her while the right answer shows.")
+            .define("wild.riddles", true);
+    public static final ModConfigSpec.DoubleValue PRECIOUS_CHANCE = B.comment("1.1.0: chance that a fairy you start befriending also wishes for one of your most precious things (give it: befriended at once, she gives it back a game day later; show it for 3 s: two wishes).")
+            .defineInRange("wild.preciousChance", 0.2, 0.0, 1.0);
+    public static final ModConfigSpec.BooleanValue PORTAL_WAYPOINTS = B.comment("1.1.0: arriving in another dimension through a portal, a fairy marks it as the place \"Portal home: <dimension>\" (one per dimension).")
+            .define("explorer.portalWaypoints", true);
+    public static final ModConfigSpec.BooleanValue OPEN_DOORS = B.comment("1.1.0: fairies open wooden doors and trapdoors the way villagers do, fly through and close them behind them (never iron ones, never in someone else's claim).")
+            .define("movement.fairiesOpenDoors", true);
     public static final ModConfigSpec.IntValue SENSE_HEIGHT = B.comment("1.0.5: her nemesis and dreads are sensed only this far above or below you (blocks), unless one is already after you.")
             .defineInRange("combat.senseHeight", 16, 4, 128);
     public static final ModConfigSpec.IntValue DREAD_SENSE = B.comment("0.36.0: how far (blocks, through walls) fairies sense a dread.").defineInRange("combat.dreadSense", 48, 8, 128);

@@ -48,6 +48,8 @@ public final class FairyGameTests {
         h.getLevel().addNewPlayer(p);
         Config.RELIABILITY.set(java.util.List.of(1.0, 1.0, 1.0, 1.0, 1.0)); // spells always work, except in the "fizzle" batch
         Config.WILD_FAIRIES.set(false); // naturally spawned wild fairies would meddle with the monsters of other tests
+        Config.RIDDLES.set(false); // 1.1.0: riddles and precious wishes only where a test asks for them
+        Config.PRECIOUS_CHANCE.set(0.0);
         cubicdreams.fairycompanion.block.HeartStoneBlockEntity.DRAW_RANGE = 8; // 0.31.0 (X2): a circle only draws in the fairies of its own test
         return p;
     }

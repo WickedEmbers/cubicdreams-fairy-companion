@@ -77,6 +77,17 @@ public class FairyScreen extends Screen {
 
     private boolean cut(Component c, int w) { return font.width(c) > w; }
 
+    /** 1.1.0: how far along "Say goodbye" is (0 to 2) and when the last click was; it resets after 5 s. */
+    private int goodbye;
+    private long goodbyeAt;
+    private static final long GOODBYE_MS = 5000;
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (goodbye > 0 && System.currentTimeMillis() - goodbyeAt > GOODBYE_MS) { goodbye = 0; rebuildWidgets(); }
+    }
+
     private static void send(byte action, String arg) {
         PacketDistributor.sendToServer(new FairyActionPayload(action, arg));
     }
@@ -118,6 +129,18 @@ public class FairyScreen extends Screen {
         addRenderableWidget(nameBox);
         addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.save"), b -> send(FairyActionPayload.RENAME, nameBox.getValue()))
                 .bounds(x + 154, y, 50, 18).build());
+        // 1.1.0 (): Say goodbye, Are you sure?, Goodbye, <name>; 5 s each
+        if (goodbye > 0 && System.currentTimeMillis() - goodbyeAt > GOODBYE_MS) goodbye = 0;
+        String gk = new String[]{"screen.cubicdreams_fairy_companion.goodbye", "screen.cubicdreams_fairy_companion.goodbye_sure", "screen.cubicdreams_fairy_companion.goodbye_last"}[goodbye];
+        Component gl = goodbye == 2 ? Component.translatable(gk, s.name().isEmpty() ? Component.translatable("entity.cubicdreams_fairy_companion.fairy") : Component.literal(s.name())) : Component.translatable(gk);
+        Button bye = Button.builder(cut(gl, 74) ? Component.literal(font.plainSubstrByWidth(gl.getString(), 68) + "\u2026") : gl, b -> {
+                    if (goodbye < 2) { goodbye++; goodbyeAt = System.currentTimeMillis(); rebuildWidgets(); }
+                    else { goodbye = 0; send(FairyActionPayload.FAREWELL, ""); onClose(); }
+                }).bounds(x + 208, y, 80, 18)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(s.roster().size() < 2 ? "screen.cubicdreams_fairy_companion.goodbye_only"
+                        : "A".equals(viewedStatus()) ? "screen.cubicdreams_fairy_companion.goodbye_away" : "screen.cubicdreams_fairy_companion.goodbye_tip"))).build();
+        bye.active = s.roster().size() >= 2 && !"A".equals(viewedStatus());
+        addRenderableWidget(bye);
 
         // colour (0.24.0): ten hues in columns, light, medium and deep in rows, then white over black; plus a hex box
         int sy = y + 36;

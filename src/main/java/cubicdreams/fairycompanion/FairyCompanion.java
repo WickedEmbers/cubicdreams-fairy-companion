@@ -66,11 +66,23 @@ public final class FairyCompanion {
     public static final DeferredItem<cubicdreams.fairycompanion.item.FairyGuideItem> FAIRY_GUIDE = ITEMS.registerItem("fairy_guide",
             cubicdreams.fairycompanion.item.FairyGuideItem::new, new Item.Properties().stacksTo(1));
 
+    /** 1.1.0: what a fairy leaves when you say goodbye: a pressed flower (3 days or more) and a Fairy Locket (30 days or more). */
+    public static final DeferredItem<cubicdreams.fairycompanion.item.FairyKeepsakeItem> PRESSED_FLOWER = ITEMS.registerItem("pressed_flower",
+            p -> new cubicdreams.fairycompanion.item.FairyKeepsakeItem(p, false), new Item.Properties().stacksTo(1));
+    public static final DeferredItem<cubicdreams.fairycompanion.item.FairyKeepsakeItem> FAIRY_LOCKET = ITEMS.registerItem("fairy_locket",
+            p -> new cubicdreams.fairycompanion.item.FairyKeepsakeItem(p, true), new Item.Properties().stacksTo(1));
+
     public static final Supplier<AttachmentType<FairyData>> FAIRY_DATA = ATTACHMENTS.register("fairy_data",
             () -> AttachmentType.builder(() -> FairyData.DEFAULT).serialize(FairyData.CODEC).copyOnDeath().build());
     /** 0.34.0: whether a fairy circle has already given this player the guide. */
     public static final Supplier<AttachmentType<Boolean>> GOT_GUIDE = ATTACHMENTS.register("got_guide",
             () -> AttachmentType.builder(() -> false).serialize(com.mojang.serialization.Codec.BOOL).copyOnDeath().build());
+    /** 1.1.0: what fairies borrowed for a precious wish, until they give it back. */
+    public static final Supplier<AttachmentType<cubicdreams.fairycompanion.data.FairyBorrowed>> BORROWED = ATTACHMENTS.register("borrowed",
+            () -> AttachmentType.builder(() -> cubicdreams.fairycompanion.data.FairyBorrowed.EMPTY).serialize(cubicdreams.fairycompanion.data.FairyBorrowed.CODEC).copyOnDeath().build());
+    /** 1.1.0: fairies you said goodbye to, kept exactly as they were, and when the next reunion may come. */
+    public static final Supplier<AttachmentType<cubicdreams.fairycompanion.data.FairyFarewells>> FAREWELLS = ATTACHMENTS.register("farewells",
+            () -> AttachmentType.builder(() -> cubicdreams.fairycompanion.data.FairyFarewells.EMPTY).serialize(cubicdreams.fairycompanion.data.FairyFarewells.CODEC).copyOnDeath().build());
 
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_CHIME = sound("fairy.chime");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_BOOP = sound("fairy.boop");

@@ -313,6 +313,8 @@ public final class FairyManager {
 
     public static void tickSecond(ServerPlayer p) {
         tickAway(p);
+        FairyFarewell.tickSecond(p); // 1.1.0: reunions
+        FairyPrecious.tickSecond(p); // 1.1.0: borrowed things come back
         Progress pr = PROGRESS.computeIfAbsent(p.getUUID(), k -> new Progress());
         boolean moved = p.position().distanceToSqr(pr.lastPos) > 0.01 || Math.abs(p.getYRot() - pr.lastYaw) > 1;
         pr.lastPos = p.position();
@@ -832,7 +834,7 @@ public final class FairyManager {
         bus.addListener((net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent e) -> {
             if (e.getNewAboutToBeSetTarget() instanceof FairyEntity || e.getNewAboutToBeSetTarget() instanceof WildFairyEntity) e.setCanceled(true);
         });
-        bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) ensure(sp); });
+        bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) { ensure(sp); FairyWaypoints.arrived(sp, e.getFrom()); } });
         bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> { if (e.getEntity() instanceof ServerPlayer sp) FairyWaypoints.send(sp); });
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
@@ -845,6 +847,7 @@ public final class FairyManager {
             FairyTraining.forgetAll(e.getServer());
             FAIRIES.values().forEach(m -> m.values().forEach(FairyEntity::vanish));
             FAIRIES.clear();
+            FairyDoors.forgetAll(); // after they vanished and closed their doors
         });
         bus.addListener((ServerStoppedEvent e) -> { FairyArch.forgetAll(); FairyLife.forgetAll(); FairyCircleWrath.forgetAll(); FairyXp.forgetAll(); FairyKnacks.forgetAll(); WildFairyEntity.forgetScares(); FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); HISS_WARNED.clear(); PROGRESS.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
  FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyFx.forgetAll(); });
