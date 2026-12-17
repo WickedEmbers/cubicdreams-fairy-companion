@@ -92,7 +92,7 @@ public final class NewTests {
         ServerPlayer p = FairyGameTests.player(h, 8, 0, 8);
         FairyGameTests.teach(p, FairyTree.Branch.COMBAT, 1);
         FairyGameTests.summon(p);
-        FairyManager.updateLeader(p, q -> q.withExtra("enemy", "minecraft:zombie").withExtra("dreadcourage", "0"));
+        FairyManager.updateLeader(p, q -> q.withExtra("enemy", "minecraft:shulker").withExtra("dreadcourage", "0")); // 1.3.1: no shulkers nearby, unlike the zombies of other tests
         h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
         var w = h.spawnWithNoFreeWill(EntityType.WARDEN, new BlockPos(8, 0, 14));
         w.setAttackTarget(p); // a Warden keeps its target in its brain

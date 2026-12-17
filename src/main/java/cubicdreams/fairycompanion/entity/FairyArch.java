@@ -208,8 +208,8 @@ public final class FairyArch {
         if (rally(p, f, prof, now)) prof = p.getData(FairyCompanion.FAIRY_DATA).leaderProfile();
         if (prof == null) return;
         if (SEEN.size() > 512) SEEN.values().removeIf(v -> now - v[0] > FORGET);
-        dreads(p, f, prof, now);
-        nemesis(p, f, prof, now);
+        boolean warned = dreads(p, f, prof, now);
+        nemesis(p, f, prof, now, warned); // 1.3.1 (self-test in ATM10): a dread's warning isn't overwritten in the same second
     }
 
     /** Rally (Combat 4): when you drop below a third of your health in a fight, she pushes through her fear for 10 s. */
@@ -297,10 +297,11 @@ public final class FairyArch {
     }
 
     /** Dreads: what she does depends on her courage. */
-    private static void dreads(ServerPlayer p, FairyEntity f, FairyProfile prof, long now) {
+    /** @return true if she warned about it just now. */
+    private static boolean dreads(ServerPlayer p, FairyEntity f, FairyProfile prof, long now) {
         Near dread = nearest(p, Config.DREAD_SENSE.get(), FairyArch::isDread);
         Mob m = dread.mob();
-        if (m == null) return;
+        if (m == null) return false;
         boolean close = dread.distSq() <= CLOSE * CLOSE;
         Stage s = acting(prof, now);
         String key = switch (s) {
@@ -308,14 +309,15 @@ public final class FairyArch {
             case WARY -> { markAndSlow(p, f, m, dread.distSq()); yield "message.cubicdreams_fairy_companion.arch.wary"; } // FairyVoice.warn family
             default -> "message.cubicdreams_fairy_companion.dread.brave"; // FairyVoice.warn family
         };
-        if (!warnOnce(p, m, now, close)) return;
+        if (!warnOnce(p, m, now, close)) return false;
         if (s.atLeast(Stage.BRAVE)) fume(f);
         else f.playSound(FairyCompanion.SOUND_ALERT.get(), 1.0F, close ? 1.9F : 1.4F);
         p.displayClientMessage(where(p, f, key, close, m, dread.distSq()), true);
+        return true;
     }
 
     /** Her nemesis: she hates it. A dread nemesis is left to {@link #dreads} until she's Brave. */
-    private static void nemesis(ServerPlayer p, FairyEntity f, FairyProfile prof, long now) {
+    private static void nemesis(ServerPlayer p, FairyEntity f, FairyProfile prof, long now, boolean warned) {
         int tier = prof.tier(FairyTree.Branch.COMBAT);
         int r = tier >= 1 ? (int) Config.byTier(Config.ARCH_SENSE.get(), tier) : 24;
         EntityType<?> type = enemy(prof);
@@ -326,7 +328,7 @@ public final class FairyArch {
         if (close && now % 60 < 20) fume(f);
         if (tier >= 3 && (f.hasLineOfSight(m) || p.hasLineOfSight(m)))
             HighlightPayload.sendEntities(p, FairyEntity.ALERT_MONSTER, GLOW_TICKS, java.util.List.of(m.getId()));
-        if (!warnOnce(p, m, now, close)) return;
+        if (warned || !warnOnce(p, m, now, close)) return; // after a dread's warning, the nemesis waits for the next second
         fume(f);
         p.displayClientMessage(where(p, f, "message.cubicdreams_fairy_companion.arch.sensed", close, m, n.distSq()), true); // a FairyVoice.warn family
     }

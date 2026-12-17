@@ -79,6 +79,8 @@ public final class FairyQuests {
         int[] fewest = new int[0];
         public boolean[] got = new boolean[0];
         @Nullable BlockPos trailAt;
+        /** Stress-test fix (1.3.1): the world the quest is in. Go to another one and it ends quietly, and is cleaned up there. */
+        public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim = net.minecraft.world.level.Level.OVERWORLD;
         Quest(String kind, UUID fairy, UUID target, ItemStack item, Vec3 at, long until) {
             this.kind = kind; this.fairy = fairy; this.target = target; this.item = item; this.lastPos = at; this.until = until;
         }
@@ -86,6 +88,20 @@ public final class FairyQuests {
 
     private static final Map<UUID, Quest> QUESTS = new HashMap<>();
     private static final Map<UUID, Long> NEXT = new HashMap<>();
+    /** 1.3.1 (play test): when your last quest or event ended, so the next one of either kind waits a while. */
+    private static final Map<UUID, Long> LAST = new HashMap<>();
+    /** 1.3.1: profile timer; while it runs, the fairy whose quest you finished gets happier every minute. */
+    public static final String GLOW = "questglow";
+    public static final int GLOW_JOY = 2, GLOW_MINUTES = 5;
+
+    /** 1.3.1: true once the shared pause after the last quest or event is over. */
+    public static boolean gapOver(ServerPlayer p) {
+        Long last = LAST.get(p.getUUID());
+        return last == null || p.server.overworld().getGameTime() - last >= Config.ADVENTURE_GAP_MINUTES.get() * 1200L;
+    }
+
+    /** 1.3.1: a quest or an event just ended. */
+    public static void markEnded(ServerPlayer p) { LAST.put(p.getUUID(), p.server.overworld().getGameTime()); }
 
     @Nullable public static Quest of(ServerPlayer p) { return QUESTS.get(p.getUUID()); }
 
@@ -94,9 +110,14 @@ public final class FairyQuests {
         Quest q = QUESTS.get(p.getUUID());
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
-        if (q != null) { tick(p, q, level, now); return; }
+        if (q != null) {
+            if (q.dim != level.dimension()) { end(p, false); return; } // you left for another world: no thief dropping things in the Nether
+            tick(p, q, level, now);
+            return;
+        }
         NEXT.putIfAbsent(p.getUUID(), now + COOLDOWN / 4); // the first one comes a quarter of the pause after you join
         if (!Config.QUESTS.get() || p.tickCount % 1200 >= 20 || NEXT.get(p.getUUID()) > now) return;
+        if (!gapOver(p) || FairyEvents.of(p) != null) return; // 1.3.1: never during an event, nor right after one
         if (p.getRandom().nextInt(Config.QUEST_CHANCE.get()) != 0) return;
         FairyEntity f = FairyManager.get(p);
         if (f == null || !mayAsk(p, f)) return;
@@ -130,6 +151,7 @@ public final class FairyQuests {
         e.setGlowingTag(true);
         level.addFreshEntity(e);
         Quest q = new Quest("bottle", f.getProfileId(), e.getUUID(), ItemStack.EMPTY, e.position(), level.getGameTime() + TICKS);
+        q.dim = level.dimension();
         QUESTS.put(p.getUUID(), q);
         FairyTrails.toEntity(p, e, color, TICKS);
         p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_bottle_ask", f.getDisplayName(), FairyTrails.where(p, e.position())), false);
@@ -165,6 +187,7 @@ public final class FairyQuests {
         level.addFreshEntity(m);
         Quest qq = new Quest("nemesis", f.getProfileId(), m.getUUID(), thing, m.position(), level.getGameTime() + TICKS);
         qq.nextRemind = level.getGameTime() + 2400;
+        qq.dim = level.dimension();
         QUESTS.put(p.getUUID(), qq);
         FairyTrails.toEntity(p, m, q.color(), TICKS);
         p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_nemesis_ask", f.getDisplayName(), m.getType().getDescription(), thing.getHoverName(), FairyTrails.where(p, m.position())), false);
@@ -247,6 +270,7 @@ public final class FairyQuests {
         q.got = new boolean[3];
         for (int i = 0; i < 3; i++) q.fewest[i] = count(p, wants.get(i));
         q.nextRemind = level.getGameTime() + 2400;
+        q.dim = level.dimension();
         QUESTS.put(p.getUUID(), q);
         trailNext(p, q, level);
         p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_fetch_ask", f.getDisplayName(),
@@ -435,11 +459,18 @@ public final class FairyQuests {
         Quest q = QUESTS.remove(p.getUUID());
         NEXT.put(p.getUUID(), p.serverLevel().getGameTime() + COOLDOWN);
         if (q == null) return;
+        markEnded(p);
+        if (done) { // 1.3.1 (play test): she glows with it for a while
+            long until = p.server.overworld().getGameTime() + GLOW_MINUTES * 1200L;
+            FairyManager.updateFairy(p, q.fairy, x -> x.withTimer(GLOW, until));
+        }
         if (q.trailAt != null) FairyTrails.stop(p, q.trailAt);
         if (q.target == null) return;
-        Entity e = p.serverLevel().getEntity(q.target);
+        ServerLevel ql = p.server.getLevel(q.dim);
+        if (ql == null) return;
+        Entity e = ql.getEntity(q.target);
         if (e != null && e.getTags().contains(TAG)) {
-            if (e instanceof Mob) FairyFx.particles(p.serverLevel(), ParticleTypes.POOF, e.getX(), e.getY() + 0.5, e.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
+            if (e instanceof Mob) FairyFx.particles(ql, ParticleTypes.POOF, e.getX(), e.getY() + 0.5, e.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
             FairyTrails.stopEntity(p, e);
             e.discard();
         }
@@ -484,8 +515,8 @@ public final class FairyQuests {
         return !LIGHT_SHY || !level.isDay() || level.getBrightness(LightLayer.SKY, q) <= 7;
     }
 
-    public static void forget(ServerPlayer p) { end(p, false); NEXT.remove(p.getUUID()); }
-    public static void forgetAll() { QUESTS.clear(); NEXT.clear(); }
+    public static void forget(ServerPlayer p) { end(p, false); NEXT.remove(p.getUUID()); LAST.remove(p.getUUID()); }
+    public static void forgetAll() { QUESTS.clear(); NEXT.clear(); LAST.clear(); }
 
     /** Orphans from before a restart (the quest itself is gone): taken away as soon as they load. */
     public static void registerEvents(IEventBus bus) {

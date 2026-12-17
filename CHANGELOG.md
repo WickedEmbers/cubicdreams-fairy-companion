@@ -2,6 +2,18 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 1.3.1 (2026-12-17): a pause between quests and events, a happy glow, and fixes from the ATM10 stress test
+
+- **New: a shared pause between adventures**. After a quest or an event ends, in any way, no new quest or event starts for 20 minutes (setting `quests.gapMinutes`, 0 to 1440; 0 turns it off). Before, quests and events had separate timers, so one could follow the other at once. A quest also no longer starts while an event is running (an event already waited for a quest).
+- **New: a happy glow after a quest**. The fairy whose quest you finish gets +2 happiness every minute for 5 minutes (+10 in all, up to 100), on top of the quest's own reward, whether she stays out or goes home. A quest that runs out gives no glow.
+- **Fixed: leaving for another dimension mid-quest or mid-event** (found by the new stress tests). The quest or event now ends quietly and its things are cleaned up in the world they were in. Before, the thief or bottle could be looked up in the wrong world and left behind, and an event's animals stayed tagged.
+- **Fixed: the cook could use up the Fairy Pie berries** (found only with ATM10's recipes): a mod's smoking recipe for sweet berries came first. She now bakes the pie before cooking anything else.
+- **Fixed: a dread warning could be hidden** by her nemesis's warning in the same second; the nemesis now waits a second.
+- **Fixed: wild fairies could finish off a monster** when another mod makes magic damage stronger. They still never take it below a quarter of its health.
+- **Testing:** a self-test jar (`selftestJar` Gradle task; not for players) runs all game tests inside a real ATM10 8.6 server (`-Dcubicdreams_fairy_companion.selftest=true`, flat throwaway world). All 340 tests pass in dev, on plain ATM10 8.6, and on ATM10 8.6 plus 29 extra mods. 7 new stress tests (many players and houses, logging out or changing dimension mid-quest, junk sent to the house menu) and 4 new tests for the pause and the glow. Three tests were made independent of the pack (an Oritech advancement under "minecraft", a test spot below the "mountains" height, a nemesis kind that other tests don't spawn).
+- The guide's quest page mentions the glow and the pause: 126 pages. No network change (protocol 17), so 1.3.0 and 1.3.1 can play together, but the server decides, so update the server.
+- Left for later: wild fairies moving into the house.
+
 ### 1.3.0 (2026-12-17): the fairy house menu, favourite jobs, three new jobs, Fairy Tea and Pie, home moments, a third quest, random events
 
 - **New: the fairy house menu**. Right-click your own fairy house: every fairy you have, where she is (at home, resting, with you, on a trip), her job with a star on her favourite, her happiness, and what the fairies at home did today. Click a job to give her the next one (sneak-click for the one before); "Take out" brings her out, "Send home" parks her. The server checks every click: only your own house, only from within 8 blocks. Someone else's house just tells you whose it is. The old sneak + right-click on a fairy still works.

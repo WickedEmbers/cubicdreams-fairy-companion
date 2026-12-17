@@ -41,10 +41,23 @@ public final class FairyGameTests {
      * A test player that is really in the level (so the fairy can find its owner) but has no network connection.
      * NeoForge's FakePlayer drops every packet, which keeps big modpacks (which sync data on join) happy.
  */
+    /** 1.3.1 (self-test in a full pack): a fake player has no network channel, and mods such as JourneyMap that greet every
+     *  joining player then crash. An empty test channel lets them see that she has no mod channels at all. */
+    private static void giveChannel(FakePlayer p) {
+        net.minecraft.network.Connection c = p.connection.getConnection();
+        if (c.channel() != null) return;
+        try {
+            var f = net.minecraft.network.Connection.class.getDeclaredField("channel");
+            f.setAccessible(true);
+            f.set(c, new io.netty.channel.embedded.EmbeddedChannel());
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
     static ServerPlayer player(GameTestHelper h, int x, int y, int z) {
         cubicdreams.fairycompanion.Machines.allowFakePlayersForTests = true; // 0.40.4: test players are fake players too
         FakePlayer p = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "fairy-test"));
         move(h, p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(x, y, z))));
+        giveChannel(p);
         h.getLevel().addNewPlayer(p);
         Config.RELIABILITY.set(java.util.List.of(1.0, 1.0, 1.0, 1.0, 1.0)); // spells always work, except in the "fizzle" batch
         Config.WILD_FAIRIES.set(false); // naturally spawned wild fairies would meddle with the monsters of other tests
@@ -3676,6 +3689,8 @@ public final class FairyGameTests {
         int n = 0;
         for (var a : h.getLevel().getServer().getAdvancements().getAllAdvancements()) {
             if (!a.id().getNamespace().equals("minecraft") || a.value().display().isEmpty() || a.value().parent().isEmpty()) continue;
+            // 1.3.1 (self-test in ATM10): some mods (Oritech) put theirs under "minecraft" too; only the 5 vanilla tabs count
+            if (!java.util.Set.of("story", "nether", "end", "adventure", "husbandry").contains(a.id().getPath().split("/")[0])) continue;
             n++;
             String pool = "adv_" + a.id().getPath().replace('/', '_');
             if (cubicdreams.fairycompanion.entity.FairyChatter.size(pool) != 1) missing.add(pool);

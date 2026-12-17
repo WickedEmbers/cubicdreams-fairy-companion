@@ -360,6 +360,8 @@ public final class FairyManager {
                 else if (h > HOME_HAPPINESS && p.server.overworld().getGameTime() / 1200 % HOME_SINK_MINUTES == 0) h--;
                 next = next.withHappiness(h);
             }
+            if (minute && !next.ready(FairyQuests.GLOW, p.server.overworld().getGameTime())) // 1.3.1: glowing after a finished quest
+                next = next.withHappiness(Math.min(100, next.happiness() + FairyQuests.GLOW_JOY));
             FairyProfile n = next;
             d = d.withProfile(prof.id(), x -> n);
             if (f != null) f.syncProfile(n);

@@ -183,7 +183,7 @@ public final class FairyHomeLife {
     static int cook(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
         BlockPos stove = stove(level, house, r);
         if (stove == null) return 0;
-        int made = 0;
+        int made = pie(c); // 1.3.1 (self-test in ATM10): pie first, or a mod's recipe for smoked berries eats the pie berries
         for (int i = 0; i < c.getContainerSize() && made == 0; i++) {
             ItemStack raw = c.getItem(i);
             if (raw.isEmpty() || !raw.has(DataComponents.FOOD)) continue;
@@ -213,15 +213,20 @@ public final class FairyHomeLife {
         return r.map(h -> ((net.minecraft.world.item.crafting.Recipe<?>) h.value()).getResultItem(level.registryAccess()).copy()).orElse(ItemStack.EMPTY); // any recipe class, modded ones too
     }
 
-    /** Bread (3 wheat), cookies (2 wheat and cocoa beans: 8) or pumpkin pie (pumpkin, sugar, egg). Keeps some wheat. */
-    private static int bake(Container c) {
-        // 1.3.0: Fairy Pie first (sweet berries, sugar, egg, wheat), the fairies' favourite
+    /** 1.3.0: Fairy Pie (sweet berries, sugar, egg, wheat), the fairies' favourite. @return 1 if she baked one. */
+    private static int pie(Container c) {
         if (count(c, Items.SWEET_BERRIES) >= 1 && count(c, Items.SUGAR) >= 1 && count(c, Items.EGG) >= 1 && count(c, Items.WHEAT) - KEEP_WHEAT >= 1
                 && fits(c, new ItemStack(cubicdreams.fairycompanion.FairyCompanion.FAIRY_PIE.get()))) {
             take(c, Items.SWEET_BERRIES, 1); take(c, Items.SUGAR, 1); take(c, Items.EGG, 1); take(c, Items.WHEAT, 1);
             store(c, new ItemStack(cubicdreams.fairycompanion.FairyCompanion.FAIRY_PIE.get()));
             return 1;
         }
+        return 0;
+    }
+
+    /** Bread (3 wheat), cookies (2 wheat and cocoa beans: 8) or pumpkin pie (pumpkin, sugar, egg). Keeps some wheat. */
+    private static int bake(Container c) {
+        if (pie(c) > 0) return 1;
         if (count(c, Items.PUMPKIN) >= 1 && count(c, Items.SUGAR) >= 1 && count(c, Items.EGG) >= 1 && fits(c, new ItemStack(Items.PUMPKIN_PIE))) {
             take(c, Items.PUMPKIN, 1); take(c, Items.SUGAR, 1); take(c, Items.EGG, 1);
             store(c, new ItemStack(Items.PUMPKIN_PIE));

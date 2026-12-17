@@ -159,7 +159,10 @@ public final class FairyMischief {
                 if (pick < 4) push(foe, w.position(), 0.3);
                 else if (pick < 8 && foe.getHealth() > foe.getMaxHealth() * 0.25F) { // never the killing blow
                     cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.ELECTRIC_SPARK, foe.getX(), foe.getY() + foe.getBbHeight() * 0.6, foe.getZ(), 4, 0.2, 0.3, 0.2, 0.05);
-                    foe.hurt(level.damageSources().indirectMagic(w, w), Math.min(1F, foe.getHealth() - foe.getMaxHealth() * 0.25F));
+                    float floor = foe.getMaxHealth() * 0.25F;
+                    foe.hurt(level.damageSources().indirectMagic(w, w), Math.min(1F, foe.getHealth() - floor));
+                    // 1.3.1 (self-test with the pack): a mod that makes magic hit harder could still let them kill it
+                    if (foe.isAlive() && foe.getHealth() < floor) foe.setHealth(floor);
                 } else if (pick == 9) lure(foe, w.position(), 6);
             }
         }

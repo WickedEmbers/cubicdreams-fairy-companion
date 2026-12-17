@@ -59,6 +59,8 @@ public final class FairyEvents {
         public final List<UUID> ents = new ArrayList<>();
         public Vec3 at;
         @Nullable BlockPos trail;
+        /** Stress-test fix (1.3.1): the world the event is in; it ends (and is tidied up there) if you leave. */
+        public net.minecraft.resources.ResourceKey<Level> dim = Level.OVERWORLD;
         int sneak;
         long nextRemind;
         boolean over;
@@ -80,9 +82,14 @@ public final class FairyEvents {
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
         Event e = EVENTS.get(p.getUUID());
-        if (e != null) { tick(p, e, level, now); return; }
+        if (e != null) {
+            if (e.dim != level.dimension()) { end(p, false); return; }
+            tick(p, e, level, now);
+            return;
+        }
         NEXT.putIfAbsent(p.getUUID(), now + gap(p) / 2);
         if (!Config.EVENTS.get() || p.tickCount % 1200 >= 20 || NEXT.get(p.getUUID()) > now) return; // checked once a minute
+        if (!FairyQuests.gapOver(p)) return; // 1.3.1 (play test): a pause after the last quest or event
         if (p.isSpectator() || FairyQuests.of(p) != null || p.getLastHurtByMob() != null && p.tickCount - p.getLastHurtByMobTimestamp() < 600) return;
         List<Integer> order = new ArrayList<>(List.of(0, 1, 2));
         java.util.Collections.shuffle(order, new java.util.Random(p.getRandom().nextLong()));
@@ -91,6 +98,7 @@ public final class FairyEvents {
     }
 
     private static void started(ServerPlayer p, Event e) {
+        e.dim = p.level().dimension();
         EVENTS.put(p.getUUID(), e);
         NEXT.put(p.getUUID(), p.serverLevel().getGameTime() + gap(p));
     }
@@ -117,7 +125,7 @@ public final class FairyEvents {
     /** A fairy tea party near flowers, by day. Public for the tests. */
     public static boolean startParty(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
-        if (!level.isDay() || !outside(p)) return false;
+        if (!level.isDay() || !outside(p) || !Config.WILD_FAIRIES.get()) return false; // 1.3.1: no wild fairies on this server, no party
         BlockPos at = null;
         for (int i = 0; i < 6 && at == null; i++) {
             BlockPos s = FairyQuests.spot(level, p.blockPosition(), PARTY_MIN, PARTY_MAX, FairyCompanion.WILD_FAIRY.get(), false);
@@ -298,7 +306,9 @@ public final class FairyEvents {
     public static void end(ServerPlayer p, boolean done) {
         Event e = EVENTS.remove(p.getUUID());
         if (e == null) return;
-        ServerLevel level = p.serverLevel();
+        FairyQuests.markEnded(p);
+        ServerLevel level = p.server.getLevel(e.dim);
+        if (level == null) return;
         if (e.trail != null) FairyTrails.stop(p, e.trail);
         for (UUID id : e.ents) {
             Entity x = level.getEntity(id);
@@ -312,8 +322,9 @@ public final class FairyEvents {
         Event e = EVENTS.remove(p.getUUID());
         NEXT.remove(p.getUUID());
         if (e == null) return;
+        ServerLevel el = p.server.getLevel(e.dim);
         for (UUID id : e.ents) {
-            Entity x = p.serverLevel().getEntity(id);
+            Entity x = el == null ? null : el.getEntity(id);
             if (x instanceof WildFairyEntity) x.discard();
             else if (x != null) x.removeTag(TAG);
         }

@@ -437,4 +437,93 @@ public final class PlayTest7Tests {
         h.assertTrue(cubicdreams.fairycompanion.entity.FairyVoice.count("note.cubicdreams_fairy_companion.scholar_fact") == 10, "ten fairy facts");
         h.succeed();
     }
+
+    // ------------------------------------------------------------------ 1.3.1: a pause between adventures, and a happy glow
+
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void aFinishedQuestPausesTheNextAndMakesHerGlow(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.setBlock(new BlockPos(3, 0, 3), Blocks.SAND);
+        h.setBlock(new BlockPos(13, 0, 3), Blocks.GRAVEL);
+        h.setBlock(new BlockPos(3, 0, 13), Blocks.CLAY);
+        h.runAfterDelay(2, () -> {
+            h.assertTrue(FairyQuests.gapOver(p), "no pause before the first one");
+            int range = FairyQuests.FETCH_RANGE;
+            FairyQuests.FETCH_RANGE = 8;
+            boolean ok = FairyQuests.startFetch(p, FairyManager.get(p));
+            FairyQuests.FETCH_RANGE = range;
+            h.assertTrue(ok, "she asks");
+            var q = FairyQuests.of(p);
+            for (int i = 0; i < 3; i++) p.getInventory().add(new ItemStack(q.wants.get(i)));
+            FairyQuests.tickSecond(p);
+            h.assertTrue(FairyQuests.of(p) == null, "done");
+            h.assertFalse(FairyQuests.gapOver(p), "the next quest or event waits");
+            long now = p.server.overworld().getGameTime();
+            FairyProfile me = p.getData(FairyCompanion.FAIRY_DATA).profile(q.fairy);
+            h.assertTrue(!me.ready(FairyQuests.GLOW, now) && me.timer(FairyQuests.GLOW) <= now + FairyQuests.GLOW_MINUTES * 1200L, "she glows for 5 minutes");
+            FairyQuests.end(p, false);
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void aQuestThatRunsOutGivesNoGlowButStillPauses(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.setBlock(new BlockPos(3, 0, 3), Blocks.SAND);
+        h.setBlock(new BlockPos(13, 0, 3), Blocks.GRAVEL);
+        h.setBlock(new BlockPos(3, 0, 13), Blocks.CLAY);
+        h.runAfterDelay(2, () -> {
+            int range = FairyQuests.FETCH_RANGE;
+            FairyQuests.FETCH_RANGE = 8;
+            h.assertTrue(FairyQuests.startFetch(p, FairyManager.get(p)), "she asks");
+            FairyQuests.FETCH_RANGE = range;
+            UUID id = FairyQuests.of(p).fairy;
+            FairyQuests.end(p, false);
+            h.assertFalse(FairyQuests.gapOver(p), "a pause all the same");
+            h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).profile(id).ready(FairyQuests.GLOW, p.server.overworld().getGameTime()), "no glow");
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void anEndedEventPausesTheNextQuest(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 4, 0, 4);
+        summon(p);
+        BlockPos at = h.absolutePos(new BlockPos(10, 0, 10));
+        h.runAfterDelay(2, () -> {
+            h.assertTrue(FairyEvents.startPartyAt(p, at), "a tea party");
+            FairyEvents.end(p, false);
+            h.assertFalse(FairyQuests.gapOver(p), "the next quest waits too");
+            done(h, p);
+        });
+    }
+
+    /** The once-a-minute drift runs in the first second of a minute: wait for it. */
+    @GameTest(template = ARENA, timeoutTicks = 1400)
+    public static void theGlowAddsTwoHappinessAMinute(GameTestHelper h) {
+        ServerPlayer p = player(h, 8, 1, 8);
+        summon(p);
+        var f = FairyManager.get(p);
+        f.pet(p);
+        boolean[] ran = {false};
+        h.onEachTick(() -> {
+            if (ran[0] || h.getLevel().getServer().getTickCount() % 1200 >= 10) return;
+            ran[0] = true;
+            UUID id = f.getProfileId();
+            long now = p.server.overworld().getGameTime();
+            FairyManager.updateFairy(p, id, x -> x.withHappiness(40).withTimer(FairyQuests.GLOW, 0));
+            FairyManager.tickSecond(p);
+            int plain = p.getData(FairyCompanion.FAIRY_DATA).profile(id).happiness() - 40;
+            FairyManager.updateFairy(p, id, x -> x.withHappiness(40).withTimer(FairyQuests.GLOW, now + 6000));
+            FairyManager.tickSecond(p);
+            int glow = p.getData(FairyCompanion.FAIRY_DATA).profile(id).happiness() - 40;
+            h.assertTrue(glow == plain + FairyQuests.GLOW_JOY, "glow adds 2: " + glow + " vs " + plain);
+            done(h, p);
+        });
+    }
 }

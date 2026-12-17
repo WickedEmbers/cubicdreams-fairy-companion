@@ -502,10 +502,12 @@ public final class Config {
             .define("wild.riddles", true);
     public static final ModConfigSpec.DoubleValue PRECIOUS_CHANCE = B.comment("1.1.0: chance that a fairy you start befriending also wishes for one of your most precious things (give it: befriended at once, she gives it back a game day later; show it for 3 s: two wishes).")
             .defineInRange("wild.preciousChance", 0.2, 0.0, 1.0);
-    public static final ModConfigSpec.BooleanValue QUESTS = B.comment("1.2.0: now and then a happy fairy who is out with you asks for help: a friend of hers stuck in a corked bottle nearby (sneak next to it to let her out), or her nemesis ran off with her favourite thing (get it back: a big happiness boost and a skill point), or (1.3.0) she wants three things found nearby (bring a new one of each: a Fairy Treat). One at a time, at most one an hour, never in a fight; 10 minutes to do it (15 for the three things), and nothing bad happens if you don't.")
+    public static final ModConfigSpec.BooleanValue QUESTS = B.comment("1.2.0: now and then a happy fairy who is out with you asks for help: a friend of hers stuck in a corked bottle nearby (sneak next to it to let her out), or her nemesis ran off with her favourite thing (get it back: a big happiness boost and a skill point), or (1.3.0) she wants three things found nearby (bring a new one of each: a Fairy Treat). One at a time, at most one an hour (and, since 1.3.1, none within quests.gapMinutes of the last quest or event), never in a fight; 10 minutes to do it (15 for the three things), and nothing bad happens if you don't.")
             .define("quests.enabled", true);
     public static final ModConfigSpec.IntValue QUEST_CHANCE = B.comment("1.2.0: once the hour's pause is over, the chance each minute that she asks is 1 in this many.")
             .defineInRange("quests.chance", 20, 1, 1000);
+    public static final ModConfigSpec.IntValue ADVENTURE_GAP_MINUTES = B.comment("1.3.1 (play test): after a quest or an event ends, no new quest or event starts for this many minutes. 0 turns the shared pause off.")
+            .defineInRange("quests.gapMinutes", 20, 0, 1440);
     public static final ModConfigSpec.BooleanValue EVENTS = B.comment("1.3.0: little things that just happen now and then: a fairy tea party near flowers by day (sneak next to it for 3 seconds to join), fireflies at dusk in a forest, a lost baby animal that follows you home to its family. Never in a fight, one at a time.")
             .define("events.enabled", true);
     public static final ModConfigSpec.IntValue EVENT_MIN_MINUTES = B.comment("1.3.0: the shortest pause between two events, in minutes.")
