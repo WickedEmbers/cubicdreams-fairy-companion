@@ -642,6 +642,7 @@ public class FairyScreen extends Screen {
     private List<Place> places() {
         List<Place> l = new ArrayList<>();
         l.add(new Place("bed", Component.translatable("screen.cubicdreams_fairy_companion.place.bed"), "", s.hasBed(), false));
+        l.add(new Place("house", Component.translatable("screen.cubicdreams_fairy_companion.place.house"), s.house(), !s.house().isEmpty(), false)); // 1.3.0
         l.add(new Place("spawn", Component.translatable("screen.cubicdreams_fairy_companion.place.spawn"), "", true, false));
         l.add(new Place("death", Component.translatable("screen.cubicdreams_fairy_companion.place.death"), "", s.hasDeath(), false));
         for (String pet : s.pets()) {

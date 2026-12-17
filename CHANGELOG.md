@@ -2,6 +2,32 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 1.3.0 (2026-12-17): the fairy house menu, favourite jobs, three new jobs, Fairy Tea and Pie, home moments, a third quest, random events
+
+- **New: the fairy house menu**. Right-click your own fairy house: every fairy you have, where she is (at home, resting, with you, on a trip), her job with a star on her favourite, her happiness, and what the fairies at home did today. Click a job to give her the next one (sneak-click for the one before); "Take out" brings her out, "Send home" parks her. The server checks every click: only your own house, only from within 8 blocks. Someone else's house just tells you whose it is. The old sneak + right-click on a fairy still works.
+- **New: favourite jobs**. Each fairy's favourite job comes from her trait (diligent farmer, shy tidier, bold guard, dreamy gardener, cheeky decorator). Doing it, she gets one more go each round, so she's better at it. You can still give her any job. Before, the trait only set her first job.
+- **New jobs:**
+  - **Brewer:** at a brewing stand or cauldron near the house, makes Fairy Tea from a small flower, sweet or glow berries and a glass bottle in the pantry.
+  - **Musician:** puts a music disc from the pantry into an empty jukebox near the house, and puts it back in the pantry when the song ends (if you took it out, she lets it be).
+  - **Scholar:** at a lectern or bookshelf near the house, leaves one note a day in the pantry: "A Fairy's Note" with a different kind of land she "heard" about 200 to 600 blocks away (read from the world generator's biome map, which loads no chunks), or one of ten fairy facts.
+  - Brewer, musician and scholar are only ever chosen by you. The cook now bakes Fairy Pie first when the pantry has the ingredients (still leaving 8 wheat).
+- **New items:** **Fairy Tea** (drink: 5 s of Regeneration, the fairies out within 8 blocks get +5 happiness, the glass bottle comes back; stacks to 16) and **Fairy Pie** (food 8, saturation 0.6; shapeless recipe: sweet berries, sugar, an egg and wheat). Fairy Pie counts as a sweet, so your fairy takes it as a treat and wild fairies may wish for it. It is not a Fairy Treat ingredient.
+- **New: home moments** (setting `house.moments`). At dusk the fairies at home light up to 8 unlit candles near the house, and one leaves a flower on your bed if it's within 12 blocks of the chores' reach (yesterday's flower makes way). On full-moon nights they dance in a ring around the house with music, and tell you once if you're near.
+- **New quest: fetch me three things.** She looks around (24 blocks, 8 up or down) and asks for three easy things found right there: seeds from grass, sticks from leaves, berries, sugar cane, sand, flint from gravel, clay, flowers, mushrooms, pumpkin, melon, lily pads, cactus, glow berries or cobblestone. A trail leads to the nearest spot for the next one. Bring a new one of each (things you already had don't count, and using some up doesn't hurt): she takes one of each and gives you a Fairy Treat, +15 happiness and some XP. 15 minutes; nothing happens if you don't. It joins the bottle and the nemesis in the quest roll.
+- **New: random events** (settings `events.enabled`, `events.minMinutes` 40, `events.maxMinutes` 60). At most one every 40 to 60 minutes per player, never in a fight or during a quest:
+  - **Tea party:** by day, near flowers (3 or more within 6 blocks, any mod's flowers), four wild fairies have a tea party 12 to 24 blocks away, with a trail. Sneak within 3 blocks for 3 seconds to join: a Fairy Tea and +10 happiness for the fairies out. 3 minutes, then they fly off.
+  - **Firefly night:** at dusk in a forest (biome tag, or lots of leaves around), fireflies glow around you for 2 minutes; your fairies get +5 happiness.
+  - **Lost baby animal:** a baby cow, sheep, pig or chicken follows you, crying; its two parents are 30 to 40 blocks away, with a trail. Bring it within 6 blocks of them in 10 minutes: hearts, a Fairy Treat, +10 happiness. The animals stay as ordinary animals afterwards. Anything an event put in the world is tagged and cleaned up like quest things.
+- **Skills review**:
+  - **Dewdrop is stronger early:** 8, 9, 10, 11, 12% of your health (was 5, 7, 9, 10, 12) every 45, 40, 35, 32, 30 seconds (was 60, 50, 45, 35, 30). New keys `healing.dewdropHeal` and `healing.dewdropWait`, so existing worlds get them by themselves.
+  - **Skills help at home:** a fairy at home with Companion 3 or more does one more chore each round; one with Healing 3 or more gives you 10 s of Regeneration when she welcomes you home.
+  - **"Home" waypoint:** the Places tab has a "Your fairy house" entry, and your fairy guides you there (the house in this dimension first).
+  - **Clearer names:** Hazards 3 is "Watchful and Morsels", Combat 3 "Sting and Thistledown" (each tier has two skills; the names now say so).
+- Rejected or left out: fairy kinds by biome; the Fairy Pie as a Fairy Treat ingredient (it was briefly added to `treat_sweet` and taken out again, because that tag is the Fairy Treat recipe and nobody asked for that).
+- The guide has 8 new pages (the menu, favourite jobs, more jobs, the new jobs, tea and pie, home moments, the fetch quest, little surprises) and mentions the Home waypoint: 125 pages. 121 new language lines, three wordings for every message.
+- Network protocol 17 (the menu carries the Home waypoint, and the house menu is a new payload): server and every player need 1.3.0.
+- 329 game tests (17 new in `PlayTest7Tests`; three older tests adjusted: Dewdrop's new default, the 1.2.0 job tests pick a trait that doesn't love the tested job, and the dev menu screenshot's payload), and the ATM10 8.6 server starts with it (no fairy errors).
+
 ### 1.2.0 (2026-12-17): home life, little quests, the ring takes friends along, new pranks, more chatter
 
 - **New: jobs at home**. Each fairy at the fairy house has a job, kept on her profile: helper (the old mix), farmer, tidier, shepherd, gardener, decorator, guard, tinkerer or cook. She does her own job's chore first, then helps with the old ones. Right-click her at home to say hello (a line about her job); sneak + right-click to give her the next job. Her first job comes from her trait (diligent farmer, shy tidier, bold guard, dreamy gardener, cheeky decorator); helper, shepherd, tinkerer and cook are only ever chosen by you. Setting `house.jobs`.

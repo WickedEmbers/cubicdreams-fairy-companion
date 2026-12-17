@@ -7,6 +7,7 @@
     "minecraft:cookie",
     "minecraft:cake",
     "minecraft:pumpkin_pie",
+    "cubicdreams_fairy_companion:fairy_pie",
     {
       "id": "#c:foods/candy",
       "required": false

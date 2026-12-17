@@ -10,7 +10,7 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("16"); // 16: 1.2.0 new message keys and pranks, so 1.1.0 and 1.2.0 never mix (15: 1.1.0 the goodbye action and new items (14: 0.36.0 the menu carries her courage instead of the enemy-change wait (13: 0.33.0 the menu carries her snack pouch; 12: 0.32.0 the client sends its display settings)))
+            var r = e.registrar("17"); // 17: 1.3.0 the house menu and the Home waypoint in the menu (16: 1.2.0 new message keys and pranks, so 1.1.0 and 1.2.0 never mix (15: 1.1.0 the goodbye action and new items (14: 0.36.0 the menu carries her courage instead of the enemy-change wait (13: 0.33.0 the menu carries her snack pouch; 12: 0.32.0 the client sends its display settings))))
             r.playToClient(HighlightPayload.TYPE, HighlightPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientHighlights.accept(p)));
             r.playToClient(FairyMenuPayload.TYPE, FairyMenuPayload.CODEC,
@@ -19,6 +19,8 @@ public final class FairyNetwork {
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.FairyScreen.acceptFind(p)));
             r.playToClient(ChatterPayload.TYPE, ChatterPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientChatter.accept(p)));
+            r.playToClient(HouseMenuPayload.TYPE, HouseMenuPayload.CODEC,
+                    (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.HouseScreen.accept(p)));
             r.playToClient(WaypointsPayload.TYPE, WaypointsPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientWaypoints.accept(p)));
             r.playToServer(FairyActionPayload.TYPE, FairyActionPayload.CODEC,

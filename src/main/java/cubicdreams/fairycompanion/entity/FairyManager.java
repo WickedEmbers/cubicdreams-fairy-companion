@@ -316,6 +316,7 @@ public final class FairyManager {
         FairyFarewell.tickSecond(p); // 1.1.0: reunions
         FairyPrecious.tickSecond(p); // 1.1.0: borrowed things come back
         FairyQuests.tickSecond(p); // 1.2.0: little quests
+        FairyEvents.tickSecond(p); // 1.3.0: random events
         Progress pr = PROGRESS.computeIfAbsent(p.getUUID(), k -> new Progress());
         boolean moved = p.position().distanceToSqr(pr.lastPos) > 0.01 || Math.abs(p.getYRot() - pr.lastYaw) > 1;
         pr.lastPos = p.position();
@@ -787,6 +788,7 @@ public final class FairyManager {
         cubicdreams.fairycompanion.block.HeartStoneBlockEntity.registerEvents(bus);
         FairyHelpers.registerEvents(bus);
         FairyQuests.registerEvents(bus);
+        FairyEvents.registerEvents(bus);
         bus.addListener((PlayerTickEvent.Post e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
             int t = sp.tickCount;
@@ -822,7 +824,7 @@ public final class FairyManager {
             java.util.List<UUID> keys = keys(sp);
             remove(sp); WARNED.remove(sp.getUUID()); HAZARDS.remove(sp.getUUID()); MONSTERS_WARNED.remove(sp.getUUID()); HISS_WARNED.remove(sp.getUUID()); PROGRESS.remove(sp.getUUID());
             for (UUID k : keys) { FairyArch.forget(k); FairyKnacks.forget(k); FairySpells.forget(k); FairyGuard.forget(k); FairyExplorer.forget(k); }
-            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyCircleWrath.forget(sp); FairyXp.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyBond.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyQuests.forget(sp); FairyPranks.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp); FairyFx.forget(sp);
+            FairyCombat.forget(sp); FairySwarm.forget(sp); FairyShun.forget(sp); FairyCircleWrath.forget(sp); FairyXp.forget(sp); FairyTrails.forget(sp); FairyHelpers.forget(sp); FairyChatter.forget(sp); FairyMoments.forget(sp); FairyBond.forget(sp); FairyPersonality.forget(sp); FairyWaypoints.forget(sp); FairyGrave.loggedOut(sp); FairyQuests.forget(sp); FairyEvents.forget(sp); FairyPranks.loggedOut(sp); FairyTraining.forget(sp); cubicdreams.fairycompanion.net.FairyMenuPayload.forget(sp); FairyFx.forget(sp);
         });
         bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
             if (e.getServer().getTickCount() % 20 == 0) FairyGuard.tickGlimmers(e.getServer());
@@ -853,7 +855,7 @@ public final class FairyManager {
             FairyDoors.forgetAll(); // after they vanished and closed their doors
         });
         bus.addListener((ServerStoppedEvent e) -> { FairyArch.forgetAll(); FairyLife.forgetAll(); FairyCircleWrath.forgetAll(); FairyXp.forgetAll(); FairyKnacks.forgetAll(); WildFairyEntity.forgetScares(); FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); HISS_WARNED.clear(); PROGRESS.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
- FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyQuests.forgetAll(); FairyFx.forgetAll(); });
+ FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyQuests.forgetAll(); FairyEvents.forgetAll(); FairyFx.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

@@ -53,6 +53,17 @@ public class FairyHouseBlock extends BaseEntityBlock {
         super.onRemove(state, level, pos, newState, moved);
     }
 
+    /** 1.3.0: right-click opens the house menu (yours only): who lives here, their jobs, today's work. */
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+        if (cubicdreams.fairycompanion.Machines.is(player)) return net.minecraft.world.InteractionResult.PASS;
+        if (!level.isClientSide && player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof FairyHouseBlockEntity be) {
+            if (sp.getUUID().equals(be.owner())) cubicdreams.fairycompanion.net.HouseMenuPayload.send(sp, be, true);
+            else sp.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.house_not_yours"), true);
+        }
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
     @Nullable @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new FairyHouseBlockEntity(pos, state); }
 

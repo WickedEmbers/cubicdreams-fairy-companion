@@ -38,7 +38,7 @@ public final class MenuShot {
         switch (t) {
             case 100 -> mc.setScreen(new cubicdreams.fairycompanion.client.FairyScreen(new cubicdreams.fairycompanion.net.FairyMenuPayload(true, "Pip", 0xFF66CC, "shy",
                     java.util.List.of(0, 0, 0, 0, 0), 0, 0, 0, 100, 1F, 1F, 80, L, L, false, false, true, L, false, false, false, "", L, L, 0, L, "",
-                    "", "", 0, 0, 0, "", 5, "", "", "")));
+                    "", "", 0, 0, 0, "", 5, "", "", "", "")));
             case 120 -> shot(mc, "menu_1_own_colour");
             case 122 -> click(mc, 10 + 3 * 12 + 5, 44 + 36 + 2 * 12 + 5); // a deep swatch (fourth hue): only picks, sends nothing
             case 130 -> shot(mc, "menu_2_picked");

@@ -42,7 +42,7 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                                List<String> known, List<String> disabled, boolean light, boolean staying, boolean out,
                                List<String> marks, boolean hasBed, boolean hasDeath, boolean wayfinder, String guiding,
                                List<String> ignore, List<String> pets, int ringWait, List<String> roster, String viewing,
-                               String focus, String style, int resetWait, int bigJobWait, int explorerOut, String enemy, int courage, String favourite, String bond, String pouch) implements CustomPacketPayload {
+                               String focus, String style, int resetWait, int bigJobWait, int explorerOut, String enemy, int courage, String favourite, String bond, String pouch, String house) implements CustomPacketPayload {
     /**
      * One roster line: id, name, colour, trait, points learned, points earned, status, happiness. Status: F first out,
      * O out, R resting at home, A away (resting after a sacrifice or on a trip), H hiding in her bottle.
@@ -54,6 +54,12 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
     /** A translatable label goes as "#key" so the client shows it in its own language; a mark name goes as is. */
     private static String guideLabel(net.minecraft.network.chat.Component c) {
         return c.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t ? "#" + t.getKey() : c.getString();
+    }
+
+    /** 1.3.0: your fairy house in this dimension as "x y z", or "". */
+    private static String houseLine(ServerPlayer p) {
+        var g = cubicdreams.fairycompanion.entity.FairyPlaces.resolve(p, "house");
+        return g == null ? "" : g.pos().getX() + " " + g.pos().getY() + " " + g.pos().getZ();
     }
 
     /** One mark as sent: name, a tab, "x y z", a tab, the dimension id. */
@@ -100,13 +106,14 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
         buf.writeUtf(p.favourite, 128);
         buf.writeUtf(p.bond, 512);
         buf.writeUtf(p.pouch, 512);
+        buf.writeUtf(p.house, 128);
     }, buf -> new FairyMenuPayload(buf.readBoolean(), buf.readUtf(64), buf.readInt(), buf.readUtf(32),
             buf.readList(FriendlyByteBuf::readVarInt), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
             buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readList(b -> b.readUtf(64)), buf.readList(b -> b.readUtf(64)),
             buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
             buf.readList(b -> b.readUtf(256)), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(128),
             buf.readList(b -> b.readUtf(256)), buf.readList(b -> b.readUtf(256)), buf.readVarInt(), buf.readList(b -> b.readUtf(256)), buf.readUtf(64),
-            buf.readUtf(16), buf.readUtf(16), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(128), buf.readVarInt(), buf.readUtf(128), buf.readUtf(512), buf.readUtf(512)));
+            buf.readUtf(16), buf.readUtf(16), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(128), buf.readVarInt(), buf.readUtf(128), buf.readUtf(512), buf.readUtf(512), buf.readUtf(128)));
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
@@ -158,7 +165,8 @@ public record FairyMenuPayload(boolean open, String name, int color, String trai
                 f.extra("focus"), f.style().key(), (int) minutesLeft(p, f.timer("reset")), bigJobWait(p),
                 d.outProfiles().stream().mapToInt(q -> q.tier(FairyTree.Branch.EXPLORER)).max().orElse(0),
                 enemyKey(f), courage(f),
-                cubicdreams.fairycompanion.entity.FairyFavourite.of(p, f), bond(p, f), cubicdreams.fairycompanion.entity.FairyPouch.line(f)));
+                cubicdreams.fairycompanion.entity.FairyFavourite.of(p, f), bond(p, f), cubicdreams.fairycompanion.entity.FairyPouch.line(f),
+                houseLine(p)));
     }
 
     /** 0.30.0: what the Fairy tab shows about your bond (see {@code bond} above). */

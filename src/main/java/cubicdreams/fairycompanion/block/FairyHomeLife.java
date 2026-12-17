@@ -46,16 +46,21 @@ public final class FairyHomeLife {
 
     /** Her job at home. HELPER does a bit of everything (the old way). COOK is only ever chosen by you. */
     public enum Job {
-        HELPER, FARMER, TIDIER, SHEPHERD, GARDENER, DECORATOR, GUARD, TINKERER, COOK;
+        HELPER, FARMER, TIDIER, SHEPHERD, GARDENER, DECORATOR, GUARD, TINKERER, COOK, BREWER, MUSICIAN, SCHOLAR;
         public String key() { return name().toLowerCase(Locale.ROOT); }
         public Job next() { return values()[(ordinal() + 1) % values().length]; }
         static Job of(String s) { for (Job j : values()) if (j.key().equals(s)) return j; return null; }
+        public static Job byKey(String s) { return of(s); }
     }
 
-    /** Her job: the one you gave her, or one that suits her trait (never COOK, which would use up your wheat). */
+    /** Her job: the one you gave her, or her favourite. */
     public static Job job(FairyProfile q) {
         Job j = Job.of(q.extra("job"));
-        if (j != null) return j;
+        return j != null ? j : favourite(q);
+    }
+
+    /** 1.3.0: her favourite job, from her trait. Doing it, she gets one more go each round. Never COOK (your wheat). */
+    public static Job favourite(FairyProfile q) {
         return switch (q.traitEnum()) {
             case DILIGENT -> Job.FARMER;
             case SHY -> Job.TIDIER;
@@ -66,8 +71,9 @@ public final class FairyHomeLife {
     }
 
     /** Counters, both for today's note and for the welcome-home report. */
-    public static final String[] COUNTS = {"harvested", "picked_up", "fed", "grown", "planted", "decorated", "cooked", "guarded", "mended"};
-    public static final int HARVESTED = 0, PICKED_UP = 1, FED = 2, GROWN = 3, PLANTED = 4, DECORATED = 5, COOKED = 6, GUARDED = 7, MENDED = 8;
+    public static final String[] COUNTS = {"harvested", "picked_up", "fed", "grown", "planted", "decorated", "cooked", "guarded", "mended", "brewed", "played", "notes"};
+    public static final int HARVESTED = 0, PICKED_UP = 1, FED = 2, GROWN = 3, PLANTED = 4, DECORATED = 5, COOKED = 6, GUARDED = 7, MENDED = 8,
+            BREWED = 9, PLAYED = 10, NOTES = 11;
 
     // ------------------------------------------------------------------ Gardener
 
@@ -209,6 +215,13 @@ public final class FairyHomeLife {
 
     /** Bread (3 wheat), cookies (2 wheat and cocoa beans: 8) or pumpkin pie (pumpkin, sugar, egg). Keeps some wheat. */
     private static int bake(Container c) {
+        // 1.3.0: Fairy Pie first (sweet berries, sugar, egg, wheat), the fairies' favourite
+        if (count(c, Items.SWEET_BERRIES) >= 1 && count(c, Items.SUGAR) >= 1 && count(c, Items.EGG) >= 1 && count(c, Items.WHEAT) - KEEP_WHEAT >= 1
+                && fits(c, new ItemStack(cubicdreams.fairycompanion.FairyCompanion.FAIRY_PIE.get()))) {
+            take(c, Items.SWEET_BERRIES, 1); take(c, Items.SUGAR, 1); take(c, Items.EGG, 1); take(c, Items.WHEAT, 1);
+            store(c, new ItemStack(cubicdreams.fairycompanion.FairyCompanion.FAIRY_PIE.get()));
+            return 1;
+        }
         if (count(c, Items.PUMPKIN) >= 1 && count(c, Items.SUGAR) >= 1 && count(c, Items.EGG) >= 1 && fits(c, new ItemStack(Items.PUMPKIN_PIE))) {
             take(c, Items.PUMPKIN, 1); take(c, Items.SUGAR, 1); take(c, Items.EGG, 1);
             store(c, new ItemStack(Items.PUMPKIN_PIE));
@@ -327,6 +340,159 @@ public final class FairyHomeLife {
         return false;
     }
 
+    // ------------------------------------------------------------------ 1.3.0 Brewer
+
+    @Nullable
+    static BlockPos brewery(ServerLevel level, BlockPos house, int r) {
+        BlockPos[] at = {null};
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), s -> s.is(Blocks.BREWING_STAND) || s.is(BlockTags.CAULDRONS),
+                (q, s) -> { if (at[0] == null) at[0] = q.immutable(); });
+        return at[0];
+    }
+
+    /** Brews a Fairy Tea at a brewing stand or cauldron from a small flower, sweet or glow berries and a glass bottle in the pantry. */
+    static boolean brew(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
+        int flower = -1;
+        for (int i = 0; i < c.getContainerSize() && flower < 0; i++) if (c.getItem(i).is(ItemTags.SMALL_FLOWERS)) flower = i;
+        boolean berries = count(c, Items.SWEET_BERRIES) > 0 || count(c, Items.GLOW_BERRIES) > 0;
+        ItemStack tea = new ItemStack(cubicdreams.fairycompanion.FairyCompanion.FAIRY_TEA.get());
+        if (flower < 0 || !berries || count(c, Items.GLASS_BOTTLE) < 1 || !fits(c, tea)) return false;
+        BlockPos at = brewery(level, house, r);
+        if (at == null) return false;
+        c.getItem(flower).shrink(1);
+        take(c, count(c, Items.SWEET_BERRIES) > 0 ? Items.SWEET_BERRIES : Items.GLOW_BERRIES, 1);
+        take(c, Items.GLASS_BOTTLE, 1);
+        store(c, tea);
+        level.playSound(null, at, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 0.6F, 1.4F);
+        FairyFx.particles(level, ParticleTypes.EFFECT, at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5, 8, 0.2, 0.2, 0.2, 0.02);
+        w.dartTo(Vec3.atCenterOf(at).add(0, 1.0, 0));
+        return true;
+    }
+
+    // ------------------------------------------------------------------ 1.3.0 Musician
+
+    /** Puts a music disc from the pantry into an empty jukebox near home. @return the jukebox, or null. */
+    @Nullable
+    static BlockPos play(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
+        int disc = -1;
+        for (int i = 0; i < c.getContainerSize() && disc < 0; i++) if (c.getItem(i).has(DataComponents.JUKEBOX_PLAYABLE)) disc = i;
+        if (disc < 0) return null;
+        BlockPos[] at = {null};
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), s -> s.is(Blocks.JUKEBOX),
+                (q, s) -> { if (at[0] == null && level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity j && j.getTheItem().isEmpty()) at[0] = q.immutable(); });
+        if (at[0] == null || !(level.getBlockEntity(at[0]) instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity j)) return null;
+        j.setTheItem(c.getItem(disc).split(1));
+        c.setChanged();
+        FairyFx.particles(level, ParticleTypes.NOTE, at[0].getX() + 0.5, at[0].getY() + 1.2, at[0].getZ() + 0.5, 3, 0.3, 0.1, 0.3, 1);
+        w.dartTo(Vec3.atCenterOf(at[0]).add(0, 1.0, 0));
+        return at[0];
+    }
+
+    /** Her song is over: the disc goes back in the pantry. @return whether she's done with that jukebox (back, or you took it). */
+    static boolean putBack(ServerLevel level, BlockPos at, Container c) {
+        if (!level.isLoaded(at) || !(level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity j)) return true;
+        if (j.getTheItem().isEmpty()) return true; // you took it
+        if (j.getSongPlayer().isPlaying()) return false;
+        ItemStack disc = j.getTheItem().copy();
+        if (!fits(c, disc)) return false;
+        j.setTheItem(ItemStack.EMPTY);
+        store(c, disc);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ 1.3.0 Scholar
+
+    @Nullable
+    static BlockPos study(ServerLevel level, BlockPos house, int r) {
+        BlockPos[] at = {null};
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r), s -> s.is(Blocks.LECTERN) || s.is(net.neoforged.neoforge.common.Tags.Blocks.BOOKSHELVES) || s.is(Blocks.CHISELED_BOOKSHELF),
+                (q, s) -> { if (at[0] == null) at[0] = q.immutable(); });
+        return at[0];
+    }
+
+    /**
+     * Once a day: a note in the pantry with something she "heard": a different kind of land 200 to 600 blocks away (read
+     * from the world generator's biome map, which loads nothing), or a fairy fact.
+ */
+    static boolean note(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w, net.minecraft.network.chat.Component name) {
+        BlockPos at = study(level, house, r);
+        if (at == null) return false;
+        ItemStack paper = new ItemStack(Items.PAPER);
+        var home = level.getBiome(house).unwrapKey().orElse(null);
+        var src = level.getChunkSource().getGenerator().getBiomeSource();
+        var sampler = level.getChunkSource().randomState().sampler();
+        net.minecraft.network.chat.Component line = null;
+        for (int t = 0; t < 12 && line == null; t++) {
+            double a = level.random.nextDouble() * Math.PI * 2, d = 200 + level.random.nextInt(400);
+            int x = house.getX() + (int) (Math.cos(a) * d), z = house.getZ() + (int) (Math.sin(a) * d);
+            var b = src.getNoiseBiome(x >> 2, house.getY() >> 2, z >> 2, sampler).unwrapKey().orElse(null);
+            if (b == null || b.equals(home)) continue;
+            String dir = compass(x - house.getX(), z - house.getZ());
+            line = net.minecraft.network.chat.Component.translatable("note.cubicdreams_fairy_companion.scholar_biome", name,
+                    net.minecraft.network.chat.Component.translatable("biome." + b.location().getNamespace() + "." + b.location().getPath()),
+                    (int) (Math.round(d / 50.0) * 50), net.minecraft.network.chat.Component.translatable("note.cubicdreams_fairy_companion.dir." + dir));
+        }
+        if (line == null) line = cubicdreams.fairycompanion.entity.FairyVoice.msg("note.cubicdreams_fairy_companion.scholar_fact", name);
+        var style = net.minecraft.network.chat.Style.EMPTY.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY);
+        paper.set(DataComponents.ITEM_NAME, net.minecraft.network.chat.Component.translatable("item.cubicdreams_fairy_companion.scholar_note"));
+        paper.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(line.copy().withStyle(style),
+                net.minecraft.network.chat.Component.translatable("note.cubicdreams_fairy_companion.scholar_sign", name).withStyle(style.withColor(net.minecraft.ChatFormatting.LIGHT_PURPLE)))));
+        if (!fits(c, paper)) return false;
+        store(c, paper);
+        level.playSound(null, at, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.7F, 1.3F);
+        FairyFx.particles(level, ParticleTypes.ENCHANT, at.getX() + 0.5, at.getY() + 1.2, at.getZ() + 0.5, 10, 0.3, 0.2, 0.3, 0.5);
+        w.dartTo(Vec3.atCenterOf(at).add(0, 1.0, 0));
+        return true;
+    }
+
+    /** North, north-east... from an offset (north is -z). */
+    public static String compass(int dx, int dz) {
+        String[] k = {"east", "south_east", "south", "south_west", "west", "north_west", "north", "north_east"};
+        double a = Math.atan2(dz, dx);
+        int i = (int) Math.round(a / (Math.PI / 4));
+        return k[(i + 8) % 8];
+    }
+
+    // ------------------------------------------------------------------ 1.3.0 home moments
+
+    /** Lights up to {@code max} unlit candles near home (dusk). @return how many. */
+    static int lightCandles(ServerLevel level, BlockPos house, int r, int max) {
+        List<BlockPos> candles = new ArrayList<>();
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r),
+                s -> (s.is(BlockTags.CANDLES) || s.is(BlockTags.CANDLE_CAKES)) && s.hasProperty(AbstractCandleBlock.LIT) && !s.getValue(AbstractCandleBlock.LIT)
+                        && !(s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED) && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)),
+                (q, s) -> { if (candles.size() < max) candles.add(q.immutable()); });
+        for (BlockPos q : candles) {
+            level.setBlock(q, level.getBlockState(q).setValue(AbstractCandleBlock.LIT, true), 11);
+            FairyFx.particles(level, ParticleTypes.SMALL_FLAME, q.getX() + 0.5, q.getY() + 0.6, q.getZ() + 0.5, 2, 0.1, 0.1, 0.1, 0.01);
+        }
+        if (!candles.isEmpty()) level.playSound(null, candles.get(0), SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 0.4F, 1.7F);
+        return candles.size();
+    }
+
+    public static final String BED_FLOWER = "cubicdreams_fairy_companion_bed_flower";
+    private static final net.minecraft.world.item.Item[] BED_FLOWERS = {Items.POPPY, Items.DANDELION, Items.CORNFLOWER, Items.ALLIUM, Items.AZURE_BLUET, Items.OXEYE_DAISY, Items.LILY_OF_THE_VALLEY, Items.PINK_TULIP};
+
+    /** Leaves a flower on your bed (one at a time; yesterday's is taken away if you left it). @return whether she did. */
+    static boolean bedFlower(ServerLevel level, BlockPos bed, WildFairyEntity w) {
+        if (!level.isLoaded(bed) || !level.getBlockState(bed).is(BlockTags.BEDS)) return false;
+        for (var old : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(bed).inflate(3), e -> e.getTags().contains(BED_FLOWER))) old.discard();
+        ItemStack f = new ItemStack(BED_FLOWERS[level.random.nextInt(BED_FLOWERS.length)]);
+        var e = new net.minecraft.world.entity.item.ItemEntity(level, bed.getX() + 0.5, bed.getY() + 0.7, bed.getZ() + 0.5, f, 0, 0, 0);
+        e.setUnlimitedLifetime();
+        e.addTag(BED_FLOWER);
+        level.addFreshEntity(e);
+        FairyFx.particles(level, ParticleTypes.HEART, bed.getX() + 0.5, bed.getY() + 1.0, bed.getZ() + 0.5, 2, 0.2, 0.1, 0.2, 0);
+        w.dartTo(Vec3.atCenterOf(bed).add(0, 1.0, 0));
+        return true;
+    }
+
+    /** Full moon (phase 0) and night. */
+    public static boolean fullMoonNight(ServerLevel level) {
+        long t = level.getDayTime() % 24000L;
+        return level.getMoonPhase() == 0 && t >= 13000 && t <= 23000 && level.dimensionType().hasSkyLight() && !level.dimensionType().hasFixedTime();
+    }
+
     // ------------------------------------------------------------------ Busywork
 
     /** A block she likes to fuss over near home, and the sparkle it gets. */
@@ -360,6 +526,10 @@ public final class FairyHomeLife {
         if (s.is(Blocks.LECTERN) || s.is(net.neoforged.neoforge.common.Tags.Blocks.BOOKSHELVES)) level.playSound(null, at, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.5F, 1.4F);
         else if (s.is(Blocks.NOTE_BLOCK)) level.playSound(null, at, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.4F, 0.8F + level.random.nextFloat() * 0.8F);
         else if (s.is(Blocks.COMPOSTER)) level.playSound(null, at, SoundEvents.COMPOSTER_FILL, SoundSource.BLOCKS, 0.4F, 1.5F);
+        else if (s.is(BlockTags.BEDS)) { // 1.3.0: she plumps the pillow
+            level.playSound(null, at, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 0.5F, 1.4F);
+            FairyFx.particles(level, ParticleTypes.POOF, at.getX() + 0.5, at.getY() + 0.7, at.getZ() + 0.5, 3, 0.2, 0.05, 0.2, 0.01);
+        }
     }
 
     /** For the tests. */

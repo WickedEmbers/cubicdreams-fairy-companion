@@ -48,8 +48,8 @@ public final class ReviewTests {
         h.assertTrue(Config.MAX_OUT.getDefault() == 5, "1.0.0: five fairies out by default (0.38.0 had four)");
         h.assertTrue(Config.WILD_SPAWN_CHANCE.getDefault() == 0.25 && Config.WILD_GROUP_MAX.getDefault() == 2, "spawns: doubled chance, groups of 1 to 2");
         h.assertTrue(Config.CIRCLE_FAIRIES.getDefault() == 24 && Config.SHUN_MINUTES.getDefault() == 30 && Config.SHUN_MAX_MINUTES.getDefault() == 120, "circle crowd 24, shun 30 min, at most 2 h");
-        h.assertTrue(Config.DEWDROP_PERCENT.getDefault().equals(List.of(5.0, 7.0, 9.0, 10.0, 12.0))
-                && Config.DEWDROP_COOLDOWN.getDefault().equals(List.of(60, 50, 45, 35, 30)), "Dewdrop 5 to 12% every 60 to 30 s");
+        h.assertTrue(Config.DEWDROP_PERCENT.getDefault().equals(List.of(8.0, 9.0, 10.0, 11.0, 12.0))
+                && Config.DEWDROP_COOLDOWN.getDefault().equals(List.of(45, 40, 35, 32, 30)), "Dewdrop 8 to 12% every 45 to 30 s");
         h.assertTrue(Config.WARD_COOLDOWN.getDefault() == 90 && Config.WARD_SECONDS.getDefault() == 15 && Config.HEARTSONG_COOLDOWN.getDefault() == 60, "Ward 15 s every 90 s, Heartsong every 60 s");
         h.assertTrue(Config.SAFE_HAVEN_SECONDS.getDefault() == 600 && Config.SWARM_HEALTH.getDefault() == 0.35, "Safe haven 10 min, Swarm below 35%");
         h.assertTrue(Config.FIND_BIOME_RADIUS.getDefault().equals(List.of(3000, 4000, 6000, 8000, 10000))

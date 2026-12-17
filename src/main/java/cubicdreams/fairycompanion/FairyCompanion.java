@@ -72,6 +72,12 @@ public final class FairyCompanion {
     public static final DeferredItem<cubicdreams.fairycompanion.item.FairyKeepsakeItem> FAIRY_LOCKET = ITEMS.registerItem("fairy_locket",
             p -> new cubicdreams.fairycompanion.item.FairyKeepsakeItem(p, true), new Item.Properties().stacksTo(1));
 
+    /** 1.3.0: brewed by a brewer fairy at home; Fairy Pie, baked by a cook fairy, is a treat fairies love. */
+    public static final DeferredItem<cubicdreams.fairycompanion.item.FairyTeaItem> FAIRY_TEA = ITEMS.registerItem("fairy_tea",
+            cubicdreams.fairycompanion.item.FairyTeaItem::new, new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Item> FAIRY_PIE = ITEMS.registerSimpleItem("fairy_pie", new Item.Properties().stacksTo(64)
+            .food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(8).saturationModifier(0.6F).build()));
+
     public static final Supplier<AttachmentType<FairyData>> FAIRY_DATA = ATTACHMENTS.register("fairy_data",
             () -> AttachmentType.builder(() -> FairyData.DEFAULT).serialize(FairyData.CODEC).copyOnDeath().build());
     /** 0.34.0: whether a fairy circle has already given this player the guide. */
@@ -125,7 +131,7 @@ public final class FairyCompanion {
         SOUNDS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
-            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(FAIRY_BOTTLE.get()); e.accept(FAIRY_JAR.get()); e.accept(FAIRY_TREAT.get()); e.accept(FAIRY_GUIDE.get()); }
+            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) { e.accept(FAIRY_BOTTLE.get()); e.accept(FAIRY_JAR.get()); e.accept(FAIRY_TREAT.get()); e.accept(FAIRY_GUIDE.get()); e.accept(FAIRY_TEA.get()); e.accept(FAIRY_PIE.get()); }
 
             if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) { e.accept(cubicdreams.fairycompanion.block.FairyBlocks.HEART_STONE_ITEM.get()); e.accept(cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE_ITEM.get()); }
             if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(WILD_FAIRY_SPAWN_EGG.get());

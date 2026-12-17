@@ -53,6 +53,8 @@ public final class FairyGameTests {
         Config.HOUSE_JOBS.set(false); // 1.2.0: home jobs, busywork and welcomes only where a test asks for them
         Config.HOUSE_BUSYWORK.set(false);
         Config.HOUSE_WELCOME.set(false);
+        Config.HOUSE_MOMENTS.set(false);
+        Config.EVENTS.set(false); // 1.3.0
         cubicdreams.fairycompanion.block.HeartStoneBlockEntity.DRAW_RANGE = 8; // 0.31.0 (X2): a circle only draws in the fairies of its own test
         return p;
     }
@@ -1007,7 +1009,7 @@ public final class FairyGameTests {
         setSparkle(p, 0);
         p.setHealth(5);
         cubicdreams.fairycompanion.entity.FairySpells.check(p);
-        h.assertTrue(Math.abs(p.getHealth() - (5 + p.getMaxHealth() * 0.05F)) < 0.01, "Dewdrop heals 5% for free, health " + p.getHealth());
+        h.assertTrue(Math.abs(p.getHealth() - (5 + p.getMaxHealth() * 0.08F)) < 0.01, "Dewdrop heals 8% for free (1.3.0), health " + p.getHealth());
         cubicdreams.fairycompanion.entity.FairySpells.forget(fairy(p).id());
         teach(p, FairyTree.Branch.HEALING, 2);
         setSparkle(p, 100);

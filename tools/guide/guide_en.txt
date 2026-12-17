@@ -212,7 +212,7 @@ Fairies: all of us in a list. Click one to see her own pages.
 
 Toggles: a switch for everything she has learned, one page per skill.
 
-Places: guiding you home, to your bed, your saved places, and the Fairy ring.
+Places: guiding you home, to your bed, the fairy house, your saved places, and the Fairy ring.
 
 Find: search for biomes, buildings, blocks and items, and send her on trips.
 
@@ -321,7 +321,7 @@ If a dread ever defeats you, she loses heart. Most of us drop two stages. A shy 
 
 ## Explorer skills
 
-1 Waypoints: she guides you home, to your bed, and to places you save.
+1 Waypoints: she guides you home, to your bed, to the fairy house, and to places you save.
 
 2 Biomes: she finds a kind of landscape for you, thousands of blocks away. A long search takes her a few seconds.
 
@@ -453,9 +453,11 @@ Decorate it! Flowers, lanterns, carpet. Cosy!
 
 ## Jobs at home
 
-Each of us has a job at home. Right-click one of us there to say hello. Sneak and right-click to give her the next job.
+Right-click the house for its menu: who lives there, our jobs and today's work. Change a job there, take one of us out, or send one home.
 
-We always do our own job first, then help with the rest.
+Each of us has a favourite job, from her personality (the star). She does it twice as often!
+
+We do our own job first, then help with the rest.
 
 ## The jobs
 
@@ -469,17 +471,47 @@ We always do our own job first, then help with the rest.
 |Tinkerer: mends
 |Cook: cooks and bakes
 
+## More jobs
+
+|Brewer: Fairy Tea
+|Musician: plays records
+|Scholar: writes notes
+
+Right-click one of us at home to say hello. Sneak and right-click to give her the next job.
+
 ## More about jobs
 
 The chest beside the house is our pantry. We only use what you put in it: flowers for the gardener and decorator, raw food and wheat for the cook, worn tools for the tinkerer.
 
 The cook needs a furnace, smoker or lit campfire nearby, and always leaves 8 wheat for the animals. The tinkerer needs a crafting table or anvil.
 
+## The new jobs
+
+Brewer: a brewing stand or cauldron, and a flower, berries and a glass bottle in the pantry.
+
+Musician: a jukebox and a record. The record goes back when the song ends.
+
+Scholar: a lectern or bookshelf. One note a day, with news!
+
+## Tea and pie
+
+Fairy Tea heals a little, and cheers up the fairies with you.
+
+Fairy Pie: sweet berries, sugar, an egg and wheat. The cook bakes it too. Eat it, or give a slice to your fairy as a treat.
+
 ## Welcome home!
 
 When you're away for a while, we miss you. Come home and we all fly out to meet you, and tell you what we did while you were gone.
 
 We also zoom between lecterns, cauldrons, note blocks, flower pots and beds, fussing over everything. It's our house too!
+
+## Home moments
+
+At dusk we light the candles near home, and leave a flower on your bed if it's close.
+
+On full-moon nights we dance in a ring around the house!
+
+Companion 3 at home: one more chore each round. Healing 3: a little healing when you come home.
 
 ## Grave watch
 
@@ -506,6 +538,16 @@ When she's happy, your fairy may ask you for help. You can always say no by just
 Some jerk stuffed a fairy into a bottle! Follow the sparkles, then sneak right next to the bottle to pull the cork.
 
 Or her nemesis ran off with her favourite thing. Follow the sparkles, win it back, and pick it up. She'll love you forever.
+
+Or she wants three things found nearby, for a secret. Bring a new one of each!
+
+## Little surprises
+
+By day near flowers: a fairy tea party! Sneak close for 3 seconds to join.
+
+At dusk in a forest: fireflies!
+
+A lost baby animal may follow you. Lead it home to its family, along the sparkles.
 
 ## Doors and portals
 

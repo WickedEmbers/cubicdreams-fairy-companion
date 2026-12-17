@@ -17,7 +17,7 @@ import java.util.Set;
 public final class FairyPlaces {
     private FairyPlaces() {}
 
-    public static final Set<String> RESERVED = Set.of("stop", "bed", "spawn", "death");
+    public static final Set<String> RESERVED = Set.of("stop", "bed", "spawn", "death", "house");
     public static final int MAX_NAME = 24;
 
     /** Where a place key points: "bed", "spawn", "death" or "mark:<name>". */
@@ -32,6 +32,11 @@ public final class FairyPlaces {
             return GlobalPos.of(lvl.dimension(), lvl.getSharedSpawnPos());
         }
         if (key.equals("death")) return p.getLastDeathLocation().orElse(null);
+        if (key.equals("house")) { // 1.3.0 (skills review): your fairy house, the one in this dimension first
+            GlobalPos any = null;
+            for (GlobalPos g : FairyHouse.houses(p)) { if (g.dimension().equals(p.level().dimension())) return g; if (any == null) any = g; }
+            return any;
+        }
         if (key.startsWith("mark:")) return p.getData(FairyCompanion.FAIRY_DATA).marks().get(key.substring(5));
         if (key.startsWith("pet:")) {
             var e = pet(p, key.substring(4));
@@ -65,6 +70,7 @@ public final class FairyPlaces {
             case "bed" -> Component.translatable("place.cubicdreams_fairy_companion.bed");
             case "spawn" -> Component.translatable("place.cubicdreams_fairy_companion.spawn");
             case "death" -> Component.translatable("place.cubicdreams_fairy_companion.death");
+            case "house" -> Component.translatable("place.cubicdreams_fairy_companion.house");
             default -> Component.literal(key.startsWith("mark:") ? key.substring(5) : key);
         };
     }
@@ -87,6 +93,7 @@ public final class FairyPlaces {
         if (target == null) return Component.translatable(switch (key.startsWith("pet:") ? "pet" : key) {
             case "bed" -> "commands.cubicdreams_fairy_companion.no_bed";
             case "death" -> "commands.cubicdreams_fairy_companion.no_death";
+            case "house" -> "commands.cubicdreams_fairy_companion.no_house";
             case "pet" -> "commands.cubicdreams_fairy_companion.pet_gone";
             default -> "commands.cubicdreams_fairy_companion.unknown_mark";
         }, label);

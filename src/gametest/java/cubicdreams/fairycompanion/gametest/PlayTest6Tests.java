@@ -40,6 +40,11 @@ public final class PlayTest6Tests {
         p.setData(FairyCompanion.FAIRY_DATA, d.withOut(id, false));
         FairyManager.ensure(p);
         if (job != null) FairyManager.updateFairy(p, id, q -> q.withExtra("job", job.key()));
+        // 1.3.0: her favourite job gets an extra go; these tests count single chores, so she gets a trait that doesn't love this job
+        if (job != null) FairyManager.updateFairy(p, id, q -> {
+            for (FairyProfile.Trait t : FairyProfile.Trait.values()) if (FairyHomeLife.favourite(q.withTrait(t)) != job) return q.withTrait(t);
+            return q;
+        });
         h.setBlock(HOUSE, cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE.get());
         be(h).setOwner(p.getUUID());
         be(h).jobsForTests = true;

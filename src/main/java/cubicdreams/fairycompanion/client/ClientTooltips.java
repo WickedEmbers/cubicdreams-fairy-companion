@@ -19,6 +19,8 @@ public final class ClientTooltips {
         var s = e.getItemStack();
         String key = s.is(FairyCompanion.FAIRY_TREAT.get()) ? "item.cubicdreams_fairy_companion.fairy_treat.tooltip"
                 : s.is(FairyCompanion.FAIRY_GUIDE.get()) ? "item.cubicdreams_fairy_companion.fairy_guide.tooltip"
+                : s.is(FairyCompanion.FAIRY_TEA.get()) ? "item.cubicdreams_fairy_companion.fairy_tea.tooltip"
+                : s.is(FairyCompanion.FAIRY_PIE.get()) ? "item.cubicdreams_fairy_companion.fairy_pie.tooltip"
                 : s.is(FairyBlocks.HEART_STONE_ITEM.get()) ? "block.cubicdreams_fairy_companion.heart_stone.tooltip"
                 : s.is(FairyBlocks.FAIRY_HOUSE_ITEM.get()) ? "block.cubicdreams_fairy_companion.fairy_house.tooltip" : null;
         if (key == null) return;

@@ -22,7 +22,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
     public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
             GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
             FIND_QUERY = 14, FIND = 15, SPAWNER = 16, OUT = 18, REST = 19, VIEW = 20, BIG_JOB = 22, FOCUS = 23, RESET = 24, STYLE = 25,
-            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31, IGNORE = 32, POUCH = 33, FAREWELL = 34;
+            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31, IGNORE = 32, POUCH = 33, FAREWELL = 34, HOUSE = 35;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
@@ -34,6 +34,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
 
     public static void handle(FairyActionPayload a, ServerPlayer p) {
         if (a.action == HOP) { cubicdreams.fairycompanion.entity.FairyHelpers.hop(p); return; }
+        if (a.action == HOUSE) { HouseMenuPayload.handle(p, a.arg); return; } // 1.3.0: the fairy house menu
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         FairyProfile prof = FairyMenuPayload.viewed(p); // name, colour, switches and learning go to the fairy the menu shows
         if (prof == null) return;
@@ -133,17 +134,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
                 } catch (IllegalArgumentException ignored) { return; }
             }
             case OUT, REST -> {
-                try {
-                    var id = java.util.UUID.fromString(a.arg);
-                    // 1.0.4 (): resting the last one puts them all in the
-                    // bottle, like /fairy dismiss; bringing one out when none are out calls her out first
-                    FairyData nd;
-                    if (a.action == REST && d.summoned() && d.outIds().size() == 1 && d.outIds().contains(id)) nd = d.withSummoned(false);
-                    else if (a.action == OUT && !d.summoned()) nd = d.withSummoned(true).withFirst(id);
-                    else nd = d.withOut(id, a.action == OUT);
-                    p.setData(FairyCompanion.FAIRY_DATA, nd);
-                    FairyManager.ensure(p);
-                } catch (IllegalArgumentException ignored) { return; }
+                try { setOut(p, java.util.UUID.fromString(a.arg), a.action == OUT); } catch (IllegalArgumentException ignored) { return; }
             }
             case FIRST -> {
                 try {
@@ -183,5 +174,19 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
             default -> { return; }
         }
         FairyMenuPayload.refresh(p);
+    }
+
+    /** Brings one fairy out or puts her away (the Fairies tab and, 1.3.0, the house menu). */
+    public static void setOut(ServerPlayer p, java.util.UUID id, boolean out) {
+        FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
+        if (d.profile(id) == null) return;
+        // 1.0.4 (): resting the last one puts them all in the
+        // bottle, like /fairy dismiss; bringing one out when none are out calls her out first
+        FairyData nd;
+        if (!out && d.summoned() && d.outIds().size() == 1 && d.outIds().contains(id)) nd = d.withSummoned(false);
+        else if (out && !d.summoned()) nd = d.withSummoned(true).withFirst(id);
+        else nd = d.withOut(id, out);
+        p.setData(FairyCompanion.FAIRY_DATA, nd);
+        FairyManager.ensure(p);
     }
 }

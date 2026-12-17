@@ -43,6 +43,10 @@ import java.util.UUID;
  *   favourite thing. It turns up 24 to 48 blocks away holding it, glowing, with a trail. The thing is held by the
  *   quest, not by the monster: however the monster goes (killed, burnt, despawned), the thing drops where it was last seen
  *   and she cheers you on. Pick it up and she has it back: a big happiness boost and a skill point.</li>
+ *   <li><b>fetch</b> (1.3.0): "fetch me three things". Three easy things that can be found right here (she looks around
+ *   first: flowers, seeds from grass, berries, sticks from leaves, sand, flint from gravel and so on). A trail leads to the
+ *   nearest place for the next one. Bring her a new one of each (more than you had when she asked): she takes one of each
+ *   and gives you a Fairy Treat. 15 minutes.</li>
  * </ul>
  * Safeguards: one quest at a time, none in combat, none on Peaceful (nemesis), and the monster only appears where it can
  * stay (at night, or out of the sky's light) so it doesn't burn up at once. If no spot is found, she asks again later.
@@ -70,6 +74,11 @@ public final class FairyQuests {
         public final long until;
         public boolean dropped;
         long nextRemind;
+        /** 1.3.0 fetch: the three things, the fewest of each you've had since she asked, and which she has seen. */
+        public java.util.List<net.minecraft.world.item.Item> wants = java.util.List.of();
+        int[] fewest = new int[0];
+        public boolean[] got = new boolean[0];
+        @Nullable BlockPos trailAt;
         Quest(String kind, UUID fairy, UUID target, ItemStack item, Vec3 at, long until) {
             this.kind = kind; this.fairy = fairy; this.target = target; this.item = item; this.lastPos = at; this.until = until;
         }
@@ -91,9 +100,10 @@ public final class FairyQuests {
         if (p.getRandom().nextInt(Config.QUEST_CHANCE.get()) != 0) return;
         FairyEntity f = FairyManager.get(p);
         if (f == null || !mayAsk(p, f)) return;
-        boolean nemesis = p.getRandom().nextBoolean();
-        if (!(nemesis ? startNemesis(p, f) : startBottle(p, f)) && !(nemesis ? startBottle(p, f) : startNemesis(p, f)))
-            NEXT.put(p.getUUID(), now + 2400); // no spot: she asks again in 2 minutes
+        java.util.List<Integer> order = new java.util.ArrayList<>(java.util.List.of(0, 1, 2)); // 1.3.0: the fetch quest too
+        java.util.Collections.shuffle(order, new java.util.Random(p.getRandom().nextLong()));
+        for (int k : order) if (k == 0 ? startNemesis(p, f) : k == 1 ? startBottle(p, f) : startFetch(p, f)) return;
+        NEXT.put(p.getUUID(), now + 2400); // no spot: she asks again in 2 minutes
     }
 
     static boolean mayAsk(ServerPlayer p, FairyEntity f) {
@@ -162,11 +172,165 @@ public final class FairyQuests {
         return true;
     }
 
+    // ------------------------------------------------------------------ 1.3.0: fetch me three things
+
+    /** Ticks for the fetch quest (15 minutes), and how far she looks for the things (tests change these). */
+    public static int FETCH_TICKS = 18000, FETCH_RANGE = 24;
+
+    /** What she may ask for, and the blocks it comes from. Only easy things, all found on the surface. */
+    record Find(net.minecraft.world.item.Item item, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> from) {}
+    static final java.util.List<Find> FINDS = java.util.List.of(
+            new Find(net.minecraft.world.item.Items.WHEAT_SEEDS, b -> b.is(net.minecraft.world.level.block.Blocks.SHORT_GRASS) || b.is(net.minecraft.world.level.block.Blocks.TALL_GRASS)),
+            new Find(net.minecraft.world.item.Items.STICK, b -> b.is(net.minecraft.tags.BlockTags.LEAVES)),
+            new Find(net.minecraft.world.item.Items.SWEET_BERRIES, b -> b.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)),
+            new Find(net.minecraft.world.item.Items.SUGAR_CANE, b -> b.is(net.minecraft.world.level.block.Blocks.SUGAR_CANE)),
+            new Find(net.minecraft.world.item.Items.SAND, b -> b.is(net.minecraft.world.level.block.Blocks.SAND)),
+            new Find(net.minecraft.world.item.Items.FLINT, b -> b.is(net.minecraft.world.level.block.Blocks.GRAVEL)),
+            new Find(net.minecraft.world.item.Items.CLAY_BALL, b -> b.is(net.minecraft.world.level.block.Blocks.CLAY)),
+            new Find(net.minecraft.world.item.Items.DANDELION, b -> b.is(net.minecraft.world.level.block.Blocks.DANDELION)),
+            new Find(net.minecraft.world.item.Items.POPPY, b -> b.is(net.minecraft.world.level.block.Blocks.POPPY)),
+            new Find(net.minecraft.world.item.Items.CORNFLOWER, b -> b.is(net.minecraft.world.level.block.Blocks.CORNFLOWER)),
+            new Find(net.minecraft.world.item.Items.OXEYE_DAISY, b -> b.is(net.minecraft.world.level.block.Blocks.OXEYE_DAISY)),
+            new Find(net.minecraft.world.item.Items.BROWN_MUSHROOM, b -> b.is(net.minecraft.world.level.block.Blocks.BROWN_MUSHROOM)),
+            new Find(net.minecraft.world.item.Items.RED_MUSHROOM, b -> b.is(net.minecraft.world.level.block.Blocks.RED_MUSHROOM)),
+            new Find(net.minecraft.world.item.Items.PUMPKIN, b -> b.is(net.minecraft.world.level.block.Blocks.PUMPKIN)),
+            new Find(net.minecraft.world.item.Items.MELON_SLICE, b -> b.is(net.minecraft.world.level.block.Blocks.MELON)),
+            new Find(net.minecraft.world.item.Items.LILY_PAD, b -> b.is(net.minecraft.world.level.block.Blocks.LILY_PAD)),
+            new Find(net.minecraft.world.item.Items.CACTUS, b -> b.is(net.minecraft.world.level.block.Blocks.CACTUS)),
+            new Find(net.minecraft.world.item.Items.GLOW_BERRIES, b -> b.is(net.minecraft.world.level.block.Blocks.CAVE_VINES) || b.is(net.minecraft.world.level.block.Blocks.CAVE_VINES_PLANT)),
+            new Find(net.minecraft.world.item.Items.COBBLESTONE, b -> b.is(net.minecraft.world.level.block.Blocks.STONE)));
+
+    /** The nearest block (within the fetch range, 8 up or down) that gives this thing, or null. */
+    @Nullable
+    static BlockPos nearest(ServerLevel level, BlockPos from, Find f) {
+        BlockPos best = null;
+        double bd = Double.MAX_VALUE;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int dx = -FETCH_RANGE; dx <= FETCH_RANGE; dx++) for (int dz = -FETCH_RANGE; dz <= FETCH_RANGE; dz++) for (int dy = -8; dy <= 8; dy++) {
+            m.set(from.getX() + dx, from.getY() + dy, from.getZ() + dz);
+            if (!level.isLoaded(m) || !f.from().test(level.getBlockState(m))) continue;
+            double d = m.distSqr(from);
+            if (d < bd) { bd = d; best = m.immutable(); }
+        }
+        return best;
+    }
+
+    private static int count(ServerPlayer p, net.minecraft.world.item.Item it) {
+        var inv = p.getInventory();
+        int n = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(it)) n += inv.getItem(i).getCount();
+        return n;
+    }
+
+    /** Asks for three things found around here. Public for the tests. */
+    public static boolean startFetch(ServerPlayer p, FairyEntity f) {
+        ServerLevel level = p.serverLevel();
+        // what's around: one sweep, then three of what was found, at random
+        java.util.List<Find> found = new java.util.ArrayList<>();
+        BlockPos from = p.blockPosition();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        java.util.Set<Find> seen = new java.util.HashSet<>();
+        for (int dx = -FETCH_RANGE; dx <= FETCH_RANGE && seen.size() < FINDS.size(); dx++) for (int dz = -FETCH_RANGE; dz <= FETCH_RANGE; dz++) for (int dy = -8; dy <= 8; dy++) {
+            m.set(from.getX() + dx, from.getY() + dy, from.getZ() + dz);
+            if (!level.isLoaded(m)) continue;
+            var st = level.getBlockState(m);
+            if (st.isAir()) continue;
+            for (Find fi : FINDS) if (!seen.contains(fi) && fi.from().test(st)) { seen.add(fi); found.add(fi); }
+        }
+        if (found.size() < 3) return false;
+        java.util.Collections.shuffle(found, new java.util.Random(level.random.nextLong()));
+        java.util.List<net.minecraft.world.item.Item> wants = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) wants.add(found.get(i).item());
+        Quest q = new Quest("fetch", f.getProfileId(), null, ItemStack.EMPTY, p.position(), level.getGameTime() + FETCH_TICKS);
+        q.wants = java.util.List.copyOf(wants);
+        q.fewest = new int[3];
+        q.got = new boolean[3];
+        for (int i = 0; i < 3; i++) q.fewest[i] = count(p, wants.get(i));
+        q.nextRemind = level.getGameTime() + 2400;
+        QUESTS.put(p.getUUID(), q);
+        trailNext(p, q, level);
+        p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_fetch_ask", f.getDisplayName(),
+                new ItemStack(wants.get(0)).getHoverName(), new ItemStack(wants.get(1)).getHoverName(), new ItemStack(wants.get(2)).getHoverName()), false);
+        cue(level, f);
+        return true;
+    }
+
+    /** The trail goes to the nearest place for the first thing you don't have yet. */
+    private static void trailNext(ServerPlayer p, Quest q, ServerLevel level) {
+        if (q.trailAt != null) { FairyTrails.stop(p, q.trailAt); q.trailAt = null; }
+        for (int i = 0; i < q.wants.size(); i++) {
+            if (q.got[i]) continue;
+            net.minecraft.world.item.Item it = q.wants.get(i);
+            for (Find fi : FINDS) if (fi.item() == it) { q.trailAt = nearest(level, p.blockPosition(), fi); break; }
+            if (q.trailAt != null) {
+                FairyProfile pr = p.getData(FairyCompanion.FAIRY_DATA).profile(q.fairy);
+                FairyTrails.toBlock(p, q.trailAt, pr == null ? 0xFFE38A : pr.color(), (int) Math.max(200, q.until - level.getGameTime()));
+            }
+            return;
+        }
+    }
+
+    private static Component missing(Quest q) {
+        net.minecraft.network.chat.MutableComponent c = Component.empty();
+        boolean first = true;
+        for (int i = 0; i < q.wants.size(); i++) {
+            if (q.got[i]) continue;
+            if (!first) c.append(Component.translatable("report.cubicdreams_fairy_companion.and"));
+            c.append(new ItemStack(q.wants.get(i)).getHoverName());
+            first = false;
+        }
+        return c;
+    }
+
+    private static void tickFetch(ServerPlayer p, Quest q, ServerLevel level, long now, @Nullable FairyEntity f, Component name) {
+        boolean changed = false;
+        for (int i = 0; i < q.wants.size(); i++) {
+            int n = count(p, q.wants.get(i));
+            if (n < q.fewest[i]) q.fewest[i] = n; // used some up: what counts is a new one
+            if (!q.got[i] && n > q.fewest[i]) {
+                q.got[i] = true;
+                changed = true;
+                int left = 0;
+                for (boolean g : q.got) if (!g) left++;
+                if (left > 0) p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_fetch_got", name, new ItemStack(q.wants.get(i)).getHoverName(), missing(q)), false);
+            }
+        }
+        boolean all = true;
+        for (boolean g : q.got) all &= g;
+        if (all) {
+            for (int i = 0; i < q.wants.size(); i++) { // she takes one of each
+                var inv = p.getInventory();
+                for (int s = 0; s < inv.getContainerSize(); s++) if (inv.getItem(s).is(q.wants.get(i))) { inv.getItem(s).shrink(1); break; }
+            }
+            ItemStack gift = new ItemStack(FairyCompanion.FAIRY_TREAT.get());
+            if (!p.getInventory().add(gift)) p.drop(gift, false);
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_fetch_done", name), false);
+            FairyManager.updateFairy(p, q.fairy, x -> x.withHappiness(Math.min(100, x.happiness() + JOY / 2)));
+            FairyXp.earn(p, q.fairy, FairyXp.Source.JOB, 25);
+            if (f != null) FairyFx.particles(level, ParticleTypes.HEART, f.getX(), f.getY() + 0.4, f.getZ(), 5, 0.3, 0.3, 0.3, 0);
+            level.playSound(null, p.blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 1.0F, 1.3F);
+            end(p, true);
+            return;
+        }
+        if (changed) trailNext(p, q, level);
+        else if (q.trailAt != null && p.blockPosition().distSqr(q.trailAt) < 9) { FairyTrails.stop(p, q.trailAt); q.trailAt = null; } // you're there
+        if (q.nextRemind < now && now < q.until) {
+            q.nextRemind = now + 2400;
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_fetch_remind", name, missing(q)), false);
+            if (q.trailAt == null) trailNext(p, q, level);
+        }
+        if (now > q.until) {
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_fetch_late", name), false);
+            end(p, false);
+        }
+    }
+
     // ------------------------------------------------------------------ every second while one is on
 
     private static void tick(ServerPlayer p, Quest q, ServerLevel level, long now) {
         FairyEntity f = speaker(p, q);
         Component name = f != null ? f.getDisplayName() : Component.translatable("entity.cubicdreams_fairy_companion.fairy");
+        if (q.kind.equals("fetch")) { tickFetch(p, q, level, now, f, name); return; }
         if (q.kind.equals("bottle")) {
             if (!(level.getEntity(q.target) instanceof ItemEntity e) || !e.isAlive()) { end(p, false); return; }
             if (now % 3 == 0) { // it wobbles
@@ -271,6 +435,8 @@ public final class FairyQuests {
         Quest q = QUESTS.remove(p.getUUID());
         NEXT.put(p.getUUID(), p.serverLevel().getGameTime() + COOLDOWN);
         if (q == null) return;
+        if (q.trailAt != null) FairyTrails.stop(p, q.trailAt);
+        if (q.target == null) return;
         Entity e = p.serverLevel().getEntity(q.target);
         if (e != null && e.getTags().contains(TAG)) {
             if (e instanceof Mob) FairyFx.particles(p.serverLevel(), ParticleTypes.POOF, e.getX(), e.getY() + 0.5, e.getZ(), 8, 0.3, 0.4, 0.3, 0.02);

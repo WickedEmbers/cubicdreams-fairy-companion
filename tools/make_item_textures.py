@@ -68,3 +68,27 @@ for j, row in enumerate(heart):  # outline
 for x, y in ((4, 6), (5, 6), (4, 7)): px[x, y] = (*light, 255)  # shine
 for x, y in ((7, 8), (8, 8), (7, 9)): px[x, y] = (255, 150, 200, 255)  # a pink gem
 im.save(f"{out}/fairy_locket.png")
+# 1.3.0: Fairy Tea, a little white teacup of pink tea with steam, and Fairy Pie, a golden pie with pink berries and a sparkle.
+im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load()
+cup, cupd, tea = (245, 245, 250), (180, 180, 200), (240, 140, 190)
+for y in range(7, 13):
+    w = 5 if y < 11 else 4 - (y - 11)
+    for x in range(int(cx - w), int(cx + w) + 1):
+        px[x, y] = (*(cupd if x in (int(cx - w), int(cx + w)) or y == 12 else cup), 255)
+for x in range(3, 13): px[x, 7] = (*tea, 255)
+px[3, 7] = px[12, 7] = (*cupd, 255)
+for x, y in ((13, 8), (14, 9), (13, 10)): px[x, y] = (*cupd, 255)   # handle
+for x in range(4, 12): px[x, 13] = (*cupd, 255)                      # saucer
+for x, y, a in ((6, 4, 150), (7, 3, 120), (9, 5, 150), (10, 4, 120), (8, 1, 90)): px[x, y] = (255, 255, 255, a)  # steam
+for x, y in ((6, 9), (7, 9)): px[x, y] = (255, 255, 255, 255)
+im.save(f"{out}/fairy_tea.png")
+im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load()
+crust, crustd, fill = (230, 180, 100), (170, 115, 55), (245, 150, 190)
+for y in range(6, 13):
+    for x in range(1, 15):
+        if abs(x - 7.5) <= 6.5 - max(0, 8 - y) * 0.6:
+            px[x, y] = (*(crustd if y == 12 or abs(x - 7.5) > 5.6 - max(0, 8 - y) * 0.6 else (fill if y < 9 else crust)), 255)
+for x in range(3, 13, 2): px[x, 9] = (*crustd, 255)                  # crimped edge
+for x, y in ((5, 7), (8, 6), (10, 7), (7, 8)): px[x, y] = (200, 40, 90, 255)  # berries
+for x, y, a in ((12, 2, 255), (11, 2, 150), (13, 2, 150), (12, 1, 150), (12, 3, 150)): px[x, y] = (255, 250, 200, a)
+im.save(f"{out}/fairy_pie.png")

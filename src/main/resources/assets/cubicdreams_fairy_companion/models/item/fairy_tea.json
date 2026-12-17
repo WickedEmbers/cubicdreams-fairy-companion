@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "cubicdreams_fairy_companion:item/fairy_tea"
+  }
+}

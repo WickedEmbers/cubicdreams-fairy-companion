@@ -45,10 +45,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
     public int shownCount() { return shown.size(); }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); if (owner != null) tag.putUUID("Owner", owner); if (lastNear != 0) tag.putLong("LastNear", lastNear); }
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); if (owner != null) tag.putUUID("Owner", owner); if (lastNear != 0) tag.putLong("LastNear", lastNear); if (musicAt != null) tag.putLong("MusicAt", musicAt.asLong()); }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null; lastNear = tag.getLong("LastNear"); }
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null; lastNear = tag.getLong("LastNear"); musicAt = tag.contains("MusicAt") ? BlockPos.of(tag.getLong("MusicAt")) : null; }
 
     @Override
     public void setRemoved() { super.setRemoved(); clear(); }
@@ -73,6 +73,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         if (t % 30 == 5 && Config.HOUSE_BUSYWORK.get()) be.stations = FairyHomeLife.stations(level, pos, be.choreRange()); // 1.2.0
         if (t % 10 == 5 && Config.HOUSE_BUSYWORK.get()) be.busywork(level);
         if (Config.HOUSE_WELCOME.get()) be.welcome(level);
+        if (Config.HOUSE_MOMENTS.get()) be.moments(level); // 1.3.0
     }
 
     // ------------------------------------------------------------------ 0.31.0 (W6): decorations make her house cosy
@@ -178,6 +179,11 @@ public class FairyHouseBlockEntity extends BlockEntity {
             // 1.2.0: her own job first, then she helps with the rest
             if (jobs && job(level, helper, c) || harvest(level, c, helper) || pickUp(level, c, helper) || feed(level, c, helper)) last = helper;
             else break; // nothing left to do
+            FairyProfile q = profileOf(level, helper);
+            if (q == null) continue;
+            // 1.3.0: her favourite job gets one more go; (skills review) Companion 3 or more: one more chore
+            if (jobs && FairyHomeLife.job(q) == FairyHomeLife.favourite(q)) job(level, helper, c);
+            if (q.tier(cubicdreams.fairycompanion.data.FairyTree.Branch.COMPANION) >= 3 && !(jobs && job(level, helper, c))) { if (!harvest(level, c, helper) && !pickUp(level, c, helper)) feed(level, c, helper); }
         }
         turn = (turn + chores) % Math.max(1, helpers.size());
         if (last != null) note(c, last);
@@ -197,6 +203,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
         for (var e : shown.entrySet()) if (e.getValue().equals(w.getUUID())) return p.getData(FairyCompanion.FAIRY_DATA).profile(e.getKey());
         return null;
     }
+
+    /** 1.3.0: the jukebox a musician put a disc in (saved, so the disc goes back to the pantry), and the scholar's last note day. */
+    @Nullable private BlockPos musicAt;
+    private long noteDay = -1;
 
     /** Tests turn jobs on for one house only (the config is shared by every test running at the same time). */
     @Nullable public Boolean jobsForTests;
@@ -243,6 +253,29 @@ public class FairyHouseBlockEntity extends BlockEntity {
                 int n = FairyHomeLife.cook(level, worldPosition, r, c, w);
                 if (n > 0) count(FairyHomeLife.COOKED, n);
                 return n > 0;
+            }
+            case BREWER:
+                if (FairyHomeLife.brew(level, worldPosition, r, c, w)) { count(FairyHomeLife.BREWED, 1); return true; }
+                return false;
+            case MUSICIAN: {
+                if (musicAt != null) {
+                    if (!FairyHomeLife.putBack(level, musicAt, c)) return false; // her song is still playing
+                    musicAt = null;
+                    setChanged();
+                }
+                BlockPos at = FairyHomeLife.play(level, worldPosition, r, c, w);
+                if (at == null) return false;
+                musicAt = at;
+                setChanged();
+                count(FairyHomeLife.PLAYED, 1);
+                return true;
+            }
+            case SCHOLAR: {
+                long day = level.getDayTime() / 24000L;
+                if (noteDay == day || !FairyHomeLife.note(level, worldPosition, r, c, w, w.getDisplayName())) return false;
+                noteDay = day;
+                count(FairyHomeLife.NOTES, 1);
+                return true;
             }
             default: return false;
         }
@@ -393,6 +426,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     /** You count as away beyond this, for at least {@link #AWAY_TICKS}; back within {@link #HOME_NEAR} they fly out to you. */
     public static final double AWAY_RANGE = 48, HOME_NEAR = 16;
     public static final long AWAY_TICKS = 6000;
+    public static final int WELCOME_REGEN = 200;
     /** When you were last within {@link #AWAY_RANGE} (game time), saved. */
     private long lastNear;
     private boolean welcomeDue;
@@ -420,6 +454,14 @@ public class FairyHouseBlockEntity extends BlockEntity {
             cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HEART, w.getX(), w.getY() + 0.3, w.getZ(), 2, 0.2, 0.2, 0.2, 0);
         }
         level.playSound(null, worldPosition, FairyCompanion.SOUND_HAPPY.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 0.9F, 1.3F);
+        // 1.3.0 (skills review): a fairy at home with Healing 3 or more gives you a little Regeneration as a welcome
+        for (WildFairyEntity w : helpers) {
+            FairyProfile hq = profileOf(level, w);
+            if (hq != null && hq.tier(cubicdreams.fairycompanion.data.FairyTree.Branch.HEALING) >= 3) {
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, WELCOME_REGEN, 0));
+                break;
+            }
+        }
         FairyProfile fq = profileOf(level, first);
         net.minecraft.network.chat.Component name = first.getDisplayName();
         var trait = fq == null ? null : fq.traitEnum();
@@ -456,4 +498,56 @@ public class FairyHouseBlockEntity extends BlockEntity {
         sl.playSound(null, w.blockPosition(), FairyCompanion.SOUND_CHIME.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 0.6F, 1.5F);
         return true;
     }
+
+    // ------------------------------------------------------------------ 1.3.0 home moments
+
+    private long duskDay = -1, partyNight = -1;
+
+    /** Once a second: candles and a flower on your bed at dusk, and the full-moon party. */
+    public void moments(ServerLevel level) {
+        if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return;
+        long time = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
+        if (time >= 12000 && time < 13500 && duskDay != day) dusk(level, day);
+        if (FairyHomeLife.fullMoonNight(level)) party(level, day);
+    }
+
+    /** Dusk: the candles near home are lit, and one of them leaves a flower on your bed if it's near the house. @return candles lit. */
+    public int dusk(ServerLevel level, long day) {
+        var helpers = helpers(level);
+        if (helpers.isEmpty()) return 0;
+        duskDay = day;
+        int lit = FairyHomeLife.lightCandles(level, worldPosition, choreRange() + 2, 8);
+        if (lit > 0) { count(FairyHomeLife.DECORATED, lit); helpers.get(0).dartTo(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition).add(0, 2, 0)); }
+        if (owner != null && level.getPlayerByUUID(owner) instanceof ServerPlayer p && p.getRespawnPosition() != null && p.getRespawnDimension() == level.dimension()
+                && p.getRespawnPosition().closerThan(worldPosition, choreRange() + 12)) {
+            BlockPos bed = p.getRespawnPosition();
+            if (FairyHomeLife.bedFlower(level, bed, helpers.get(level.random.nextInt(helpers.size()))) && p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition)) < 48 * 48)
+                p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.bed_flower"), true);
+        }
+        return lit;
+    }
+
+    /** The full-moon party: every fairy at home dances in a ring around the house, with music. */
+    public void party(ServerLevel level, long day) {
+        var helpers = helpers(level);
+        if (helpers.isEmpty()) return;
+        long t = level.getGameTime();
+        double spin = (t % 400) / 400.0 * Math.PI * 2;
+        net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(worldPosition);
+        for (int i = 0; i < helpers.size(); i++) {
+            double a = spin + i * Math.PI * 2 / helpers.size();
+            helpers.get(i).dartTo(c.add(Math.cos(a) * 2.6, 1.2 + 0.4 * Math.sin(t * 0.3 + i), Math.sin(a) * 2.6));
+        }
+        if (t % 40 < 20) {
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.NOTE, c.x, c.y + 1.6, c.z, 1, 0.6, 0.2, 0.6, level.random.nextDouble());
+            level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), net.minecraft.sounds.SoundSource.NEUTRAL, 0.35F, 0.7F + level.random.nextFloat() * 0.9F);
+        }
+        if (partyNight != day) {
+            partyNight = day;
+            if (owner != null && level.getPlayerByUUID(owner) instanceof ServerPlayer p && p.distanceToSqr(c) < 64 * 64)
+                p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg("message.cubicdreams_fairy_companion.moon_party"), false);
+        }
+    }
+
+    public boolean partying(ServerLevel level) { return FairyHomeLife.fullMoonNight(level) && !shown.isEmpty(); }
 }
