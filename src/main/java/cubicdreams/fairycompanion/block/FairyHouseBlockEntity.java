@@ -45,10 +45,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
     public int shownCount() { return shown.size(); }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); if (owner != null) tag.putUUID("Owner", owner); if (lastNear != 0) tag.putLong("LastNear", lastNear); if (musicAt != null) tag.putLong("MusicAt", musicAt.asLong()); }
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); if (owner != null) tag.putUUID("Owner", owner); if (lastNear != 0) tag.putLong("LastNear", lastNear); if (musicAt != null) tag.putLong("MusicAt", musicAt.asLong()); if (nextSong != 0) tag.putLong("NextSong", nextSong); }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null; lastNear = tag.getLong("LastNear"); musicAt = tag.contains("MusicAt") ? BlockPos.of(tag.getLong("MusicAt")) : null; }
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null; lastNear = tag.getLong("LastNear"); musicAt = tag.contains("MusicAt") ? BlockPos.of(tag.getLong("MusicAt")) : null; nextSong = tag.getLong("NextSong"); }
 
     @Override
     public void setRemoved() { super.setRemoved(); clear(); }
@@ -206,6 +206,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
 
     /** 1.3.0: the jukebox a musician put a disc in (saved, so the disc goes back to the pantry), and the scholar's last note day. */
     @Nullable private BlockPos musicAt;
+    /** 1.3.2 (): game time of her next song. */
+    private long nextSong;
+    /** Tests: the pause after her last song is over. */
+    public void songDueForTests() { nextSong = 0; }
     private long noteDay = -1;
 
     /** Tests turn jobs on for one house only (the config is shared by every test running at the same time). */
@@ -263,9 +267,11 @@ public class FairyHouseBlockEntity extends BlockEntity {
                     musicAt = null;
                     setChanged();
                 }
+                if (level.getGameTime() < nextSong) return false; // 1.3.2: one song, then a long pause (house.musicMinutes)
                 BlockPos at = FairyHomeLife.play(level, worldPosition, r, c, w);
                 if (at == null) return false;
                 musicAt = at;
+                nextSong = level.getGameTime() + cubicdreams.fairycompanion.Config.HOUSE_MUSIC_MINUTES.get() * 1200L;
                 setChanged();
                 count(FairyHomeLife.PLAYED, 1);
                 return true;
@@ -501,13 +507,17 @@ public class FairyHouseBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------------ 1.3.0 home moments
 
-    private long duskDay = -1, partyNight = -1;
+    private long duskDay = -1, dawnDay = -1, partyNight = -1;
 
     /** Once a second: candles and a flower on your bed at dusk, and the full-moon party. */
     public void moments(ServerLevel level) {
         if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return;
         long time = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
         if (time >= 12000 && time < 13500 && duskDay != day) dusk(level, day);
+        if (time >= 1000 && time < 2500 && dawnDay != day && !helpers(level).isEmpty()) { // 1.3.2: by day, candles in bright spots go out
+            dawnDay = day;
+            FairyHomeLife.tendCandles(level, worldPosition, choreRange() + 2, 8, false);
+        }
         if (FairyHomeLife.fullMoonNight(level)) party(level, day);
     }
 

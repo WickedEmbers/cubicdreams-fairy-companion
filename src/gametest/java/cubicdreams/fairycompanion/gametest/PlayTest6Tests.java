@@ -108,7 +108,8 @@ public final class PlayTest6Tests {
         home(h, p, FairyHomeLife.Job.DECORATOR);
         h.setBlock(new BlockPos(6, 0, 6), Blocks.FLOWER_POT);
         h.setBlock(new BlockPos(10, 0, 10), Blocks.CANDLE);
-        h.runAfterDelay(2, () -> {
+        for (int x = 9; x <= 11; x++) for (int z = 9; z <= 11; z++) h.setBlock(new BlockPos(x, 2, z), Blocks.STONE); // 1.3.2: a roof, so it's a dark spot
+        h.runAfterDelay(5, () -> {
             be(h).refresh(h.getLevel());
             chest(h).setItem(0, new ItemStack(Items.DANDELION));
             be(h).chore(h.getLevel());

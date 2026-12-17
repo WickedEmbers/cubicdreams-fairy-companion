@@ -133,9 +133,8 @@ public final class FairyHomeLife {
     static boolean decorate(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
         List<BlockPos> pots = new ArrayList<>(), candles = new ArrayList<>();
         FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r),
-                s -> s.is(Blocks.FLOWER_POT) || (s.is(BlockTags.CANDLES) || s.is(BlockTags.CANDLE_CAKES)) && s.hasProperty(AbstractCandleBlock.LIT) && !s.getValue(AbstractCandleBlock.LIT)
-                        && !(s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED) && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)),
-                (q, s) -> (s.is(Blocks.FLOWER_POT) ? pots : candles).add(q.immutable()));
+                s -> s.is(Blocks.FLOWER_POT) || isCandle(s),
+                (q, s) -> { if (s.is(Blocks.FLOWER_POT)) pots.add(q.immutable()); else if (s.getValue(AbstractCandleBlock.LIT) != shouldBeLit(level, q)) candles.add(q.immutable()); });
         if (!pots.isEmpty()) {
             var full = ((FlowerPotBlock) Blocks.FLOWER_POT).getFullPotsView();
             for (int i = 0; i < c.getContainerSize(); i++) {
@@ -155,9 +154,7 @@ public final class FairyHomeLife {
         }
         if (candles.isEmpty()) return false;
         BlockPos q = candles.get(level.random.nextInt(candles.size()));
-        level.setBlock(q, level.getBlockState(q).setValue(AbstractCandleBlock.LIT, true), 11);
-        level.playSound(null, q, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
-        FairyFx.particles(level, ParticleTypes.SMALL_FLAME, q.getX() + 0.5, q.getY() + 0.6, q.getZ() + 0.5, 3, 0.1, 0.1, 0.1, 0.01);
+        setCandle(level, q, shouldBeLit(level, q)); // 1.3.2: lit in the dark, put out in bright daylight
         w.dartTo(Vec3.atCenterOf(q).add(0, 0.8, 0));
         return true;
     }
@@ -461,19 +458,36 @@ public final class FairyHomeLife {
     // ------------------------------------------------------------------ 1.3.0 home moments
 
     /** Lights up to {@code max} unlit candles near home (dusk). @return how many. */
-    static int lightCandles(ServerLevel level, BlockPos house, int r, int max) {
+    // ------------------------------------------------------------------ 1.3.2 candles ()
+
+    /** A candle or candle cake that can be lit (not under water). */
+    static boolean isCandle(net.minecraft.world.level.block.state.BlockState s) {
+        return (s.is(BlockTags.CANDLES) || s.is(BlockTags.CANDLE_CAKES)) && s.hasProperty(AbstractCandleBlock.LIT)
+                && !(s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED) && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED));
+    }
+
+    /** Bright: daytime and open to the sky (full sky light). Everywhere else, and at night, a candle should burn. */
+    public static boolean shouldBeLit(ServerLevel level, BlockPos q) {
+        return !(level.isDay() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, q) >= 15);
+    }
+
+    static void setCandle(ServerLevel level, BlockPos q, boolean lit) {
+        level.setBlock(q, level.getBlockState(q).setValue(AbstractCandleBlock.LIT, lit), 11);
+        if (lit) FairyFx.particles(level, ParticleTypes.SMALL_FLAME, q.getX() + 0.5, q.getY() + 0.6, q.getZ() + 0.5, 2, 0.1, 0.1, 0.1, 0.01);
+        else FairyFx.particles(level, ParticleTypes.SMOKE, q.getX() + 0.5, q.getY() + 0.6, q.getZ() + 0.5, 2, 0.05, 0.05, 0.05, 0.01);
+        level.playSound(null, q, lit ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 0.4F, 1.7F);
+    }
+
+    /** Dusk lights, dawn puts out: up to max candles near home that aren't as they should be (lit = which way). @return how many. */
+    static int tendCandles(ServerLevel level, BlockPos house, int r, int max, boolean lit) {
         List<BlockPos> candles = new ArrayList<>();
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r),
-                s -> (s.is(BlockTags.CANDLES) || s.is(BlockTags.CANDLE_CAKES)) && s.hasProperty(AbstractCandleBlock.LIT) && !s.getValue(AbstractCandleBlock.LIT)
-                        && !(s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED) && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)),
-                (q, s) -> { if (candles.size() < max) candles.add(q.immutable()); });
-        for (BlockPos q : candles) {
-            level.setBlock(q, level.getBlockState(q).setValue(AbstractCandleBlock.LIT, true), 11);
-            FairyFx.particles(level, ParticleTypes.SMALL_FLAME, q.getX() + 0.5, q.getY() + 0.6, q.getZ() + 0.5, 2, 0.1, 0.1, 0.1, 0.01);
-        }
-        if (!candles.isEmpty()) level.playSound(null, candles.get(0), SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 0.4F, 1.7F);
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r), FairyHomeLife::isCandle,
+                (q, s) -> { if (candles.size() < max && s.getValue(AbstractCandleBlock.LIT) != lit && (lit || !shouldBeLit(level, q))) candles.add(q.immutable()); });
+        for (BlockPos q : candles) setCandle(level, q, lit);
         return candles.size();
     }
+
+    static int lightCandles(ServerLevel level, BlockPos house, int r, int max) { return tendCandles(level, house, r, max, true); }
 
     public static final String BED_FLOWER = "cubicdreams_fairy_companion_bed_flower";
     private static final net.minecraft.world.item.Item[] BED_FLOWERS = {Items.POPPY, Items.DANDELION, Items.CORNFLOWER, Items.ALLIUM, Items.AZURE_BLUET, Items.OXEYE_DAISY, Items.LILY_OF_THE_VALLEY, Items.PINK_TULIP};

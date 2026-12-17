@@ -140,7 +140,10 @@ public final class PlayTest7Tests {
             h.assertTrue(be(h).today(FairyHomeLife.PLAYED) == 1, "she waits while it plays");
             j.getSongPlayer().stop(h.getLevel(), j.getBlockState()); // the song is over
             be(h).chore(h.getLevel());
-            h.assertTrue(be(h).today(FairyHomeLife.PLAYED) == 2 && j.getTheItem().is(Items.MUSIC_DISC_CAT), "back in the pantry, then played again");
+            h.assertTrue(be(h).today(FairyHomeLife.PLAYED) == 1 && j.getTheItem().isEmpty() && chest(h).countItem(Items.MUSIC_DISC_CAT) == 1, "back in the pantry, and a long pause (1.3.2)");
+            be(h).songDueForTests(); // half an hour later
+            be(h).chore(h.getLevel());
+            h.assertTrue(be(h).today(FairyHomeLife.PLAYED) == 2 && j.getTheItem().is(Items.MUSIC_DISC_CAT), "then she plays again");
             j.setTheItem(ItemStack.EMPTY); // you took it
             be(h).chore(h.getLevel());
             h.assertTrue(chest(h).countItem(Items.MUSIC_DISC_CAT) == 0, "nothing made up out of thin air");
@@ -523,6 +526,55 @@ public final class PlayTest7Tests {
             FairyManager.tickSecond(p);
             int glow = p.getData(FairyCompanion.FAIRY_DATA).profile(id).happiness() - 40;
             h.assertTrue(glow == plain + FairyQuests.GLOW_JOY, "glow adds 2: " + glow + " vs " + plain);
+            done(h, p);
+        });
+    }
+
+    // ------------------------------------------------------------------ 1.3.2: fewer reminders, candles by the light
+
+    @GameTest(template = ARENA, timeoutTicks = 80)
+    public static void aQuestRemindsYouTwiceAtMost(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        h.setBlock(new BlockPos(3, 0, 3), Blocks.SAND);
+        h.setBlock(new BlockPos(13, 0, 3), Blocks.GRAVEL);
+        h.setBlock(new BlockPos(3, 0, 13), Blocks.CLAY);
+        h.runAfterDelay(2, () -> {
+            int range = FairyQuests.FETCH_RANGE;
+            FairyQuests.FETCH_RANGE = 8;
+            h.assertTrue(FairyQuests.startFetch(p, FairyManager.get(p)), "she asks");
+            FairyQuests.FETCH_RANGE = range;
+            var q = FairyQuests.of(p);
+            long start = q.until - FairyQuests.FETCH_TICKS;
+            java.util.List<Long> at = new java.util.ArrayList<>();
+            for (long t = start; t <= q.until + 40; t += 20) if (FairyQuests.remindDue(q, t, FairyQuests.FETCH_TICKS)) at.add(t - start);
+            h.assertTrue(at.size() == FairyQuests.MAX_REMINDERS, "two reminders: " + at);
+            h.assertTrue(at.get(0) >= FairyQuests.FETCH_TICKS / 3 && at.get(1) >= FairyQuests.FETCH_TICKS * 2 / 3 && at.get(1) < FairyQuests.FETCH_TICKS, "at a third and two thirds: " + at);
+            FairyQuests.end(p, false);
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void candlesBurnInTheDarkAndGoOutInBrightDaylight(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 2, 0, 2);
+        home(h, p, FairyHomeLife.Job.DECORATOR, FairyProfile.Trait.SHY);
+        BlockPos open = new BlockPos(6, 0, 10), roofed = new BlockPos(10, 0, 10);
+        h.setBlock(open, Blocks.CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.LIT, true));
+        h.setBlock(roofed, Blocks.CANDLE);
+        for (int x = 9; x <= 11; x++) for (int z = 9; z <= 11; z++) h.setBlock(new BlockPos(x, 2, z), Blocks.STONE);
+        h.runAfterDelay(5, () -> {
+            be(h).refresh(h.getLevel());
+            var level = h.getLevel();
+            boolean openShould = FairyHomeLife.shouldBeLit(level, h.absolutePos(open));
+            h.assertTrue(FairyHomeLife.shouldBeLit(level, h.absolutePos(roofed)), "under a roof a candle should burn, day or night");
+            be(h).chore(level);
+            be(h).chore(level);
+            h.assertTrue(level.getBlockState(h.absolutePos(roofed)).getValue(net.minecraft.world.level.block.CandleBlock.LIT), "the roofed one is lit");
+            h.assertTrue(level.getBlockState(h.absolutePos(open)).getValue(net.minecraft.world.level.block.CandleBlock.LIT) == openShould,
+                    "the open one follows the daylight (day here: " + level.isDay() + ")");
             done(h, p);
         });
     }

@@ -74,6 +74,8 @@ public final class FairyQuests {
         public final long until;
         public boolean dropped;
         long nextRemind;
+        /** 1.3.2 (): chat reminders so far. */
+        int reminders;
         /** 1.3.0 fetch: the three things, the fewest of each you've had since she asked, and which she has seen. */
         public java.util.List<net.minecraft.world.item.Item> wants = java.util.List.of();
         int[] fewest = new int[0];
@@ -84,6 +86,17 @@ public final class FairyQuests {
         Quest(String kind, UUID fairy, UUID target, ItemStack item, Vec3 at, long until) {
             this.kind = kind; this.fairy = fairy; this.target = target; this.item = item; this.lastPos = at; this.until = until;
         }
+    }
+
+    /** 1.3.2: at most this many chat reminders, at a third and two thirds of the time; then only the final message. */
+    public static final int MAX_REMINDERS = 2;
+
+    /** 1.3.2: true (and counted) when the next chat reminder is due. */
+    public static boolean remindDue(Quest q, long now, long total) {
+        if (q.reminders >= MAX_REMINDERS || now >= q.until) return false;
+        if (now < q.until - total + total * (q.reminders + 1) / (MAX_REMINDERS + 1)) return false;
+        q.reminders++;
+        return true;
     }
 
     private static final Map<UUID, Quest> QUESTS = new HashMap<>();
@@ -338,8 +351,7 @@ public final class FairyQuests {
         }
         if (changed) trailNext(p, q, level);
         else if (q.trailAt != null && p.blockPosition().distSqr(q.trailAt) < 9) { FairyTrails.stop(p, q.trailAt); q.trailAt = null; } // you're there
-        if (q.nextRemind < now && now < q.until) {
-            q.nextRemind = now + 2400;
+        if (remindDue(q, now, FETCH_TICKS)) {
             p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_fetch_remind", name, missing(q)), false);
             if (q.trailAt == null) trailNext(p, q, level);
         }
@@ -374,8 +386,7 @@ public final class FairyQuests {
                 if (m instanceof Mob mob && mob.isAlive()) q.lastPos = mob.position();
                 else if (level.isLoaded(BlockPos.containing(q.lastPos))) { drop(p, q, level, f, name); return; } // safeguard 3
             } else if (taken(p, q)) { finish(p, q, f, name); return; }
-            if (q.nextRemind < now && now < q.until) {
-                q.nextRemind = now + 2400;
+            if (remindDue(q, now, TICKS)) {
                 p.displayClientMessage(FairyVoice.msg(f, q.dropped ? "message.cubicdreams_fairy_companion.quest_nemesis_pick" : "message.cubicdreams_fairy_companion.quest_nemesis_remind",
                             name, q.item.getHoverName(), FairyTrails.where(p, q.lastPos)), false);
             }

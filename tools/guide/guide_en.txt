@@ -489,7 +489,7 @@ The cook needs a furnace, smoker or lit campfire nearby, and always leaves 8 whe
 
 Brewer: a brewing stand or cauldron, and a flower, berries and a glass bottle in the pantry.
 
-Musician: a jukebox and a record. The record goes back when the song ends.
+Musician: a jukebox and a record. The record goes back when the song ends, and she waits half an hour before the next one.
 
 Scholar: a lectern or bookshelf. One note a day, with news!
 
@@ -507,7 +507,7 @@ We also zoom between lecterns, cauldrons, note blocks, flower pots and beds, fus
 
 ## Home moments
 
-At dusk we light the candles near home, and leave a flower on your bed if it's close.
+At dusk we light the candles near home, and leave a flower on your bed if it's close. By day we put out the ones out in the sun; in dark spots they keep burning.
 
 On full-moon nights we dance in a ring around the house!
 
