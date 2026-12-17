@@ -92,9 +92,11 @@ public final class FairyTraining {
     public enum Prank {
         // mean pranks (a grumpy fairy)
         DOOR(true), RUMMAGE(true), NIBBLE(true), CANDLE(true), SHUFFLE(true), CHEST(true),
+        LACES(true), PUMPKIN(true), RAINCLOUD(true), // 1.2.0
         // happy pranks (a happy fairy wants your attention)
         POKE(false), HIDE(false), TICKLE(false), BELL(false), NOTE(false), COOKIE(false), BUTTON(false),
-        POT(false), SEEK(false), COPYCAT(false), DYE(false);
+        POT(false), SEEK(false), COPYCAT(false), DYE(false),
+        DOODLE(false), SPARKLE(false), SERENADE(false); // 1.2.0
         public final boolean mean;
         Prank(boolean mean) { this.mean = mean; }
     }
@@ -858,6 +860,12 @@ public final class FairyTraining {
                 case SEEK -> FairyPranks.seek(p, f);
                 case COPYCAT -> FairyPranks.copycat(p, f);
                 case DYE -> home && FairyPranks.dye(p, f, level, m);
+                case LACES -> FairyPranks.laces(p, f, m);
+                case PUMPKIN -> FairyPranks.pumpkin(p, f, m);
+                case RAINCLOUD -> FairyPranks.raincloud(p, f);
+                case DOODLE -> FairyPranks.doodle(p, f, level);
+                case SPARKLE -> FairyPranks.sparkle(p, f);
+                case SERENADE -> FairyPranks.serenade(p, f);
             };
             // hide-and-seek can't be "caught": the stop key just makes her give up
             if (ok) { m.lastPrank = pr; m.prankUntil = pr == Prank.SEEK ? 0 : level.getGameTime() + 160; return pr; }

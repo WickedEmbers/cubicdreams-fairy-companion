@@ -1,0 +1,334 @@
+package cubicdreams.fairycompanion.entity;
+
+import cubicdreams.fairycompanion.Config;
+import cubicdreams.fairycompanion.FairyCompanion;
+import cubicdreams.fairycompanion.data.FairyProfile;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 1.2.0: little quests from your own fairy while she's out with you and happy.
+ * <ul>
+ *   <li><b>bottle</b>: "some jerk stuffed my friend into a bottle". A corked bottle lies 16 to 32 blocks away, wobbling,
+ *   with a trail to it. Sneak next to it to pull the cork: the wild fairy pops out, thanks you with a gift, and stays
+ *   around to be befriended if you like.</li>
+ *   <li><b>nemesis</b>: one of her nemesis kind ran off with her favourite thing. It is always her nemesis and always her
+ *   favourite thing. It turns up 24 to 48 blocks away holding it, glowing, with a trail. The thing is held by the
+ *   quest, not by the monster: however the monster goes (killed, burnt, despawned), the thing drops where it was last seen
+ *   and she cheers you on. Pick it up and she has it back: a big happiness boost and a skill point.</li>
+ * </ul>
+ * Safeguards: one quest at a time, none in combat, none on Peaceful (nemesis), and the monster only appears where it can
+ * stay (at night, or out of the sky's light) so it doesn't burn up at once. If no spot is found, she asks again later.
+ * Anything a quest put in the world is tagged and taken away when the quest ends, the player logs out, or (orphans after
+ * a restart) when it's loaded again.
+ */
+public final class FairyQuests {
+    private FairyQuests() {}
+
+    public static final String TAG = "cubicdreams_fairy_companion_quest";
+    /** Ticks to do it, and the pause between quests (tests change these). */
+    public static int TICKS = 12000, COOLDOWN = 72000;
+    public static final int JOY = 30, SULK = 5;
+    /** How far away the bottle and the thief turn up (tests have a small arena). */
+    public static int BOTTLE_MIN = 16, BOTTLE_MAX = 32, NEMESIS_MIN = 24, NEMESIS_MAX = 48;
+    /** Happiness she needs to ask. */
+    public static final int MIN_HAPPINESS = 50;
+
+    public static final class Quest {
+        public final String kind;
+        public final UUID fairy;
+        public UUID target;
+        public final ItemStack item;
+        public Vec3 lastPos;
+        public final long until;
+        public boolean dropped;
+        long nextRemind;
+        Quest(String kind, UUID fairy, UUID target, ItemStack item, Vec3 at, long until) {
+            this.kind = kind; this.fairy = fairy; this.target = target; this.item = item; this.lastPos = at; this.until = until;
+        }
+    }
+
+    private static final Map<UUID, Quest> QUESTS = new HashMap<>();
+    private static final Map<UUID, Long> NEXT = new HashMap<>();
+
+    @Nullable public static Quest of(ServerPlayer p) { return QUESTS.get(p.getUUID()); }
+
+    /** Once a second per player. */
+    public static void tickSecond(ServerPlayer p) {
+        Quest q = QUESTS.get(p.getUUID());
+        ServerLevel level = p.serverLevel();
+        long now = level.getGameTime();
+        if (q != null) { tick(p, q, level, now); return; }
+        NEXT.putIfAbsent(p.getUUID(), now + COOLDOWN / 4); // the first one comes a quarter of the pause after you join
+        if (!Config.QUESTS.get() || p.tickCount % 1200 >= 20 || NEXT.get(p.getUUID()) > now) return;
+        if (p.getRandom().nextInt(Config.QUEST_CHANCE.get()) != 0) return;
+        FairyEntity f = FairyManager.get(p);
+        if (f == null || !mayAsk(p, f)) return;
+        boolean nemesis = p.getRandom().nextBoolean();
+        if (!(nemesis ? startNemesis(p, f) : startBottle(p, f)) && !(nemesis ? startBottle(p, f) : startNemesis(p, f)))
+            NEXT.put(p.getUUID(), now + 2400); // no spot: she asks again in 2 minutes
+    }
+
+    static boolean mayAsk(ServerPlayer p, FairyEntity f) {
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        if (q == null || q.happiness() < MIN_HAPPINESS || p.isSpectator() || FairyShun.shunned(p)) return false;
+        return p.getLastHurtByMob() == null || p.tickCount - p.getLastHurtByMobTimestamp() > 600; // not in a fight
+    }
+
+    // ------------------------------------------------------------------ the bottled friend
+
+    /** Puts a corked bottle with a wild fairy in it somewhere near. Public for the tests. */
+    public static boolean startBottle(ServerPlayer p, FairyEntity f) {
+        ServerLevel level = p.serverLevel();
+        BlockPos at = spot(level, p.blockPosition(), BOTTLE_MIN, BOTTLE_MAX, EntityType.ITEM, false);
+        if (at == null) return false;
+        ItemStack jar = new ItemStack(FairyCompanion.FAIRY_JAR.get());
+        int color = WildFairyEntity.PALETTE[level.random.nextInt(WildFairyEntity.PALETTE.length)];
+        cubicdreams.fairycompanion.item.FairyJarItem.setColor(jar, color);
+        jar.set(DataComponents.CUSTOM_DATA, jar.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).update(t -> t.putBoolean(TAG, true)));
+        ItemEntity e = new ItemEntity(level, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, jar, 0, 0, 0);
+        e.setNeverPickUp();
+        e.setUnlimitedLifetime();
+        e.addTag(TAG);
+        e.setGlowingTag(true);
+        level.addFreshEntity(e);
+        Quest q = new Quest("bottle", f.getProfileId(), e.getUUID(), ItemStack.EMPTY, e.position(), level.getGameTime() + TICKS);
+        QUESTS.put(p.getUUID(), q);
+        FairyTrails.toEntity(p, e, color, TICKS);
+        p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_bottle_ask", f.getDisplayName(), FairyTrails.where(p, e.position())), false);
+        cue(level, f);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ her nemesis has her favourite thing
+
+    /** Her nemesis turns up holding her favourite thing. Public for the tests. */
+    public static boolean startNemesis(ServerPlayer p, FairyEntity f) {
+        ServerLevel level = p.serverLevel();
+        if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
+        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        if (q == null) return false;
+        EntityType<?> type = FairyArch.enemy(q);
+        String fav = FairyFavourite.of(p, q);
+        ResourceLocation rl = ResourceLocation.tryParse(fav);
+        if (type == null || rl == null || !BuiltInRegistries.ITEM.containsKey(rl) || !FairyArch.allowed(type)) return false;
+        BlockPos at = spot(level, p.blockPosition(), NEMESIS_MIN, NEMESIS_MAX, type, true);
+        if (at == null) return false;
+        if (!(type.create(level) instanceof Mob m)) return false;
+        ItemStack thing = new ItemStack(BuiltInRegistries.ITEM.get(rl));
+        m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, level.random.nextFloat() * 360, 0);
+        m.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);
+        m.setItemSlot(EquipmentSlot.MAINHAND, thing.copy());
+        m.setDropChance(EquipmentSlot.MAINHAND, 0);
+        m.setCanPickUpLoot(false); // it keeps holding her thing
+        m.setPersistenceRequired(); // safeguard 2: the normal despawn doesn't take it
+        m.addTag(TAG);
+        m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, TICKS, 0, false, false));
+        m.setCustomName(Component.translatable("entity.cubicdreams_fairy_companion.thief", m.getType().getDescription()));
+        level.addFreshEntity(m);
+        Quest qq = new Quest("nemesis", f.getProfileId(), m.getUUID(), thing, m.position(), level.getGameTime() + TICKS);
+        qq.nextRemind = level.getGameTime() + 2400;
+        QUESTS.put(p.getUUID(), qq);
+        FairyTrails.toEntity(p, m, q.color(), TICKS);
+        p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_nemesis_ask", f.getDisplayName(), m.getType().getDescription(), thing.getHoverName(), FairyTrails.where(p, m.position())), false);
+        cue(level, f);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ every second while one is on
+
+    private static void tick(ServerPlayer p, Quest q, ServerLevel level, long now) {
+        FairyEntity f = speaker(p, q);
+        Component name = f != null ? f.getDisplayName() : Component.translatable("entity.cubicdreams_fairy_companion.fairy");
+        if (q.kind.equals("bottle")) {
+            if (!(level.getEntity(q.target) instanceof ItemEntity e) || !e.isAlive()) { end(p, false); return; }
+            if (now % 3 == 0) { // it wobbles
+                e.setDeltaMovement((level.random.nextDouble() - 0.5) * 0.1, 0.18, (level.random.nextDouble() - 0.5) * 0.1);
+                level.playSound(null, e.blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.NEUTRAL, 0.3F, 1.8F + level.random.nextFloat() * 0.2F);
+            }
+            FairyFx.particles(level, ParticleTypes.END_ROD, e.getX(), e.getY() + 0.4, e.getZ(), 1, 0.1, 0.1, 0.1, 0.01);
+            double d2 = p.distanceToSqr(e);
+            if (d2 < 2.2 * 2.2 && p.isShiftKeyDown()) { uncork(p, q, e, f); return; }
+            if (d2 < 6 * 6 && q.nextRemind < now) {
+                q.nextRemind = now + 600;
+                p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_bottle_near", name), true);
+            }
+        } else {
+            if (!q.dropped) {
+                Entity m = level.getEntity(q.target);
+                if (m instanceof Mob mob && mob.isAlive()) q.lastPos = mob.position();
+                else if (level.isLoaded(BlockPos.containing(q.lastPos))) { drop(p, q, level, f, name); return; } // safeguard 3
+            } else if (taken(p, q)) { finish(p, q, f, name); return; }
+            if (q.nextRemind < now && now < q.until) {
+                q.nextRemind = now + 2400;
+                p.displayClientMessage(FairyVoice.msg(f, q.dropped ? "message.cubicdreams_fairy_companion.quest_nemesis_pick" : "message.cubicdreams_fairy_companion.quest_nemesis_remind",
+                            name, q.item.getHoverName(), FairyTrails.where(p, q.lastPos)), false);
+            }
+        }
+        if (now > q.until) {
+            p.displayClientMessage(FairyVoice.msg(f, q.kind.equals("bottle") ? "message.cubicdreams_fairy_companion.quest_bottle_late" : "message.cubicdreams_fairy_companion.quest_nemesis_gone", name, q.item.getHoverName()), false);
+            if (q.kind.equals("nemesis")) FairyManager.updateFairy(p, q.fairy, x -> x.withHappiness(Math.max(0, x.happiness() - SULK)));
+            end(p, false);
+        }
+    }
+
+    private static void uncork(ServerPlayer p, Quest q, ItemEntity e, @Nullable FairyEntity f) {
+        ServerLevel level = p.serverLevel();
+        int color = cubicdreams.fairycompanion.item.FairyJarItem.getColor(e.getItem());
+        Vec3 at = e.position();
+        e.discard();
+        level.playSound(null, BlockPos.containing(at), SoundEvents.BOTTLE_EMPTY, SoundSource.NEUTRAL, 1.0F, 1.4F);
+        level.playSound(null, BlockPos.containing(at), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.9F, 1.5F);
+        FairyFx.particles(level, ParticleTypes.POOF, at.x, at.y + 0.3, at.z, 6, 0.2, 0.2, 0.2, 0.02);
+        FairyFx.particles(level, ParticleTypes.HEART, at.x, at.y + 0.8, at.z, 4, 0.3, 0.3, 0.3, 0);
+        WildFairyEntity w = FairyCompanion.WILD_FAIRY.get().create(level);
+        if (w != null) {
+            w.moveTo(at.x, at.y + 1.0, at.z, 0, 0);
+            w.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(at)), MobSpawnType.EVENT, null);
+            w.setColor(color);
+            level.addFreshEntity(w);
+        }
+        ItemStack gift = new ItemStack(FairyCompanion.FAIRY_TREAT.get(), 2);
+        if (!p.getInventory().add(gift)) p.drop(gift, false);
+        Component name = f != null ? f.getDisplayName() : Component.translatable("entity.cubicdreams_fairy_companion.fairy");
+        p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_bottle_freed", name), false);
+        p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.quest_bottle_friend"), false);
+        FairyManager.updateFairy(p, q.fairy, x -> x.withHappiness(Math.min(100, x.happiness() + JOY / 2)));
+        FairyXp.earn(p, q.fairy, FairyXp.Source.JOB, 20);
+        end(p, true);
+    }
+
+    private static void drop(ServerPlayer p, Quest q, ServerLevel level, @Nullable FairyEntity f, Component name) {
+        ItemStack s = q.item.copy();
+        s.set(DataComponents.CUSTOM_DATA, s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).update(t -> t.putUUID(TAG, p.getUUID())));
+        ItemEntity e = new ItemEntity(level, q.lastPos.x, q.lastPos.y + 0.5, q.lastPos.z, s, 0, 0.2, 0);
+        e.setUnlimitedLifetime();
+        e.setGlowingTag(true);
+        e.addTag(TAG);
+        level.addFreshEntity(e);
+        q.dropped = true;
+        q.target = e.getUUID();
+        FairyTrails.toEntity(p, e, 0xFFE38A, (int) Math.max(200, q.until - level.getGameTime()));
+        p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_nemesis_dropped", name, q.item.getHoverName()), false);
+    }
+
+    /** Whether you picked her thing up (it's in your inventory); takes it back for her. */
+    private static boolean taken(ServerPlayer p, Quest q) {
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (!s.isEmpty() && isQuestThing(s, p.getUUID())) { s.shrink(1); return true; }
+        }
+        return false;
+    }
+
+    public static boolean isQuestThing(ItemStack s, UUID player) {
+        CompoundTag t = s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return t.hasUUID(TAG) && t.getUUID(TAG).equals(player);
+    }
+
+    private static void finish(ServerPlayer p, Quest q, @Nullable FairyEntity f, Component name) {
+        p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_nemesis_back", name, q.item.getHoverName()), false);
+        FairyManager.updateFairy(p, q.fairy, x -> x.withHappiness(Math.min(100, x.happiness() + JOY)).addBonusPoints(1));
+        FairyXp.earn(p, q.fairy, FairyXp.Source.JOB, 40);
+        if (f != null) {
+            f.react(FairyEntity.Reaction.LEVEL_UP);
+            FairyFx.particles(p.serverLevel(), ParticleTypes.HEART, f.getX(), f.getY() + 0.4, f.getZ(), 6, 0.3, 0.3, 0.3, 0);
+        }
+        p.serverLevel().playSound(null, p.blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 1.0F, 1.3F);
+        end(p, true);
+    }
+
+    /** Ends the quest and takes away what it put in the world (the bottle, the monster, the dropped thing). */
+    public static void end(ServerPlayer p, boolean done) {
+        Quest q = QUESTS.remove(p.getUUID());
+        NEXT.put(p.getUUID(), p.serverLevel().getGameTime() + COOLDOWN);
+        if (q == null) return;
+        Entity e = p.serverLevel().getEntity(q.target);
+        if (e != null && e.getTags().contains(TAG)) {
+            if (e instanceof Mob) FairyFx.particles(p.serverLevel(), ParticleTypes.POOF, e.getX(), e.getY() + 0.5, e.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
+            FairyTrails.stopEntity(p, e);
+            e.discard();
+        }
+    }
+
+    @Nullable
+    private static FairyEntity speaker(ServerPlayer p, Quest q) {
+        for (FairyEntity f : FairyManager.all(p)) if (q.fairy.equals(f.getProfileId())) return f;
+        return FairyManager.get(p);
+    }
+
+    private static void cue(ServerLevel level, FairyEntity f) {
+        level.playSound(null, f.blockPosition(), FairyCompanion.SOUND_CHIME.get(), SoundSource.NEUTRAL, 0.9F, 0.9F);
+        FairyFx.particles(level, ParticleTypes.ENCHANT, f.getX(), f.getY() + 0.3, f.getZ(), 8, 0.2, 0.2, 0.2, 0.3);
+    }
+
+    /**
+     * A free spot {@code min} to {@code max} blocks away, within 8 blocks up or down: solid ground, room for the entity,
+     * no liquid. With {@code shy}, also out of the sky's light by day (safeguard 1: every monster is treated as light-shy).
+ */
+    @Nullable
+    public static BlockPos spot(ServerLevel level, BlockPos from, int min, int max, EntityType<?> type, boolean shy) {
+        var r = level.random;
+        for (int tries = 0; tries < 32; tries++) {
+            double a = r.nextDouble() * Math.PI * 2, d = min + r.nextDouble() * (max - min);
+            int x = from.getX() + (int) Math.round(Math.cos(a) * d), z = from.getZ() + (int) Math.round(Math.sin(a) * d);
+            if (!level.isLoaded(new BlockPos(x, from.getY(), z))) continue;
+            for (int dy = 8; dy >= -8; dy--) {
+                BlockPos q = new BlockPos(x, from.getY() + dy, z);
+                if (!level.getBlockState(q.below()).isFaceSturdy(level, q.below(), net.minecraft.core.Direction.UP)) continue;
+                if (!level.getFluidState(q).isEmpty() || !level.noCollision(type.getSpawnAABB(x + 0.5, q.getY(), z + 0.5))) continue;
+                if (shy && !canStay(level, q)) continue;
+                return q;
+            }
+        }
+        return null;
+    }
+
+    /** Safeguard 1: a monster may only turn up at night, or by day out of the sky's light. Tests can turn it off. */
+    public static boolean LIGHT_SHY = true;
+    public static boolean canStay(ServerLevel level, BlockPos q) {
+        return !LIGHT_SHY || !level.isDay() || level.getBrightness(LightLayer.SKY, q) <= 7;
+    }
+
+    public static void forget(ServerPlayer p) { end(p, false); NEXT.remove(p.getUUID()); }
+    public static void forgetAll() { QUESTS.clear(); NEXT.clear(); }
+
+    /** Orphans from before a restart (the quest itself is gone): taken away as soon as they load. */
+    public static void registerEvents(IEventBus bus) {
+        bus.addListener((EntityJoinLevelEvent e) -> {
+            if (e.getLevel().isClientSide() || !e.getEntity().getTags().contains(TAG)) return;
+            UUID id = e.getEntity().getUUID();
+            for (Quest q : QUESTS.values()) if (id.equals(q.target)) return;
+            if (!e.loadedFromDisk()) return; // just put there by a quest
+            e.setCanceled(true);
+        });
+    }
+}

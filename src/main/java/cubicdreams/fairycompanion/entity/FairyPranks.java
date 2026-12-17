@@ -13,7 +13,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.Container;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.DyeColor;
@@ -369,5 +372,159 @@ public final class FairyPranks {
     }
 
     public static void forget(UUID fairy) { SWAPS.remove(fairy); }
-    public static void forgetAll() { SWAPS.clear(); }
+    public static void forgetAll() { SWAPS.clear(); LATER.clear(); STEPS.clear(); }
+
+    // ------------------------------------------------------------------ 1.2.0: more pranks
+
+    /** Little things to do a moment later, per player (a cloud raining, a tune, the pumpkin coming off). */
+    private record Later(long at, Runnable run) {}
+    private static final Map<UUID, List<Later>> LATER = new HashMap<>();
+    /** Sparkly footsteps: until when, per player. */
+    private static final Map<UUID, Long> STEPS = new HashMap<>();
+    public static final int LACES_TICKS = 100, PUMPKIN_TICKS = 200, CLOUD_TICKS = 160, STEPS_TICKS = 1200;
+    private static final String PUMPKIN_TAG = "cubicdreams_fairy_companion_prank_pumpkin";
+
+    private static void later(ServerPlayer p, int ticks, Runnable r) {
+        LATER.computeIfAbsent(p.getUUID(), k -> new ArrayList<>()).add(new Later(p.serverLevel().getGameTime() + ticks, r));
+    }
+
+    /** Every 5 ticks per player: what's due, and the sparkly steps. */
+    public static void tick(ServerPlayer p) {
+        long now = p.serverLevel().getGameTime();
+        List<Later> l = LATER.get(p.getUUID());
+        if (l != null) {
+            List<Later> due = new ArrayList<>();
+            l.removeIf(x -> { if (x.at <= now) { due.add(x); return true; } return false; });
+            if (l.isEmpty()) LATER.remove(p.getUUID());
+            for (Later x : due) x.run.run();
+        }
+        Long until = STEPS.get(p.getUUID());
+        if (until != null) {
+            if (until < now) STEPS.remove(p.getUUID());
+            else if (p.onGround() && p.getDeltaMovement().horizontalDistanceSqr() > 1.0E-3)
+                FairyFx.particles(p.serverLevel(), ParticleTypes.WAX_ON, p.getX(), p.getY() + 0.05, p.getZ(), 2, 0.15, 0.02, 0.15, 0.01);
+        }
+    }
+
+    /** Logged out: anything still on (the pumpkin) comes off now. */
+    public static void loggedOut(ServerPlayer p) {
+        List<Later> l = LATER.remove(p.getUUID());
+        if (l != null) for (Later x : l) x.run.run();
+        STEPS.remove(p.getUUID());
+    }
+
+    /** Mean: ties your bootlaces together. A few seconds of Slowness; caught, she unties them. Never in a fight or in the air. */
+    static boolean laces(ServerPlayer p, FairyEntity f, FairyTraining.Memory m) {
+        if (p.isCreative() || FairyChatter.busy(p) || !p.onGround() || p.isFallFlying() || p.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) return false;
+        return f.startWork(() -> p.position().add(0, 0.2, 0), 100, () -> {
+            if (FairyChatter.busy(p)) return;
+            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, LACES_TICKS, 0, false, false, true));
+            f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.7F, 1.5F);
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.prank.laces", f.getDisplayName()), true);
+            m.takeback.add(new Takeback(p.serverLevel().getGameTime() + LACES_TICKS, () -> p.removeEffect(MobEffects.MOVEMENT_SLOWDOWN)));
+        });
+    }
+
+    /** Mean: pops a carved pumpkin on your head for 10 s (only with nothing on your head). It comes off by itself. */
+    static boolean pumpkin(ServerPlayer p, FairyEntity f, FairyTraining.Memory m) {
+        if (p.isCreative() || FairyChatter.busy(p) || !p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty()) return false;
+        return f.startWork(() -> p.getEyePosition().add(0, 0.6, 0), 100, () -> {
+            if (FairyChatter.busy(p) || !p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty()) return;
+            ItemStack pk = new ItemStack(Items.CARVED_PUMPKIN);
+            pk.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tagged()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, pk);
+            p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8F, 1.4F);
+            f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.8F, 1.4F);
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.prank.pumpkin", f.getDisplayName()), true);
+            Runnable off = () -> takePumpkin(p, f);
+            later(p, PUMPKIN_TICKS, off);
+            m.takeback.add(new Takeback(p.serverLevel().getGameTime() + PUMPKIN_TICKS, off));
+        });
+    }
+
+    private static net.minecraft.nbt.CompoundTag tagged() { var t = new net.minecraft.nbt.CompoundTag(); t.putBoolean(PUMPKIN_TAG, true); return t; }
+
+    public static boolean isPrankPumpkin(ItemStack s) {
+        return s.is(Items.CARVED_PUMPKIN) && s.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getBoolean(PUMPKIN_TAG);
+    }
+
+    /** Wherever you put it (head, inventory), her pumpkin goes. */
+    private static void takePumpkin(ServerPlayer p, @Nullable FairyEntity f) {
+        boolean any = false;
+        if (isPrankPumpkin(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) { p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY); any = true; }
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) if (isPrankPumpkin(inv.getItem(i))) { inv.setItem(i, ItemStack.EMPTY); any = true; }
+        if (any && f != null && f.isAlive()) p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.prank.pumpkin_off", f.getDisplayName()), true);
+    }
+
+    /** Mean: a tiny grey cloud follows you and rains on your head for 8 s. Only looks wet. */
+    static boolean raincloud(ServerPlayer p, FairyEntity f) {
+        if (FairyChatter.busy(p) || !p.level().canSeeSky(p.blockPosition().above()) || p.level().isRaining()) return false;
+        return f.startWork(() -> p.getEyePosition().add(0, 1.2, 0), 100, () -> {
+            f.playSound(FairyCompanion.SOUND_GIGGLE.get(), 0.6F, 1.7F);
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.prank.raincloud", f.getDisplayName()), true);
+            for (int t = 0; t < CLOUD_TICKS; t += 10) later(p, t, () -> {
+                var lv = p.serverLevel();
+                FairyFx.particles(lv, ParticleTypes.CLOUD, p.getX(), p.getY() + 2.6, p.getZ(), 4, 0.3, 0.05, 0.3, 0);
+                FairyFx.particles(lv, ParticleTypes.FALLING_WATER, p.getX(), p.getY() + 2.4, p.getZ(), 6, 0.25, 0.05, 0.25, 0);
+            });
+            later(p, 40, () -> p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.WEATHER_RAIN, SoundSource.WEATHER, 0.15F, 1.6F));
+        });
+    }
+
+    /** Happy: draws a flower in sparkles in the air in front of you. */
+    static boolean doodle(ServerPlayer p, FairyEntity f, ServerLevel level) {
+        if (FairyChatter.busy(p)) return false;
+        Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+        if (look.lengthSqr() < 1.0E-4) return false;
+        Vec3 c = p.getEyePosition().add(look.normalize().scale(2.5));
+        Vec3 side = new Vec3(-look.normalize().z, 0, look.normalize().x);
+        int rgb = f.getColor();
+        return f.startWork(() -> c.add(0, 0.8, 0), 100, () -> {
+            var dust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(((rgb >> 16) & 255) / 255F, ((rgb >> 8) & 255) / 255F, (rgb & 255) / 255F), 0.8F);
+            for (int k = 0; k < 5; k++) { // five petals
+                double a = k * Math.PI * 2 / 5;
+                for (int i = 0; i < 8; i++) {
+                    double r = 0.15 + 0.45 * Math.sin(i * Math.PI / 8);
+                    double aa = a + (i - 4) * 0.05;
+                    Vec3 q = c.add(side.scale(Math.cos(aa) * r)).add(0, Math.sin(aa) * r + 0.2, 0);
+                    FairyFx.particles(level, dust, q.x, q.y, q.z, 1, 0, 0, 0, 0);
+                }
+            }
+            FairyFx.particles(level, ParticleTypes.WAX_ON, c.x, c.y + 0.2, c.z, 3, 0.05, 0.05, 0.05, 0);
+            for (int i = 0; i < 6; i++) FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, c.x, c.y - 0.3 - i * 0.12, c.z, 1, 0, 0, 0, 0); // the stem
+            f.jingle();
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.prank.doodle", f.getDisplayName()), true);
+        });
+    }
+
+    /** Happy: your footsteps sparkle for a minute. */
+    static boolean sparkle(ServerPlayer p, FairyEntity f) {
+        if (STEPS.containsKey(p.getUUID())) return false;
+        return f.startWork(() -> p.position().add(0, 0.3, 0), 100, () -> {
+            STEPS.put(p.getUUID(), p.serverLevel().getGameTime() + STEPS_TICKS);
+            f.jingle();
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.prank.sparkle", f.getDisplayName()), true);
+        });
+    }
+
+    public static boolean sparkling(ServerPlayer p) { return STEPS.containsKey(p.getUUID()); }
+
+    /** Happy: she hums you a little tune, five notes, one every half second. */
+    static boolean serenade(ServerPlayer p, FairyEntity f) {
+        if (FairyChatter.busy(p)) return false;
+        float[][] tunes = {{1.0F, 1.12F, 1.26F, 1.5F, 1.33F}, {1.5F, 1.33F, 1.26F, 1.12F, 1.0F}, {1.0F, 1.26F, 1.0F, 1.5F, 1.68F}, {1.33F, 1.33F, 1.5F, 1.26F, 1.12F}};
+        float[] tune = tunes[p.getRandom().nextInt(tunes.length)];
+        return f.startWork(() -> p.getEyePosition().add(p.getLookAngle().scale(1.2)), 100, () -> {
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.prank.serenade", f.getDisplayName()), true);
+            for (int i = 0; i < tune.length; i++) {
+                float pitch = tune[i];
+                later(p, i * 10, () -> {
+                    if (!f.isAlive()) return;
+                    f.level().playSound(null, f.blockPosition(), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.NEUTRAL, 0.6F, pitch);
+                    FairyFx.particles(p.serverLevel(), ParticleTypes.NOTE, f.getX(), f.getY() + 0.5, f.getZ(), 1, 0, 0, 0, pitch - 0.5);
+                });
+            }
+        });
+    }
 }

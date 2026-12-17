@@ -1241,6 +1241,11 @@ public class WildFairyEntity extends PathfinderMob {
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp && actorProfile != null && FairyFarewell.rejoin(sp, actorProfile)) { poof(); discard(); }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if (role == Role.HOUSE && hand == InteractionHand.MAIN_HAND && held.isEmpty() && owner != null && player.getUUID().equals(owner)) { // 1.2.0: hello, and her job
+            if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp && home != null
+                    && level().getBlockEntity(home) instanceof cubicdreams.fairycompanion.block.FairyHouseBlockEntity be) be.clicked(sp, this);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (!isFree()) return InteractionResult.PASS;
         if ("lost".equals(request) && FairyRequests.isKeepsakeFor(held, this)) { // 0.31.0 (W4): her lost keepsake, back
             if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) FairyRequests.returned(this, sp, held);

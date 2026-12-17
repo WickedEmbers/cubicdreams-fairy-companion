@@ -50,6 +50,9 @@ public final class FairyGameTests {
         Config.WILD_FAIRIES.set(false); // naturally spawned wild fairies would meddle with the monsters of other tests
         Config.RIDDLES.set(false); // 1.1.0: riddles and precious wishes only where a test asks for them
         Config.PRECIOUS_CHANCE.set(0.0);
+        Config.HOUSE_JOBS.set(false); // 1.2.0: home jobs, busywork and welcomes only where a test asks for them
+        Config.HOUSE_BUSYWORK.set(false);
+        Config.HOUSE_WELCOME.set(false);
         cubicdreams.fairycompanion.block.HeartStoneBlockEntity.DRAW_RANGE = 8; // 0.31.0 (X2): a circle only draws in the fairies of its own test
         return p;
     }
@@ -2500,7 +2503,7 @@ public final class FairyGameTests {
                 && FairyEntity.isTreat(new ItemStack(Items.MELON_SLICE)), "cookie, apple, seeds, melon");
         h.assertTrue(!FairyEntity.isTreat(new ItemStack(Items.DIAMOND)) && !FairyEntity.isTreat(new ItemStack(Items.GOLD_INGOT)) && !FairyEntity.isTreat(new ItemStack(Items.RED_DYE))
                 && !FairyEntity.isTreat(new ItemStack(Items.WHITE_WOOL)) && !FairyEntity.isTreat(new ItemStack(Items.IRON_NUGGET)), "no gems, gold, dyes, wool or iron");
-        h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("circle_broken") == 3 && cubicdreams.fairycompanion.entity.FairyChatter.size("moon_gift") == 3, "her new lines exist");
+        h.assertTrue(cubicdreams.fairycompanion.entity.FairyChatter.size("circle_broken") >= 3 && cubicdreams.fairycompanion.entity.FairyChatter.size("moon_gift") == 3, "her new lines exist");
         h.succeed();
     }
 

@@ -331,6 +331,8 @@ If a dread ever defeats you, she loses heart. Most of us drop two stages. A shy 
 
 5 The Fairy ring takes you to buildings she found, and she can fetch things.
 
+The Fairy ring takes your pets along too, if they aren't sitting. Friends who want to come just sneak beside you.
+
 ## Trips
 
 Send a fairy off from the Find tab.
@@ -365,7 +367,9 @@ Happy pranks: a poke, a tickle, a bell, a note block, or a stolen cookie. Catch 
 
 Hide-and-seek! Listen for her giggle, then walk up and look at her to find her.
 
-Grumpy pranks are meaner: an open door, a nibbled snack, a muddled chest, a hotbar swap. She'll tell you why she's grumpy.
+Grumpy pranks are meaner: an open door, a nibbled snack, a muddled chest, a hotbar swap, tied bootlaces, a pumpkin on your head, a little rain cloud. She'll tell you why she's grumpy.
+
+Happy ones too: a flower drawn in sparkles, glittering footsteps, or a song.
 
 Press Y right while she's pranking and she is caught red-handed. She puts it all back.
 
@@ -447,6 +451,36 @@ Put a chest beside the house and we do chores: harvesting, picking up, feeding a
 
 Decorate it! Flowers, lanterns, carpet. Cosy!
 
+## Jobs at home
+
+Each of us has a job at home. Right-click one of us there to say hello. Sneak and right-click to give her the next job.
+
+We always do our own job first, then help with the rest.
+
+## The jobs
+
+|Helper: a bit of all
+|Farmer: ripe crops
+|Tidier: tidies up
+|Shepherd: animals
+|Gardener: plants
+|Decorator: pots, candles
+|Guard: spots monsters
+|Tinkerer: mends
+|Cook: cooks and bakes
+
+## More about jobs
+
+The chest beside the house is our pantry. We only use what you put in it: flowers for the gardener and decorator, raw food and wheat for the cook, worn tools for the tinkerer.
+
+The cook needs a furnace, smoker or lit campfire nearby, and always leaves 8 wheat for the animals. The tinkerer needs a crafting table or anvil.
+
+## Welcome home!
+
+When you're away for a while, we miss you. Come home and we all fly out to meet you, and tell you what we did while you were gone.
+
+We also zoom between lecterns, cauldrons, note blocks, flower pots and beds, fussing over everything. It's our house too!
+
 ## Grave watch
 
 If you die, your fairies stay behind and guard your things. Monsters get zapped, nothing disappears, the light stays on.
@@ -464,6 +498,14 @@ She leaves you a gift. The longer we were friends, the bigger the goodbye: a flo
 We never forget a friend. Once in a while she'll fly past and wave, or stop right in front of you: HEY! It's you!
 
 Click her then, and she comes home, exactly as she was. Only you can see her.
+
+## Little quests
+
+When she's happy, your fairy may ask you for help. You can always say no by just not going.
+
+Some jerk stuffed a fairy into a bottle! Follow the sparkles, then sneak right next to the bottle to pull the cork.
+
+Or her nemesis ran off with her favourite thing. Follow the sparkles, win it back, and pick it up. She'll love you forever.
 
 ## Doors and portals
 

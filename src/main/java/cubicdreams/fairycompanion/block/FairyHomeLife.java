@@ -1,0 +1,367 @@
+package cubicdreams.fairycompanion.block;
+
+import cubicdreams.fairycompanion.data.FairyProfile;
+import cubicdreams.fairycompanion.entity.FairyFx;
+import cubicdreams.fairycompanion.entity.FairyScan;
+import cubicdreams.fairycompanion.entity.WildFairyEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.block.AbstractCandleBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.FlowerPotBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * 1.2.0 (): what the fairies at home do besides the old chores. Each one has
+ * a job (kept on her profile as {@code extra "job"}); she tries her own job's chore first, then helps with the others. Jobs
+ * that change things only use what you put in the pantry (the chest beside the house), so nothing happens you didn't
+ * set out for them. Also the busywork that makes the house look lived in, and the stations she likes to visit.
+ */
+public final class FairyHomeLife {
+    private FairyHomeLife() {}
+
+    /** Her job at home. HELPER does a bit of everything (the old way). COOK is only ever chosen by you. */
+    public enum Job {
+        HELPER, FARMER, TIDIER, SHEPHERD, GARDENER, DECORATOR, GUARD, TINKERER, COOK;
+        public String key() { return name().toLowerCase(Locale.ROOT); }
+        public Job next() { return values()[(ordinal() + 1) % values().length]; }
+        static Job of(String s) { for (Job j : values()) if (j.key().equals(s)) return j; return null; }
+    }
+
+    /** Her job: the one you gave her, or one that suits her trait (never COOK, which would use up your wheat). */
+    public static Job job(FairyProfile q) {
+        Job j = Job.of(q.extra("job"));
+        if (j != null) return j;
+        return switch (q.traitEnum()) {
+            case DILIGENT -> Job.FARMER;
+            case SHY -> Job.TIDIER;
+            case BOLD -> Job.GUARD;
+            case DREAMY -> Job.GARDENER;
+            case CHEEKY -> Job.DECORATOR;
+        };
+    }
+
+    /** Counters, both for today's note and for the welcome-home report. */
+    public static final String[] COUNTS = {"harvested", "picked_up", "fed", "grown", "planted", "decorated", "cooked", "guarded", "mended"};
+    public static final int HARVESTED = 0, PICKED_UP = 1, FED = 2, GROWN = 3, PLANTED = 4, DECORATED = 5, COOKED = 6, GUARDED = 7, MENDED = 8;
+
+    // ------------------------------------------------------------------ Gardener
+
+    /** Coaxes one crop, stem, berry bush or cocoa pod near home one stage on (never saplings, which may be decoration). */
+    static boolean grow(ServerLevel level, BlockPos house, int r, WildFairyEntity w) {
+        List<BlockPos> found = new ArrayList<>();
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), FairyHomeLife::growable, (q, s) -> found.add(q.immutable()));
+        if (found.isEmpty()) return false;
+        BlockPos q = found.get(level.random.nextInt(found.size()));
+        BlockState s = level.getBlockState(q);
+        if (!(s.getBlock() instanceof BonemealableBlock b) || !b.isValidBonemealTarget(level, q, s)) return false;
+        b.performBonemeal(level, level.random, q, s);
+        FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, q.getX() + 0.5, q.getY() + 0.5, q.getZ() + 0.5, 6, 0.3, 0.3, 0.3, 0);
+        w.dartTo(Vec3.atCenterOf(q).add(0, 0.8, 0));
+        return true;
+    }
+
+    private static boolean growable(BlockState s) {
+        if (s.is(BlockTags.SAPLINGS) || !(s.getBlock() instanceof BonemealableBlock)) return false;
+        if (s.getBlock() instanceof net.minecraft.world.level.block.CropBlock c) return !c.isMaxAge(s);
+        return s.getBlock() instanceof net.minecraft.world.level.block.StemBlock || s.getBlock() instanceof net.minecraft.world.level.block.SweetBerryBushBlock && s.getValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE) < 3
+                || s.getBlock() instanceof net.minecraft.world.level.block.CocoaBlock && s.getValue(net.minecraft.world.level.block.CocoaBlock.AGE) < 2;
+    }
+
+    /** Most flowers she plants around one house, so the lawn doesn't turn into a meadow. */
+    public static final int MAX_FLOWERS = 24;
+
+    /** Plants a small flower from the pantry on open grass or dirt near home. */
+    static boolean plant(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
+        int slot = -1;
+        for (int i = 0; i < c.getContainerSize() && slot < 0; i++) { ItemStack s = c.getItem(i); if (s.is(ItemTags.SMALL_FLOWERS) && s.getItem() instanceof BlockItem) slot = i; }
+        if (slot < 0) return false;
+        int[] flowers = {0};
+        List<BlockPos> spots = new ArrayList<>();
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), s -> s.is(BlockTags.FLOWERS) || s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.DIRT) || s.is(Blocks.PODZOL) || s.is(Blocks.COARSE_DIRT),
+                (q, s) -> { if (s.is(BlockTags.FLOWERS)) flowers[0]++; else if (level.getBlockState(q.above()).isAir()) spots.add(q.above().immutable()); });
+        if (flowers[0] >= MAX_FLOWERS || spots.isEmpty()) return false;
+        ItemStack seed = c.getItem(slot);
+        BlockState flower = ((BlockItem) seed.getItem()).getBlock().defaultBlockState();
+        for (int tries = 0; tries < 6; tries++) {
+            BlockPos q = spots.get(level.random.nextInt(spots.size()));
+            if (!flower.canSurvive(level, q) || q.closerThan(house, 1.5)) continue;
+            level.setBlock(q, flower, 3);
+            seed.shrink(1);
+            c.setChanged();
+            level.playSound(null, q, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.6F, 1.4F);
+            FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, q.getX() + 0.5, q.getY() + 0.3, q.getZ() + 0.5, 5, 0.25, 0.2, 0.25, 0);
+            w.dartTo(Vec3.atCenterOf(q).add(0, 0.8, 0));
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ Decorator
+
+    /** Puts a flower (or sapling, fern, mushroom...) from the pantry into an empty flower pot, or lights an unlit candle. */
+    static boolean decorate(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
+        List<BlockPos> pots = new ArrayList<>(), candles = new ArrayList<>();
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r),
+                s -> s.is(Blocks.FLOWER_POT) || (s.is(BlockTags.CANDLES) || s.is(BlockTags.CANDLE_CAKES)) && s.hasProperty(AbstractCandleBlock.LIT) && !s.getValue(AbstractCandleBlock.LIT)
+                        && !(s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED) && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)),
+                (q, s) -> (s.is(Blocks.FLOWER_POT) ? pots : candles).add(q.immutable()));
+        if (!pots.isEmpty()) {
+            var full = ((FlowerPotBlock) Blocks.FLOWER_POT).getFullPotsView();
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack s = c.getItem(i);
+                if (!(s.getItem() instanceof BlockItem bi)) continue;
+                var pot = full.get(BuiltInRegistries.BLOCK.getKey(bi.getBlock()));
+                if (pot == null || pot.get() == Blocks.AIR) continue;
+                BlockPos q = pots.get(level.random.nextInt(pots.size()));
+                level.setBlock(q, pot.get().defaultBlockState(), 3);
+                s.shrink(1);
+                c.setChanged();
+                level.playSound(null, q, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 0.7F, 1.3F);
+                FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, q.getX() + 0.5, q.getY() + 0.6, q.getZ() + 0.5, 5, 0.2, 0.2, 0.2, 0);
+                w.dartTo(Vec3.atCenterOf(q).add(0, 0.8, 0));
+                return true;
+            }
+        }
+        if (candles.isEmpty()) return false;
+        BlockPos q = candles.get(level.random.nextInt(candles.size()));
+        level.setBlock(q, level.getBlockState(q).setValue(AbstractCandleBlock.LIT, true), 11);
+        level.playSound(null, q, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
+        FairyFx.particles(level, ParticleTypes.SMALL_FLAME, q.getX() + 0.5, q.getY() + 0.6, q.getZ() + 0.5, 3, 0.1, 0.1, 0.1, 0.01);
+        w.dartTo(Vec3.atCenterOf(q).add(0, 0.8, 0));
+        return true;
+    }
+
+    // ------------------------------------------------------------------ Cook
+
+    /** Wheat the cook always leaves in the pantry for the animals. */
+    public static final int KEEP_WHEAT = 8;
+    /** Most portions she cooks in one go. */
+    public static final int BATCH = 4;
+
+    /** Is there something to cook on near home: a furnace, smoker or blast furnace, or a lit campfire? */
+    @Nullable
+    static BlockPos stove(ServerLevel level, BlockPos house, int r) {
+        BlockPos[] at = {null};
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r),
+                s -> s.getBlock() instanceof net.minecraft.world.level.block.AbstractFurnaceBlock || s.is(BlockTags.CAMPFIRES) && s.getValue(CampfireBlock.LIT),
+                (q, s) -> { if (at[0] == null) at[0] = q.immutable(); });
+        return at[0];
+    }
+
+    /** Cooks raw food from the pantry (up to {@link #BATCH}), or bakes bread, cookies or a pumpkin pie. @return portions made. */
+    static int cook(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
+        BlockPos stove = stove(level, house, r);
+        if (stove == null) return 0;
+        int made = 0;
+        for (int i = 0; i < c.getContainerSize() && made == 0; i++) {
+            ItemStack raw = c.getItem(i);
+            if (raw.isEmpty() || !raw.has(DataComponents.FOOD)) continue;
+            ItemStack out = cooked(level, raw);
+            if (out.isEmpty() || !out.has(DataComponents.FOOD)) continue;
+            int n = Math.min(BATCH, raw.getCount());
+            ItemStack all = out.copyWithCount(out.getCount() * n);
+            if (!fits(c, all)) continue;
+            raw.shrink(n);
+            store(c, all);
+            made = n;
+        }
+        if (made == 0) made = bake(c);
+        if (made == 0) return 0;
+        level.playSound(null, stove, SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.8F, 1.2F);
+        FairyFx.particles(level, ParticleTypes.SMOKE, stove.getX() + 0.5, stove.getY() + 1.1, stove.getZ() + 0.5, 6, 0.2, 0.1, 0.2, 0.01);
+        FairyFx.particles(level, ParticleTypes.HEART, stove.getX() + 0.5, stove.getY() + 1.4, stove.getZ() + 0.5, 1, 0.1, 0.1, 0.1, 0);
+        w.dartTo(Vec3.atCenterOf(stove).add(0, 1.0, 0));
+        return made;
+    }
+
+    private static ItemStack cooked(ServerLevel level, ItemStack raw) {
+        var in = new SingleRecipeInput(raw.copyWithCount(1));
+        var rm = level.getRecipeManager();
+        var r = rm.getRecipeFor(RecipeType.SMOKING, in, level);
+        if (r.isEmpty()) r = rm.getRecipeFor(RecipeType.SMELTING, in, level).map(h -> (net.minecraft.world.item.crafting.RecipeHolder) h);
+        return r.map(h -> ((net.minecraft.world.item.crafting.Recipe<?>) h.value()).getResultItem(level.registryAccess()).copy()).orElse(ItemStack.EMPTY); // any recipe class, modded ones too
+    }
+
+    /** Bread (3 wheat), cookies (2 wheat and cocoa beans: 8) or pumpkin pie (pumpkin, sugar, egg). Keeps some wheat. */
+    private static int bake(Container c) {
+        if (count(c, Items.PUMPKIN) >= 1 && count(c, Items.SUGAR) >= 1 && count(c, Items.EGG) >= 1 && fits(c, new ItemStack(Items.PUMPKIN_PIE))) {
+            take(c, Items.PUMPKIN, 1); take(c, Items.SUGAR, 1); take(c, Items.EGG, 1);
+            store(c, new ItemStack(Items.PUMPKIN_PIE));
+            return 1;
+        }
+        int wheat = count(c, Items.WHEAT) - KEEP_WHEAT;
+        if (wheat >= 2 && count(c, Items.COCOA_BEANS) >= 1 && fits(c, new ItemStack(Items.COOKIE, 8))) {
+            take(c, Items.WHEAT, 2); take(c, Items.COCOA_BEANS, 1);
+            store(c, new ItemStack(Items.COOKIE, 8));
+            return 8;
+        }
+        int loaves = Math.min(BATCH, wheat / 3);
+        if (loaves > 0 && fits(c, new ItemStack(Items.BREAD, loaves))) {
+            take(c, Items.WHEAT, loaves * 3);
+            store(c, new ItemStack(Items.BREAD, loaves));
+            return loaves;
+        }
+        return 0;
+    }
+
+    static int count(Container c, net.minecraft.world.item.Item it) {
+        int n = 0;
+        for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(it)) n += c.getItem(i).getCount();
+        return n;
+    }
+
+    private static void take(Container c, net.minecraft.world.item.Item it, int n) {
+        for (int i = 0; i < c.getContainerSize() && n > 0; i++) {
+            ItemStack s = c.getItem(i);
+            if (!s.is(it)) continue;
+            int k = Math.min(n, s.getCount());
+            s.shrink(k);
+            n -= k;
+        }
+        c.setChanged();
+    }
+
+    static void store(Container c, ItemStack s) {
+        for (int i = 0; i < c.getContainerSize() && !s.isEmpty(); i++) {
+            ItemStack in = c.getItem(i);
+            if (in.isEmpty()) { c.setItem(i, s.copy()); s.setCount(0); }
+            else if (ItemStack.isSameItemSameComponents(in, s) && in.getCount() < in.getMaxStackSize()) {
+                int n = Math.min(s.getCount(), in.getMaxStackSize() - in.getCount());
+                in.grow(n);
+                s.shrink(n);
+            }
+        }
+        c.setChanged();
+    }
+
+    /** Whether all of {@code s} fits. */
+    static boolean fits(Container c, ItemStack s) {
+        int room = 0;
+        for (int i = 0; i < c.getContainerSize() && room < s.getCount(); i++) {
+            ItemStack in = c.getItem(i);
+            if (in.isEmpty()) room += s.getMaxStackSize();
+            else if (ItemStack.isSameItemSameComponents(in, s)) room += in.getMaxStackSize() - in.getCount();
+        }
+        return room >= s.getCount();
+    }
+
+    // ------------------------------------------------------------------ Guard
+
+    /** How far past the chores' reach she keeps watch, and how high or low (the Combat warnings' 16-block limit). */
+    public static final int GUARD_EXTRA = 8, GUARD_HEIGHT = 16;
+
+    /** The nearest monster close to home, if any. */
+    @Nullable
+    static net.minecraft.world.entity.Mob intruder(ServerLevel level, BlockPos house, int r) {
+        var box = new net.minecraft.world.phys.AABB(house).inflate(r + GUARD_EXTRA, GUARD_HEIGHT, r + GUARD_EXTRA);
+        var c = Vec3.atCenterOf(house);
+        return level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box, m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy && !m.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING))
+                .stream().min(java.util.Comparator.comparingDouble(m -> m.distanceToSqr(c))).orElse(null);
+    }
+
+    /** She flies at it, makes it glow so you can see it, and shouts for you. @return the monster, or null. */
+    @Nullable
+    static net.minecraft.world.entity.Mob guard(ServerLevel level, BlockPos house, int r, WildFairyEntity w) {
+        var m = intruder(level, house, r);
+        if (m == null) return null;
+        m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 20 * 20, 0, false, false));
+        w.dartTo(m.position().add(0, m.getBbHeight() + 1.2, 0));
+        FairyFx.particles(level, ParticleTypes.ANGRY_VILLAGER, m.getX(), m.getY() + m.getBbHeight() + 0.4, m.getZ(), 2, 0.2, 0.1, 0.2, 0);
+        level.playSound(null, m.blockPosition(), net.minecraft.sounds.SoundEvents.BELL_BLOCK, SoundSource.NEUTRAL, 0.5F, 1.8F);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ Tinkerer
+
+    /** A crafting table or an anvil near home to work at. */
+    @Nullable
+    static BlockPos bench(ServerLevel level, BlockPos house, int r) {
+        BlockPos[] at = {null};
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), s -> s.is(Blocks.CRAFTING_TABLE) || s.is(BlockTags.ANVIL) || s.is(Blocks.SMITHING_TABLE),
+                (q, s) -> { if (at[0] == null) at[0] = q.immutable(); });
+        return at[0];
+    }
+
+    /** How much she mends at a time: a fortieth of its durability (at least 1 point), so a worn-out tool takes about 20 minutes. */
+    public static final int MEND_PARTS = 40;
+
+    /** Mends a little of a worn tool or armour piece in the pantry, at a bench near home. */
+    static boolean mend(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
+        BlockPos bench = null;
+        for (int i = 0; i < c.getContainerSize(); i++) {
+            ItemStack s = c.getItem(i);
+            if (!s.isDamageableItem() || !s.isDamaged()) continue;
+            if (bench == null && (bench = bench(level, house, r)) == null) return false;
+            s.setDamageValue(Math.max(0, s.getDamageValue() - Math.max(1, s.getMaxDamage() / MEND_PARTS)));
+            c.setChanged();
+            level.playSound(null, bench, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.25F, 1.9F);
+            FairyFx.particles(level, ParticleTypes.WAX_ON, bench.getX() + 0.5, bench.getY() + 1.1, bench.getZ() + 0.5, 6, 0.25, 0.1, 0.25, 0.05);
+            w.dartTo(Vec3.atCenterOf(bench).add(0, 1.0, 0));
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ Busywork
+
+    /** A block she likes to fuss over near home, and the sparkle it gets. */
+    @Nullable
+    static ParticleOptions station(BlockState s) {
+        if (s.is(Blocks.LECTERN) || s.is(Blocks.ENCHANTING_TABLE) || s.is(net.neoforged.neoforge.common.Tags.Blocks.BOOKSHELVES) || s.is(Blocks.CHISELED_BOOKSHELF)) return ParticleTypes.ENCHANT;
+        if (s.is(Blocks.COMPOSTER)) return ParticleTypes.COMPOSTER;
+        if (s.is(BlockTags.CAULDRONS) || s.is(Blocks.BREWING_STAND)) return ParticleTypes.BUBBLE_POP;
+        if (s.is(Blocks.NOTE_BLOCK) || s.is(Blocks.JUKEBOX)) return ParticleTypes.NOTE;
+        if (s.is(BlockTags.FLOWER_POTS) || s.is(BlockTags.FLOWERS)) return ParticleTypes.HAPPY_VILLAGER;
+        if (s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.LOOM) || s.is(Blocks.CARTOGRAPHY_TABLE) || s.is(Blocks.FLETCHING_TABLE) || s.is(Blocks.SMITHING_TABLE)) return ParticleTypes.WAX_ON;
+        if (s.is(BlockTags.BEDS) || s.is(BlockTags.WOOL_CARPETS)) return ParticleTypes.CHERRY_LEAVES;
+        if (s.is(Blocks.BELL) || s.is(BlockTags.CANDLES) || s.is(Blocks.LANTERN)) return ParticleTypes.END_ROD;
+        return null;
+    }
+
+    /** Stations near the house (at most 32), looked up every 30 s. */
+    static List<BlockPos> stations(ServerLevel level, BlockPos house, int r) {
+        List<BlockPos> l = new ArrayList<>();
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r), s -> station(s) != null, (q, s) -> { if (l.size() < 32) l.add(q.immutable()); });
+        return l;
+    }
+
+    /** She flies over to one of them and fusses: sparkles, a page turned, a note hummed. */
+    static void fuss(ServerLevel level, BlockPos at, WildFairyEntity w) {
+        BlockState s = level.getBlockState(at);
+        ParticleOptions fx = station(s);
+        if (fx == null) return;
+        w.dartTo(Vec3.atCenterOf(at).add(0, 0.9, 0));
+        FairyFx.particles(level, fx, at.getX() + 0.5, at.getY() + 1.1, at.getZ() + 0.5, 4, 0.25, 0.15, 0.25, fx == ParticleTypes.NOTE ? 1 : 0.02);
+        if (s.is(Blocks.LECTERN) || s.is(net.neoforged.neoforge.common.Tags.Blocks.BOOKSHELVES)) level.playSound(null, at, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.5F, 1.4F);
+        else if (s.is(Blocks.NOTE_BLOCK)) level.playSound(null, at, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.4F, 0.8F + level.random.nextFloat() * 0.8F);
+        else if (s.is(Blocks.COMPOSTER)) level.playSound(null, at, SoundEvents.COMPOSTER_FILL, SoundSource.BLOCKS, 0.4F, 1.5F);
+    }
+
+    /** For the tests. */
+    public static boolean isStation(BlockState s) { return station(s) != null; }
+}

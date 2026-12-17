@@ -511,6 +511,24 @@ public final class FairyExplorer {
         return ringTo(p, f, tier, level, target, kind, label, now);
     }
 
+    /**
+     * 1.2.0 (): your
+     * tamed animals within 8 blocks that aren't sitting, and players within 5 blocks who are sneaking (so nobody is taken
+     * by accident), come along on a Fairy ring trip.
+ */
+    public static java.util.List<net.minecraft.world.entity.Entity> ringCompanions(ServerPlayer p) {
+        java.util.List<net.minecraft.world.entity.Entity> l = new java.util.ArrayList<>();
+        for (var e : p.serverLevel().getEntities(p, p.getBoundingBox().inflate(8), x -> x.isAlive() && !x.isPassenger())) {
+            if (e instanceof ServerPlayer other) {
+                if (!other.isSpectator() && other.isShiftKeyDown() && other.distanceToSqr(p) <= 5 * 5) l.add(other);
+            } else if (e instanceof net.minecraft.world.entity.OwnableEntity o && p.getUUID().equals(o.getOwnerUUID())
+                    && !(e instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isOrderedToSit())
+                    && !(e instanceof net.minecraft.world.entity.Mob m && m.isLeashed() && !(m.getLeashHolder() instanceof net.minecraft.world.entity.player.Player))
+                    && !(e instanceof FairyEntity)) l.add(e);
+        }
+        return l;
+    }
+
     @Nullable
     private static Component ringTo(ServerPlayer p, FairyEntity f, int tier, ServerLevel level, BlockPos target, String kind, Component label, long now) {
         BlockPos land = safeLanding(level, target, kind.equals("structure") ? 24 : 0);
@@ -520,9 +538,27 @@ public final class FairyExplorer {
         long cd = FairySpells.fullCooldown(Config.byTier(Config.RING_MINUTES.get(), tier) * 60.0); // 0.39.0: not halved after a reunion
         FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("ring", now + cd));
         ringEffect(level, p.position());
+        java.util.List<net.minecraft.world.entity.Entity> along = Config.RING_COMPANIONS.get() ? ringCompanions(p) : java.util.List.of(); // 1.2.0
         p.teleportTo(level, land.getX() + 0.5, land.getY(), land.getZ() + 0.5, p.getYRot(), p.getXRot());
         p.resetFallDistance();
         ringEffect(level, p.position());
+        int i = 0;
+        for (net.minecraft.world.entity.Entity e : along) { // in a little ring around you, so nobody lands in a wall
+            double a = (i++ * Math.PI * 2) / Math.max(1, along.size());
+            BlockPos spot = safeLanding(level, BlockPos.containing(land.getX() + 0.5 + Math.cos(a) * 1.8, land.getY(), land.getZ() + 0.5 + Math.sin(a) * 1.8), 0);
+            if (spot == null) spot = land;
+            if (e instanceof ServerPlayer other) {
+                other.teleportTo(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, other.getYRot(), other.getXRot());
+                other.resetFallDistance();
+                other.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.ring_along", f.getDisplayName(), p.getDisplayName()), false);
+                FairyManager.ensure(other);
+                for (FairyEntity fe : FairyManager.all(other)) fe.teleportToOwner(other);
+            } else {
+                e.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+                e.resetFallDistance();
+            }
+        }
+        if (along.stream().anyMatch(e -> !(e instanceof ServerPlayer))) p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.ring_pets", f.getDisplayName()), false);
         FairyManager.ensure(p);
         for (FairyEntity e : FairyManager.all(p)) e.teleportToOwner(p);
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.ring", f.getDisplayName(), label), false);

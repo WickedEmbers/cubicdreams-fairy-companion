@@ -45,10 +45,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
     public int shownCount() { return shown.size(); }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); if (owner != null) tag.putUUID("Owner", owner); }
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); if (owner != null) tag.putUUID("Owner", owner); if (lastNear != 0) tag.putLong("LastNear", lastNear); }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null; }
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null; lastNear = tag.getLong("LastNear"); }
 
     @Override
     public void setRemoved() { super.setRemoved(); clear(); }
@@ -70,6 +70,9 @@ public class FairyHouseBlockEntity extends BlockEntity {
         long t = level.getGameTime() / 20; // once a second from here
         if (t % 30 == 0 && Config.HOUSE_DECORATIONS.get()) be.measureComfort(level);
         if (t % 30 == 15 && Config.HOUSE_CHORES.get()) be.chore(level);
+        if (t % 30 == 5 && Config.HOUSE_BUSYWORK.get()) be.stations = FairyHomeLife.stations(level, pos, be.choreRange()); // 1.2.0
+        if (t % 10 == 5 && Config.HOUSE_BUSYWORK.get()) be.busywork(level);
+        if (Config.HOUSE_WELCOME.get()) be.welcome(level);
     }
 
     // ------------------------------------------------------------------ 0.31.0 (W6): decorations make her house cosy
@@ -107,9 +110,13 @@ public class FairyHouseBlockEntity extends BlockEntity {
     /** 0.38.0 (review): the crowd counts. Reach: 1 block per fairy at home, at least {@link #CHORE_MIN_RANGE}. */
     public static final int CHORE_MIN_RANGE = 4, FAIRIES_PER_CHORE = 4;
     public int choreRange() { return Math.max(CHORE_MIN_RANGE, shown.size()); }
-    /** Today's chores, for the note: crops harvested, things picked up, animals fed. */
-    private int harvested, pickedUp, fed;
+    /** Today's chores, for the note, and (1.2.0) the ones since you last came home: see {@link FairyHomeLife#COUNTS}. */
+    private final int[] today = new int[FairyHomeLife.COUNTS.length], since = new int[FairyHomeLife.COUNTS.length];
     private long choreDay = -1;
+    /** 1.2.0: the next helper to start the round, so they take turns. */
+    private int turn;
+    private void count(int kind, int n) { today[kind] += n; since[kind] += n; }
+    public int today(int kind) { return today[kind]; }
 
     /** The chest (or other container) right beside or under the house, if any. */
     @Nullable
@@ -155,22 +162,90 @@ public class FairyHouseBlockEntity extends BlockEntity {
  */
     public void chore(ServerLevel level) {
         if (shown.isEmpty()) return;
-        var c = chest(level);
-        if (c == null) return;
-        java.util.List<WildFairyEntity> helpers = new java.util.ArrayList<>();
-        for (UUID e : shown.values()) if (level.getEntity(e) instanceof WildFairyEntity w && w.isAlive()) helpers.add(w);
+        java.util.List<WildFairyEntity> helpers = helpers(level);
         if (helpers.isEmpty()) return;
         long day = level.getDayTime() / 24000L;
-        if (day != choreDay) { choreDay = day; harvested = pickedUp = fed = 0; }
+        if (day != choreDay) { choreDay = day; java.util.Arrays.fill(today, 0); }
+        boolean jobs = jobsForTests != null ? jobsForTests : Config.HOUSE_JOBS.get();
+        if (jobs) for (WildFairyEntity w : helpers) guard(level, w); // 1.2.0: guards keep watch, chest or not
+        var c = chest(level);
+        if (c == null) return;
         // 0.38.0 (review): one chore every 30 s per 4 fairies at home (at least one)
         int chores = Math.max(1, helpers.size() / FAIRIES_PER_CHORE);
         WildFairyEntity last = null;
         for (int i = 0; i < chores; i++) {
-            WildFairyEntity helper = helpers.get(i % helpers.size());
-            if (harvest(level, c, helper) || pickUp(level, c, helper) || feed(level, c, helper)) last = helper;
+            WildFairyEntity helper = helpers.get((turn + i) % helpers.size());
+            // 1.2.0: her own job first, then she helps with the rest
+            if (jobs && job(level, helper, c) || harvest(level, c, helper) || pickUp(level, c, helper) || feed(level, c, helper)) last = helper;
             else break; // nothing left to do
         }
+        turn = (turn + chores) % Math.max(1, helpers.size());
         if (last != null) note(c, last);
+    }
+
+    /** The stand-ins that are out and about. */
+    private java.util.List<WildFairyEntity> helpers(ServerLevel level) {
+        java.util.List<WildFairyEntity> l = new java.util.ArrayList<>();
+        for (UUID e : shown.values()) if (level.getEntity(e) instanceof WildFairyEntity w && w.isAlive()) l.add(w);
+        return l;
+    }
+
+    /** The profile a stand-in shows, or null. */
+    @Nullable
+    public FairyProfile profileOf(ServerLevel level, WildFairyEntity w) {
+        if (owner == null || !(level.getPlayerByUUID(owner) instanceof ServerPlayer p)) return null;
+        for (var e : shown.entrySet()) if (e.getValue().equals(w.getUUID())) return p.getData(FairyCompanion.FAIRY_DATA).profile(e.getKey());
+        return null;
+    }
+
+    /** Tests turn jobs on for one house only (the config is shared by every test running at the same time). */
+    @Nullable public Boolean jobsForTests;
+
+    /** A guard calls you at most once in 3 minutes per house. */
+    public static final long GUARD_CALL_TICKS = 3600;
+    private long nextGuardCall;
+
+    /** 1.2.0: a guard flies at a monster near home, makes it glow and calls you (if you're within 96 blocks). */
+    private boolean guard(ServerLevel level, WildFairyEntity w) {
+        FairyProfile q = profileOf(level, w);
+        if (q == null || FairyHomeLife.job(q) != FairyHomeLife.Job.GUARD) return false;
+        var m = FairyHomeLife.guard(level, worldPosition, choreRange(), w);
+        if (m == null) return false;
+        count(FairyHomeLife.GUARDED, 1);
+        long now = level.getGameTime();
+        if (now < nextGuardCall) return true; // a mob farm next door shouldn't mean a shout every 30 s
+        nextGuardCall = now + GUARD_CALL_TICKS;
+        if (owner != null && level.getPlayerByUUID(owner) instanceof ServerPlayer p && p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition)) < 96 * 96)
+            p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.guard_spotted", w.getDisplayName(), m.getDisplayName()), false);
+        return true;
+    }
+
+    /** 1.2.0: her own job's chore. */
+    private boolean job(ServerLevel level, WildFairyEntity w, net.minecraft.world.Container c) {
+        FairyProfile q = profileOf(level, w);
+        if (q == null) return false;
+        int r = choreRange();
+        switch (FairyHomeLife.job(q)) {
+            case FARMER: return harvest(level, c, w);
+            case TIDIER: return pickUp(level, c, w);
+            case SHEPHERD: return feed(level, c, w);
+            case GARDENER:
+                if (FairyHomeLife.grow(level, worldPosition, r, w)) { count(FairyHomeLife.GROWN, 1); return true; }
+                if (FairyHomeLife.plant(level, worldPosition, r, c, w)) { count(FairyHomeLife.PLANTED, 1); return true; }
+                return false;
+            case DECORATOR:
+                if (FairyHomeLife.decorate(level, worldPosition, r, c, w)) { count(FairyHomeLife.DECORATED, 1); return true; }
+                return false;
+            case TINKERER:
+                if (FairyHomeLife.mend(level, worldPosition, r, c, w)) { count(FairyHomeLife.MENDED, 1); return true; }
+                return false;
+            case COOK: {
+                int n = FairyHomeLife.cook(level, worldPosition, r, c, w);
+                if (n > 0) count(FairyHomeLife.COOKED, n);
+                return n > 0;
+            }
+            default: return false;
+        }
     }
 
     private boolean harvest(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
@@ -190,7 +265,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
             level.setBlock(q, crop.getStateForAge(0), 3);
             cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, q.getX() + 0.5, q.getY() + 0.5, q.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0);
             w.dartTo(net.minecraft.world.phys.Vec3.atCenterOf(q).add(0, 0.8, 0));
-            harvested++;
+            count(FairyHomeLife.HARVESTED, 1);
             return true;
         }
         return false;
@@ -205,7 +280,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
             if (s.getCount() == before) continue; // no room for this one
             if (s.isEmpty()) e.discard(); else e.setItem(s);
             w.dartTo(e.position().add(0, 0.8, 0));
-            pickedUp++;
+            count(FairyHomeLife.PICKED_UP, 1);
             return true;
         }
         return false;
@@ -228,7 +303,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
             a.setInLove(owner);
             partner.setInLove(owner);
             w.dartTo(a.position().add(0, 1.5, 0));
-            fed += 2;
+            count(FairyHomeLife.FED, 2);
             return true;
         }
         return false;
@@ -238,9 +313,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     private void note(net.minecraft.world.Container c, WildFairyEntity w) {
         List<net.minecraft.network.chat.Component> lines = new java.util.ArrayList<>();
         var style = net.minecraft.network.chat.Style.EMPTY.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY);
-        if (harvested > 0) lines.add(net.minecraft.network.chat.Component.translatable("note.cubicdreams_fairy_companion.harvested", harvested).withStyle(style));
-        if (pickedUp > 0) lines.add(net.minecraft.network.chat.Component.translatable("note.cubicdreams_fairy_companion.picked_up", pickedUp).withStyle(style));
-        if (fed > 0) lines.add(net.minecraft.network.chat.Component.translatable("note.cubicdreams_fairy_companion.fed", fed).withStyle(style));
+        for (int k = 0; k < today.length; k++) if (today[k] > 0) lines.add(net.minecraft.network.chat.Component.translatable("note.cubicdreams_fairy_companion." + FairyHomeLife.COUNTS[k], today[k]).withStyle(style));
         lines.add(net.minecraft.network.chat.Component.translatable("note.cubicdreams_fairy_companion.sign").withStyle(style.withColor(net.minecraft.ChatFormatting.LIGHT_PURPLE)));
         ItemStack note = null;
         for (int i = 0; i < c.getContainerSize(); i++) if (isNote(c.getItem(i))) note = c.getItem(i);
@@ -297,9 +370,90 @@ public class FairyHouseBlockEntity extends BlockEntity {
             w.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.MOB_SUMMONED, null);
             w.setRole(WildFairyEntity.Role.HOUSE, pos, be.owner);
             w.setColor(q.color());
+            w.setTrait(q.traitEnum()); // 1.2.0: her own voice at home
             if (!q.name().isEmpty()) w.setCustomName(net.minecraft.network.chat.Component.literal(q.name()));
             level.addFreshEntity(w);
             be.shown.put(id, w.getUUID());
         }
+    }
+
+    // ------------------------------------------------------------------ 1.2.0: busywork, welcome home, talking to her
+
+    private java.util.List<BlockPos> stations = java.util.List.of();
+
+    /** Every 10 s, sometimes: one of them flies over to a station near home and fusses over it. */
+    public void busywork(ServerLevel level) {
+        if (stations.isEmpty() || level.random.nextInt(3) == 0) return;
+        var helpers = helpers(level);
+        if (helpers.isEmpty()) return;
+        BlockPos at = stations.get(level.random.nextInt(stations.size()));
+        FairyHomeLife.fuss(level, at, helpers.get(level.random.nextInt(helpers.size())));
+    }
+
+    /** You count as away beyond this, for at least {@link #AWAY_TICKS}; back within {@link #HOME_NEAR} they fly out to you. */
+    public static final double AWAY_RANGE = 48, HOME_NEAR = 16;
+    public static final long AWAY_TICKS = 6000;
+    /** When you were last within {@link #AWAY_RANGE} (game time), saved. */
+    private long lastNear;
+    private boolean welcomeDue;
+    public void forgetLastNear(long t) { lastNear = t; } // for the tests
+
+    /** Once a second: notices you coming home after a while away, and the fairies fly out with a report. */
+    public boolean welcome(ServerLevel level) {
+        if (owner == null || !(level.getPlayerByUUID(owner) instanceof ServerPlayer p) || p.isSpectator()) return false;
+        long now = level.getGameTime();
+        double d2 = p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition));
+        if (d2 > AWAY_RANGE * AWAY_RANGE) return false;
+        if (lastNear == 0) { lastNear = now; setChanged(); return false; }
+        if (now - lastNear >= AWAY_TICKS) welcomeDue = true;
+        if (now - lastNear > 200) setChanged();
+        lastNear = now;
+        if (!welcomeDue || d2 > HOME_NEAR * HOME_NEAR) return false;
+        var helpers = helpers(level);
+        if (helpers.isEmpty()) return false; // nobody home to say hello yet; they will once they're out
+        welcomeDue = false;
+        WildFairyEntity first = helpers.get(level.random.nextInt(helpers.size()));
+        for (int i = 0; i < helpers.size(); i++) {
+            double a = i * Math.PI * 2 / helpers.size();
+            WildFairyEntity w = helpers.get(i);
+            w.dartTo(p.position().add(Math.cos(a) * 1.5, 1.6, Math.sin(a) * 1.5));
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HEART, w.getX(), w.getY() + 0.3, w.getZ(), 2, 0.2, 0.2, 0.2, 0);
+        }
+        level.playSound(null, worldPosition, FairyCompanion.SOUND_HAPPY.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 0.9F, 1.3F);
+        FairyProfile fq = profileOf(level, first);
+        net.minecraft.network.chat.Component name = first.getDisplayName();
+        var trait = fq == null ? null : fq.traitEnum();
+        p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg(trait, helpers.size() > 1 ? "message.cubicdreams_fairy_companion.welcome_home_all" : "message.cubicdreams_fairy_companion.welcome_home", name), false);
+        net.minecraft.network.chat.MutableComponent report = null;
+        for (int k = 0; k < since.length; k++) {
+            if (since[k] <= 0) continue;
+            var part = net.minecraft.network.chat.Component.translatable("report.cubicdreams_fairy_companion." + FairyHomeLife.COUNTS[k], since[k]);
+            report = report == null ? part : report.append(net.minecraft.network.chat.Component.translatable("report.cubicdreams_fairy_companion.and")).append(part);
+        }
+        p.displayClientMessage(report == null ? cubicdreams.fairycompanion.entity.FairyVoice.msg(trait, "message.cubicdreams_fairy_companion.welcome_quiet")
+                : net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.welcome_report", report).withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), false);
+        java.util.Arrays.fill(since, 0);
+        return true;
+    }
+
+    /** 1.2.0: you click one of them. Sneaking, you give her the next job; otherwise she says hello and what she's up to. */
+    public boolean clicked(ServerPlayer p, WildFairyEntity w) {
+        if (!(level instanceof ServerLevel sl) || !p.getUUID().equals(owner)) return false;
+        FairyProfile q = profileOf(sl, w);
+        if (q == null) return false;
+        FairyHomeLife.Job j = FairyHomeLife.job(q);
+        if (p.isShiftKeyDown()) {
+            FairyHomeLife.Job nj = j.next();
+            cubicdreams.fairycompanion.entity.FairyManager.updateFairy(p, q.id(), x -> x.withExtra("job", nj.key()));
+            p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.job_set." + nj.key(), w.getDisplayName(),
+                    net.minecraft.network.chat.Component.translatable("job.cubicdreams_fairy_companion." + nj.key())), false);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.WAX_ON, w.getX(), w.getY() + 0.3, w.getZ(), 6, 0.2, 0.2, 0.2, 0.02);
+        } else {
+            p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.home_hello." + j.key(), w.getDisplayName(),
+                    net.minecraft.network.chat.Component.translatable("job.cubicdreams_fairy_companion." + j.key())), false);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.HEART, w.getX(), w.getY() + 0.4, w.getZ(), 1, 0.1, 0.1, 0.1, 0);
+        }
+        sl.playSound(null, w.blockPosition(), FairyCompanion.SOUND_CHIME.get(), net.minecraft.sounds.SoundSource.NEUTRAL, 0.6F, 1.5F);
+        return true;
     }
 }

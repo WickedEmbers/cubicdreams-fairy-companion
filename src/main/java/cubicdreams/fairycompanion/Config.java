@@ -502,6 +502,12 @@ public final class Config {
             .define("wild.riddles", true);
     public static final ModConfigSpec.DoubleValue PRECIOUS_CHANCE = B.comment("1.1.0: chance that a fairy you start befriending also wishes for one of your most precious things (give it: befriended at once, she gives it back a game day later; show it for 3 s: two wishes).")
             .defineInRange("wild.preciousChance", 0.2, 0.0, 1.0);
+    public static final ModConfigSpec.BooleanValue QUESTS = B.comment("1.2.0: now and then a happy fairy who is out with you asks for help: a friend of hers stuck in a corked bottle nearby (sneak next to it to let her out), or her nemesis ran off with her favourite thing (get it back: a big happiness boost and a skill point). One at a time, at most one an hour, never in a fight; 10 minutes to do it, and nothing bad happens if you don't.")
+            .define("quests.enabled", true);
+    public static final ModConfigSpec.IntValue QUEST_CHANCE = B.comment("1.2.0: once the hour's pause is over, the chance each minute that she asks is 1 in this many.")
+            .defineInRange("quests.chance", 20, 1, 1000);
+    public static final ModConfigSpec.BooleanValue RING_COMPANIONS = B.comment("1.2.0: a Fairy ring trip takes along your tamed animals within 8 blocks (not sitting ones) and players within 5 blocks who are sneaking.")
+            .define("explorer.ringCompanions", true);
     public static final ModConfigSpec.BooleanValue PORTAL_WAYPOINTS = B.comment("1.1.0: arriving in another dimension through a portal, a fairy marks it as the place \"Portal home: <dimension>\" (one per dimension).")
             .define("explorer.portalWaypoints", true);
     public static final ModConfigSpec.BooleanValue OPEN_DOORS = B.comment("1.1.0: fairies open wooden doors and trapdoors the way villagers do, fly through and close them behind them (never iron ones, never in someone else's claim).")
@@ -517,6 +523,9 @@ public final class Config {
     public static final ModConfigSpec.IntValue HOUSES_PER_PLAYER = B.comment("Fairy houses each player may have.").defineInRange("house.perPlayer", 1, 0, 16);
     public static final ModConfigSpec.BooleanValue HOUSE_CHORES = B.comment("0.31.0: with a chest right beside (or under) the house, your parked fairies do small chores within 8 blocks every 30 seconds: harvest and replant ripe crops, pick up things left on the ground, feed pairs of animals with food from the chest. What they gather goes in the chest, with a note.").define("house.chores", true);
     public static final ModConfigSpec.BooleanValue HOUSE_DECORATIONS = B.comment("0.31.0: decorations within 6 blocks of the house make it cosier (flowers or plants, lanterns or candles, bookshelves, carpets or wool, banners): parked fairies refill and cheer up faster with each kind.").define("house.decorations", true);
+    public static final ModConfigSpec.BooleanValue HOUSE_JOBS = B.comment("1.2.0: each fairy at home has a job (helper, farmer, tidier, shepherd, gardener, decorator, guard, tinkerer, cook) and does that chore first; sneak + right-click her to give her the next job. Gardeners and decorators only use flowers you put in the chest; guards make monsters near the house glow and call you; tinkerers mend worn things in the chest at a crafting table or anvil; cooks need a furnace, smoker or lit campfire nearby and always leave 8 wheat.").define("house.jobs", true);
+    public static final ModConfigSpec.BooleanValue HOUSE_BUSYWORK = B.comment("1.2.0: fairies at home fly over to lecterns, composters, cauldrons, note blocks, flower pots, crafting tables, beds and the like nearby and fuss over them (sparkles and small sounds only).").define("house.busywork", true);
+    public static final ModConfigSpec.BooleanValue HOUSE_WELCOME = B.comment("1.2.0: come home after at least 5 minutes more than 48 blocks away and your fairies at home fly out to greet you, with a report of what they did while you were gone.").define("house.welcome", true);
     public static final ModConfigSpec.IntValue HOUSE_CAPACITY = B.comment("Parked fairies shown flying around a house (the rest are still kept, just not shown).")
             .defineInRange("house.capacity", 16, 0, 64);
     public static final ModConfigSpec.IntValue RECOVERY_MINUTES = B.comment("Grave watch: minutes of 'welcome back' after the reunion (no sparkle cost, cooldowns halved). 0 = off.")
