@@ -260,7 +260,7 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 3 Watchful and Morsels: TNT and low health warnings, and a snack when you need it.
 
-4 Forethought: she protects you before lava, big drops and water.
+4 Forethought: she protects you before lava, big drops and water, once each time.
 
 5 Safe haven: lava, the void or no air? She whisks you back to safe ground! Once every ten minutes.
 

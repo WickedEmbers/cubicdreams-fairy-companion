@@ -68,6 +68,15 @@ public class FairyScreen extends Screen {
         }
     }
 
+    /** 1.0.4 (): the text cut to this width with an ellipsis, so nothing runs into the next column. */
+    private net.minecraft.util.FormattedCharSequence fit(Component c, int w) {
+        if (font.width(c) <= w) return c.getVisualOrderText();
+        var cut = font.substrByWidth(c, w - font.width("\u2026"));
+        return net.minecraft.locale.Language.getInstance().getVisualOrder(net.minecraft.network.chat.FormattedText.composite(cut, net.minecraft.network.chat.FormattedText.of("\u2026")));
+    }
+
+    private boolean cut(Component c, int w) { return font.width(c) > w; }
+
     private static void send(byte action, String arg) {
         PacketDistributor.sendToServer(new FairyActionPayload(action, arg));
     }
@@ -104,6 +113,7 @@ public class FairyScreen extends Screen {
         nameBox = new EditBox(font, x, y, 150, 18, Component.translatable("screen.cubicdreams_fairy_companion.name"));
         nameBox.setMaxLength(FairyActionPayload.MAX_NAME);
         nameBox.setValue(s.name());
+        nameBox.moveCursorToStart(false); // 1.0.4: show the start of a long name, not its end
         nameBox.setHint(Component.translatable("screen.cubicdreams_fairy_companion.name_hint"));
         addRenderableWidget(nameBox);
         addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.save"), b -> send(FairyActionPayload.RENAME, nameBox.getValue()))
@@ -149,7 +159,7 @@ public class FairyScreen extends Screen {
         String[] bond = bond();
         if (!bond[6].equals("-1")) {
             Button diary = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.diary"), b -> send(FairyActionPayload.DIARY, ""))
-                    .bounds(left + W - 110, top + 74, 100, 18)
+                    .bounds(left + W - 110, top + 68, 100, 18)
                     .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.diary_tip"))).build();
             diary.active = !bond[6].equals("0");
             addRenderableWidget(diary);
@@ -167,12 +177,12 @@ public class FairyScreen extends Screen {
             inside.append("\n").append(Component.translatable("screen.cubicdreams_fairy_companion.pouch_line", n, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl).getDescription()));
         }
         Button pouch = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.pouch", snacks), b -> send(FairyActionPayload.POUCH, ""))
-                .bounds(left + W - 110, top + 93, 100, 18)
+                .bounds(left + W - 110, top + 87, 100, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(snacks == 0 ? "screen.cubicdreams_fairy_companion.pouch_empty_tip" : "screen.cubicdreams_fairy_companion.pouch_tip").append(inside))).build();
         pouch.active = snacks > 0;
         addRenderableWidget(pouch);
         // Focus (Companion 2) and fighting style, for the fairy shown
-        int fy = top + 112;
+        int fy = top + 106; // 1.0.4: the right column moved up, so the Big job, nemesis and favourite lines fit above the buttons
         if (s.known().contains("focus")) {
             Button focus = Button.builder(Component.translatable(s.focus().isEmpty() ? "screen.cubicdreams_fairy_companion.focus_off" : "screen.cubicdreams_fairy_companion.focus_on"),
                     b -> send(FairyActionPayload.FOCUS, "")).bounds(left + W - 110, fy, 100, 18)
@@ -180,17 +190,20 @@ public class FairyScreen extends Screen {
             addRenderableWidget(focus);
         }
         addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.style", Component.translatable("style.cubicdreams_fairy_companion." + s.style())),
-                b -> send(FairyActionPayload.STYLE, "")).bounds(left + W - 110, fy + 22, 100, 18)
+                b -> send(FairyActionPayload.STYLE, "")).bounds(left + W - 110, fy + 19, 100, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("style.cubicdreams_fairy_companion." + s.style() + ".desc"))).build());
         // 0.36.0: her nemesis and how brave she is against it (no longer changeable)
         if (!s.enemy().isEmpty()) {
             int c = s.courage(), stage = c / 1_000_000, pts = c / 1000 % 1000, next = c % 1000;
             String sk = new String[]{"scared", "wary", "brave", "seasoned"}[Math.min(3, Math.max(0, stage))];
             var label = Component.translatable("screen.cubicdreams_fairy_companion.enemy", Component.translatable(s.enemy()));
-            var w = new net.minecraft.client.gui.components.StringWidget(left + W - 110, fy + 49, 100, 9, label, font).alignLeft();
-            w.setTooltip(net.minecraft.client.gui.components.Tooltip.create(next > 0
+            var w = new net.minecraft.client.gui.components.StringWidget(left + W - 140, top + 158, 130, 9, label, font).alignRight(); // 1.0.4: wider, right-aligned
+            var tip = Component.empty();
+            if (cut(label, 130)) tip.append(label).append("\n"); // 1.0.4: the full name when it doesn't fit
+            tip.append(next > 0
                     ? Component.translatable("screen.cubicdreams_fairy_companion.enemy_tip", Component.translatable("nemesis_stage.cubicdreams_fairy_companion." + sk), pts, next)
-                    : Component.translatable("screen.cubicdreams_fairy_companion.enemy_tip_done", Component.translatable("nemesis_stage.cubicdreams_fairy_companion." + sk), pts)));
+                    : Component.translatable("screen.cubicdreams_fairy_companion.enemy_tip_done", Component.translatable("nemesis_stage.cubicdreams_fairy_companion." + sk), pts));
+            w.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tip));
             addRenderableWidget(w);
         }
     }
@@ -244,18 +257,25 @@ public class FairyScreen extends Screen {
         g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.points", s.points(), s.earned(), FairyTree.NODES), x, y, 0xFFE0E0E0, false);
         if (s.xpToNext() >= 0 && s.earned() < FairyTree.NODES)
             g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.next_point", s.xpToNext()), x, y + 10, 0xFFA0A0A0, false);
-        if (s.bigJobWait() >= 0)
-            g.drawString(font, s.bigJobWait() == 0 ? Component.translatable("screen.cubicdreams_fairy_companion.big_job_ready")
-                    : Component.translatable("screen.cubicdreams_fairy_companion.big_job_wait", s.bigJobWait()), left + W - 110, top + 100, 0xFFA0A0A0, false);
+        if (s.bigJobWait() >= 0) { // 1.0.4: under the buttons (it was drawn over the snack pouch), cut to fit, full text on hover
+            Component bj = s.bigJobWait() == 0 ? Component.translatable("screen.cubicdreams_fairy_companion.big_job_ready")
+                    : Component.translatable("screen.cubicdreams_fairy_companion.big_job_wait", s.bigJobWait());
+            var line = fit(bj, 130);
+            int bx = left + W - 10 - font.width(line), bjy = top + 147; // right-aligned under the buttons, up to 130 wide
+            g.drawString(font, line, bx, bjy, 0xFFA0A0A0, false);
+            if (cut(bj, 130) && mx >= bx && mx < left + W - 10 && my >= bjy - 1 && my < bjy + 9) g.renderTooltip(font, bj, mx, my);
+        }
         if (!s.favourite().isEmpty()) { // 0.27.0: her favourite thing
             var rl = net.minecraft.resources.ResourceLocation.tryParse(s.favourite());
             if (rl != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) {
                 var item = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl));
-                int fx = left + W - 110, fyy = top + 180;
+                // 1.0.4: was at 180, over the buttons below; now right-aligned, up to 200 wide (the friends line on the left is short)
+                Component line = Component.translatable("screen.cubicdreams_fairy_companion.favourite", item.getHoverName());
+                var shown = fit(line, 182);
+                int fyy = top + 170, fx = left + W - 10 - font.width(shown) - 18;
                 g.renderItem(item, fx, fyy - 4);
-                String line = Component.translatable("screen.cubicdreams_fairy_companion.favourite", item.getHoverName()).getString();
-                g.drawString(font, font.plainSubstrByWidth(line, 82), fx + 18, fyy, 0xFFF2C6DA, false);
-                if (mx >= fx && mx < fx + 100 && my >= fyy - 4 && my < fyy + 12)
+                g.drawString(font, shown, fx + 18, fyy, 0xFFF2C6DA, false);
+                if (mx >= fx && mx < left + W - 10 && my >= fyy - 4 && my < fyy + 12)
                     g.renderTooltip(font, font.split(Component.translatable("screen.cubicdreams_fairy_companion.favourite_tip", item.getHoverName()), 200), mx, my);
             }
         }
@@ -279,7 +299,7 @@ public class FairyScreen extends Screen {
         }
         if (traitHover) g.renderTooltip(font, font.split(Component.translatable("trait.cubicdreams_fairy_companion." + s.trait() + ".desc"), 200), mx, my);
         // 1.0.3: a small fairy in the colour you picked, so you see her look before pressing Apply
-        FairyRenderer.drawPreview(g, left + W - 40, top + 52, 64F, picked, (Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime()) + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+        FairyRenderer.drawPreview(g, left + W - 40, top + 46, 64F, picked, (Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime()) + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
     }
 
     private void bar(GuiGraphics g, int x, int y, Component label, float frac, int color) {
@@ -303,11 +323,12 @@ public class FairyScreen extends Screen {
             if (f.length < 8) continue;
             boolean resting = !f[6].equals("F") && !f[6].equals("O");
             // click a fairy's name (colour, name, trait, points) to show its own page in the Fairy, Toggles and Tree tabs
-            addRenderableWidget(new RowButton(left + 8, rosterY(row), 258, 18, f[0]));
+            addRenderableWidget(new RowButton(left + 8, rosterY(row), 258, 18, f[0], f[1]));
             Button b = Button.builder(Component.translatable(resting ? "screen.cubicdreams_fairy_companion.bring_out" : "screen.cubicdreams_fairy_companion.rest"),
                     x -> send(resting ? FairyActionPayload.OUT : FairyActionPayload.REST, f[0])).bounds(left + W - 90, rosterY(row), 70, 18).build();
-            b.active = s.out() && (resting ? f[6].equals("R") && outCount() < MAX_OUT : outCount() > 1);
-            if (!s.out()) b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.needs_out")));
+            // 1.0.4: the last fairy out can rest too (into the bottle), and with none out, Bring out calls one
+            b.active = resting ? f[6].equals("R") && (!s.out() || outCount() < MAX_OUT) : true;
+            if (!resting && outCount() <= 1) b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.rest_last")));
             else if (f[6].equals("A") || f[6].equals("H")) b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.status." + f[6] + ".tip")));
             else if (resting && outCount() >= MAX_OUT) b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.max_out", MAX_OUT)));
             addRenderableWidget(b);
@@ -317,10 +338,11 @@ public class FairyScreen extends Screen {
 
     private class RowButton extends Button {
         final String id;
-        RowButton(int x, int y, int w, int h, String id) {
+        RowButton(int x, int y, int w, int h, String id, String name) {
             super(x, y, w, h, Component.empty(), b -> { send(FairyActionPayload.VIEW, id); tab = lastTab = TAB_FAIRY; scroll = 0; }, DEFAULT_NARRATION);
             this.id = id;
-            setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.roster_open")));
+            Component open = Component.translatable("screen.cubicdreams_fairy_companion.roster_open"); // 1.0.4: her full name first when it's cut
+            setTooltip(net.minecraft.client.gui.components.Tooltip.create(cut(Component.literal(name), 80) ? Component.literal(name + "\n").append(open) : open));
         }
 
         @Override
@@ -359,11 +381,12 @@ public class FairyScreen extends Screen {
             try { color = Integer.parseInt(f[2]); } catch (NumberFormatException e) { color = 0xFFFFFF; }
             g.fill(x, y + 4, x + 10, y + 14, 0xFF000000 | color);
             Component name = f[1].isEmpty() ? Component.translatable("screen.cubicdreams_fairy_companion.unnamed") : Component.literal(f[1]);
-            g.drawString(font, net.minecraft.locale.Language.getInstance().getVisualOrder(font.substrByWidth(name, 80)), x + 14, y + 5, 0xFFE0E0E0, false);
-            g.drawString(font, Component.translatable("trait.cubicdreams_fairy_companion." + f[3]), x + 98, y + 5, 0xFFA0A0B0, false);
-            g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.roster_points", f[4], f[5]), x + 160, y + 5, 0xFF8A8A9A, false);
+            // 1.0.4: each column cut to its width (the status ran into the Rest button, long names were cut mid-letter)
+            g.drawString(font, fit(name, 80), x + 14, y + 5, 0xFFE0E0E0, false);
+            g.drawString(font, fit(Component.translatable("trait.cubicdreams_fairy_companion." + f[3]), 48), x + 98, y + 5, 0xFFA0A0B0, false);
+            g.drawString(font, fit(Component.translatable("screen.cubicdreams_fairy_companion.roster_points", f[4], f[5]), 54), x + 148, y + 5, 0xFF8A8A9A, false);
             Component st = Component.translatable("screen.cubicdreams_fairy_companion.status." + f[6]);
-            g.drawString(font, st, x + 218, y + 5, statusColor(f[6]), false);
+            g.drawString(font, fit(st, 54), x + 204, y + 5, statusColor(f[6]), false);
         }
         int ty = rosterY(Math.min(ROSTER_ROWS, r.size())) + 6;
         g.drawWordWrap(font, Component.translatable(r.size() <= 1 ? "screen.cubicdreams_fairy_companion.roster_one" : "screen.cubicdreams_fairy_companion.roster_many"),
@@ -541,7 +564,7 @@ public class FairyScreen extends Screen {
             case TAB_FAIRY -> renderFairy(g, mx, my);
             case TAB_ROSTER -> renderRoster(g);
             case TAB_BEHAVIOUR -> renderBehaviour(g);
-            case TAB_PLACES -> renderPlaces(g);
+            case TAB_PLACES -> renderPlaces(g, mx, my);
             case TAB_FIND -> renderFind(g);
             case TAB_FETCH -> renderFetch(g, mx, my);
             default -> renderTree(g, mx, my);
@@ -667,7 +690,7 @@ public class FairyScreen extends Screen {
         return n.length() > 24 ? n.substring(0, 24) : n;
     }
 
-    private void renderPlaces(GuiGraphics g) {
+    private void renderPlaces(GuiGraphics g, int mx, int my) {
         int x = left + 10;
         Component status = s.guiding().isEmpty() ? Component.translatable("screen.cubicdreams_fairy_companion.not_guiding")
                 : Component.translatable("screen.cubicdreams_fairy_companion.guiding", s.guiding().startsWith("#")
@@ -679,7 +702,8 @@ public class FairyScreen extends Screen {
             int y = placeY(row);
             int color = pl.known() ? (pl.mark() ? 0xFFE0E0E0 : 0xFFF0E0A0) : 0xFF707070;
             int nameW = pl.where().isEmpty() ? W - 100 : 104;
-            g.drawString(font, net.minecraft.locale.Language.getInstance().getVisualOrder(font.substrByWidth(pl.label(), nameW)), x, y + 4, color, false);
+            g.drawString(font, fit(pl.label(), nameW), x, y + 4, color, false);
+            if (cut(pl.label(), nameW) && mx >= x && mx < x + nameW && my >= y + 2 && my < y + 14) g.renderTooltip(font, pl.label(), mx, my); // 1.0.4
             if (!pl.where().isEmpty()) g.drawString(font, font.plainSubstrByWidth(pl.where(), W - 268), x + 110, y + 4, 0xFF8A8A9A, false);
             else if (!pl.known()) g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.place_unknown"), x + 110, y + 4, 0xFF606060, false);
         }
@@ -866,8 +890,9 @@ public class FairyScreen extends Screen {
             int x = fetchX(i), y = fetchY(i);
             Component name = st.isEmpty() ? Component.literal(id) : st.getHoverName();
             if (!st.isEmpty()) g.renderItem(st, x, y);
-            g.drawString(font, net.minecraft.locale.Language.getInstance().getVisualOrder(font.substrByWidth(name, (W - 34) / 2 - 46)), x + 20, y + 4, 0xFFE0E0E0, false);
-            if (mx >= x && mx < x + (W - 34) / 2 - 22 && my >= y && my < y + 16) g.renderTooltip(font, List.of(net.minecraft.locale.Language.getInstance().getVisualOrder(Component.literal(id))), mx, my);
+            g.drawString(font, fit(name, (W - 34) / 2 - 46), x + 20, y + 4, 0xFFE0E0E0, false);
+            if (mx >= x && mx < x + (W - 34) / 2 - 22 && my >= y && my < y + 16) // 1.0.4: the full name, then the id
+                g.renderTooltip(font, List.of(name.getVisualOrderText(), net.minecraft.locale.Language.getInstance().getVisualOrder(Component.literal(id).withStyle(net.minecraft.ChatFormatting.GRAY))), mx, my);
         }
     }
 

@@ -521,7 +521,8 @@ public class HeartStoneBlockEntity extends BlockEntity {
             Set<BlockPos> s = ACTIVE.get(sl.dimension());
             if (s == null || sl.getBlockState(e.getPos()).isAir()) return;
             for (BlockPos q : s) {
-                if (q.distSqr(e.getPos()) > 7 * 7 || !(sl.getBlockEntity(q) instanceof HeartStoneBlockEntity hs)) continue;
+                // 1.0.4 (play test): only a natural circle guards the blocks around it; a stone you crafted is your own home
+                if (q.distSqr(e.getPos()) > 7 * 7 || !(sl.getBlockEntity(q) instanceof HeartStoneBlockEntity hs) || !hs.natural) continue;
                 boolean ring = cubicdreams.fairycompanion.entity.FairyCircleWrath.ringPiece(sl, hs, e.getPos());
                 if (!ring && q.distSqr(e.getPos()) > 4 * 4) continue;
                 if (hs.angry()) return; // already cold; the swarm (if any) is on its way

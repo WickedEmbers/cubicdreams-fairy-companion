@@ -2,6 +2,17 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 1.0.4 (2026-12-17): menu layout, and fixes from the play test
+
+- **Menu layout review.** Every tab was screenshotted in a headless test client with long names, every skill learned and full lists. Fixed: on the Fairy tab the Big job line was drawn over the snack pouch button, and the favourite thing ran over the buttons below; the right column now has room for both, the nemesis and favourite lines are wider, and anything still too long ends in "…" with the full text on hover. On the Fairies tab the columns are cut to fit (the status ran into the Rest button). Long mark names on Places and long item names on Fetch end in "…" with the full name on hover. Two help lines (Fairies, Skills) were cut off after two lines and are shorter now. The name box shows the start of a long name.
+- **Fix: water breathing never ran out.** Forethought's water breathing lasted 40 s and came back every 20 s, and every fairy out cast it in turn, so you could stay under water for ever. Now water breathing and the Air bubble come once per dive for the whole group, and again after 3 s out of the water.
+- **Fix: falling into lava never "whisked you away".** The same thing happened with fire protection: Forethought kept you protected near lava, so you were never in danger and Safe haven (Hazards 5) had nothing to do. Now fire protection comes once per lava visit, and again after 10 s away from lava. In lava without fire protection, Safe haven brings you back. Without Hazards 5 there's no Safe haven.
+- **Fix: fairies missing after a Fairy ring trip.** A long teleport could leave a fairy frozen in a part of the world that doesn't run yet, while the mod still counted her as out. A fairy more than 96 blocks away, or one that isn't ticking while you are, is now replaced by a fresh one at your side within half a second. This also covers other teleports (waystones, commands).
+- **Fix: the last fairy couldn't be put to rest from the menu.** Rest on the last fairy out now puts her in her bottle (like `/fairy dismiss`), and Bring out calls a fairy when none are out.
+- **Fix: a crafted heart stone acted like a wild circle.** Breaking blocks near your own stone, holding a bottle or catching its fairies got the "that's our home" warning. Only natural circles guard their area now.
+- Noted for 1.1, not built: a waypoint for the portal you arrive through in another dimension.
+- 283 game tests (2 new in `PlayTest4Tests`: fire protection once per lava visit for two fairies; a fairy left far behind comes back).
+
 ### 1.0.3 (2026-12-16): colour preview before Apply
 
 - **Fix: clicking a colour swatch changed her colour at once.** It wasn't a preview: the click went straight to the server, and Apply only applied the hex box. Now a swatch (or typing a hex code) only picks a colour, and her colour changes when you press Apply. Closing the menu without Apply changes nothing. Rejected: changing her colour and reverting it after 30 seconds or on close; picking first needs no timer and nothing to undo.

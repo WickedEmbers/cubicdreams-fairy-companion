@@ -91,4 +91,49 @@ public final class PlayTest4Tests {
         h.assertTrue(FairyManager.weatherLoss(25, 5) == 25 && FairyManager.weatherLoss(10, 5) == 10, "and never take her lower");
         h.succeed();
     }
+
+    /** 1.0.4: fire protection near lava is once per lava visit for the whole group (it used to come back from fairy to fairy). */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void forethoughtFireIsOncePerLavaVisit(GameTestHelper h) {
+        clearArena(h);
+        h.setBlock(new BlockPos(10, -1, 8), Blocks.STONE);
+        h.setBlock(new BlockPos(10, 0, 8), Blocks.LAVA);
+        ServerPlayer p = player(h, 8, 1, 8);
+        teach(p, FairyTree.Branch.HAZARDS, 4);
+        summon(p);
+        second(p, FairyTree.Branch.HAZARDS, 4);
+        var fire = net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE;
+        FairyManager.forEachOut(p, f -> cubicdreams.fairycompanion.entity.FairyGuard.check(p));
+        h.assertTrue(p.hasEffect(fire) && cubicdreams.fairycompanion.entity.FairyGuard.usedForTests(p)[2], "fire protection near lava, once");
+        p.removeEffect(fire);
+        FairyManager.forEachOut(p, f -> cubicdreams.fairycompanion.entity.FairyGuard.check(p));
+        h.assertTrue(!p.hasEffect(fire), "the second fairy doesn't cast it again on the same visit");
+        h.setBlock(new BlockPos(10, 0, 8), Blocks.AIR);
+        h.runAfterDelay(cubicdreams.fairycompanion.entity.FairyGuard.AWAY_FROM_LAVA_SECONDS * 20 + 5, () -> {
+            FairyManager.forEachOut(p, f -> cubicdreams.fairycompanion.entity.FairyGuard.check(p));
+            h.assertTrue(!cubicdreams.fairycompanion.entity.FairyGuard.usedForTests(p)[2], "ten seconds away from lava: ready again");
+            h.setBlock(new BlockPos(10, 0, 8), Blocks.LAVA);
+            FairyManager.forEachOut(p, f -> cubicdreams.fairycompanion.entity.FairyGuard.check(p));
+            h.assertTrue(p.hasEffect(fire), "and protects you on the next lava visit");
+            h.setBlock(new BlockPos(10, 0, 8), Blocks.AIR);
+            p.removeAllEffects();
+            done(h, p);
+        });
+    }
+
+    /** 1.0.4: a fairy left far behind (after a long teleport) is replaced by a fresh one at your side. */
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void aFairyLeftFarBehindComesBack(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        FairyEntity old = FairyManager.get(p);
+        h.assertTrue(old != null, "she's out");
+        old.moveTo(old.getX() + FairyManager.LOST_DISTANCE + 20, old.getY(), old.getZ(), 0, 0);
+        FairyManager.ensure(p);
+        FairyEntity now = FairyManager.get(p);
+        h.assertTrue(now != null && now != old && now.distanceTo(p) < 8, "a fresh fairy at your side");
+        h.assertTrue(old.isRemoved(), "and the one left behind is gone");
+        done(h, p);
+    }
 }

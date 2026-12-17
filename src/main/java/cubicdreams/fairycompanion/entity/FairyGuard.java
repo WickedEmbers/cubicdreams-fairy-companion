@@ -56,12 +56,33 @@ public final class FairyGuard {
     private static final class Safe {
         @Nullable Vec3 pos;
         @Nullable net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level;
+        /**
+         * 1.0.4 (, lava never whisked her away): water breathing, the air bubble and fire
+         * protection are now once per dive or lava visit for the whole group, not once per cooldown per fairy. With several
+         * fairies each cast in turn, and a 40 s Forethought with a 20 s cooldown came back before it wore off, so it never ended
+         * and Safe haven never had a reason to fire. They come back after 3 s out of the water, or 10 s away from lava.
+ */
+        boolean breathUsed, airUsed, fireUsed;
+        long dryAt, noLavaAt;
+    }
+
+    /** Seconds out of the water, and away from lava, before her help for the next dive or lava visit is ready again. */
+    public static final int DRY_SECONDS = 3, AWAY_FROM_LAVA_SECONDS = 10;
+
+    private static void rearm(ServerPlayer p, Safe s, long now) {
+        if (p.isUnderWater()) s.dryAt = now;
+        else if (now - s.dryAt >= DRY_SECONDS * 20L) { s.breathUsed = false; s.airUsed = false; }
+        if (p.isInLava() || lavaWithin(p, 4)) s.noLavaAt = now;
+        else if (now - s.noLavaAt >= AWAY_FROM_LAVA_SECONDS * 20L) s.fireUsed = false;
     }
 
     private static final Map<UUID, Memory> MEMORY = new HashMap<>();
     private static final Map<UUID, Safe> SAFE = new HashMap<>();
 
     private FairyGuard() {}
+
+    /** Tests: whether the dive's water breathing and air bubble, and the lava visit's fire protection, are used up. */
+    public static boolean[] usedForTests(ServerPlayer p) { Safe s = SAFE.get(p.getUUID()); return s == null ? new boolean[3] : new boolean[]{s.breathUsed, s.airUsed, s.fireUsed}; }
 
     public static void forget(UUID key) { MEMORY.remove(key); SAFE.remove(key); }
     public static void forgetAll() { MEMORY.clear(); SAFE.clear(); GLIMMERS.clear(); }
@@ -72,6 +93,7 @@ public final class FairyGuard {
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
         rememberSafeGround(p, safe);
+        rearm(p, safe, now); // the same for every fairy's turn in a tick
         FairyEntity f = FairyManager.get(p);
         FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
         FairyProfile me = data.leaderProfile();
@@ -104,13 +126,14 @@ public final class FairyGuard {
             return;
         }
         // Air: about to drown
-        if (playing && data.has(FairyTree.Ability.AIR) && now >= m.nextAir && p.isUnderWater() && !p.canBreatheUnderwater()
+        if (playing && data.has(FairyTree.Ability.AIR) && !safe.airUsed && now >= m.nextAir && p.isUnderWater() && !p.canBreatheUnderwater()
                 && p.getAirSupply() < p.getMaxAirSupply() / 3) {
             if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.AIR_BUBBLE_COST.get())) {
                 p.setAirSupply(p.getMaxAirSupply());
                 cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.BUBBLE, p.getX(), p.getEyeY(), p.getZ(), 30, 0.3, 0.3, 0.3, 0.1);
                 f.castOn(p, FairyEntity.Spell.SHIELD);
                 say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.air_bubble", f.getDisplayName()));
+                safe.airUsed = true;
                 m.nextAir = now + FairySpells.cooldown(p, cd);
             } else m.nextAir = now + 20;
             return;
@@ -133,7 +156,7 @@ public final class FairyGuard {
             }
         }
         // Forethought: protects ahead of time, longer than the emergency versions
-        if (playing && data.has(FairyTree.Ability.FORETHOUGHT) && forethought(p, f, m, now, tier, focus)) return;
+        if (playing && data.has(FairyTree.Ability.FORETHOUGHT) && forethought(p, f, m, safe, now, tier, focus)) return;
         // Lights in the dark
         if (data.has(FairyTree.Ability.LIGHTS) && now >= m.nextLight) lights(p, f, m, me, now, tier);
     }
@@ -142,14 +165,16 @@ public final class FairyGuard {
 
     // ------------------------------------------------------------------ Forethought
 
-    private static boolean forethought(ServerPlayer p, FairyEntity f, Memory m, long now, int tier, double focus) {
+    private static boolean forethought(ServerPlayer p, FairyEntity f, Memory m, Safe safe, long now, int tier, double focus) {
         int ticks = (int) (Config.byTier(Config.FORETHOUGHT_SECONDS.get(), tier) * 20 * focus);
         long cd = FairySpells.cooldown(p, Config.byTier(Config.HAZARD_COOLDOWN.get(), tier));
-        if (now >= m.nextFire && !p.hasEffect(MobEffects.FIRE_RESISTANCE) && !p.fireImmune() && lavaWithin(p, 4)) {
-            return cast(p, f, MobEffects.FIRE_RESISTANCE, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_fire", f.getDisplayName()), () -> m.nextFire = now + cd, () -> m.nextFire = now + 20);
+        if (!safe.fireUsed && now >= m.nextFire && !p.hasEffect(MobEffects.FIRE_RESISTANCE) && !p.fireImmune() && lavaWithin(p, 4)) {
+            return cast(p, f, MobEffects.FIRE_RESISTANCE, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_fire", f.getDisplayName()),
+                    () -> { m.nextFire = now + cd; safe.fireUsed = true; }, () -> m.nextFire = now + 20);
         }
-        if (now >= m.nextBreath && p.isUnderWater() && !p.canBreatheUnderwater() && !p.hasEffect(MobEffects.WATER_BREATHING)) {
-            return cast(p, f, MobEffects.WATER_BREATHING, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_water", f.getDisplayName()), () -> m.nextBreath = now + cd, () -> m.nextBreath = now + 20);
+        if (!safe.breathUsed && now >= m.nextBreath && p.isUnderWater() && !p.canBreatheUnderwater() && !p.hasEffect(MobEffects.WATER_BREATHING)) {
+            return cast(p, f, MobEffects.WATER_BREATHING, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_water", f.getDisplayName()),
+                    () -> { m.nextBreath = now + cd; safe.breathUsed = true; }, () -> m.nextBreath = now + 20);
         }
         if (now >= m.nextReady && !p.hasEffect(MobEffects.SLOW_FALLING) && p.onGround() && FairyManager.dropNear(p)) {
             return cast(p, f, MobEffects.SLOW_FALLING, Math.min(ticks, 200), FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_drop", f.getDisplayName()), () -> m.nextReady = now + cd, () -> m.nextReady = now + 20);

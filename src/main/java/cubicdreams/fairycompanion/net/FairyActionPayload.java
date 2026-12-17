@@ -131,7 +131,13 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
             case OUT, REST -> {
                 try {
                     var id = java.util.UUID.fromString(a.arg);
-                    p.setData(FairyCompanion.FAIRY_DATA, d.withOut(id, a.action == OUT));
+                    // 1.0.4 (): resting the last one puts them all in the
+                    // bottle, like /fairy dismiss; bringing one out when none are out calls her out first
+                    FairyData nd;
+                    if (a.action == REST && d.summoned() && d.outIds().size() == 1 && d.outIds().contains(id)) nd = d.withSummoned(false);
+                    else if (a.action == OUT && !d.summoned()) nd = d.withSummoned(true).withFirst(id);
+                    else nd = d.withOut(id, a.action == OUT);
+                    p.setData(FairyCompanion.FAIRY_DATA, nd);
                     FairyManager.ensure(p);
                 } catch (IllegalArgumentException ignored) { return; }
             }

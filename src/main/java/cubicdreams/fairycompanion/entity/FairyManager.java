@@ -120,7 +120,7 @@ public final class FairyManager {
         java.util.List<UUID> want = alive ? data.outIds() : java.util.List.of();
         have.entrySet().removeIf(e -> {
             FairyEntity f = e.getValue();
-            boolean keep = !f.isRemoved() && f.level() == player.level() && want.contains(e.getKey());
+            boolean keep = !f.isRemoved() && f.level() == player.level() && want.contains(e.getKey()) && !lost(f, player);
             if (!keep) f.vanish();
             return !keep;
         });
@@ -143,6 +143,21 @@ public final class FairyManager {
         }
         have.clear();
         have.putAll(ordered);
+    }
+
+    /** Further than this from you, a fairy counts as left behind (even in lantern mode or on a Big job she's closer). */
+    public static final double LOST_DISTANCE = 96;
+
+    /**
+     * 1.0.4 (play test: after a Fairy ring trip home every fairy was missing until put to rest and brought out):
+     * a long teleport can move a fairy into a part of the world that doesn't tick yet, or leave her far behind, and then she
+     * hangs there, frozen, while the mod still counts her as out. Such a fairy is replaced by a fresh one at your side: when
+     * she's more than {@link #LOST_DISTANCE} blocks away, or isn't ticking while you are.
+ */
+    static boolean lost(FairyEntity f, ServerPlayer player) {
+        if (f.distanceToSqr(player) > LOST_DISTANCE * LOST_DISTANCE) return true;
+        net.minecraft.server.level.ServerLevel level = player.serverLevel();
+        return level.isPositionEntityTicking(player.blockPosition()) && !level.isPositionEntityTicking(f.blockPosition());
     }
 
     public static void remove(ServerPlayer player) {

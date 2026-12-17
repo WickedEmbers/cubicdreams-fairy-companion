@@ -132,7 +132,7 @@ public final class FairyCircleWrath {
     /** Trying to catch one of a circle's fairies: she dodges and warns the first time; the second time you catch her. */
     public static boolean mayCatch(ServerPlayer p, WildFairyEntity w) {
         if (w.getRole() != WildFairyEntity.Role.CIRCLE || w.getHome() == null
-                || !(p.serverLevel().getBlockEntity(w.getHome()) instanceof HeartStoneBlockEntity be)) return true;
+                || !(p.serverLevel().getBlockEntity(w.getHome()) instanceof HeartStoneBlockEntity be) || !be.isNatural()) return true; // 1.0.4
         if (offence(p, be, "catch", false)) return true;
         double a = p.getRandom().nextDouble() * Math.PI * 2;
         w.dartTo(w.position().add(Math.cos(a) * 4, 1.5, Math.sin(a) * 4));
@@ -154,7 +154,7 @@ public final class FairyCircleWrath {
         if (p.getMainHandItem().is(Items.GLASS_BOTTLE) || p.getOffhandItem().is(Items.GLASS_BOTTLE)) {
             HeartStoneBlockEntity be = HeartStoneBlockEntity.circleAt(sl, p.blockPosition());
             if (be == null) be = HeartStoneBlockEntity.circleNear(sl, p.blockPosition());
-            if (be != null && !be.angry()) {
+            if (be != null && be.isNatural() && !be.angry()) { // 1.0.4: not at a stone you crafted
                 String k = key(be, p, "bottle_said");
                 Long last = WARNED.get(k);
                 if (last == null || now - last >= BOTTLE_COOLDOWN) { WARNED.put(k, now); warn(sl, be, p, "bottle"); }
