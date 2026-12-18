@@ -221,7 +221,7 @@ public final class PlayTest7Tests {
         h.runAfterDelay(2, () -> {
             be(h).refresh(h.getLevel());
             int lit = be(h).dusk(h.getLevel(), 1);
-            h.assertTrue(lit == 1 && h.getLevel().getBlockState(h.absolutePos(new BlockPos(6, 0, 6))).getValue(net.minecraft.world.level.block.CandleBlock.LIT), "the candle is lit");
+            h.assertTrue(lit >= 1 && h.getLevel().getBlockState(h.absolutePos(new BlockPos(6, 0, 6))).getValue(net.minecraft.world.level.block.CandleBlock.LIT), "the candle is lit (a neighbouring test may add one): " + lit + ", lamp " + FairyHomeLife.lampAt(h.getLevel(), h.absolutePos(new BlockPos(6, 0, 6))));
             var flowers = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(bed).inflate(2), e -> e.getTags().contains(FairyHomeLife.BED_FLOWER));
             h.assertTrue(flowers.size() == 1, "a flower on your bed");
             be(h).dusk(h.getLevel(), 2);
@@ -565,16 +565,43 @@ public final class PlayTest7Tests {
         h.setBlock(open, Blocks.CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.LIT, true));
         h.setBlock(roofed, Blocks.CANDLE);
         for (int x = 9; x <= 11; x++) for (int z = 9; z <= 11; z++) h.setBlock(new BlockPos(x, 2, z), Blocks.STONE);
+        BlockPos byLamp = new BlockPos(6, 0, 4); // 1.3.3: a lamp-lit spot counts as bright, day or night
+        h.setBlock(byLamp, Blocks.CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.LIT, true));
+        h.setBlock(new BlockPos(6, 1, 2), Blocks.GLOWSTONE);
         h.runAfterDelay(5, () -> {
             be(h).refresh(h.getLevel());
             var level = h.getLevel();
+            h.assertFalse(FairyHomeLife.shouldBeLit(level, h.absolutePos(byLamp)), "a lamp nearby: no candle needed");
             boolean openShould = FairyHomeLife.shouldBeLit(level, h.absolutePos(open));
             h.assertTrue(FairyHomeLife.shouldBeLit(level, h.absolutePos(roofed)), "under a roof a candle should burn, day or night");
-            be(h).chore(level);
-            be(h).chore(level);
+            for (int i = 0; i < 6; i++) be(h).chore(level);
             h.assertTrue(level.getBlockState(h.absolutePos(roofed)).getValue(net.minecraft.world.level.block.CandleBlock.LIT), "the roofed one is lit");
             h.assertTrue(level.getBlockState(h.absolutePos(open)).getValue(net.minecraft.world.level.block.CandleBlock.LIT) == openShould,
                     "the open one follows the daylight (day here: " + level.isDay() + ")");
+            h.assertFalse(level.getBlockState(h.absolutePos(byLamp)).getValue(net.minecraft.world.level.block.CandleBlock.LIT), "the one by the lamp is put out; lamp " + FairyHomeLife.lampAt(level, h.absolutePos(byLamp)) + ", should " + FairyHomeLife.shouldBeLit(level, h.absolutePos(byLamp)));
+            done(h, p);
+        });
+    }
+
+    // ------------------------------------------------------------------ 1.3.3: no monsters spawn near the house
+
+    @GameTest(template = ARENA, timeoutTicks = 40)
+    public static void noMonstersSpawnNearTheFairyHouse(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 2, 0, 2);
+        home(h, p, FairyHomeLife.Job.HELPER, FairyProfile.Trait.SHY);
+        h.runAfterDelay(3, () -> { // the house has ticked once
+            var level = h.getLevel();
+            BlockPos house = h.absolutePos(HOUSE);
+            int r = cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.get();
+            h.assertTrue(r == 32, "32 blocks by default");
+            h.assertTrue(FairyHouseBlockEntity.guards(level, house.offset(20, 0, 20)), "20 and 20 blocks away: no spawns");
+            h.assertTrue(FairyHouseBlockEntity.guards(level, house.offset(0, -15, 0)), "the cellar too");
+            h.assertFalse(FairyHouseBlockEntity.guards(level, house.offset(0, -40, 0)), "deep caves are not covered");
+            cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.set(0);
+            boolean off = !FairyHouseBlockEntity.guards(level, house);
+            cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.set(32);
+            h.assertTrue(off, "0 turns it off");
             done(h, p);
         });
     }

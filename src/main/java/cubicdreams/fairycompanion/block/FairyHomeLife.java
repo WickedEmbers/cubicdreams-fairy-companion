@@ -466,9 +466,27 @@ public final class FairyHomeLife {
                 && !(s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED) && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED));
     }
 
-    /** Bright: daytime and open to the sky (full sky light). Everywhere else, and at night, a candle should burn. */
+    /** Bright: daytime and open to the sky (full sky light), or (1.3.3) a lamp
+     *  nearby, at any time. Everywhere else, and at night, a candle should burn. */
     public static boolean shouldBeLit(ServerLevel level, BlockPos q) {
-        return !(level.isDay() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, q) >= 15);
+        return !(level.isDay() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, q) >= 15) && !lampNear(level, q);
+    }
+
+    /** 1.3.3: how far a lamp lights up a candle's spot. */
+    public static final int LAMP_REACH = 4, LAMP_LIGHT = 10;
+
+    /** 1.3.3: a bright light that isn't a candle (torch, lantern, lamp, glowstone, a modded light...) within {@link #LAMP_REACH} blocks. */
+    static boolean lampNear(ServerLevel level, BlockPos q) { return lampAt(level, q) != null; }
+
+    /** The first such light found, for tests and debugging; null if none. */
+    @Nullable public static String lampAt(ServerLevel level, BlockPos q) {
+        for (BlockPos b : BlockPos.betweenClosed(q.offset(-LAMP_REACH, -LAMP_REACH, -LAMP_REACH), q.offset(LAMP_REACH, LAMP_REACH, LAMP_REACH))) {
+            if (!level.isLoaded(b)) continue;
+            var st = level.getBlockState(b);
+            // not the invisible light blocks a fairy carries with her
+            if (!st.isAir() && !st.is(Blocks.LIGHT) && st.getLightEmission(level, b) >= LAMP_LIGHT && !isCandle(st)) return st + " at " + b.subtract(q).toShortString();
+        }
+        return null;
     }
 
     static void setCandle(ServerLevel level, BlockPos q, boolean lit) {
@@ -478,11 +496,11 @@ public final class FairyHomeLife {
         level.playSound(null, q, lit ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 0.4F, 1.7F);
     }
 
-    /** Dusk lights, dawn puts out: up to max candles near home that aren't as they should be (lit = which way). @return how many. */
+    /** Dusk lights (not where a lamp shines), dawn puts out: up to max candles near home that aren't as they should be (lit = which way). @return how many. */
     static int tendCandles(ServerLevel level, BlockPos house, int r, int max, boolean lit) {
         List<BlockPos> candles = new ArrayList<>();
         FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r), FairyHomeLife::isCandle,
-                (q, s) -> { if (candles.size() < max && s.getValue(AbstractCandleBlock.LIT) != lit && (lit || !shouldBeLit(level, q))) candles.add(q.immutable()); });
+                (q, s) -> { if (candles.size() < max && s.getValue(AbstractCandleBlock.LIT) != lit && (lit ? !lampNear(level, q) : !shouldBeLit(level, q))) candles.add(q.immutable()); });
         for (BlockPos q : candles) setCandle(level, q, lit);
         return candles.size();
     }

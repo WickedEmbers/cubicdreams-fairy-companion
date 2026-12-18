@@ -445,7 +445,7 @@ Craft a heart stone from a Fairy Jar, amethyst shards and glowstone dust. Then a
 
 Fairies who aren't out live there, safe and happy.
 
-At home we recharge twice as fast, and we guard your base from monsters.
+At home we recharge twice as fast, and we guard your base from monsters. No monster can even appear within 32 blocks of the house.
 
 Put a chest beside the house and we do chores: harvesting, picking up, feeding animals. The more of us live there, the further and faster we work.
 
@@ -507,7 +507,7 @@ We also zoom between lecterns, cauldrons, note blocks, flower pots and beds, fus
 
 ## Home moments
 
-At dusk we light the candles near home, and leave a flower on your bed if it's close. By day we put out the ones out in the sun; in dark spots they keep burning.
+At dusk we light the candles near home, and leave a flower on your bed if it's close. By day we put out the ones out in the sun, and any by a lamp; in dark spots they keep burning.
 
 On full-moon nights we dance in a ring around the house!
 

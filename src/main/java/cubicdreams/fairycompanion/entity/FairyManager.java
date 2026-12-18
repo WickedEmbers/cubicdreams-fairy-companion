@@ -788,6 +788,7 @@ public final class FairyManager {
         FairyMoments.registerEvents(bus);
         FairyBond.registerEvents(bus);
         cubicdreams.fairycompanion.block.HeartStoneBlockEntity.registerEvents(bus);
+        cubicdreams.fairycompanion.block.FairyHouseBlockEntity.registerEvents(bus); // 1.3.3: no monsters spawn near the fairy house
         FairyHelpers.registerEvents(bus);
         FairyQuests.registerEvents(bus);
         FairyEvents.registerEvents(bus);
@@ -857,7 +858,7 @@ public final class FairyManager {
             FairyDoors.forgetAll(); // after they vanished and closed their doors
         });
         bus.addListener((ServerStoppedEvent e) -> { FairyArch.forgetAll(); FairyLife.forgetAll(); FairyCircleWrath.forgetAll(); FairyXp.forgetAll(); FairyKnacks.forgetAll(); WildFairyEntity.forgetScares(); FAIRIES.clear(); WARNED.clear(); HAZARDS.clear(); MONSTERS_WARNED.clear(); HISS_WARNED.clear(); PROGRESS.clear(); FairySpells.forgetAll(); FairySwarm.forgetAll(); FairyShun.forgetAll(); FairyTrails.forgetAll();
- FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyQuests.forgetAll(); FairyEvents.forgetAll(); FairyFx.forgetAll(); });
+ FairyHelpers.forgetAll(); FairyChatter.forgetAll(); FairyVoice.forgetAll(); FairyMoments.forgetAll(); FairyBond.forgetAll(); FairyPersonality.forgetAll(); FairyWaypoints.forgetAll(); FairyGrave.forgetAll(); cubicdreams.fairycompanion.block.HeartStoneBlockEntity.forgetAll(); cubicdreams.fairycompanion.block.FairyHouseBlockEntity.forgetGuarded(); FairyGuard.forgetAll(); FairyExplorer.forgetAll(); FairyRequests.forgetAll(); FairyQuests.forgetAll(); FairyEvents.forgetAll(); FairyFx.forgetAll(); });
 
         bus.addListener((LivingEntityUseItemEvent.Finish e) -> {
             if (e.getItem().has(DataComponents.FOOD)) react(e.getEntity(), FairyEntity.Reaction.EAT);

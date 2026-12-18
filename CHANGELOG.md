@@ -2,6 +2,12 @@
 
 Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
 
+### 1.3.3 (2026-12-18): no monsters spawn near the fairy house; lamp-lit candles count as bright
+
+- **New: a no-spawn zone around the fairy house** (a small mega torch). Monsters don't spawn by themselves (natural spawns, spawns at chunk generation, patrols) within 32 blocks of any loaded fairy house, 16 blocks up or down, so cellars and the caves just under the base are covered. New setting `house.noSpawnRadius` (0 to 128, 0 = off). Not stopped: spawners, raids, summoned monsters, and monsters walking in from outside (the home guard still pushes those away). It works like the heart stone's sanctuary. 32 is half a Torchmaster mega torch; the coverage is a cylinder, not a cube.
+- **Candles: lamp-lit spots count as bright.** A candle with a bright light that isn't a candle (light 10 or more: torch, lantern, lamp, glowstone, a modded light, a heart stone) within 4 blocks is put out at any time, day or night, and dusk no longer lights it. The invisible light blocks that fairies carry with them don't count. Daylight under open sky still counts as bright by day, and dark spots keep their candles lit.
+- Tests: 343 (1 new for the zone; the candle test also checks a candle by glowstone; the dusk test allows a neighbouring test's candle).
+
 ### 1.3.2 (2026-12-17): fewer quest reminders, rarer music, candles by the light
 
 - **Quest reminders: twice at most**. A quest reminds you in chat at about a third and at two thirds of its time, then only the final message when time runs out (that message was already there: "too late", "it got away", "never mind"). Before, she reminded you every 2 minutes: 4 times for the bottle and nemesis (10 minutes), 7 for the fetch quest (15). The sparkle trail stays the whole time. The bottle's "it's right here" hint, when you are within 6 blocks, is unchanged. A failed nemesis quest still costs her 5 happiness, as before.

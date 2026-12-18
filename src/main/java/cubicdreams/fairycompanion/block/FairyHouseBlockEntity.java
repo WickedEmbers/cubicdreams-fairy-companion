@@ -51,7 +51,40 @@ public class FairyHouseBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null; lastNear = tag.getLong("LastNear"); musicAt = tag.contains("MusicAt") ? BlockPos.of(tag.getLong("MusicAt")) : null; nextSong = tag.getLong("NextSong"); }
 
     @Override
-    public void setRemoved() { super.setRemoved(); clear(); }
+    public void setRemoved() {
+        super.setRemoved();
+        clear();
+        if (level != null) { var set = GUARDED.get(level.dimension()); if (set != null) set.remove(worldPosition); }
+    }
+
+    // ------------------------------------------------------------------ 1.3.3 ()
+
+    /** Loaded fairy houses, per dimension. */
+    private static final java.util.Map<net.minecraft.resources.ResourceKey<Level>, java.util.Set<BlockPos>> GUARDED = new java.util.HashMap<>();
+    public static final int NO_SPAWN_UP = 16;
+
+    /** True if a loaded fairy house keeps monsters from spawning here (house.noSpawnRadius blocks around, 16 up or down). */
+    public static boolean guards(ServerLevel level, BlockPos at) {
+        int r = cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.get();
+        var set = GUARDED.get(level.dimension());
+        if (r <= 0 || set == null) return false;
+        for (BlockPos h : set) {
+            double dx = h.getX() - at.getX(), dz = h.getZ() - at.getZ();
+            if (dx * dx + dz * dz <= (double) r * r && Math.abs(h.getY() - at.getY()) <= NO_SPAWN_UP) return true;
+        }
+        return false;
+    }
+
+    public static void forgetGuarded() { GUARDED.clear(); }
+
+    public static void registerEvents(net.neoforged.bus.api.IEventBus bus) {
+        bus.addListener((net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent e) -> {
+            if (!(e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy) || !(e.getLevel() instanceof ServerLevel sl)) return;
+            var t = e.getSpawnType();
+            if (t != net.minecraft.world.entity.MobSpawnType.NATURAL && t != net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION && t != net.minecraft.world.entity.MobSpawnType.PATROL) return;
+            if (guards(sl, e.getEntity().blockPosition())) e.setSpawnCancelled(true);
+        });
+    }
 
     /** The block was broken: stand-ins go, the record is cleared. The fairies themselves were never here. */
     void removed() {
@@ -65,6 +98,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level lvl, BlockPos pos, BlockState state, FairyHouseBlockEntity be) {
+        if (lvl instanceof ServerLevel g) GUARDED.computeIfAbsent(g.dimension(), k -> new java.util.HashSet<>()).add(pos.immutable()); // 1.3.3: the no-spawn zone
         if (!(lvl instanceof ServerLevel level) || level.getGameTime() % 20 != (pos.asLong() & 15)) return;
         be.refresh(level);
         long t = level.getGameTime() / 20; // once a second from here
