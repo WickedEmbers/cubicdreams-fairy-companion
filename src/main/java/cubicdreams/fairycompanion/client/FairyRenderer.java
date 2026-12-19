@@ -107,6 +107,11 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         quad(halo, pose, 0.75F * scale, hr * glow * 0.55F, hg * glow * 0.55F, hb * glow * 0.55F);
 
 
+        drawSprite(pose,buffers,r,g,b,scale,glow,flap);
+    }
+
+    // A nearby swarm shares the same sprite batch. Extra silhouettes skip the additive halo pass.
+    static void drawSprite(PoseStack pose, MultiBufferSource buffers, float r, float g, float b, float scale, float glow, float flap) {
         VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(SHEET));
         PoseStack.Pose p = pose.last();
         // wings: each opens and closes (narrows) with the flap; root at the body's side, slightly above the middle

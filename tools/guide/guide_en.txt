@@ -242,7 +242,7 @@ Anything we cast on you, like a shield, shows as its own effect with a little fa
 
 ## Companion skills
 
-1 Curious: she fetches items lying near you. Never iron, though. Yuck!
+1 Curious: she fetches items lying near you. Never iron, though. Yuck! Companion training counts double towards fewer pranks.
 
 2 Dutiful: Focus, for no pranks and better magic. She plants saplings, flowers and seeds she finds lying around too. Precious seeds she leaves alone.
 
@@ -254,13 +254,19 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 5 Big job: point at a block up to 32 blocks away, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet! The more helped, the shorter the rest, and only the leader rests. Iron? Not a chance.
 
+## A builder's pockets
+
+At Companion 4, use /fairy refill if you'd like help building. When a plain stack of blocks in your hand gets down to a quarter, we can fill it from matching stacks in your backpack. Other hotbar slots stay as they are.
+
+Use the same command to switch it off.
+
 ## Healing skills
 
 1 Dewdrop: a small heal when you're hurt.
 
-2 Petal Balm and Ward: Balm puts out fire and cures poison. Ward is a little extra armour as a fight starts.
+2 Petal Balm and Ward: Balm puts out fire and cures poison. Ward is a little extra armour as a fight starts. She learns to cast it more often.
 
-3 Heartsong and Rooted: heals you and every friend near you, pets and villagers too. Near a drop or lava, she roots your feet so you can't be knocked off.
+3 Heartsong and Rooted: heals you and every friend near you, pets and villagers too. Even one hurt dog can make us sing. Near a drop or lava, she roots your feet so you can't be knocked off.
 
 4 Bloom, Petal hearts and Blast guard: heals keep healing a while, two golden hearts when you're low, and softer explosions.
 
@@ -271,6 +277,8 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 1 Warnings and lights: she glows yellow over deep drops, and shows dark spots while you hold a torch.
 
 2 Lava, Featherfall and Air: lava warnings, softer falls, and air when you're drowning.
+
+From step 3 she looks down as you start to fall, so she can catch you early.
 
 3 Watchful and Morsels: TNT and low health warnings, and a snack when you need it.
 
@@ -290,7 +298,9 @@ We never hurt players, pets or villagers. Only monsters!
 
 4 Hex and Rally: slowness, weakness and Brittle, one monster at a time. She fizzles hissing creepers. When you're badly hurt, she pushes through her fear for a little while.
 
-5 Swarm: twelve wild fairies come to help.
+5 Swarm: twelve wild fairies come to help. All those extra little wings? That's our magic.
+
+In a fight use Alt+Y or /fairy swarm to call us. The same ten-minute rest applies if we rush in to save you, so pick your moment!
 
 ===
 The Swarm comes by itself when you need it: when you're very low, or a crowd is after you. Once every ten minutes for all of us together. Monsters near you are stunned, then the fairies zap, lift and charm them, and heal you. One or two stay afterwards, as wild fairies to befriend!
@@ -323,7 +333,7 @@ If a dread ever defeats you, she loses heart. Most of us drop two stages. A shy 
 
 1 Waypoints: she guides you home, to your bed, to the fairy house, and to places you save.
 
-2 Biomes: she finds a kind of landscape for you, thousands of blocks away. A long search takes her a few seconds.
+2 Biomes: she looks up to 10,000 blocks away. Each step adds 2,000 more. Big searches take time. Go on with your day!
 
 3 Buildings, and the Fairy ring, which teleports you!
 
@@ -331,15 +341,19 @@ If a dread ever defeats you, she loses heart. Most of us drop two stages. A shy 
 
 5 The Fairy ring takes you to buildings she found, and she can fetch things.
 
-The Fairy ring takes your pets along too, if they aren't sitting. Friends who want to come just sneak beside you.
+## Everybody aboard
+
+Friends sneak within 16 blocks of you. We look for following pets within 32 blocks of EACH traveler. Keep the pack close. Sitting pets normally stay home. Get everyone out of boats and off fence leads.
+
+If there isn't room for the whole party to land, nobody goes. Make some space and try again!
 
 ## Trips
 
 Send a fairy off from the Find tab.
 
-Treasure hunter: ten minutes away, then finds from the area.
+Treasure hunter: ten minutes away, then finds from the area plus a bundle of supplies. We pack better snacks as we learn!
 
-Fetch: give her one log, ore or crop, and she brings more!
+Fetch: show her a plain log, ore, ingot or crop. She takes one for fifteen minutes and brings back two to four in all. Even an Allthemodium ingot! Right-click her empty-handed for the goods.
 
 ## Little helpers
 

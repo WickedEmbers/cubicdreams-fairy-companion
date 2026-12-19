@@ -26,6 +26,24 @@ public class WildFairyRenderer extends EntityRenderer<WildFairyEntity> {
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
         FairyRenderer.drawFairy(pose, buffers, ((c >> 16) & 255) / 255F, ((c >> 8) & 255) / 255F, (c & 255) / 255F, 0.8F + 0.04F * pulse, 1F, t * 1.7F);
         pose.popPose();
+        if (fairy.isSwarming() && !cubicdreams.fairycompanion.entity.FairyEntity.FEWER_PARTICLES) {
+            double d=entityRenderDispatcher.distanceToSqr(fairy);
+            int copies=d<2.25 || d>40*40 ? 0 : d<18*18 ? 16 : 4;
+            var particles=net.minecraft.client.Minecraft.getInstance().options.particles().get();
+            copies=switch(particles) { case MINIMAL -> 0; case DECREASED -> copies/4; default -> copies; };
+            // Staggered spirals sweep out from each of the real spirits, then follow their dives.
+            for (int i=0;i<copies;i++) {
+                float seed=i*2.39996F+fairy.getId()*1.37F;
+                float a=seed+t*(.075F+.017F*(i%4));
+                float radius=(.42F+.055F*i)*Math.min(1F,t/12F);
+                pose.pushPose();
+                pose.translate(radius*Mth.cos(a),.28F+.48F*Mth.sin(seed+t*.15F),radius*Mth.sin(a));
+                pose.mulPose(entityRenderDispatcher.cameraOrientation());
+                FairyRenderer.drawSprite(pose,buffers,((c>>16)&255)/255F,((c>>8)&255)/255F,(c&255)/255F,
+                        .28F+.05F*(i%4),.8F+.1F*Mth.sin(a),t*1.6F+seed);
+                pose.popPose();
+            }
+        }
         var wish = fairy.getWish();
         if (!wish.isEmpty()) { // the thought bubble: the flower it wishes for, bobbing above it, with a few little dots below
             pose.pushPose();

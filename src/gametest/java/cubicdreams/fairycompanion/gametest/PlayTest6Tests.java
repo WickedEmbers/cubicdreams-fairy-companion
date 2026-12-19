@@ -5,6 +5,7 @@ import cubicdreams.fairycompanion.block.FairyHomeLife;
 import cubicdreams.fairycompanion.block.FairyHouseBlockEntity;
 import cubicdreams.fairycompanion.data.FairyProfile;
 import cubicdreams.fairycompanion.entity.FairyManager;
+import cubicdreams.fairycompanion.entity.FairyQuests;
 import cubicdreams.fairycompanion.entity.WildFairyEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -241,9 +242,26 @@ public final class PlayTest6Tests {
 
     // ------------------------------------------------------------------ quests
 
-    private static void near(boolean on) {
-        cubicdreams.fairycompanion.entity.FairyQuests.BOTTLE_MIN = on ? 3 : 16; cubicdreams.fairycompanion.entity.FairyQuests.BOTTLE_MAX = on ? 6 : 32;
-        cubicdreams.fairycompanion.entity.FairyQuests.NEMESIS_MIN = on ? 3 : 24; cubicdreams.fairycompanion.entity.FairyQuests.NEMESIS_MAX = on ? 6 : 48;
+    // Apply overrides only for the synchronous spawn. Other arenas run during delayed callbacks.
+    private static boolean startNearby(ServerPlayer p, boolean thief, int duration) {
+        int bmin=FairyQuests.BOTTLE_MIN, bmax=FairyQuests.BOTTLE_MAX;
+        int nmin=FairyQuests.NEMESIS_MIN, nmax=FairyQuests.NEMESIS_MAX;
+        boolean shy=FairyQuests.LIGHT_SHY;
+        int ticks=FairyQuests.TICKS;
+        try {
+            FairyQuests.BOTTLE_MIN=FairyQuests.NEMESIS_MIN=3;
+            FairyQuests.BOTTLE_MAX=FairyQuests.NEMESIS_MAX=6;
+            if (thief) FairyQuests.LIGHT_SHY=false;
+            if (duration>0) FairyQuests.TICKS=duration;
+            return thief ? FairyQuests.startNemesis(p,FairyManager.get(p)) : FairyQuests.startBottle(p,FairyManager.get(p));
+        } finally {
+            FairyQuests.BOTTLE_MIN=bmin;
+            FairyQuests.BOTTLE_MAX=bmax;
+            FairyQuests.NEMESIS_MIN=nmin;
+            FairyQuests.NEMESIS_MAX=nmax;
+            FairyQuests.LIGHT_SHY=shy;
+            FairyQuests.TICKS=ticks;
+        }
     }
 
     @GameTest(template = ARENA, timeoutTicks = 80)
@@ -251,10 +269,8 @@ public final class PlayTest6Tests {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
-        near(true);
         h.runAfterDelay(2, () -> {
-            boolean ok = cubicdreams.fairycompanion.entity.FairyQuests.startBottle(p, FairyManager.get(p));
-            near(false);
+            boolean ok = startNearby(p,false,0);
             h.assertTrue(ok, "she asks");
             var q = cubicdreams.fairycompanion.entity.FairyQuests.of(p);
             h.assertTrue(q != null && q.kind.equals("bottle"), "a bottle quest");
@@ -282,15 +298,11 @@ public final class PlayTest6Tests {
         UUID id = fairy(p).id();
         FairyManager.updateFairy(p, id, q -> q.withExtra("enemy", "minecraft:zombie").withExtra("favourite", "minecraft:apple"));
         int points = fairy(p).bonusPoints(), joy = fairy(p).happiness();
-        near(true);
         h.runAfterDelay(2, () -> {
             BlockPos open = h.absolutePos(new BlockPos(8, 0, 8));
             boolean sunny = h.getLevel().isDay() && h.getLevel().getBrightness(net.minecraft.world.level.LightLayer.SKY, open) > 7;
             h.assertTrue(cubicdreams.fairycompanion.entity.FairyQuests.canStay(h.getLevel(), open) != sunny, "safeguard 1: never out in the sun");
-            cubicdreams.fairycompanion.entity.FairyQuests.LIGHT_SHY = false; // the arena may be sunny
-            boolean ok = cubicdreams.fairycompanion.entity.FairyQuests.startNemesis(p, FairyManager.get(p));
-            cubicdreams.fairycompanion.entity.FairyQuests.LIGHT_SHY = true;
-            near(false);
+            boolean ok = startNearby(p,true,0);
             h.assertTrue(ok, "she asks (difficulty " + h.getLevel().getDifficulty() + ")");
             var q = cubicdreams.fairycompanion.entity.FairyQuests.of(p);
             var thief = (net.minecraft.world.entity.monster.Zombie) h.getLevel().getEntity(q.target);
@@ -316,15 +328,11 @@ public final class PlayTest6Tests {
         clearArena(h);
         ServerPlayer p = player(h, 8, 0, 8);
         summon(p);
-        near(true);
-        int was = cubicdreams.fairycompanion.entity.FairyQuests.TICKS;
-        cubicdreams.fairycompanion.entity.FairyQuests.TICKS = 20;
         h.runAfterDelay(2, () -> {
-            boolean ok = cubicdreams.fairycompanion.entity.FairyQuests.startBottle(p, FairyManager.get(p));
-            near(false);
-            cubicdreams.fairycompanion.entity.FairyQuests.TICKS = was;
+            boolean ok = startNearby(p,false,20);
             h.assertTrue(ok, "she asks");
             var bottle = h.getLevel().getEntity(cubicdreams.fairycompanion.entity.FairyQuests.of(p).target);
+            h.assertTrue(bottle!=null && bottle.isAlive(),"bottle exists before timeout");
             h.runAfterDelay(30, () -> {
                 cubicdreams.fairycompanion.entity.FairyQuests.tickSecond(p);
                 h.assertTrue(cubicdreams.fairycompanion.entity.FairyQuests.of(p) == null && !bottle.isAlive(), "too late: the bottle is gone, no harm done");

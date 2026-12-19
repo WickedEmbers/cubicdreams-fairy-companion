@@ -92,14 +92,15 @@ public class WildFairyEntity extends PathfinderMob {
     public boolean isFree() { return (role == Role.WILD || role == Role.CIRCLE) && swarmTicks <= 0 && actor == 0; }
 
     /** 0.33.0: ticks left flying in a Swarm (FairySwarm moves her; renewed while it lasts). Not saved: a Swarm never outlives the server. */
+    private static final EntityDataAccessor<Boolean> IN_SWARM = SynchedEntityData.defineId(WildFairyEntity.class, EntityDataSerializers.BOOLEAN);
     private int swarmTicks;
-    public boolean isSwarming() { return swarmTicks > 0; }
+    public boolean isSwarming() { return level().isClientSide ? entityData.get(IN_SWARM) : swarmTicks > 0; }
     /** Flies with a Swarm to here (called every 2 ticks while it lasts). */
-    public void swarmAt(Vec3 at) { swarmTicks = 6; moveTo(at.x, at.y, at.z, getYRot(), getXRot()); setDeltaMovement(Vec3.ZERO); }
+    public void swarmAt(Vec3 at) { if (swarmTicks==0) entityData.set(IN_SWARM,true); swarmTicks = 6; moveTo(at.x, at.y, at.z, getYRot(), getXRot()); setDeltaMovement(Vec3.ZERO); }
     /** The Swarm is over: she stays here as an ordinary wild fairy. */
-    public void swarmStay() { swarmTicks = 0; home = blockPosition(); wanderIn = 0; }
+    public void swarmStay() { entityData.set(IN_SWARM,false); swarmTicks = 0; home = blockPosition(); wanderIn = 0; }
     /** The Swarm is over: she flutters up and away and is gone, no sad sound. */
-    public void swarmScatter() { swarmTicks = 0; leaveIn = 20 + random.nextInt(30); }
+    public void swarmScatter() { entityData.set(IN_SWARM,false); swarmTicks = 0; leaveIn = 20 + random.nextInt(30); }
 
     /** Makes this fairy a circle resident, a house stand-in or a grave guard around {@code at}. */
     public void setRole(Role r, BlockPos at, @Nullable java.util.UUID ownerId) {
@@ -170,6 +171,7 @@ public class WildFairyEntity extends PathfinderMob {
         builder.define(COLOR, PALETTE[0]);
         builder.define(WISH, ItemStack.EMPTY);
         builder.define(TRAIT, -1);
+        builder.define(IN_SWARM,false);
     }
 
     public int getColor() { return entityData.get(COLOR); }

@@ -19,6 +19,8 @@ public final class ClientKeys {
     private ClientKeys() {}
 
     public static final String CATEGORY = "key.categories.cubicdreams_fairy_companion";
+    public static final KeyMapping SWARM = new KeyMapping("key.cubicdreams_fairy_companion.swarm", KeyConflictContext.IN_GAME,
+            net.neoforged.neoforge.client.settings.KeyModifier.ALT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
     public static final KeyMapping TALK = new KeyMapping("key.cubicdreams_fairy_companion.talk", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
     public static final KeyMapping STOP = new KeyMapping("key.cubicdreams_fairy_companion.stop", KeyConflictContext.IN_GAME,
@@ -34,6 +36,7 @@ public final class ClientKeys {
     public static final class Registration {
         @SubscribeEvent
         public static void register(RegisterKeyMappingsEvent e) {
+            e.register(SWARM);
             e.register(TALK);
             e.register(STOP);
             e.register(MENU);
@@ -46,6 +49,7 @@ public final class ClientKeys {
         @SubscribeEvent
         public static void tick(ClientTickEvent.Post e) {
             if (Minecraft.getInstance().player == null) return;
+            while (SWARM.consumeClick()) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.SWARM, ""));
             while (TALK.consumeClick()) InvitationScreen.send("open");
             while (STOP.consumeClick()) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.STOP, ""));
             while (BIG_JOB.consumeClick()) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.BIG_JOB, ""));

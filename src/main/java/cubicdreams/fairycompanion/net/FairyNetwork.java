@@ -10,7 +10,7 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("20"); // 1.7.0 adds play and story pages.
+            var r = e.registrar("21"); // 1.8.0 Swarm key and synced spirit flag.
             r.playToClient(InvitationPayload.TYPE, InvitationPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.InvitationScreen.receive(p)));
             r.playToClient(HighlightPayload.TYPE, HighlightPayload.CODEC,

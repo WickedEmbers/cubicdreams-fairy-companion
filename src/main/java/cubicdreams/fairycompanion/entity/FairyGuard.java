@@ -115,8 +115,9 @@ public final class FairyGuard {
         double cd = Config.byTier(Config.HAZARD_COOLDOWN.get(), tier);
         // Featherfall: 3 blocks of falling at tier 2, from 2 blocks at tier 3
         float fallFrom = tier >= 3 ? 2F : 3F;
-        if (playing && data.has(FairyTree.Ability.FEATHERFALL) && now >= m.nextFeather && p.fallDistance >= fallFrom && !p.onGround()
-                && !p.isFallFlying() && !p.getAbilities().flying && !p.isInWater() && !p.hasEffect(MobEffects.SLOW_FALLING)) {
+        if (playing && data.has(FairyTree.Ability.FEATHERFALL) && now >= m.nextFeather && !p.onGround()
+                && (p.fallDistance >= fallFrom || tier>=3 && fallingIntoDrop(p))
+                && !p.isFallFlying() && !p.getAbilities().flying && !p.isInWater() && !FairyBlessing.has(p,MobEffects.SLOW_FALLING)) {
             if (FairySpells.attempt(p, f, FairyTree.Branch.HAZARDS, Config.FEATHERFALL_COST.get())) {
                 FairyBlessing.give(p, MobEffects.SLOW_FALLING, (int) (60 * focus), 0, f);
                 f.castOn(p, FairyEntity.Spell.LIFT);
@@ -165,6 +166,19 @@ public final class FairyGuard {
 
     // ------------------------------------------------------------------ Forethought
 
+    /** Look below the actual flight path after a step off a cliff. Leave normal jumps, ladders and gliding alone. */
+    static boolean fallingIntoDrop(ServerPlayer p) {
+        if ((p.getDeltaMovement().y>-.18 && p.fallDistance<.5F) || p.isPassenger() || p.onClimbable() || p.isInWater()
+                || p.isFallFlying() || p.getAbilities().flying) return false;
+        var l=p.level();
+        var start=p.blockPosition();
+        for (int i=1;i<=5;i++) {
+            var at=start.below(i);
+            if (!l.isLoaded(at) || !l.getFluidState(at).isEmpty() || !l.getBlockState(at).getCollisionShape(l,at).isEmpty()) return false;
+        }
+        return true;
+    }
+
     private static boolean forethought(ServerPlayer p, FairyEntity f, Memory m, Safe safe, long now, int tier, double focus) {
         int ticks = (int) (Config.byTier(Config.FORETHOUGHT_SECONDS.get(), tier) * 20 * focus);
         long cd = FairySpells.cooldown(p, Config.byTier(Config.HAZARD_COOLDOWN.get(), tier));
@@ -176,7 +190,7 @@ public final class FairyGuard {
             return cast(p, f, MobEffects.WATER_BREATHING, ticks, FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_water", f.getDisplayName()),
                     () -> { m.nextBreath = now + cd; safe.breathUsed = true; }, () -> m.nextBreath = now + 20);
         }
-        if (now >= m.nextReady && !p.hasEffect(MobEffects.SLOW_FALLING) && p.onGround() && FairyManager.dropNear(p)) {
+        if (now >= m.nextReady && !FairyBlessing.has(p,MobEffects.SLOW_FALLING) && p.onGround() && FairyManager.dropNear(p)) {
             return cast(p, f, MobEffects.SLOW_FALLING, Math.min(ticks, 200), FairyVoice.msg(f, "message.cubicdreams_fairy_companion.forethought_drop", f.getDisplayName()), () -> m.nextReady = now + cd, () -> m.nextReady = now + 20);
         }
         // 0.38.0 (review topic 9): no more night vision in dark caves; her lights and dark spots cover the dark

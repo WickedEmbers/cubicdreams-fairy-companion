@@ -21,6 +21,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
@@ -80,7 +85,7 @@ public final class FairyExplorer {
         final UUID fairy;
         final ServerLevel level;
         final java.util.function.Predicate<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> match;
-        final int ox, oz, step, rings;
+        final int ox, oz, step, rings, range;
         final int[] ys;
         final java.util.function.Consumer<BlockPos> done;
         int ring, idx;
@@ -93,8 +98,9 @@ public final class FairyExplorer {
             var key = ResourceKey.create(Registries.BIOME, rl);
             this.match = h -> h.is(key);
             this.ox = p.getBlockX(); this.oz = p.getBlockZ();
+            this.range = radius;
             this.step = radius > 4096 ? 64 : 32;
-            this.rings = Math.max(1, radius / step);
+            this.rings = Math.max(1, (radius + step - 1) / step);
             this.ys = net.minecraft.util.Mth.outFromOrigin(p.getBlockY(), level.getMinBuildHeight() + 1, level.getMaxBuildHeight(), 64).toArray();
             this.done = done;
         }
@@ -121,7 +127,8 @@ public final class FairyExplorer {
                     }
                 }
                 idx++;
-                int x = ox + dx * step, z = oz + dz * step;
+                int x = ox + Math.clamp(dx * step, -range, range), z = oz + Math.clamp(dz * step, -range, range);
+                if (!level.getWorldBorder().isWithinBounds(new BlockPos(x,0,z))) { budget--; continue; }
                 for (int y : ys) {
                     budget--;
                     if (match.test(src.getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(x), net.minecraft.core.QuartPos.fromBlock(y), net.minecraft.core.QuartPos.fromBlock(z), sampler))) {
@@ -134,7 +141,7 @@ public final class FairyExplorer {
             return false;
         }
 
-        int reach() { return ring * step; }
+        int reach() { return Math.min(range,ring * step); }
     }
 
     private static final Map<UUID, BiomeSearch> SEARCHES = new HashMap<>();
@@ -154,7 +161,7 @@ public final class FairyExplorer {
         BiomeSearch s = SEARCHES.get(p.getUUID());
         if (s == null) return;
         if (p.isRemoved() || p.serverLevel() != s.level) { SEARCHES.remove(p.getUUID()); return; }
-        boolean finished = s.run(SAMPLES_PER_TICK);
+        boolean finished = s.run(Math.max(1,SAMPLES_PER_TICK / Math.max(1, SEARCHES.size())));
         FairyEntity f = FairyManager.entityOf(p, s.fairy);
         if (!finished) {
             if (p.tickCount % 20 == 0 && f != null) {
@@ -247,11 +254,21 @@ public final class FairyExplorer {
     // ------------------------------------------------------------------ find
 
     /** Biome search radius (blocks) by Explorer tier: farther from tier 3. */
-    static int biomeRadius(int tier) { return (int) Config.byTier(Config.FIND_BIOME_RADIUS.get(), tier); }
+    static int biomeRadius(int tier) {
+        var values = Config.FIND_BIOME_RADIUS.get();
+        if (Config.EXTENDED_SEARCH.get() && values.equals(Config.FIND_BIOME_RADIUS.getDefault()))
+            return (int) Config.byTier(List.of(3000,10000,12000,14000,16000),tier);
+        return (int) Config.byTier(values,tier);
+    }
     /** Structure search radius (chunks) by Explorer tier: farther from tier 4. */
     static int structureRadius(int tier) { return (int) Config.byTier(Config.FIND_STRUCTURE_RADIUS.get(), tier); }
     /** Sight radius (blocks) by Explorer tier. */
-    static int sightRadius(int tier) { return (int) Config.byTier(Config.SIGHT_RADIUS.get(), tier); }
+    static int sightRadius(int tier) {
+        var values=Config.SIGHT_RADIUS.get();
+        if (Config.EXTENDED_SEARCH.get() && values.equals(Config.SIGHT_RADIUS.getDefault()))
+            return (int)Config.byTier(List.of(0,0,0,32,48),tier);
+        return (int)Config.byTier(values,tier);
+    }
 
     /** Where the nearest biome or structure is (same dimension), or null. For structures, the y is yours. */
     @Nullable
@@ -357,7 +374,7 @@ public final class FairyExplorer {
         ServerLevel level = p.serverLevel();
         BlockPos c = p.blockPosition(), best = null;
         double bestD = Double.MAX_VALUE;
-        int r = 4;
+        int r = Config.EXTENDED_SEARCH.get() ? 4+2*Math.clamp(explorerTier(p,f)-3,0,2) : 4;
         for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             if (!level.hasChunk((c.getX() >> 4) + dx, (c.getZ() >> 4) + dz)) continue;
             LevelChunk ch = level.getChunk((c.getX() >> 4) + dx, (c.getZ() >> 4) + dz);
@@ -397,7 +414,10 @@ public final class FairyExplorer {
 
     /** Matching blocks within r blocks, nearest first, at most {@code max} (only loaded chunks; empty sections skipped quickly). */
     static List<BlockPos> blocksNear(ServerLevel level, BlockPos c, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> match, int r, int max) {
-        List<BlockPos> out = new ArrayList<>();
+        if (max<=0) return List.of();
+        Comparator<BlockPos> nearest=Comparator.comparingDouble(q -> q.distSqr(c));
+        var keep=new java.util.PriorityQueue<BlockPos>(nearest.reversed());
+        var q=new BlockPos.MutableBlockPos();
         int minY = Math.max(level.getMinBuildHeight(), c.getY() - r), maxY = Math.min(level.getMaxBuildHeight() - 1, c.getY() + r);
         double rr = (double) r * r;
         for (int cx = (c.getX() - r) >> 4; cx <= (c.getX() + r) >> 4; cx++) for (int cz = (c.getZ() - r) >> 4; cz <= (c.getZ() + r) >> 4; cz++) {
@@ -409,13 +429,16 @@ public final class FairyExplorer {
                 int baseY = level.getMinBuildHeight() + sy * 16;
                 for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
                     if (!match.test(sec.getBlockState(x, y, z))) continue;
-                    BlockPos q = new BlockPos((cx << 4) + x, baseY + y, (cz << 4) + z);
-                    if (q.distSqr(c) <= rr) out.add(q);
+                    q.set((cx << 4) + x, baseY + y, (cz << 4) + z);
+                    if (q.distSqr(c)>rr || keep.size()==max && nearest.compare(q,keep.element())>=0) continue;
+                    if (keep.size()==max) keep.remove();
+                    keep.add(q.immutable());
                 }
             }
         }
-        out.sort(Comparator.comparingDouble(q -> q.distSqr(c)));
-        return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
+        var out=new ArrayList<>(keep);
+        out.sort(nearest);
+        return out;
     }
 
     private static Component biomeName(ResourceLocation id) {
@@ -464,7 +487,7 @@ public final class FairyExplorer {
     }
 
     /**
-     * The Fairy ring: teleports you (never anyone else) to a place in this dimension. {@code arg} is "place:&lt;key&gt;",
+     * The Fairy ring: teleports you and your party to a place in this dimension. {@code arg} is "place:&lt;key&gt;",
      * "biome:&lt;id&gt;" or "structure:&lt;id&gt;". No sparkle; a long cooldown by her tier (60/50/40 min). You land on solid
      * ground at the surface near the target, never in water, lava or mid-air, and outside a structure rather than inside.
      * @return null on success, else why not.
@@ -500,7 +523,7 @@ public final class FairyExplorer {
                 int radius = biomeRadius(tier);
                 if (!searchBiome(p, f, rl, radius, hit -> {
                     Component err = hit == null ? FairyVoice.msg("message.cubicdreams_fairy_companion.find_none", f.getDisplayName(), radius)
-                            : ringTo(p, f, tier, level, hit, kind, label, now);
+                            : completeBiomeRing(p, f, level, hit, label);
                     if (err != null) p.displayClientMessage(err.copy().withStyle(net.minecraft.ChatFormatting.RED), true);
                 })) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_wait");
                 return null;
@@ -511,42 +534,92 @@ public final class FairyExplorer {
         return ringTo(p, f, tier, level, target, kind, label, now);
     }
 
-    /**
-     * 1.2.0 (): your
-     * tamed animals within 8 blocks that aren't sitting, and players within 5 blocks who are sneaking (so nobody is taken
-     * by accident), come along on a Fairy ring trip.
- */
-    public static java.util.List<net.minecraft.world.entity.Entity> ringCompanions(ServerPlayer p) {
-        java.util.List<net.minecraft.world.entity.Entity> l = new java.util.ArrayList<>();
-        for (var e : p.serverLevel().getEntities(p, p.getBoundingBox().inflate(8), x -> x.isAlive() && !x.isPassenger())) {
-            if (e instanceof ServerPlayer other) {
-                if (!other.isSpectator() && other.isShiftKeyDown() && other.distanceToSqr(p) <= 5 * 5) l.add(other);
-            } else if (e instanceof net.minecraft.world.entity.OwnableEntity o && p.getUUID().equals(o.getOwnerUUID())
-                    && !(e instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isOrderedToSit())
-                    && !(e instanceof net.minecraft.world.entity.Mob m && m.isLeashed() && !(m.getLeashHolder() instanceof net.minecraft.world.entity.player.Player))
-                    && !(e instanceof FairyEntity)) l.add(e);
-        }
-        return l;
+    /** A large biome search can outlive the fairy's deployment or another cast. */
+    @Nullable
+    static Component completeBiomeRing(ServerPlayer p,FairyEntity f,ServerLevel level,BlockPos hit,Component label) {
+        var q=p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
+        long now=p.server.overworld().getGameTime();
+        if (p.isRemoved() || !p.isAlive() || p.isSpectator() || p.serverLevel()!=level || !f.isAlive()
+                || f.level()!=level || FairyManager.entityOf(p,f.getProfileId())!=f || f.isStopped()
+                || q==null || q.isAway() || q.happiness()<=0 || !q.has(FairyTree.Ability.FAIRY_RING)
+                || q.tier(FairyTree.Branch.EXPLORER)<ringTier("biome"))
+            return Component.translatable("skills.cubicdreams_fairy_companion.ring_changed");
+        if (!q.ready("ring",now)) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_wait",f.getDisplayName(),
+                (q.timer("ring")-now+1199)/1200);
+        return ringTo(p,f,q.tier(FairyTree.Branch.EXPLORER),level,hit,"biome",label,now);
     }
+
+    /** Snapshot the players before searching around each owner. Friends cannot recruit further players. */
+    public static List<Entity> ringCompanions(ServerPlayer p) {
+        int friends=Config.RING_PEOPLE.get(), pets=Config.RING_PETS.get();
+        var level=p.serverLevel();
+        List<ServerPlayer> owners=new ArrayList<>();
+        owners.add(p);
+        for (ServerPlayer other:level.players()) {
+            if (other!=p && other.isAlive() && !other.isSpectator() && other.isShiftKeyDown()
+                    && !other.isPassenger() && !other.isSleeping() && other.distanceToSqr(p)<=friends*friends)
+                owners.add(other);
+        }
+        List<Entity> party=new ArrayList<>(owners.subList(1,owners.size()));
+        for (ServerPlayer owner:owners) {
+            for (Mob e:level.getEntitiesOfClass(Mob.class,owner.getBoundingBox().inflate(pets))) {
+                if (!(e instanceof OwnableEntity owned) || !owner.getUUID().equals(owned.getOwnerUUID())
+                        || e instanceof FairyEntity || !e.isAlive() || e.isPassenger() || e.isVehicle()
+                        || e.distanceToSqr(owner)>pets*pets) continue;
+                if (!Config.RING_SITTING.get() && e instanceof TamableAnimal animal && animal.isOrderedToSit()) continue;
+                if (e.isLeashed() && !owners.contains(e.getLeashHolder())) continue;
+                party.add(e);
+            }
+        }
+        return party;
+    }
+
+    /** Check distinct, loaded, dry landing spaces before anyone moves or the shared trip starts. */
+    static List<BlockPos> seats(ServerLevel level,BlockPos land,List<Entity> party) {
+        var positions=new ArrayList<BlockPos>();
+        var used=new ArrayList<AABB>();
+        used.add(new AABB(land).expandTowards(0,1,0));
+        for (Entity traveler:party) {
+            BlockPos chosen=null;
+            search: for (int r=1;r<=8;r++) for (int dx=-r;dx<=r;dx++) for (int dz=-r;dz<=r;dz++) {
+                if (Math.max(Math.abs(dx),Math.abs(dz))!=r) continue;
+                for (int dy:HEIGHTS) {
+                    BlockPos feet=land.offset(dx,dy,dz);
+                    if (!level.isLoaded(feet) || !standable(level,feet)) continue;
+                    AABB box=traveler.getDimensions(net.minecraft.world.entity.Pose.STANDING)
+                            .makeBoundingBox(feet.getX()+.5,feet.getY(),feet.getZ()+.5);
+                    if (!level.getWorldBorder().isWithinBounds(box) || !level.noCollision(traveler,box)
+                            || used.stream().anyMatch(box::intersects)) continue;
+                    chosen=feet;
+                    used.add(box);
+                    break search;
+                }
+            }
+            if (chosen==null) return null;
+            positions.add(chosen);
+        }
+        return positions;
+    }
+    private static final int[] HEIGHTS={0,1,-1,2,-2};
 
     @Nullable
     private static Component ringTo(ServerPlayer p, FairyEntity f, int tier, ServerLevel level, BlockPos target, String kind, Component label, long now) {
         BlockPos land = safeLanding(level, target, kind.equals("structure") ? 24 : 0);
-        if (land == null) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_no_ground", f.getDisplayName());
+        if (land == null || !level.getWorldBorder().isWithinBounds(land)) return FairyVoice.msg("message.cubicdreams_fairy_companion.ring_no_ground", f.getDisplayName());
+        List<Entity> along=Config.RING_COMPANIONS.get()?ringCompanions(p):List.of();
+        var spaces=seats(level,land,along);
+        if (spaces==null) return Component.translatable("skills.cubicdreams_fairy_companion.no_room");
         boolean cast = Acting.as(f.getProfileId(), () -> FairySpells.attempt(p, f, FairyTree.Branch.EXPLORER, 0));
         if (!cast) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_fizzled", f.getDisplayName()); // no cooldown: try again
         long cd = FairySpells.fullCooldown(Config.byTier(Config.RING_MINUTES.get(), tier) * 60.0); // 0.39.0: not halved after a reunion
         FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("ring", now + cd));
         ringEffect(level, p.position());
-        java.util.List<net.minecraft.world.entity.Entity> along = Config.RING_COMPANIONS.get() ? ringCompanions(p) : java.util.List.of(); // 1.2.0
         p.teleportTo(level, land.getX() + 0.5, land.getY(), land.getZ() + 0.5, p.getYRot(), p.getXRot());
         p.resetFallDistance();
         ringEffect(level, p.position());
         int i = 0;
-        for (net.minecraft.world.entity.Entity e : along) { // in a little ring around you, so nobody lands in a wall
-            double a = (i++ * Math.PI * 2) / Math.max(1, along.size());
-            BlockPos spot = safeLanding(level, BlockPos.containing(land.getX() + 0.5 + Math.cos(a) * 1.8, land.getY(), land.getZ() + 0.5 + Math.sin(a) * 1.8), 0);
-            if (spot == null) spot = land;
+        for (Entity e : along) {
+            BlockPos spot=spaces.get(i++);
             if (e instanceof ServerPlayer other) {
                 other.teleportTo(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, other.getYRot(), other.getXRot());
                 other.resetFallDistance();
@@ -554,11 +627,16 @@ public final class FairyExplorer {
                 FairyManager.ensure(other);
                 for (FairyEntity fe : FairyManager.all(other)) fe.teleportToOwner(other);
             } else {
+                if (e instanceof Mob pet) pet.getNavigation().stop();
+                e.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 e.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
                 e.resetFallDistance();
             }
         }
-        if (along.stream().anyMatch(e -> !(e instanceof ServerPlayer))) p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.ring_pets", f.getDisplayName()), false);
+        if (!along.isEmpty()) {
+            long friends=along.stream().filter(ServerPlayer.class::isInstance).count();
+            p.displayClientMessage(Component.translatable("skills.cubicdreams_fairy_companion.arrived",friends+1,along.size()-friends),false);
+        }
         FairyManager.ensure(p);
         for (FairyEntity e : FairyManager.all(p)) e.teleportToOwner(p);
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.ring", f.getDisplayName(), label), false);

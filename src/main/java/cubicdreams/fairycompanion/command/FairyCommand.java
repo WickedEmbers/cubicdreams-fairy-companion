@@ -52,6 +52,12 @@ public final class FairyCommand {
                             FairyManager.befriend(p, FairyProfile.DEFAULT_COLOR);
                             return ok(c, "summon");
                         }))
+                .then(Commands.literal("refill").executes(c -> {
+                    cubicdreams.fairycompanion.entity.FairyTraining.toggleRefill(c.getSource().getPlayerOrException());
+                    return 1;
+                }))
+                .then(Commands.literal("swarm").executes(c ->
+                        cubicdreams.fairycompanion.entity.FairySwarm.request(c.getSource().getPlayerOrException()) ? 1 : 0))
                 .then(Commands.literal("recall").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     FairyData partyData = p.getData(FairyCompanion.FAIRY_DATA);

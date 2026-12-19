@@ -134,6 +134,36 @@ public final class FairyTraining {
 
     // ------------------------------------------------------------------ the check
 
+    public static boolean toggleRefill(ServerPlayer p) {
+        var prefs=AdventureClock.data(p);
+        boolean enabled=!prefs.getBoolean("builderRefill");
+        prefs.putBoolean("builderRefill",enabled);
+        AdventureClock.dirty(p);
+        p.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                enabled?"skills.cubicdreams_fairy_companion.refill_on":"skills.cubicdreams_fairy_companion.refill_off"),false);
+        return enabled;
+    }
+
+    /** Only move identical building supplies from the backpack. Do not alter an open container or an empty slot. */
+    static int refill(ServerPlayer p,FairyProfile q) {
+        if (!q.has(FairyTree.Ability.HELPING_HAND) || p.containerMenu!=p.inventoryMenu || p.isUsingItem()
+                || p.isCreative() || p.isSpectator() || !AdventureClock.data(p).getBoolean("builderRefill")) return 0;
+        var held=p.getMainHandItem();
+        if (!(held.getItem() instanceof net.minecraft.world.item.BlockItem) || held.getMaxStackSize()<16
+                || held.getCount()>held.getMaxStackSize()/4 || !held.getComponentsPatch().isEmpty()) return 0;
+        int before=held.getCount();
+        var inventory=p.getInventory();
+        for (int slot=9;slot<36 && held.getCount()<held.getMaxStackSize();slot++) {
+            var stack=inventory.getItem(slot);
+            if (stack.isEmpty() || !ItemStack.isSameItemSameComponents(held,stack)) continue;
+            int count=Math.min(stack.getCount(),held.getMaxStackSize()-held.getCount());
+            inventory.removeItem(slot,count);
+            held.grow(count);
+        }
+        if (held.getCount()>before) inventory.setChanged();
+        return held.getCount()-before;
+    }
+
     public static void check(ServerPlayer p) {
         Memory m = mem(p);
         ServerLevel level = p.serverLevel();
@@ -150,6 +180,10 @@ public final class FairyTraining {
         if (bigJobStep(p, f, m, level, now)) return; // the Big job comes first, for every fairy out
         boolean willing = focus || me.happiness() >= 25;
         boolean grief = FairyManager.mayGrief(level, f);
+        if (willing && f.canWork() && refill(p,me)>0) {
+            FairyFx.particles(level,p,net.minecraft.core.particles.ParticleTypes.END_ROD,false,
+                    f.getX(),f.getY(),f.getZ(),3,.06,.08,.06,.01);
+        }
         // Tidy (or Focus) cleans up her own mess
         if (willing && (me.has(FairyTree.Ability.TIDY) || focus) && f.canWork() && cleanMess(p, f, m, level)) return;
         if (willing && (me.has(FairyTree.Ability.TIDY) || focus) && f.canWork() && FairyPranks.tidySwaps(p, f)) return;
@@ -797,7 +831,8 @@ public final class FairyTraining {
         double base = Config.prankMinutes();
         if (base <= 0) return 0;
         int steps = trained(me);
-        double cut = Math.min(Config.PRANK_CUT_MAX.get(), steps * Config.PRANK_CUT_PER_STEP.get()) / 100.0;
+        double cut = Math.min(Config.PRANK_CUT_MAX.get(), steps * Config.PRANK_CUT_PER_STEP.get()
+                + me.tier(FairyTree.Branch.COMPANION) * Config.COMPANION_CUT.get()) / 100.0;
         if (cut >= 1) return 0;
         if (steps == 0) base *= 0.75; // 0.36.0 (): untrained, about every 3 minutes at 50% happiness (was 4)
         return base * (0.5 + me.happiness() / 100.0) / (1 - cut) * FairyTraits.prankMinutes(me.traitEnum());

@@ -71,10 +71,35 @@ public final class FairySwarm {
 
     public static int spirits(ServerPlayer p) { Swarm s = SWARMS.get(p.getUUID()); return s == null ? 0 : s.spirits.size(); }
 
+    /** A deliberate battle call uses the same party timer, daze and damage rules as an emergency. */
+    public static boolean request(ServerPlayer p) {
+        if (!p.isAlive() || p.isSpectator() || !Config.COMBAT.get() || !Config.MANUAL_SWARM.get())
+            return explain(p,"off");
+        if (active(p)) return explain(p,"active");
+        var data=p.getData(FairyCompanion.FAIRY_DATA);
+        for (var f:FairyManager.all(p)) {
+            var q=data.profile(f.getProfileId());
+            if (q==null || f.isStopped() || !f.isAlive() || f.level()!=p.level() || q.isAway() || FairyFocus.hiding(q)
+                    || !q.has(cubicdreams.fairycompanion.data.FairyTree.Ability.SWARM)) continue;
+            long now=p.server.overworld().getGameTime();
+            long remaining=data.roster().stream().mapToLong(x->x.timer("swarm")).max().orElse(0)-now;
+            if (remaining>0) return explain(p,"wait",(remaining+19)/20);
+            if (FairyCombat.foes(p,24).isEmpty()) return explain(p,"peace");
+            return call(p,f,q);
+        }
+        return explain(p,"learn");
+    }
+
+    private static boolean explain(ServerPlayer p,String reason,Object... args) {
+        p.displayClientMessage(Component.translatable("skills.cubicdreams_fairy_companion.swarm."+reason,args),true);
+        return false;
+    }
+
     /** Calls a swarm for the acting fairy. False if one is already out for this player or she's on cooldown. */
     public static boolean call(ServerPlayer p, FairyEntity f, FairyProfile prof) {
         long now = p.server.overworld().getGameTime();
-        if (active(p) || !prof.ready("swarm", now)) return false;
+        if (active(p) || !prof.ready("swarm", now) || p.getData(FairyCompanion.FAIRY_DATA).roster()
+                .stream().anyMatch(q -> !q.ready("swarm",now))) return false;
         // 0.38.0 (review topic 10): one Swarm per player per cooldown, so every fairy you have rests together
         for (FairyProfile q : p.getData(cubicdreams.fairycompanion.FairyCompanion.FAIRY_DATA).roster())
             FairyManager.updateFairy(p, q.id(), x -> x.withTimer("swarm", now + Config.SWARM_COOLDOWN.get() * 1200L));

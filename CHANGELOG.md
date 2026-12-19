@@ -2,6 +2,16 @@
 
 Every version, newest first.
 
+### 1.8.0 (2026-12-19) — Wings at work
+
+- The Fairy ring now finds sneaking players within 16 blocks and eligible pets within 32 of **each traveling owner**. Seating is checked before casting. A server option includes sitting pets. Long biome trips recheck the original fairy and cooldown before departure.
+- Fetch held borrows one plain material and returns two to four in total. Ingot support includes Allthemodium, Vibranium and Unobtainium. The Allthemodium namespace is capped at two total. Trips already in progress retain their saved results. Treasure hunter adds a tier-based supply bundle.
+- Default biome searches now reach 10,000 to 16,000 blocks. Sight grows to 32 and 48 blocks. Spawner searches expand in loaded chunks. Custom ranges remain available.
+- Call Swarm with Alt+Y or /fairy swarm during a fight. It shares the automatic rescue cooldown. Client-only winged figures give the twelve fighters a much bigger entrance.
+- Companion training calms pranks faster. Use /fairy refill to opt into building help. Ward recovers faster, Heartsong responds sooner to your injured pet and Featherfall checks deep drops earlier.
+- Bottle and stolen-item requests now check whether the target actually spawned before starting.
+- Review SKILLS.md for all five branches, configuration and balance. Back up before updating clients and server to network protocol 21. Existing skills carry over.
+
 ### 1.7.0 (2026-12-19) — Play together
 
 - Between adventures, press K and choose Play together. Bring at least one nearby, active companion. Quiet and Busy still let you start games. There are no automatic game requests.

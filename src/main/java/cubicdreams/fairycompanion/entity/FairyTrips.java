@@ -1,6 +1,7 @@
 package cubicdreams.fairycompanion.entity;
 
 import cubicdreams.fairycompanion.Config;
+import net.minecraft.core.component.DataComponents;
 import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.data.FairyData;
 import cubicdreams.fairycompanion.data.FairyProfile;
@@ -52,7 +53,7 @@ import java.util.Set;
  *       the 9×9 chunks around where she left (ores, wood and plants there, drops of the mobs of those biomes, chest loot of
  *       the structures there). Rarity odds and chain length grow with the tier. Costs 3 happiness.</li>
  *   <li><b>Fetch</b> (Explorer 5): hold an item this dimension generates naturally and ask; away 15 minutes, then 30
- *       minutes of cooldown. One in five each: lost it, nothing (your item back), 2, 3 or 4.</li>
+ *       minutes of cooldown. A stackable sample returns with 1 to 3 extra materials.</li>
  * </ul>
  * The finds are picked when she leaves (the area is loaded then) and shown only when she's back: she holds them above
  * her head until you right-click her.
@@ -89,8 +90,8 @@ public final class FairyTrips {
             if (!fetchable(level, p.blockPosition(), held)) return FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.fetch_refused", FairyManager.displayName(q.name()), held.getHoverName());
             ItemStack one = held.copyWithCount(1);
             held.shrink(1);
-            int roll = p.getRandom().nextInt(5); // 0 lost, 1 nothing, 2..4 → 2..4 items
-            finds = roll == 0 ? List.of() : List.of(one.copyWithCount(roll == 1 ? 1 : roll));
+            int roll = fetchCount(one,p.getRandom());
+            finds = List.of(one.copyWithCount(roll));
             next = q.withAway("fetch", Config.FETCH_TRIP_MINUTES.get() * 1200L).withExtra("trip_roll", Integer.toString(roll))
                     .withExtra("trip_item", BuiltInRegistries.ITEM.getKey(one.getItem()).toString());
         } else {
@@ -160,7 +161,7 @@ public final class FairyTrips {
     static List<ItemStack> treasure(ServerLevel level, BlockPos at, int tier, RandomSource rnd) {
         Map<Rarity, List<ItemStack>> pool = sources(level, at, rnd);
         List<ItemStack> out = new ArrayList<>();
-        if (pool.values().stream().allMatch(List::isEmpty)) return out;
+        if (pool.values().stream().allMatch(List::isEmpty)) return supplies(out,tier,rnd);
         double chance = 1.0;
         while (rnd.nextDouble() < chance && out.size() < 30) {
             double r = rnd.nextDouble();
@@ -172,7 +173,27 @@ public final class FairyTrips {
             }
             chance = out.size() == 1 ? CHAIN[tier][0] : chance - CHAIN[tier][1];
         }
-        return merge(out);
+        return supplies(out,tier,rnd);
+    }
+
+    // Even in a sparse area, the journey pays for a useful supply. Never roll a boss drop or ATM metal.
+    static List<ItemStack> supplies(List<ItemStack> finds,int tier,RandomSource rnd) {
+        if (Config.TREASURE_BONUS.get()) {
+            List<Item> choices=switch(tier) {
+                case 2 -> List.of(Items.EXPERIENCE_BOTTLE,Items.GOLD_INGOT,Items.EMERALD);
+                case 3 -> List.of(Items.ENDER_PEARL,Items.AMETHYST_SHARD,Items.EXPERIENCE_BOTTLE);
+                case 4 -> List.of(Items.GOLDEN_APPLE,Items.EMERALD,Items.BLAZE_ROD);
+                default -> List.of(Items.DIAMOND,Items.GOLDEN_APPLE,Items.EXPERIENCE_BOTTLE);
+            };
+            int first=rnd.nextInt(choices.size());
+            for (int i=0;i<choices.size();i++) {
+                Item item=choices.get((first+i)%choices.size());
+                ItemStack reward=new ItemStack(item,item==Items.EXPERIENCE_BOTTLE ? 2*tier
+                        : item==Items.DIAMOND || item==Items.GOLDEN_APPLE ? 1 : tier);
+                if (!reward.is(NEVER)) { finds.add(reward); break; }
+            }
+        }
+        return merge(finds);
     }
 
     private static List<ItemStack> merge(List<ItemStack> in) {
@@ -278,20 +299,39 @@ public final class FairyTrips {
 
     // ------------------------------------------------------------------ Fetch
 
-    /**
-     * Whether this dimension generates the item naturally: found in the area around you, or an ore, raw ore, gem, log,
-     * stone, dirt, sand, plant, crop or common mob drop by its tags (with ores of other dimensions refused).
- */
+    private static final TagKey<Item> INGOTS = TagKey.create(Registries.ITEM,ResourceLocation.fromNamespaceAndPath("c","ingots"));
+    private static final TagKey<Item> FETCH_MATERIALS = TagKey.create(Registries.ITEM,FairyCompanion.id("fetch_materials"));
+
+    static boolean atmIngot(ResourceLocation key) {
+        return "allthemodium".equals(key.getNamespace()) && switch (key.getPath()) {
+            case "allthemodium_ingot","vibranium_ingot","unobtainium_ingot" -> true;
+            default -> false;
+        };
+    }
+    static int fetchCount(ItemStack sample, RandomSource random) {
+        if (BuiltInRegistries.ITEM.getKey(sample.getItem()).getNamespace().equals("allthemodium")) return 2;
+        return Math.min(sample.getMaxStackSize(),2+random.nextInt(3));
+    }
+    /** A sample must be a plain material. Never duplicate the contents or modifications of a stack. */
     static boolean fetchable(ServerLevel level, BlockPos at, ItemStack held) {
+        if (held.isEmpty() || held.getMaxStackSize()<2 || held.isDamageableItem()
+                || !held.getComponentsPatch().isEmpty()
+                || held.has(DataComponents.CONTAINER) || held.has(DataComponents.BUNDLE_CONTENTS)
+                || held.has(DataComponents.BLOCK_ENTITY_DATA) || held.has(DataComponents.CUSTOM_DATA)) return false;
         if (held.is(NEVER) || held.getItem() == Items.NETHER_STAR || held.getItem() == Items.DRAGON_EGG) return false;
-        for (List<ItemStack> l : sources(level, at, level.random).values()) for (ItemStack s : l) if (ItemStack.isSameItem(s, held)) return true;
+        if (held.is(INGOTS) || atmIngot(BuiltInRegistries.ITEM.getKey(held.getItem()))) return Config.FETCH_INGOTS.get();
+        if (held.is(FETCH_MATERIALS)) return true;
         boolean natural = held.is(Tags.Items.ORES) || held.is(Tags.Items.RAW_MATERIALS) || held.is(Tags.Items.GEMS) || held.is(ItemTags.LOGS)
                 || held.is(Tags.Items.STONES) || held.is(Tags.Items.COBBLESTONES) || held.is(ItemTags.DIRT) || held.is(ItemTags.SAND)
                 || held.is(ItemTags.FLOWERS) || held.is(ItemTags.SAPLINGS) || held.is(Tags.Items.CROPS) || held.is(Tags.Items.SEEDS)
                 || held.is(Tags.Items.MUSHROOMS) || held.is(Tags.Items.BONES) || held.is(Tags.Items.STRINGS) || held.is(Tags.Items.GUNPOWDERS)
                 || held.is(Tags.Items.FEATHERS) || held.is(Tags.Items.LEATHERS) || held.is(Items.ROTTEN_FLESH) || held.is(Tags.Items.ENDER_PEARLS)
                 || held.is(Tags.Items.SLIME_BALLS);
-        if (!natural) return false;
+        if (!natural) {
+            for (List<ItemStack> l:sources(level,at,level.random).values())
+                for (ItemStack s:l) if (ItemStack.isSameItemSameComponents(s,held)) return true;
+            return false;
+        }
         boolean nether = held.is(Tags.Items.ORES_IN_GROUND_NETHERRACK) || held.is(Items.ANCIENT_DEBRIS) || held.is(Items.QUARTZ) || held.is(Items.NETHER_QUARTZ_ORE);
         boolean end = held.is(Items.END_STONE) || held.is(Items.CHORUS_FRUIT);
         var dim = level.dimension();

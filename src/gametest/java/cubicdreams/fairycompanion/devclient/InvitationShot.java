@@ -20,6 +20,19 @@ public final class InvitationShot {
         Minecraft mc=Minecraft.getInstance();
         if (mc.player==null || mc.level==null || mc.getSingleplayerServer()==null || mc.getOverlay()!=null) return;
         t++;
+        if ("swarm".equals(System.getenv("FAIRY_TALK_SHOT"))) {
+            mc.player.setXRot(t<82?-55F:t<93?-24F:0F);
+            mc.options.hideGui=t>=65 && t<140;
+            if (t==50) {
+                var id=mc.player.getUUID();
+                var server=mc.getSingleplayerServer();
+                server.execute(()-> cubicdreams.fairycompanion.entity.SkillTests.swarmDemo(server.getPlayerList().getPlayer(id)));
+            }
+            if (t==61 || t==69 || t==78 || t==88 || t==93 || t==109 || t==126)
+                Screenshot.grab(mc.gameDirectory,"swarm_"+t+".png",mc.getMainRenderTarget(),m->System.out.println(m.getString()));
+            if (t==155) mc.stop();
+            return;
+        }
         if (t==20) {
             var id=mc.player.getUUID();
             var server=mc.getSingleplayerServer();

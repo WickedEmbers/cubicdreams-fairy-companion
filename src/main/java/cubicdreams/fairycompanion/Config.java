@@ -515,7 +515,23 @@ public final class Config {
             .defineInRange("events.minMinutes", 40, 1, 1440);
     public static final ModConfigSpec.IntValue EVENT_MAX_MINUTES = B.comment("1.3.0: the longest pause between two events, in minutes (if below the shortest, the shortest is used).")
             .defineInRange("events.maxMinutes", 60, 1, 1440);
-    public static final ModConfigSpec.BooleanValue RING_COMPANIONS = B.comment("1.2.0: a Fairy ring trip takes along your tamed animals within 8 blocks (not sitting ones) and players within 5 blocks who are sneaking.")
+    public static final ModConfigSpec.IntValue RING_PEOPLE = B.comment("Sneaking players within this distance of the caster may travel.")
+            .defineInRange("explorer.ringPlayerRadius",16,1,64);
+    public static final ModConfigSpec.IntValue RING_PETS = B.comment("Look for loaded pets around each traveling owner.")
+            .defineInRange("explorer.ringPetRadius",32,1,96);
+    public static final ModConfigSpec.BooleanValue RING_SITTING = B.comment("Include pets ordered to sit. They stay seated at the destination.")
+            .define("explorer.ringSeatedPets",false);
+    public static final ModConfigSpec.BooleanValue EXTENDED_SEARCH = B.comment("Extend the original default biome range to 10000/12000/14000/16000 blocks from tier 2. Also increase Sight to 32/48 blocks and the spawner scan to 4/6/8 loaded chunks. Custom range lists take precedence.")
+            .define("explorer.extendedSearch",true);
+    public static final ModConfigSpec.IntValue COMPANION_CUT = B.comment("Extra percentage points of prank reduction per Companion step, within the usual cap.")
+            .defineInRange("companion.trainingBonus",5,0,20);
+    public static final ModConfigSpec.BooleanValue MANUAL_SWARM = B.comment("Permit trained companions to answer a manual Swarm call in battle.")
+            .define("combat.manualSwarm",true);
+    public static final ModConfigSpec.BooleanValue TREASURE_BONUS = B.comment("Give one additional useful supply bundle on each treasure hunt.")
+            .define("trips.treasureBonus",true);
+    public static final ModConfigSpec.BooleanValue FETCH_INGOTS = B.comment("Allow plain tagged ingots and the three Allthemodium ingots. The never_found item tag always wins.")
+            .define("trips.fetchIngots",true);
+    public static final ModConfigSpec.BooleanValue RING_COMPANIONS = B.comment("Take sneaking friends and eligible pets of every traveler through the ring.")
             .define("explorer.ringCompanions", true);
     public static final ModConfigSpec.BooleanValue PORTAL_WAYPOINTS = B.comment("1.1.0: arriving in another dimension through a portal, a fairy marks it as the place \"Portal home: <dimension>\" (one per dimension).")
             .define("explorer.portalWaypoints", true);

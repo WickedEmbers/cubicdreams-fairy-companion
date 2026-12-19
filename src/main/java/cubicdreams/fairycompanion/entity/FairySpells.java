@@ -125,6 +125,10 @@ public final class FairySpells {
 
     // ------------------------------------------------------------------ the check
 
+    static double wardSeconds(int tier) {
+        return Config.WARD_COOLDOWN.get() * (1.0 - .10 * Math.clamp(tier-2,0,3));
+    }
+
     public static void check(ServerPlayer p) {
         FairyEntity f = FairyManager.get(p);
         FairyData data = p.getData(FairyCompanion.FAIRY_DATA);
@@ -156,7 +160,8 @@ public final class FairySpells {
         if (data.has(FairyTree.Ability.HEARTSONG) && now >= m.nextSong && !teamHealing) {
             int r = (int) Config.byTier(Config.HEARTSONG_RADIUS.get(), tier);
             List<LivingEntity> hurt = friends(p, r, 0.75F);
-            boolean badly = hurt.stream().anyMatch(e -> e != p && e.getHealth() < e.getMaxHealth() * 0.5F);
+            boolean badly = hurt.stream().anyMatch(e -> e != p && e.getHealth() < e.getMaxHealth() *
+                    (e instanceof OwnableEntity pet && p.getUUID().equals(pet.getOwnerUUID()) ? 0.6F + (tier-3)*0.075F : 0.5F));
             if (hurt.size() >= 2 || badly) {
                 if (attempt(p, f, FairyTree.Branch.HEALING, Config.HEARTSONG_SPARKLE.get())) {
                     double pct = Config.byTier(Config.HEARTSONG_PERCENT.get(), tier) / 100.0 * focus;
@@ -198,7 +203,7 @@ public final class FairySpells {
                 for (LivingEntity e : to) FairyBlessing.give(e, MobEffects.DAMAGE_RESISTANCE, ticks, 0, f);
                 f.castOn(p, FairyEntity.Spell.SHIELD);
                 say(p, FairyVoice.msg("message.cubicdreams_fairy_companion.ward", f.getDisplayName()));
-                m.nextWard = now + cooldown(p, Config.WARD_COOLDOWN.get());
+                m.nextWard = now + cooldown(p, wardSeconds(tier));
             } else m.nextWard = now + 20;
             return;
         }

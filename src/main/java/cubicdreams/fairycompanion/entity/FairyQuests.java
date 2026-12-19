@@ -148,7 +148,7 @@ public final class FairyQuests {
         e.setUnlimitedLifetime();
         e.addTag(TAG);
         e.setGlowingTag(true);
-        level.addFreshEntity(e);
+        if (!level.addFreshEntity(e)) return false;
         Quest q = new Quest("bottle", f.getProfileId(), e.getUUID(), ItemStack.EMPTY, e.position(), level.getGameTime() + TICKS);
         q.dim = level.dimension();
         QUESTS.put(p.getUUID(), q);
@@ -183,7 +183,7 @@ public final class FairyQuests {
         m.addTag(TAG);
         m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, TICKS, 0, false, false));
         m.setCustomName(Component.translatable("entity.cubicdreams_fairy_companion.thief", m.getType().getDescription()));
-        level.addFreshEntity(m);
+        if (!level.addFreshEntity(m)) return false;
         Quest qq = new Quest("nemesis", f.getProfileId(), m.getUUID(), thing, m.position(), level.getGameTime() + TICKS);
         qq.nextRemind = level.getGameTime() + 2400;
         qq.dim = level.dimension();
