@@ -57,9 +57,9 @@ public final class FairyQuests {
     private FairyQuests() {}
 
     public static final String TAG = "cubicdreams_fairy_companion_quest";
-    /** Ticks to do it, and the pause between quests (tests change these). */
-    public static int TICKS = 12000, COOLDOWN = 72000;
-    public static final int JOY = 30, SULK = 5;
+    /** Time to complete the original quests. AdventureClock controls the next offer. */
+    public static int TICKS = 12000;
+    public static final int JOY = 30;
     /** How far away the bottle and the thief turn up (tests have a small arena). */
     public static int BOTTLE_MIN = 16, BOTTLE_MAX = 32, NEMESIS_MIN = 24, NEMESIS_MAX = 48;
     /** Happiness she needs to ask. */
@@ -100,21 +100,18 @@ public final class FairyQuests {
     }
 
     private static final Map<UUID, Quest> QUESTS = new HashMap<>();
-    private static final Map<UUID, Long> NEXT = new HashMap<>();
-    /** 1.3.1 (play test): when your last quest or event ended, so the next one of either kind waits a while. */
-    private static final Map<UUID, Long> LAST = new HashMap<>();
     /** 1.3.1: profile timer; while it runs, the fairy whose quest you finished gets happier every minute. */
     public static final String GLOW = "questglow";
     public static final int GLOW_JOY = 2, GLOW_MINUTES = 5;
 
     /** 1.3.1: true once the shared pause after the last quest or event is over. */
     public static boolean gapOver(ServerPlayer p) {
-        Long last = LAST.get(p.getUUID());
+        Long last = AdventureClock.last(p);
         return last == null || p.server.overworld().getGameTime() - last >= Config.ADVENTURE_GAP_MINUTES.get() * 1200L;
     }
 
     /** 1.3.1: a quest or an event just ended. */
-    public static void markEnded(ServerPlayer p) { LAST.put(p.getUUID(), p.server.overworld().getGameTime()); }
+    public static void markEnded(ServerPlayer p) { AdventureClock.ended(p); }
 
     @Nullable public static Quest of(ServerPlayer p) { return QUESTS.get(p.getUUID()); }
 
@@ -126,18 +123,7 @@ public final class FairyQuests {
         if (q != null) {
             if (q.dim != level.dimension()) { end(p, false); return; } // you left for another world: no thief dropping things in the Nether
             tick(p, q, level, now);
-            return;
         }
-        NEXT.putIfAbsent(p.getUUID(), now + COOLDOWN / 4); // the first one comes a quarter of the pause after you join
-        if (!Config.QUESTS.get() || p.tickCount % 1200 >= 20 || NEXT.get(p.getUUID()) > now) return;
-        if (!gapOver(p) || FairyEvents.of(p) != null) return; // 1.3.1: never during an event, nor right after one
-        if (p.getRandom().nextInt(Config.QUEST_CHANCE.get()) != 0) return;
-        FairyEntity f = FairyManager.get(p);
-        if (f == null || !mayAsk(p, f)) return;
-        java.util.List<Integer> order = new java.util.ArrayList<>(java.util.List.of(0, 1, 2)); // 1.3.0: the fetch quest too
-        java.util.Collections.shuffle(order, new java.util.Random(p.getRandom().nextLong()));
-        for (int k : order) if (k == 0 ? startNemesis(p, f) : k == 1 ? startBottle(p, f) : startFetch(p, f)) return;
-        NEXT.put(p.getUUID(), now + 2400); // no spot: she asks again in 2 minutes
     }
 
     static boolean mayAsk(ServerPlayer p, FairyEntity f) {
@@ -393,7 +379,6 @@ public final class FairyQuests {
         }
         if (now > q.until) {
             p.displayClientMessage(FairyVoice.msg(f, q.kind.equals("bottle") ? "message.cubicdreams_fairy_companion.quest_bottle_late" : "message.cubicdreams_fairy_companion.quest_nemesis_gone", name, q.item.getHoverName()), false);
-            if (q.kind.equals("nemesis")) FairyManager.updateFairy(p, q.fairy, x -> x.withHappiness(Math.max(0, x.happiness() - SULK)));
             end(p, false);
         }
     }
@@ -468,8 +453,8 @@ public final class FairyQuests {
     /** Ends the quest and takes away what it put in the world (the bottle, the monster, the dropped thing). */
     public static void end(ServerPlayer p, boolean done) {
         Quest q = QUESTS.remove(p.getUUID());
-        NEXT.put(p.getUUID(), p.serverLevel().getGameTime() + COOLDOWN);
         if (q == null) return;
+        AdventureClock.afterQuest(p);
         markEnded(p);
         if (done) { // 1.3.1 (play test): she glows with it for a while
             long until = p.server.overworld().getGameTime() + GLOW_MINUTES * 1200L;
@@ -526,8 +511,8 @@ public final class FairyQuests {
         return !LIGHT_SHY || !level.isDay() || level.getBrightness(LightLayer.SKY, q) <= 7;
     }
 
-    public static void forget(ServerPlayer p) { end(p, false); NEXT.remove(p.getUUID()); LAST.remove(p.getUUID()); }
-    public static void forgetAll() { QUESTS.clear(); NEXT.clear(); LAST.clear(); }
+    public static void forget(ServerPlayer p) { end(p, false); }
+    public static void forgetAll() { QUESTS.clear(); }
 
     /** Orphans from before a restart (the quest itself is gone): taken away as soon as they load. */
     public static void registerEvents(IEventBus bus) {

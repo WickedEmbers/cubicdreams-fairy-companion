@@ -22,7 +22,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
     public static final byte OPEN = 0, STOP = 1, RENAME = 2, COLOR = 3, TOGGLE = 4, LEARN = 5, LIGHT = 6, STAY = 7,
             GUIDE = 8, GUIDE_STOP = 9, MARK = 10, UNMARK = 11, IGNORE_HELD = 12, UNIGNORE = 13,
             FIND_QUERY = 14, FIND = 15, SPAWNER = 16, OUT = 18, REST = 19, VIEW = 20, BIG_JOB = 22, FOCUS = 23, RESET = 24, STYLE = 25,
-            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31, IGNORE = 32, POUCH = 33, FAREWELL = 34, HOUSE = 35;
+            RING = 26, FIRST = 27, ENEMY = 28, TRIP = 29, HOP = 30, DIARY = 31, IGNORE = 32, POUCH = 33, FAREWELL = 34, HOUSE = 35, TALK = 36;
     public static final int MAX_NAME = 32;
     public static final Type<FairyActionPayload> TYPE = new Type<>(FairyCompanion.id("action"));
     public static final StreamCodec<ByteBuf, FairyActionPayload> CODEC = StreamCodec.composite(
@@ -33,6 +33,7 @@ public record FairyActionPayload(byte action, String arg) implements CustomPacke
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(FairyActionPayload a, ServerPlayer p) {
+        if (a.action == TALK) { cubicdreams.fairycompanion.entity.Adventures.reply(p, a.arg); return; }
         if (a.action == HOP) { cubicdreams.fairycompanion.entity.FairyHelpers.hop(p); return; }
         if (a.action == HOUSE) { HouseMenuPayload.handle(p, a.arg); return; } // 1.3.0: the fairy house menu
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);

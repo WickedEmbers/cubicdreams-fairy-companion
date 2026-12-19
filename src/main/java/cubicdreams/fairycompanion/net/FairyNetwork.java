@@ -10,7 +10,9 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("18"); // 1.4.0 adds residence information and assignment actions.
+            var r = e.registrar("19"); // 1.6.0 private invitations.
+            r.playToClient(InvitationPayload.TYPE, InvitationPayload.CODEC,
+                    (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.InvitationScreen.receive(p)));
             r.playToClient(HighlightPayload.TYPE, HighlightPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.ClientHighlights.accept(p)));
             r.playToClient(FairyMenuPayload.TYPE, FairyMenuPayload.CODEC,

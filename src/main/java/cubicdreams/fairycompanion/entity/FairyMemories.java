@@ -40,7 +40,7 @@ public final class FairyMemories {
                 .map(k -> "biome." + k.location().getNamespace() + "." + k.location().getPath()).orElse("");
         long now = p.server.overworld().getGameTime();
         FairyManager.updateFairy(p, id, q -> q.withExtra(MET_TIME, Long.toString(now)).withExtra(MET_BIOME, biome)
-                .withExtra(FairyBond.MET_DATE, FairyBond.TODAY.get().toString()));
+                .withExtra("first_place", Adventures.address(p)).withExtra(FairyBond.MET_DATE, FairyBond.TODAY.get().toString()));
         if (biome.isEmpty()) FairyDiary.add(p, id, "met_plain"); else FairyDiary.add(p, id, "met", "#" + biome); // 0.30.0 (B3)
     }
 
@@ -105,7 +105,7 @@ public final class FairyMemories {
         for (ServerPlayer p : sl.players()) {
             if (p.distanceToSqr(boss) > 64 * 64) continue;
             for (FairyEntity f : FairyManager.all(p)) {
-                FairyManager.updateFairy(p, f.getProfileId(), q -> q.withExtra(BOSS, id));
+                FairyManager.updateFairy(p, f.getProfileId(), q -> q.withExtra(BOSS, id).withExtra("boss_place", Adventures.address(p)));
                 FairyDiary.add(p, f.getProfileId(), "boss", "#" + boss.getType().getDescriptionId());
             }
         }

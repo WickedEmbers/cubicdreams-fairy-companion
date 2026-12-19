@@ -62,6 +62,10 @@ public final class FairyRequests {
  */
     @Nullable
     public static WildFairyEntity start(ServerLevel level, HeartStoneBlockEntity stone, ServerPlayer p, String kind) {
+        return start(level, stone, p, kind, null);
+    }
+
+    static WildFairyEntity start(ServerLevel level, HeartStoneBlockEntity stone, ServerPlayer p, String kind, @Nullable WildFairyEntity chosen) {
         BlockPos sp = stone.getBlockPos();
         long now = level.getGameTime();
         WildFairyEntity asker;
@@ -76,7 +80,8 @@ public final class FairyRequests {
             var residents = level.getEntitiesOfClass(WildFairyEntity.class, new net.minecraft.world.phys.AABB(sp).inflate(32),
                     w -> w.isAlive() && w.getRole() == WildFairyEntity.Role.CIRCLE && sp.equals(w.getHome()) && w.request.isEmpty() && !w.isStuck());
             if (residents.isEmpty()) return null;
-            asker = residents.get(level.random.nextInt(residents.size()));
+            if (chosen != null && !residents.contains(chosen)) return null;
+            asker = chosen != null ? chosen : residents.get(level.random.nextInt(residents.size()));
         }
         if (kind.equals("lost")) {
             BlockPos spot = groundNear(level, sp, LOST_MIN, LOST_MAX);
@@ -99,7 +104,7 @@ public final class FairyRequests {
             BlockPos web = spot.above(); // at head height: easy to see
             WildFairyEntity stuck = FairyCompanion.WILD_FAIRY.get().create(level);
             if (stuck == null) return null;
-            level.setBlock(web, Blocks.COBWEB.defaultBlockState(), 3);
+            if (!FairyClaims.mayChange(p, web) || !level.setBlock(web, Blocks.COBWEB.defaultBlockState(), 3)) return null;
             stuck.moveTo(web.getX() + 0.5, web.getY() + 0.3, web.getZ() + 0.5, 0, 0);
             stuck.finalizeSpawn(level, level.getCurrentDifficultyAt(web), MobSpawnType.EVENT, null);
             stuck.setRole(WildFairyEntity.Role.CIRCLE, sp, null);
@@ -255,6 +260,12 @@ public final class FairyRequests {
         w.showItem(ItemStack.EMPTY);
         clear(w);
         if (kind.equals("home")) w.zoomOff();
+    }
+
+    static void cancel(ServerLevel level, WildFairyEntity w) {
+        if (w.webFriend != null && level.getEntity(w.webFriend) instanceof WildFairyEntity stuck
+                && stuck.stuckAt != null) timeOut(level, stuck, null);
+        timeOut(level, w, null);
     }
 
     private static void clear(WildFairyEntity w) {

@@ -53,7 +53,7 @@ public final class FairyGameTests {
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
 
-    static ServerPlayer player(GameTestHelper h, int x, int y, int z) {
+    public static ServerPlayer player(GameTestHelper h, int x, int y, int z) {
         cubicdreams.fairycompanion.Machines.allowFakePlayersForTests = true; // 0.40.4: test players are fake players too
         FakePlayer p = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "fairy-test"));
         move(h, p, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(x, y, z))));
@@ -73,7 +73,7 @@ public final class FairyGameTests {
     }
 
     /** Gives the player a fairy (if needed) that has learned this branch up to this tier. */
-    static void teach(ServerPlayer p, FairyTree.Branch b, int tier) {
+    public static void teach(ServerPlayer p, FairyTree.Branch b, int tier) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (d.leaderProfile() == null) d = d.withFairy(p.getRandom());
         p.setData(FairyCompanion.FAIRY_DATA, d.withLeader(q -> {
@@ -85,7 +85,7 @@ public final class FairyGameTests {
         if (f != null) f.syncProfile(p.getData(FairyCompanion.FAIRY_DATA).leaderProfile());
     }
 
-    static FairyProfile fairy(ServerPlayer p) { return p.getData(FairyCompanion.FAIRY_DATA).leaderProfile(); }
+    public static FairyProfile fairy(ServerPlayer p) { return p.getData(FairyCompanion.FAIRY_DATA).leaderProfile(); }
 
     private static void setSparkle(ServerPlayer p, float v) { FairyManager.updateLeader(p, q -> q.withSparkle(v)); }
 
@@ -93,14 +93,14 @@ public final class FairyGameTests {
         p.moveTo(v.x, v.y, v.z, 0, 0);
     }
 
-    static void summon(ServerPlayer p) {
+    public static void summon(ServerPlayer p) {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         if (d.leaderProfile() == null) d = d.withFairy(p.getRandom());
         p.setData(FairyCompanion.FAIRY_DATA, d.withSummoned(true));
         FairyManager.ensure(p);
     }
 
-    static void done(GameTestHelper h, ServerPlayer p) {
+    public static void done(GameTestHelper h, ServerPlayer p) {
         FairyManager.remove(p);
         h.getLevel().removePlayerImmediately(p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         h.succeed();
@@ -924,7 +924,7 @@ public final class FairyGameTests {
     }
 
     /** Earlier tests in the same spot can leave blocks behind (the arena only stores its floor), so start from empty air. */
-    static void clearArena(GameTestHelper h) {
+    public static void clearArena(GameTestHelper h) {
         for (BlockPos q : BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(16, 8, 16))) h.setBlock(q, Blocks.AIR);
     }
 
@@ -1944,11 +1944,16 @@ public final class FairyGameTests {
             h.assertTrue(be.getItem(1).getCount() == 2 && be.getItem(0).getCount() == 1, "one rotten flesh tossed, the diamond untouched: " + be.getItem(0) + " " + be.getItem(1));
             var tossed = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(chest)).inflate(4));
             h.assertTrue(tossed.size() == 1 && tossed.get(0).getAge() < -1000, "the junk should lie there and never despawn");
+            // As in the thrown-item test, keep the player from competing with Tidy for the random toss.
+            tossed.getFirst().setPickUpDelay(32767);
             teach(p, FairyTree.Branch.COMPANION, 4);
         });
         h.runAfterDelay(380, () -> {
             h.assertTrue(be.getItem(1).getCount() == 3 || countIn(be, net.minecraft.world.item.Items.ROTTEN_FLESH) == 3,
-                    "Tidy should put its mess back, chest has " + countIn(be, net.minecraft.world.item.Items.ROTTEN_FLESH));
+                    "Tidy should put its mess back, chest has " + countIn(be, net.minecraft.world.item.Items.ROTTEN_FLESH)
+                            + ", inventory has " + countIn(p.getInventory(), net.minecraft.world.item.Items.ROTTEN_FLESH)
+                            + ", loose items " + h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(h.absolutePos(chest)).inflate(8)));
             done(h, p);
         });
     }

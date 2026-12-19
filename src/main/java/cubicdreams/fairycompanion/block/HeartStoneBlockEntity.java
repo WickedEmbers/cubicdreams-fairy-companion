@@ -275,7 +275,7 @@ public class HeartStoneBlockEntity extends BlockEntity {
         if (near.isEmpty()) return;
         ServerPlayer p = near.get(level.random.nextInt(near.size()));
         String kind = cubicdreams.fairycompanion.entity.FairyRequests.KINDS[level.random.nextInt(cubicdreams.fairycompanion.entity.FairyRequests.KINDS.length)];
-        cubicdreams.fairycompanion.entity.FairyRequests.start(level, this, p, kind);
+        cubicdreams.fairycompanion.entity.Adventures.offerCircle(p, this, kind);
     }
 
     @Override

@@ -174,7 +174,11 @@ public final class PrankBondTests {
             // a roof over your head counts as a cave
             for (int x = 5; x <= 11; x++) for (int z = 5; z <= 11; z++) h.setBlock(new BlockPos(x, 4, z), Blocks.STONE);
         });
-        h.runAfterDelay(60, () -> {
+        // The light engine may still be processing the new roof on a busy test server.
+        // Wait for the fixture, then run both original assertions exactly once.
+        h.startSequence().thenWaitUntil(() -> {
+            h.assertTrue(h.getTick() >= 60 && !p.level().canSeeSky(p.blockPosition().above()), "roof blocks skylight");
+        }).thenExecute(() -> {
             h.assertTrue(!FairyPranks.seekSafe(p), "never under a roof");
             h.assertTrue(FairyTraining.prank(p, FairyManager.get(p), Prank.SEEK) == null, "no hide-and-seek in a cave");
             done(h, p);

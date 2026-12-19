@@ -27,12 +27,16 @@ public class FairyWorldData extends SavedData {
     /** Player → where their fairies guard their things. */
     public final Map<UUID, GlobalPos> graves = new HashMap<>();
 
+    // Optional extension. Old worlds start with no schedules. Live entities and pending UI never go on disk.
+    public final CompoundTag adventures = new CompoundTag();
+
     public static FairyWorldData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(FairyWorldData::new, FairyWorldData::load, null), NAME);
     }
 
     public static FairyWorldData load(CompoundTag tag, HolderLookup.Provider r) {
         FairyWorldData d = new FairyWorldData();
+        d.adventures.merge(tag.getCompound("Adventures"));
         CompoundTag h = tag.getCompound("Houses");
         for (String k : h.getAllKeys()) {
             List<GlobalPos> l = new ArrayList<>();
@@ -60,6 +64,7 @@ public class FairyWorldData extends SavedData {
             for (GlobalPos p : l) GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, p).result().ifPresent(lt::add);
             h.put(k.toString(), lt);
         });
+        tag.put("Adventures", adventures.copy());
         tag.put("Houses", h);
         ListTag homes = new ListTag();
         residences.forEach((owner, group) -> group.forEach((id, house) -> {

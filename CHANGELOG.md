@@ -2,6 +2,15 @@
 
 Every version, newest first.
 
+### 1.6.0 (2026-12-19) — A little time together
+
+- Fairy and wild circle requests start when you say yes. Open a conversation with K or an empty-hand right-click. Decline, let it fade or ask for one reminder. The stolen-item quest no longer costs happiness on timeout.
+- Each player has a separate clock. Within 256 blocks in one dimension, invitations are spaced by at least five minutes and the same kind waits thirty. Switching the lost animal from a calf to a lamb still counts as the same story.
+- Eight personal stories, six outings and six home activities join the original quests. Six wildlife encounters include the revised lost baby. Visiting animals leave after the encounter. Existing livestock is untouched.
+- Nearby companions help replenish sparkle. Shared adventures can build friendships and leave diary entries. Watch for the occasional callback or suspiciously shiny potato.
+- Choose Normal, Adventurous, Busy or Quiet from Adventures. The server adds an `[adventures]` section. The in-game guide covers the controls and choices.
+- Back up the world. Update both clients and server together for protocol 19. Existing profiles and house assignments remain. Adventure cooldowns persist, active scenes end when you disconnect.
+
 ### 1.5.0 (2026-12-19) — A growing Fairy Home
 
 - Chores and monster spawn prevention share a circular boundary. The default radius is two blocks per assigned fairy, at least four for occupied houses and at most 32. Protection extends 16 blocks up and down.

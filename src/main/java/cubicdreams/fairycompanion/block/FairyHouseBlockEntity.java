@@ -220,6 +220,11 @@ public class FairyHouseBlockEntity extends BlockEntity {
 
     /** The chest (or other container) right beside or under the house, if any. */
     @Nullable
+    public int pantryWheat(ServerLevel level) {
+        var storage=chest(level);
+        return storage==null ? -1 : storage.countItem(net.minecraft.world.item.Items.WHEAT);
+    }
+
     private net.minecraft.world.Container chest(ServerLevel level) {
         for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[]{net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH,
                 net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.DOWN}) {
@@ -441,7 +446,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     private boolean feed(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
         int r = choreRange();
         var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(r, 3, r);
-        var animals = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box, a -> FairyHomeLife.inside(worldPosition, a.blockPosition(), r) && a.isAlive() && a.getAge() == 0 && a.canFallInLove());
+        var animals = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box, a -> !cubicdreams.fairycompanion.entity.WildVisits.guest(a) && FairyHomeLife.inside(worldPosition, a.blockPosition(), r) && a.isAlive() && a.getAge() == 0 && a.canFallInLove());
         for (var a : animals) {
             long kind = animals.stream().filter(b -> b.getType() == a.getType()).count();
             long all = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box, b -> FairyHomeLife.inside(worldPosition, b.blockPosition(), r) && b.getType() == a.getType()).size();

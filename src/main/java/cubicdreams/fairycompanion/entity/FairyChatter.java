@@ -103,7 +103,7 @@ public final class FairyChatter {
         long now = p.serverLevel().getGameTime();
         runPending(p, s, now);
         cheerCheck(p, s, now);
-        if (!chatty() || busy(p) || now - s.lastLine < GAP) return;
+        if (Adventures.hush(p) || !chatty() || busy(p) || now - s.lastLine < GAP) return;
         List<FairyEntity> talkers = talkers(p);
         if (talkers.isEmpty()) return;
         // 0.26.0: iron grumbles, at most once per 10 minutes (wearing or holding 2+ pieces)

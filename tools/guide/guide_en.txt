@@ -391,6 +391,10 @@ Hold a book and quill, open her Fairy tab and press Copy diary to keep it on a s
 
 Two fairies out together for about an hour become best friends, or friendly rivals.
 
+We share a little sparkle each minute when we're flying close to you and each other. A best friend gives twice as much. So does a rival. Can't let her win, can I?
+
+When two of us help on an adventure, it counts as five more minutes together. Look in our diaries afterwards!
+
 After a night's sleep, one of us tells you what she dreamt. On special days we have something special to say.
 
 ## Wild fairies
@@ -539,7 +543,23 @@ Click her then, and she comes home, exactly as she was. Only you can see her.
 
 ## Little quests
 
-When she's happy, your fairy may ask you for help. You can always say no by just not going.
+See a question mark or star? Press K or right-click your fairy with an empty hand. She'll tell you her idea. Buttons or number keys work.
+
+No time? Say no or let it fade. We won't mind. Ask me later brings one reminder. K also shows your task and lets you leave it.
+
+## A little breathing room
+
+Press K for preferences. Normal is our usual pace. Adventurous gives us more chances to ask. Busy stops invitations for a while, or until you change it. Quiet also gives you a break from chatter and surprises.
+
+You can change the Talk key in Controls.
+
+## A friend's favour
+
+Some days we'll show you a favourite place, or want to sit with you. A friend at home might plan a picnic, a race or a welcome for a newcomer. Sometimes we remember it much later.
+
+If I say I found something shiny, please remember that a potato can be VERY shiny.
+
+## Old favourites
 
 Some jerk stuffed a fairy into a bottle! Follow the sparkles, then sneak right next to the bottle to pull the cork.
 
@@ -555,7 +575,13 @@ By day near flowers: a fairy tea party! Sneak close for 3 seconds to join.
 
 At dusk in a forest: fireflies!
 
-A lost baby animal may follow you. Lead it home to its family, along the sparkles.
+## Little visitors
+
+Right-click a visiting animal to find out what's wrong. For a lost little one, walk slowly towards its family. Listen for calls. An Explorer can help with the way.
+
+Some need a snack, a snip of the shears or a dry roof. For an injury, try a healing potion, or use an empty hand if a healer can spare four sparkle.
+
+Show a visitor a renamed name tag while helping. You keep the tag! Visitors go home afterwards, but one might come back someday.
 
 ## Doors and portals
 

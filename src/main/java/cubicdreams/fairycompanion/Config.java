@@ -250,8 +250,8 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue MOON_DANCE = B.comment("0.31.0: on full-moon nights the fairies of a natural circle dance in a ring; watch from just outside it for 30 seconds, without stepping in, for a night blessing (night vision and slow falling for 5 minutes).").define("wild.moonDance", true);
     public static final ModConfigSpec.DoubleValue MOON_DANCE_BEFRIEND = B.comment("0.31.0: chance that one of the dancers also befriends you when you earn the night blessing (only while 4 or more dance).").defineInRange("wild.moonDanceBefriendChance", 0.25, 0.0, 1.0);
     public static final ModConfigSpec.BooleanValue CIRCLE_STANDING = B.comment("0.31.0: each fairy circle remembers how you treat it (killing monsters near it, planting flowers, Fairy Treats on the stone; breaking blocks next to it costs). Higher standing: a bigger sanctuary for you, faster refilling, greetings and a small daily gift at the stone.").define("wild.circleStanding", true);
-    public static final ModConfigSpec.BooleanValue CIRCLE_REQUESTS = B.comment("0.31.0: now and then a fairy of a circle near you asks for help (find her keepsake, cut her friend out of a cobweb, walk a lost fairy home).").define("wild.circleRequests", true);
-    public static final ModConfigSpec.DoubleValue CIRCLE_REQUEST_CHANCE = B.comment("0.31.0: chance per minute, per circle with a player within 48 blocks, that a fairy asks for help (each player is asked at most once every 20 minutes).").defineInRange("wild.circleRequestChance", 0.05, 0.0, 1.0);
+    public static final ModConfigSpec.BooleanValue CIRCLE_REQUESTS = B.comment("Let nearby wild circles invite players to help with a keepsake, a cobweb or a lost fairy.").define("wild.circleRequests", true);
+    public static final ModConfigSpec.DoubleValue CIRCLE_REQUEST_CHANCE = B.comment("Chance per minute for a circle with a player within 48 blocks to offer help requests, subject to personal and nearby cooldowns.").defineInRange("wild.circleRequestChance", 0.05, 0.0, 1.0);
     public static final ModConfigSpec.BooleanValue CRIT_SPARK = B.comment("0.31.0: when you land a critical hit on a monster, the fairy out who knows Sting (Combat 3) follows it up with a small spark (at most every 2 seconds, half a spark's sparkle and 60% of its damage).").define("combat.critSpark", true);
     public static final ModConfigSpec.BooleanValue SWARM_GATHER = B.comment("0.31.0: Swarm spirits ring above you for 1.5 seconds, then dive in together (the Swarm lasts that much longer).").define("combat.swarmGather", true);
     public static final ModConfigSpec.BooleanValue ELYTRA_FORMATION = B.comment("0.31.0: while you fly with an elytra, your fairies fly in a V behind you.").define("companion.elytraFormation", true);
@@ -503,13 +503,13 @@ public final class Config {
             .define("wild.riddles", true);
     public static final ModConfigSpec.DoubleValue PRECIOUS_CHANCE = B.comment("1.1.0: chance that a fairy you start befriending also wishes for one of your most precious things (give it: befriended at once, she gives it back a game day later; show it for 3 s: two wishes).")
             .defineInRange("wild.preciousChance", 0.2, 0.0, 1.0);
-    public static final ModConfigSpec.BooleanValue QUESTS = B.comment("1.2.0: now and then a happy fairy who is out with you asks for help: a friend of hers stuck in a corked bottle nearby (sneak next to it to let her out), or her nemesis ran off with her favourite thing (get it back: a big happiness boost and a skill point), or (1.3.0) she wants three things found nearby (bring a new one of each: a Fairy Treat). She reminds you twice at most (1.3.2). One at a time, at most one an hour (and, since 1.3.1, none within quests.gapMinutes of the last quest or event), never in a fight; 10 minutes to do it (15 for the three things), and nothing bad happens if you don't.")
+    public static final ModConfigSpec.BooleanValue QUESTS = B.comment("Personal, exploration and home invitations from happy fairies. The player chooses whether to start.")
             .define("quests.enabled", true);
-    public static final ModConfigSpec.IntValue QUEST_CHANCE = B.comment("1.2.0: once the hour's pause is over, the chance each minute that she asks is 1 in this many.")
+    public static final ModConfigSpec.IntValue QUEST_CHANCE = B.comment("After the initial delay or cooldown, roll about once per minute with a 1 in this many chance in Normal mode.")
             .defineInRange("quests.chance", 20, 1, 1000);
     public static final ModConfigSpec.IntValue ADVENTURE_GAP_MINUTES = B.comment("1.3.1 (play test): after a quest or an event ends, no new quest or event starts for this many minutes. 0 turns the shared pause off.")
             .defineInRange("quests.gapMinutes", 20, 0, 1440);
-    public static final ModConfigSpec.BooleanValue EVENTS = B.comment("1.3.0: little things that just happen now and then: a fairy tea party near flowers by day (sneak next to it for 3 seconds to join), fireflies at dusk in a forest, a lost baby animal that follows you home to its family. Never in a fight, one at a time.")
+    public static final ModConfigSpec.BooleanValue EVENTS = B.comment("Ambient tea parties and fireflies, and temporary animal visitors who can be helped by choice.")
             .define("events.enabled", true);
     public static final ModConfigSpec.IntValue EVENT_MIN_MINUTES = B.comment("1.3.0: the shortest pause between two events, in minutes.")
             .defineInRange("events.minMinutes", 40, 1, 1440);
@@ -591,6 +591,33 @@ public final class Config {
             .define("bond.weatherMoods", true);
     public static final ModConfigSpec.BooleanValue SPECIAL_DATES = B.comment("0.30.0: lines on New Year, Halloween, midwinter and the anniversary of befriending her (the server's calendar date).")
             .define("bond.specialDates", true);
+
+    public static final ModConfigSpec.IntValue STORY_QUEST_MIN = B.comment("Earliest first invitation (minutes).").defineInRange("adventures.firstQuestMin", 10, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_QUEST_MAX = B.comment("Latest first invitation (minutes).").defineInRange("adventures.firstQuestMax", 40, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_EVENT_MIN = B.comment("Earliest first encounter (minutes).").defineInRange("adventures.firstEventMin", 10, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_EVENT_MAX = B.comment("Latest first encounter (minutes).").defineInRange("adventures.firstEventMax", 35, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_QUEST_WAIT = B.comment("Cooldown between personal adventures.").defineInRange("adventures.questMinutes", 60, 1, 1440);
+    public static final ModConfigSpec.IntValue STORY_RANGE = B.comment("Avoid overlapping stories within this many blocks in the same dimension. Zero disables.").defineInRange("adventures.nearbyRadius", 256, 0, 2048);
+    public static final ModConfigSpec.IntValue STORY_DUPLICATE = B.comment("Minimum interval for the same adventure nearby.").defineInRange("adventures.nearbyRepeatMinutes", 30, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_STAGGER = B.comment("Minimum interval between different nearby invitations.").defineInRange("adventures.nearbyGapMinutes", 5, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_REPEAT = B.comment("Personal cooldown per adventure type.").defineInRange("adventures.repeatMinutes", 90, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_HISTORY = B.comment("Recent stories retained for each player.").defineInRange("adventures.historySize", 10, 1, 50);
+    public static final ModConfigSpec.IntValue STORY_FAIRY = B.comment("Give each fairy a break after asking.").defineInRange("adventures.fairyMinutes", 90, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_SPECIES = B.comment("Personal cooldown per wildlife species.").defineInRange("adventures.speciesMinutes", 120, 0, 1440);
+    public static final ModConfigSpec.IntValue STORY_WILD_TIME = B.comment("Minutes to help a visitor after accepting.").defineInRange("adventures.wildlifeMinutes", 15, 1, 60);
+    public static final ModConfigSpec.IntValue STORY_TASK_TIME = B.comment("Minutes for a new personal or community task.").defineInRange("adventures.personalMinutes", 30, 1, 180);
+    public static final ModConfigSpec.IntValue STORY_TRAVEL_TIME = B.comment("Minutes for exploration.").defineInRange("adventures.explorationMinutes", 60, 1, 180);
+    public static final ModConfigSpec.IntValue STORY_FOLLOW = B.comment("Chance of a later recollection after an adventure.").defineInRange("adventures.followUpPercent", 15, 0, 100);
+    public static final ModConfigSpec.IntValue STORY_RETURN = B.comment("Chance a rescued visitor returns.").defineInRange("adventures.visitorPercent", 10, 0, 100);
+    public static final ModConfigSpec.IntValue STORY_OFFER = B.comment("Invitation lifetime before it fades quietly.").defineInRange("adventures.offerSeconds", 30, 10, 180);
+    public static final ModConfigSpec.IntValue STORY_REST_MIN = B.comment("Shortest shared rest.").defineInRange("adventures.quietMinSeconds", 30, 5, 180);
+    public static final ModConfigSpec.IntValue STORY_REST_MAX = B.comment("Longest shared rest.").defineInRange("adventures.quietMaxSeconds", 90, 5, 180);
+    public static final ModConfigSpec.IntValue STORY_BOND = B.comment("Sparkle per nearby teammate each minute, at most three contributions. Zero disables team magic.").defineInRange("adventures.bondSparkle", 2, 0, 10);
+    public static final ModConfigSpec.BooleanValue STORY_HOME = B.comment("Residents may approach near home.").define("adventures.homeInvitations", true);
+    public static final ModConfigSpec.BooleanValue STORY_TRAIL = B.comment("Show direct guidance even without Explorer training.").define("adventures.alwaysGuide", false);
+    public static final ModConfigSpec.BooleanValue STORY_LATER = B.comment("Allow one reminder after 10 to 20 minutes.").define("adventures.allowLater", true);
+    public static final ModConfigSpec.BooleanValue STORY_ICONS = B.comment("Show a private marker above the speaker.").define("adventures.showIcons", true);
+    public static final ModConfigSpec.BooleanValue STORY_WILD = B.comment("Allow temporary animal visitors.").define("adventures.wildlife", true);
 
     public static final ModConfigSpec SPEC = B.build();
 

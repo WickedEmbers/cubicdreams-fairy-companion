@@ -105,6 +105,8 @@ public class FairyScreen extends Screen {
             b.active = tab != i;
             addRenderableWidget(b);
         }
+        if (tab == TAB_ROSTER) addRenderableWidget(Button.builder(Component.translatable("story.cubicdreams_fairy_companion.menu"),
+                b -> InvitationScreen.send("open")).bounds(left + W - 92, top + H - 21, 84, 16).build());
         nameBox = null; hexBox = null; markBox = null; findBox = null;
         switch (tab) {
             case TAB_FAIRY -> initFairy();
@@ -597,7 +599,7 @@ public class FairyScreen extends Screen {
         Component help = Component.translatable("screen.cubicdreams_fairy_companion.help." + TABS[tab] + (tab == TAB_TREE && !soon ? "_all" : ""));
         int hx = left + (soon ? 18 : 8), hy = top + H - 19;
         if (soon) soonCorner(g, left + 14, hy);
-        var lines = font.split(help, left + W - 8 - hx);
+        var lines = font.split(help, left + W - 8 - hx - (tab == TAB_ROSTER ? 88 : 0));
         for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), hx, hy + i * 9, 0xFF8A8A9A, false);
     }
 

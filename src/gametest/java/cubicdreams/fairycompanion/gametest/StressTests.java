@@ -208,17 +208,7 @@ public final class StressTests {
         ServerPlayer p = player(h, 2, 0, 2);
         summon(p);
         h.runAfterDelay(2, () -> {
-            h.assertTrue(FairyEvents.startBabyAt(p, net.minecraft.world.entity.EntityType.PIG, h.absolutePos(new BlockPos(3, 0, 3)), h.absolutePos(new BlockPos(14, 0, 14))), "a lost piglet");
-            List<UUID> ents = new ArrayList<>(FairyEvents.of(p).ents);
-            ServerPlayer away = inNether(h, p);
-            if (away == null) { FairyEvents.end(p, false); done(h, p); return; }
-            FairyEvents.tickSecond(away);
-            h.assertTrue(FairyEvents.of(p) == null, "the event ends");
-            for (UUID id : ents) {
-                var a = h.getLevel().getEntity(id);
-                h.assertTrue(a != null && !a.getTags().contains(FairyEvents.TAG), "the animals stay, as ordinary animals, in their own world");
-                a.discard();
-            }
+            cubicdreams.fairycompanion.entity.AdventureTests.depart(h,p,inNether(h,p));
             done(h, p);
         });
     }

@@ -404,21 +404,7 @@ public final class PlayTest7Tests {
         ServerPlayer p = player(h, 2, 0, 2);
         summon(p);
         h.runAfterDelay(2, () -> {
-            h.assertTrue(FairyEvents.startBabyAt(p, EntityType.SHEEP, h.absolutePos(new BlockPos(3, 0, 3)), h.absolutePos(new BlockPos(14, 0, 14))), "a lost lamb");
-            var e = FairyEvents.of(p);
-            var baby = (Animal) h.getLevel().getEntity(e.ents.get(0));
-            h.assertTrue(baby != null && baby.isBaby() && e.ents.size() == 3, "a baby and two parents");
-            FairyEvents.tickSecond(p);
-            h.assertTrue(FairyEvents.of(p) != null, "still lost");
-            baby.moveTo(h.absolutePos(new BlockPos(12, 0, 13)).getX() + 0.5, h.absolutePos(new BlockPos(12, 0, 13)).getY(), h.absolutePos(new BlockPos(12, 0, 13)).getZ() + 0.5);
-            FairyEvents.tickSecond(p);
-            h.assertTrue(FairyEvents.of(p) == null, "home");
-            h.assertTrue(p.getInventory().countItem(FairyCompanion.FAIRY_TREAT.get()) == 1, "a Fairy Treat");
-            for (UUID id : e.ents) {
-                var a = h.getLevel().getEntity(id);
-                h.assertTrue(a != null && a.isAlive() && !a.getTags().contains(FairyEvents.TAG), "they stay, as ordinary animals");
-                a.discard();
-            }
+            cubicdreams.fairycompanion.entity.AdventureTests.reunite(h,p);
             done(h, p);
         });
     }
