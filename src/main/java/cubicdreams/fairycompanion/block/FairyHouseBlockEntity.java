@@ -3,6 +3,8 @@ package cubicdreams.fairycompanion.block;
 import cubicdreams.fairycompanion.Config;
 import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.data.FairyData;
+import cubicdreams.fairycompanion.data.FairyWorldData;
+import net.minecraft.core.GlobalPos;
 import cubicdreams.fairycompanion.data.FairyProfile;
 import cubicdreams.fairycompanion.entity.FairyHouse;
 import cubicdreams.fairycompanion.entity.WildFairyEntity;
@@ -82,23 +84,40 @@ public class FairyHouseBlockEntity extends BlockEntity {
     public void setRemoved() {
         super.setRemoved();
         clear();
-        if (level != null) { var set = GUARDED.get(level.dimension()); if (set != null) set.remove(worldPosition); }
+        if (level instanceof ServerLevel sl) { var homes = GUARDED.get(sl.dimension()); if (homes != null) homes.remove(worldPosition); }
     }
 
-    // ------------------------------------------------------------------ 1.3.3 ()
-
-    /** Loaded fairy houses, per dimension. */
-    private static final java.util.Map<net.minecraft.resources.ResourceKey<Level>, java.util.Set<BlockPos>> GUARDED = new java.util.HashMap<>();
+    // Cache counts, never block entities or chunks. The saved residence map remains authoritative.
+    private static final Map<net.minecraft.resources.ResourceKey<Level>, Map<BlockPos, Integer>> GUARDED = new HashMap<>();
     public static final int NO_SPAWN_UP = 16;
+    private int residents;
 
-    /** True if a loaded fairy house keeps monsters from spawning here (house.noSpawnRadius blocks around, 16 up or down). */
+    public static int homeRadius(int assigned) {
+        int count = Math.min(assigned, Config.HOUSE_CAPACITY.get());
+        if (count <= 0) return 0;
+        int cap = Config.HOUSE_NO_SPAWN_RADIUS.get();
+        return Math.min(cap == 0 ? 32 : cap, Math.max(Config.HOUSE_MIN_RADIUS.get(),
+                count * Config.HOUSE_RADIUS_PER_FAIRY.get()));
+    }
+
+    private void updateResidents(ServerLevel level, Map<UUID, GlobalPos> homes) {
+        var here = GlobalPos.of(level.dimension(), worldPosition);
+        residents = java.util.Collections.frequency(homes.values(), here);
+        GUARDED.computeIfAbsent(level.dimension(), k -> new HashMap<>()).put(worldPosition, residents);
+    }
+
+    private Map<UUID, GlobalPos> savedHomes(ServerLevel level) {
+        return owner == null ? Map.of() : FairyWorldData.get(level.getServer()).residences.getOrDefault(owner, Map.of());
+    }
+
+    /** Check loaded homes without looking up owners or loading chunks on each spawn attempt. */
     public static boolean guards(ServerLevel level, BlockPos at) {
-        int r = cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.get();
-        var set = GUARDED.get(level.dimension());
-        if (r <= 0 || set == null) return false;
-        for (BlockPos h : set) {
-            double dx = h.getX() - at.getX(), dz = h.getZ() - at.getZ();
-            if (dx * dx + dz * dz <= (double) r * r && Math.abs(h.getY() - at.getY()) <= NO_SPAWN_UP) return true;
+        var homes = GUARDED.get(level.dimension());
+        if (homes == null || Config.HOUSE_NO_SPAWN_RADIUS.get() == 0) return false;
+        for (var entry : homes.entrySet()) {
+            var h = entry.getKey();
+            if (entry.getValue() > 0 && Math.abs(h.getY() - at.getY()) <= NO_SPAWN_UP
+                    && FairyHomeLife.inside(h, at, homeRadius(entry.getValue()))) return true;
         }
         return false;
     }
@@ -126,13 +145,18 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level lvl, BlockPos pos, BlockState state, FairyHouseBlockEntity be) {
-        if (lvl instanceof ServerLevel g) GUARDED.computeIfAbsent(g.dimension(), k -> new java.util.HashSet<>()).add(pos.immutable()); // 1.3.3: the no-spawn zone
-        if (!(lvl instanceof ServerLevel level) || level.getGameTime() % 20 != (pos.asLong() & 15)) return;
+        if (!(lvl instanceof ServerLevel level)) return;
+        if (level.getGameTime() % 20 != (pos.asLong() & 15)) {
+            // Restore protection on the first tick, even before the staggered helper refresh.
+            if (!GUARDED.getOrDefault(level.dimension(), Map.of()).containsKey(pos))
+                be.updateResidents(level, be.savedHomes(level));
+            return;
+        }
         be.refresh(level);
         long t = level.getGameTime() / 20; // once a second from here
         if (t % 30 == 0 && Config.HOUSE_DECORATIONS.get()) be.measureComfort(level);
         if (t % 30 == 15 && Config.HOUSE_CHORES.get()) be.chore(level);
-        if (t % 30 == 5 && Config.HOUSE_BUSYWORK.get()) be.stations = FairyHomeLife.stations(level, pos, be.choreRange()); // 1.2.0
+        if (t % 30 == 5 && !be.shown.isEmpty() && Config.HOUSE_BUSYWORK.get()) be.stations = FairyHomeLife.stations(level, pos, be.choreRange()); // 1.2.0
         if (t % 10 == 5 && Config.HOUSE_BUSYWORK.get()) be.busywork(level);
         if (Config.HOUSE_WELCOME.get()) be.welcome(level);
         if (Config.HOUSE_MOMENTS.get()) be.moments(level); // 1.3.0
@@ -170,9 +194,8 @@ public class FairyHouseBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------------ 0.31.0 (W5): chores near the house
 
-    /** 0.38.0 (review): the crowd counts. Reach: 1 block per fairy at home, at least {@link #CHORE_MIN_RANGE}. */
-    public static final int CHORE_MIN_RANGE = 4, FAIRIES_PER_CHORE = 4;
-    public int choreRange() { return Math.max(CHORE_MIN_RANGE, shown.size()); }
+    public static final int FAIRIES_PER_CHORE = 4;
+    public int choreRange() { return homeRadius(residents); }
     /** Today's chores, for the note, and (1.2.0) the ones since you last came home: see {@link FairyHomeLife#COUNTS}. */
     private final int[] today = new int[FairyHomeLife.COUNTS.length], since = new int[FairyHomeLife.COUNTS.length];
     private long choreDay = -1;
@@ -233,7 +256,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     /**
-     * Every 30 s, while her stand-ins are out and a chest is beside the house: one of them does one chore within 8 blocks,
+     * Every 30 s, while her stand-ins are out and a chest is beside the house: one of them does one chore within the home radius,
      * harvesting a ripe crop (and replanting it), picking up something left lying on the ground for a while, or feeding two
      * animals of a kind (with food from the chest) so they have young. What she gathers goes in the chest, with a note.
  */
@@ -382,7 +405,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
 
     private boolean harvest(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
         List<BlockPos> ripe = new java.util.ArrayList<>(); // 0.32.0 (X1): sections without a ripe crop are skipped
-        cubicdreams.fairycompanion.entity.FairyScan.box(level, worldPosition.offset(-choreRange(), -2, -choreRange()), worldPosition.offset(choreRange(), 2, choreRange()),
+        FairyHomeLife.scan(level, worldPosition, choreRange(), 2,
                 s -> s.getBlock() instanceof net.minecraft.world.level.block.CropBlock cb && cb.isMaxAge(s), (q, s) -> ripe.add(q.immutable()));
         for (BlockPos q : ripe) {
             BlockState s = level.getBlockState(q);
@@ -400,8 +423,9 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     private boolean pickUp(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
-        var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(choreRange(), 3, choreRange());
-        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box, e -> e.isAlive() && e.getAge() > 200 && !e.hasPickUpDelay())) {
+        int r = choreRange();
+        var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(r, 3, r);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box, e -> FairyHomeLife.inside(worldPosition, e.blockPosition(), r) && e.isAlive() && e.getAge() > 200 && !e.hasPickUpDelay())) {
             ItemStack s = e.getItem().copy();
             int before = s.getCount();
             store(c, s);
@@ -415,11 +439,12 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     private boolean feed(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
-        var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(choreRange(), 3, choreRange());
-        var animals = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box, a -> a.isAlive() && a.getAge() == 0 && a.canFallInLove());
+        int r = choreRange();
+        var box = new net.minecraft.world.phys.AABB(worldPosition).inflate(r, 3, r);
+        var animals = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box, a -> FairyHomeLife.inside(worldPosition, a.blockPosition(), r) && a.isAlive() && a.getAge() == 0 && a.canFallInLove());
         for (var a : animals) {
             long kind = animals.stream().filter(b -> b.getType() == a.getType()).count();
-            long all = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box, b -> b.getType() == a.getType()).size();
+            long all = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, box, b -> FairyHomeLife.inside(worldPosition, b.blockPosition(), r) && b.getType() == a.getType()).size();
             if (kind < 2 || all >= 12) continue; // a pair to feed, and the pen isn't crowded
             var partner = animals.stream().filter(b -> b != a && b.getType() == a.getType()).findFirst().orElse(null);
             int slot = -1;
@@ -469,14 +494,18 @@ public class FairyHouseBlockEntity extends BlockEntity {
     public void refresh(ServerLevel level) {
         FairyHouseBlockEntity be = this;
         BlockPos pos = worldPosition;
-        if (be.owner == null) return;
+        if (be.owner == null) {
+            be.updateResidents(level, Map.of());
+            return;
+        }
         ServerPlayer p = level.getServer().getPlayerList().getPlayer(be.owner);
         if (p == null && level.getPlayerByUUID(be.owner) instanceof ServerPlayer sp) p = sp;
         Set<UUID> want = new HashSet<>();
         FairyData d = p == null ? null : p.getData(FairyCompanion.FAIRY_DATA);
+        var homes = p == null ? be.savedHomes(level) : FairyHouse.residences(p);
+        be.updateResidents(level, homes);
         if (d != null) {
             var out = d.outIds();
-            var homes = FairyHouse.residences(p);
             var here = net.minecraft.core.GlobalPos.of(level.dimension(), pos);
             for (FairyProfile q : d.roster()) {
                 if (want.size() >= Config.HOUSE_CAPACITY.get()) break;
@@ -517,6 +546,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         var helpers = helpers(level);
         if (helpers.isEmpty()) return;
         BlockPos at = stations.get(level.random.nextInt(stations.size()));
+        if (!FairyHomeLife.inside(worldPosition, at, choreRange())) return;
         FairyHomeLife.fuss(level, at, helpers.get(level.random.nextInt(helpers.size())));
     }
 

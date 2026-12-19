@@ -34,3 +34,15 @@ Creative and permission level 2 can create a first fairy. Existing server overri
 ### Follow-up checks for maintainers
 
 Use a backed-up test world with two houses and a second player. Check the current address tooltip, click Move here, log out and reload, then break the destination house. Confirm the fairy returns to a single home with her name, job and diary intact. Test with one house in another dimension. Try recall with a dismissed party and while one fairy is on a trip. Check Creative and non-operator Survival separately. Also verify the ten personality lines and inventory return with your modpack's equipment.
+
+## 1.5.0 — One area for each home
+
+The aim is for each new resident to extend the area a community can tend and protect. The old work area was a square based on visible helpers. Every house blocked spawns in a fixed cylinder, even when empty. A shared circle gives players a reliable boundary. A crop four blocks east and four north is outside a four-block radius, then comes within reach at six.
+
+**Who counts.** Use the saved 1.4.0 residence map, keyed by owner, fairy and dimension-qualified home. A second saved count in the house could become stale when moving a fairy away from an unloaded house. Each house recovers the count on its first tick, refreshes it once a second and updates it on a move. Offline owners need no player data lookup to restore assignments. Hiding, adventuring and travel preserve protection. Work still requires an eligible helper. An empty house provides no free protection.
+
+**Progression and compatibility.** Two blocks per resident let a full default house reach the previous 32-block limit. Four blocks gives the first resident room to work. The cap takes precedence over the minimum. Reuse the server's existing positive noSpawnRadius as the cap to respect custom limits. Zero keeps its previous meaning of disabling spawn prevention alone. In that case chores retain a 32-block cap. Special guard, candle and flower distances keep their existing additions to the shared radius. Existing fixed ranges remain separate.
+
+**Server cost.** Doubling a radius roughly quadruples the horizontal search area. The spawn check uses per-dimension cached counts. Searches skip unloaded chunks and irrelevant block palettes, then reject corners before collecting candidates. Test larger custom settings on a copy of a populated server. The automated timing check covers a simulated house and cannot predict a modpack's tick cost.
+
+**Review on upgrade.** Verify the boundary at four and six blocks as a third resident moves in. Take a resident travelling and reload while another player keeps the area loaded. Check a cellar 16 blocks below and the level immediately beneath it. Review nearby fields and dropped items, especially along claim boundaries. Older worlds without assignments must first populate them when the owner returns.

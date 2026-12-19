@@ -42,6 +42,20 @@ import java.util.UUID;
  * set out for them. Also the busywork that makes the house look lived in, and the stations she likes to visit.
  */
 public final class FairyHomeLife {
+    /** Inclusive horizontal block coordinates, identical for work and monster prevention. */
+    static boolean inside(BlockPos house, BlockPos at, int r) {
+        long dx = (long) house.getX() - at.getX(), dz = (long) house.getZ() - at.getZ();
+        return r > 0 && dx * dx + dz * dz <= (long) r * r;
+    }
+
+    /** Keep the section palette fast path and reject corners before collecting or acting on targets. */
+    static void scan(ServerLevel level, BlockPos house, int r, int up, java.util.function.Predicate<BlockState> match,
+                     java.util.function.BiConsumer<BlockPos, BlockState> visit) {
+        if (r <= 0) return;
+        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, up, r), match,
+                (q, s) -> { if (inside(house, q, r)) visit.accept(q, s); });
+    }
+
     private FairyHomeLife() {}
 
     /** Her job at home. HELPER does a bit of everything (the old way). COOK is only ever chosen by you. */
@@ -80,7 +94,7 @@ public final class FairyHomeLife {
     /** Coaxes one crop, stem, berry bush or cocoa pod near home one stage on (never saplings, which may be decoration). */
     static boolean grow(ServerLevel level, BlockPos house, int r, WildFairyEntity w) {
         List<BlockPos> found = new ArrayList<>();
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), FairyHomeLife::growable, (q, s) -> found.add(q.immutable()));
+        scan(level, house, r, 2, FairyHomeLife::growable, (q, s) -> found.add(q.immutable()));
         if (found.isEmpty()) return false;
         BlockPos q = found.get(level.random.nextInt(found.size()));
         BlockState s = level.getBlockState(q);
@@ -108,7 +122,7 @@ public final class FairyHomeLife {
         if (slot < 0) return false;
         int[] flowers = {0};
         List<BlockPos> spots = new ArrayList<>();
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), s -> s.is(BlockTags.FLOWERS) || s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.DIRT) || s.is(Blocks.PODZOL) || s.is(Blocks.COARSE_DIRT),
+        scan(level, house, r, 2, s -> s.is(BlockTags.FLOWERS) || s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.DIRT) || s.is(Blocks.PODZOL) || s.is(Blocks.COARSE_DIRT),
                 (q, s) -> { if (s.is(BlockTags.FLOWERS)) flowers[0]++; else if (level.getBlockState(q.above()).isAir()) spots.add(q.above().immutable()); });
         if (flowers[0] >= MAX_FLOWERS || spots.isEmpty()) return false;
         ItemStack seed = c.getItem(slot);
@@ -132,7 +146,7 @@ public final class FairyHomeLife {
     /** Puts a flower (or sapling, fern, mushroom...) from the pantry into an empty flower pot, or lights an unlit candle. */
     static boolean decorate(ServerLevel level, BlockPos house, int r, Container c, WildFairyEntity w) {
         List<BlockPos> pots = new ArrayList<>(), candles = new ArrayList<>();
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r),
+        scan(level, house, r, 3,
                 s -> s.is(Blocks.FLOWER_POT) || isCandle(s),
                 (q, s) -> { if (s.is(Blocks.FLOWER_POT)) pots.add(q.immutable()); else if (s.getValue(AbstractCandleBlock.LIT) != shouldBeLit(level, q)) candles.add(q.immutable()); });
         if (!pots.isEmpty()) {
@@ -170,7 +184,7 @@ public final class FairyHomeLife {
     @Nullable
     static BlockPos stove(ServerLevel level, BlockPos house, int r) {
         BlockPos[] at = {null};
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r),
+        scan(level, house, r, 2,
                 s -> s.getBlock() instanceof net.minecraft.world.level.block.AbstractFurnaceBlock || s.is(BlockTags.CAMPFIRES) && s.getValue(CampfireBlock.LIT),
                 (q, s) -> { if (at[0] == null) at[0] = q.immutable(); });
         return at[0];
@@ -295,7 +309,7 @@ public final class FairyHomeLife {
     static net.minecraft.world.entity.Mob intruder(ServerLevel level, BlockPos house, int r) {
         var box = new net.minecraft.world.phys.AABB(house).inflate(r + GUARD_EXTRA, GUARD_HEIGHT, r + GUARD_EXTRA);
         var c = Vec3.atCenterOf(house);
-        return level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box, m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy && !m.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING))
+        return level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box, m -> inside(house, m.blockPosition(), r + GUARD_EXTRA) && m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy && !m.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING))
                 .stream().min(java.util.Comparator.comparingDouble(m -> m.distanceToSqr(c))).orElse(null);
     }
 
@@ -317,7 +331,7 @@ public final class FairyHomeLife {
     @Nullable
     static BlockPos bench(ServerLevel level, BlockPos house, int r) {
         BlockPos[] at = {null};
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), s -> s.is(Blocks.CRAFTING_TABLE) || s.is(BlockTags.ANVIL) || s.is(Blocks.SMITHING_TABLE),
+        scan(level, house, r, 2, s -> s.is(Blocks.CRAFTING_TABLE) || s.is(BlockTags.ANVIL) || s.is(Blocks.SMITHING_TABLE),
                 (q, s) -> { if (at[0] == null) at[0] = q.immutable(); });
         return at[0];
     }
@@ -347,7 +361,7 @@ public final class FairyHomeLife {
     @Nullable
     static BlockPos brewery(ServerLevel level, BlockPos house, int r) {
         BlockPos[] at = {null};
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), s -> s.is(Blocks.BREWING_STAND) || s.is(BlockTags.CAULDRONS),
+        scan(level, house, r, 2, s -> s.is(Blocks.BREWING_STAND) || s.is(BlockTags.CAULDRONS),
                 (q, s) -> { if (at[0] == null) at[0] = q.immutable(); });
         return at[0];
     }
@@ -380,7 +394,7 @@ public final class FairyHomeLife {
         for (int i = 0; i < c.getContainerSize() && disc < 0; i++) if (c.getItem(i).has(DataComponents.JUKEBOX_PLAYABLE)) disc = i;
         if (disc < 0) return null;
         BlockPos[] at = {null};
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 2, r), s -> s.is(Blocks.JUKEBOX),
+        scan(level, house, r, 2, s -> s.is(Blocks.JUKEBOX),
                 (q, s) -> { if (at[0] == null && level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity j && j.getTheItem().isEmpty()) at[0] = q.immutable(); });
         if (at[0] == null || !(level.getBlockEntity(at[0]) instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity j)) return null;
         j.setTheItem(c.getItem(disc).split(1));
@@ -407,7 +421,7 @@ public final class FairyHomeLife {
     @Nullable
     static BlockPos study(ServerLevel level, BlockPos house, int r) {
         BlockPos[] at = {null};
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r), s -> s.is(Blocks.LECTERN) || s.is(net.neoforged.neoforge.common.Tags.Blocks.BOOKSHELVES) || s.is(Blocks.CHISELED_BOOKSHELF),
+        scan(level, house, r, 3, s -> s.is(Blocks.LECTERN) || s.is(net.neoforged.neoforge.common.Tags.Blocks.BOOKSHELVES) || s.is(Blocks.CHISELED_BOOKSHELF),
                 (q, s) -> { if (at[0] == null) at[0] = q.immutable(); });
         return at[0];
     }
@@ -499,7 +513,7 @@ public final class FairyHomeLife {
     /** Dusk lights (not where a lamp shines), dawn puts out: up to max candles near home that aren't as they should be (lit = which way). @return how many. */
     static int tendCandles(ServerLevel level, BlockPos house, int r, int max, boolean lit) {
         List<BlockPos> candles = new ArrayList<>();
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r), FairyHomeLife::isCandle,
+        scan(level, house, r, 3, FairyHomeLife::isCandle,
                 (q, s) -> { if (candles.size() < max && s.getValue(AbstractCandleBlock.LIT) != lit && (lit ? !lampNear(level, q) : !shouldBeLit(level, q))) candles.add(q.immutable()); });
         for (BlockPos q : candles) setCandle(level, q, lit);
         return candles.size();
@@ -549,7 +563,7 @@ public final class FairyHomeLife {
     /** Stations near the house (at most 32), looked up every 30 s. */
     static List<BlockPos> stations(ServerLevel level, BlockPos house, int r) {
         List<BlockPos> l = new ArrayList<>();
-        FairyScan.box(level, house.offset(-r, -2, -r), house.offset(r, 3, r), s -> station(s) != null, (q, s) -> { if (l.size() < 32) l.add(q.immutable()); });
+        scan(level, house, r, 3, s -> station(s) != null, (q, s) -> { if (l.size() < 32) l.add(q.immutable()); });
         return l;
     }
 

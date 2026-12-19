@@ -84,19 +84,19 @@ public final class PlayTest6Tests {
         clearArena(h);
         ServerPlayer p = player(h, 2, 0, 2);
         home(h, p, FairyHomeLife.Job.GARDENER);
-        h.setBlock(new BlockPos(5, -1, 5), Blocks.FARMLAND);
-        h.setBlock(new BlockPos(5, 0, 5), Blocks.WHEAT);
+        h.setBlock(new BlockPos(6, -1, 5), Blocks.FARMLAND);
+        h.setBlock(new BlockPos(6, 0, 5), Blocks.WHEAT);
         h.runAfterDelay(2, () -> {
             be(h).refresh(h.getLevel());
             be(h).chore(h.getLevel());
-            h.assertTrue(h.getLevel().getBlockState(h.absolutePos(new BlockPos(5, 0, 5))).getValue(CropBlock.AGE) > 0, "the wheat grew");
+            h.assertTrue(h.getLevel().getBlockState(h.absolutePos(new BlockPos(6, 0, 5))).getValue(CropBlock.AGE) > 0, "the wheat grew");
             h.assertTrue(be(h).today(FairyHomeLife.GROWN) == 1, "counted");
-            h.setBlock(new BlockPos(5, 0, 5), Blocks.AIR);
-            h.setBlock(new BlockPos(5, -1, 5), Blocks.GRASS_BLOCK);
+            h.setBlock(new BlockPos(6, 0, 5), Blocks.AIR);
+            h.setBlock(new BlockPos(6, -1, 5), Blocks.GRASS_BLOCK);
             chest(h).setItem(0, new ItemStack(Items.POPPY, 2));
             be(h).chore(h.getLevel());
             h.assertTrue(chest(h).countItem(Items.POPPY) == 1, "a poppy from the pantry");
-            h.assertTrue(h.getLevel().getBlockState(h.absolutePos(new BlockPos(5, 0, 5))).is(Blocks.POPPY), "planted on the grass");
+            h.assertTrue(h.getLevel().getBlockState(h.absolutePos(new BlockPos(6, 0, 5))).is(Blocks.POPPY), "planted on the grass");
             done(h, p);
         });
     }
@@ -151,8 +151,8 @@ public final class PlayTest6Tests {
         clearArena(h);
         ServerPlayer p = player(h, 2, 0, 2);
         home(h, p, FairyHomeLife.Job.FARMER);
-        h.setBlock(new BlockPos(5, -1, 5), Blocks.FARMLAND);
-        h.setBlock(new BlockPos(5, 0, 5), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
+        h.setBlock(new BlockPos(6, -1, 5), Blocks.FARMLAND);
+        h.setBlock(new BlockPos(6, 0, 5), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
         h.runAfterDelay(2, () -> {
             be(h).refresh(h.getLevel());
             be(h).chore(h.getLevel());

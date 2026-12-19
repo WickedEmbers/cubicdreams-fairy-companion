@@ -102,6 +102,7 @@ public final class ResidenceTests {
         a.refresh(level);
         b.refresh(level);
         h.assertTrue(a.shownCount()==1 && b.shownCount()==0,"only the first house has her");
+        h.assertTrue(a.choreRange()==4 && b.choreRange()==0, "empty second home has no reach");
         String move = b.getBlockPos().asLong()+"|move|"+id+"|";
         b.setOwner(UUID.randomUUID());
         HouseMenuPayload.handle(p,move);
@@ -109,12 +110,14 @@ public final class ResidenceTests {
         b.setOwner(p.getUUID());
         HouseMenuPayload.handle(p,move);
         h.assertTrue(a.shownCount()==0 && b.shownCount()==1,"only her new house has her");
+        h.assertTrue(a.choreRange()==0 && b.choreRange()==4, "reach moves with resident");
         var world=FairyWorldData.get(p.server);
         var saved=world.save(new CompoundTag(),level.registryAccess());
         var reread=FairyWorldData.load(saved,level.registryAccess());
         h.assertTrue(key.equals(reread.residences.get(p.getUUID()).get(id)),"saved destination");
         command(p,0,"recall");
         b.refresh(level);
+        h.assertTrue(b.choreRange()==4, "accompanying player keeps protection");
         h.assertTrue(b.shownCount()==0 && key.equals(FairyHouse.residences(p).get(id)),"place kept while out");
         command(p,0,"dismiss");
         h.setBlock(B,Blocks.AIR);
@@ -150,5 +153,59 @@ public final class ResidenceTests {
             Config.HOUSE_CAPACITY.set(cap);
         }
         done(h,p);
+    }
+
+    @GameTest(template="arena", timeoutTicks=60)
+    public static void homeRadiusHonoursConfigAndCapacity(GameTestHelper h) {
+        int min = Config.HOUSE_MIN_RADIUS.get(), step = Config.HOUSE_RADIUS_PER_FAIRY.get();
+        int cap = Config.HOUSE_NO_SPAWN_RADIUS.get(), beds = Config.HOUSE_CAPACITY.get();
+        try {
+            int[] expected = {0,4,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32};
+            for (int i = 0; i < expected.length; i++)
+                h.assertTrue(FairyHouseBlockEntity.homeRadius(i) == expected[i], "radius for " + i);
+            Config.HOUSE_MIN_RADIUS.set(7);
+            Config.HOUSE_RADIUS_PER_FAIRY.set(3);
+            Config.HOUSE_NO_SPAWN_RADIUS.set(13);
+            h.assertTrue(FairyHouseBlockEntity.homeRadius(1)==7 && FairyHouseBlockEntity.homeRadius(3)==9
+                    && FairyHouseBlockEntity.homeRadius(6)==13, "minimum, growth and cap");
+            Config.HOUSE_CAPACITY.set(2);
+            h.assertTrue(FairyHouseBlockEntity.homeRadius(10)==7, "capacity reduced during logout");
+            Config.HOUSE_NO_SPAWN_RADIUS.set(5);
+            h.assertTrue(FairyHouseBlockEntity.homeRadius(2)==5, "cap wins over minimum");
+        } finally {
+            Config.HOUSE_MIN_RADIUS.set(min);
+            Config.HOUSE_RADIUS_PER_FAIRY.set(step);
+            Config.HOUSE_NO_SPAWN_RADIUS.set(cap);
+            Config.HOUSE_CAPACITY.set(beds);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="arena", timeoutTicks=60)
+    public static void offlineHouseRestoresSavedRadiusAndLosesItOnRemoval(GameTestHelper h) {
+        clearArena(h);
+        var level = h.getLevel();
+        var world = FairyWorldData.get(level.getServer());
+        var owner = UUID.randomUUID();
+        var at = GlobalPos.of(level.dimension(), h.absolutePos(A));
+        world.houses.put(owner, java.util.List.of(at));
+        var group = new java.util.HashMap<UUID,GlobalPos>();
+        for (int i=0; i<4; i++) group.put(UUID.randomUUID(), at);
+        world.residences.put(owner, group);
+        var saved = world.save(new CompoundTag(), level.registryAccess());
+        world.residences.put(owner, FairyWorldData.load(saved, level.registryAccess()).residences.get(owner));
+        h.setBlock(A, FairyBlocks.FAIRY_HOUSE.get());
+        var house = (FairyHouseBlockEntity) level.getBlockEntity(at.pos());
+        house.setOwner(owner);
+        h.runAfterDelay(2, () -> {
+            var rim = at.pos().offset(0,0,8);
+            h.assertTrue(house.choreRange()==8 && FairyHouseBlockEntity.guards(level, rim), "saved beds on first tick");
+            house.refresh(level);
+            h.assertTrue(house.shownCount()==0 && FairyHouseBlockEntity.guards(level, rim), "offline protection without helpers");
+            h.setBlock(A, Blocks.AIR);
+            h.assertFalse(FairyHouseBlockEntity.guards(level, rim), "broken house stops protecting");
+            world.houses.remove(owner);
+            h.succeed();
+        });
     }
 }

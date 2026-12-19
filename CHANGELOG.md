@@ -2,6 +2,14 @@
 
 Every version, newest first.
 
+### 1.5.0 (2026-12-19) — A growing Fairy Home
+
+- Chores and monster spawn prevention share a circular boundary. The default radius is two blocks per assigned fairy, at least four for occupied houses and at most 32. Protection extends 16 blocks up and down.
+- Assigned fairies still count during travel and logout. Only available fairies work. Moving a resident updates both loaded homes.
+- **Upgrade warning** — Empty homes lose protection. Light the outer parts of smaller settlements and check which farms and dropped items larger settlements can reach. Back up the world and update both sides.
+- Configure `house.minRadius` and `house.radiusPerFairy`. The existing `house.noSpawnRadius` now caps the shared area. Zero still disables only spawn prevention, leaving the chore cap at 32.
+- Updated the in-game guide. The existing residence save format and network protocol 18 are unchanged.
+
 ### 1.4.0 (2026-12-19) — A home of her own
 
 - Each companion can have one residence. Open the destination house and select **Move here**. Assigned places survive trips and restarts. Existing worlds assign available places automatically. The default is still one house per player.

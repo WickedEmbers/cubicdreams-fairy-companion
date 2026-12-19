@@ -4,12 +4,26 @@
 
 A NeoForge mod for Minecraft 1.21.1: small, fuzzy, winged fairies that follow you, light the way, have moods, and each learn their own five skill trees as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-**Version 1.4.0** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
+**Version 1.5.0** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
 
-Install `cubicdreams_fairy_companion-1.21.1-1.4.0.jar` on both sides. Back up your save first. No other mod is required.
+Install `cubicdreams_fairy_companion-1.21.1-1.5.0.jar` on both sides. Back up your save first. No other mod is required.
 License: LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
-### New in 1.4.0
+### New in 1.5.0
+
+Each loaded Fairy Home has a circular area for everyday chores and monster spawn protection. Each assigned resident contributes two blocks of radius, with a minimum of four for an occupied home and a default maximum of 32.
+
+| Assigned fairies | 0 | 1 | 2 | 3 | 4 | 8 | 12 | 16 |
+|---|---|---|---|---|---|---|---|---|
+| Default radius in blocks | 0 | 4 | 4 | 6 | 8 | 16 | 24 | 32 |
+
+**Before upgrading**, light any parts of your base that will lose coverage. Empty houses lose the entire old zone. A house with four residents now protects eight blocks horizontally. With more than eight residents, check for fields, animals and loose items newly within reach. The house does not consult land claims.
+
+A fairy out with you, hiding or away on a trip still counts at her assigned address. The area stays protected while you are offline if the house remains loaded. Chores require available helpers. Protection includes the rim and extends 16 blocks above and below the house. It covers natural monster spawns, qualifying chunk generation and patrols. Spawners, raids, summons and enemies walking in are unaffected.
+
+Harvesting, gardening, tidying, feeding and workstation searches use the same horizontal boundary. Their existing vertical limits still apply. The guard job looks eight blocks farther, dawn and dusk candle tending reaches two farther and the bedtime flower uses a distance limit twelve blocks larger. Comfort, greetings, general defence and the attraction of wild fairies keep their independent ranges.
+
+### Included in 1.4.0
 
 - **Lost your party?** Use `/fairy recall` to restore your selected companions. It also works after dismissal.
   Fairies on trips, in hiding or on grave watch remain unavailable. Unselected residents stay home.
@@ -244,7 +258,16 @@ For testing and admins; everything players need is in the menu. All players can 
 
 **New in 1.3.0:** `house.moments` (true), `events.enabled` (true), `events.minMinutes` (40), `events.maxMinutes` (60), `healing.dewdropHeal` (8, 9, 10, 11, 12) and `healing.dewdropWait` (45, 40, 35, 32, 30), which replace `healing.dewdropHealPercent` and `healing.dewdropSeconds`. Nothing to edit by hand.
 
-**New in 1.3.3:** `house.noSpawnRadius` (32, 0 to 128): no natural monster spawns within this many blocks of a loaded fairy house, 16 up or down; 0 turns it off.
+**Fairy Home settings in 1.5.0** — edit the existing `[house]` section of the world's `serverconfig/cubicdreams_fairy_companion-server.toml`.
+
+| Key | Default | Allowed | Meaning |
+|---|---:|---:|---|
+| `minRadius` | 4 | 1–128 | Minimum radius for an occupied house |
+| `radiusPerFairy` | 2 | 0–128 | Blocks per resident. Use 0 for a fixed minimum |
+| `noSpawnRadius` | 32 | 0–128 | Maximum shared radius. Use 0 to disable only protection and keep a 32-block chore cap |
+| `capacity` | 16 | 0–64 | Maximum assigned residents per house |
+
+The server multiplies resident count by `radiusPerFairy`, applies the minimum, then applies the cap. A smaller cap wins. Large radii increase the area scanned for chores. For a fixed 32-block zone at occupied homes, set `minRadius` and `noSpawnRadius` to 32.
 
 **New in 1.3.2:** `house.musicMinutes` (30, 1 to 1440): the musician at home waits this many minutes after each song.
 
@@ -338,7 +361,7 @@ For testing and admins; everything players need is in the menu. All players can 
 | Python 3 + Pillow | Pillow 13.0.0 (only to regenerate textures and effect icons) | | No |
 
 **No other mods are required.** Optional hooks include Lootr, Jade, JourneyMap and Tombstone.
-Install 1.4.0 on both client and server. Network protocol 18 adds residence information and requires matching versions.
+Install 1.5.0 on both client and server. Network protocol 18 adds residence information and requires matching versions.
 
 **Mixins** (all only add a case at the start of a method): `Minecraft.shouldEntityAppearGlowing` and `Entity.getTeamColor` (the glow outline), and, new in 0.13.0, NeoForge's `ClientHooks.shouldRenderEffect` (client only: effects given without an icon are also hidden from the inventory's effect list, so the Fairy's Blessing shows one icon instead of every effect inside it).
 
@@ -358,6 +381,7 @@ Install 1.4.0 on both client and server. Network protocol 18 adds residence info
 
 NeoForge keeps the values saved in a world's `cubicdreams_fairy_companion-server.toml` when a new version changes a default, so changed defaults only reach new worlds. Since 0.37.0, renamed settings get new keys so they update by themselves. What to edit by hand, newest first:
 
+- **1.5.0** — Review `house.noSpawnRadius` as the new shared cap. The server adds `minRadius` and `radiusPerFairy` automatically. Worlds predating 1.4.0 need the owner to log in so the game can assign residences.
 - **1.0.1:** nothing (no setting changed).
 - **1.0.2:** nothing (no setting changed).
 - **1.0.3:** nothing (no setting changed).
@@ -547,7 +571,7 @@ Earlier versions:
 - **Special dates use the server's clock and time zone.** On a server in another time zone the day may start a few hours off.
 - **Not seen in a real client yet (0.31.0):** the Focus pulse, the elytra V (she moves by short glides to keep up; does it look smooth at full speed?), the push's feel, the moon-dance ring, Jade's wild-trait lines and the note's tooltip.
 - **Elytra push and server lag:** the push is sent from the server, so on a laggy server it can arrive a moment late.
-- **House chores** work in your house's area only and don't ask land-claim mods (the house is yours); they pick up anything lying on the ground for over 10 s within 8 blocks, including things you dropped there on purpose. Turn off with `house.chores`.
+- **House chores** work in your house's area only and don't ask land-claim mods (the house is yours); they pick up anything lying on the ground for over 10 s inside the home radius, including things you dropped there on purpose. Turn off with `house.chores`.
 - **Requests put a real cobweb in the world** (6 to 12 blocks from the stone, only into air). It's removed if time runs out, also after a restart (the stuck fairy remembers it).
 - **Claims:** block pranks (flower pot, sheep, chest) still only check your home area and mob griefing, not land-claim mods; that's X1 in 0.32.0.
 - **T4 (arch enemy, no longer afraid) is not built:** its wording is still open.
@@ -600,7 +624,7 @@ Earlier versions:
 
 ### 1.3.3 (2026-12-18): no monsters spawn near the fairy house; lamp-lit candles count as bright
 
-- **New: a no-spawn zone around the fairy house** (a small mega torch). Monsters don't spawn by themselves (natural spawns, spawns at chunk generation, patrols) within 32 blocks of any loaded fairy house, 16 blocks up or down, so cellars and the caves just under the base are covered. New setting `house.noSpawnRadius` (0 to 128, 0 = off). Not stopped: spawners, raids, summoned monsters, and monsters walking in from outside (the home guard still pushes those away). It works like the heart stone's sanctuary. 32 is half a Torchmaster mega torch; the coverage is a cylinder, not a cube.
+- **Original 1.3.3 zone, superseded by the shared radius in 1.5.0** (a small mega torch). Monsters don't spawn by themselves (natural spawns, spawns at chunk generation, patrols) within 32 blocks of any loaded fairy house, 16 blocks up or down, so cellars and the caves just under the base are covered. New setting `house.noSpawnRadius` (0 to 128, 0 = off). Not stopped: spawners, raids, summoned monsters, and monsters walking in from outside (the home guard still pushes those away). It works like the heart stone's sanctuary. 32 is half a Torchmaster mega torch; the coverage is a cylinder, not a cube.
 - **Candles: lamp-lit spots count as bright.** A candle with a bright light that isn't a candle (light 10 or more: torch, lantern, lamp, glowstone, a modded light, a heart stone) within 4 blocks is put out at any time, day or night, and dusk no longer lights it. The invisible light blocks that fairies carry with them don't count. Daylight under open sky still counts as bright by day, and dark spots keep their candles lit.
 - Tests: 343 (1 new for the zone; the candle test also checks a candle by glowstone; the dusk test allows a neighbouring test's candle).
 

@@ -355,13 +355,13 @@ public final class WildTests {
         var be = house(h, p);
         h.setBlock(new BlockPos(9, 0, 8), net.minecraft.world.level.block.Blocks.CHEST);
         var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(new BlockPos(9, 0, 8)));
-        h.setBlock(new BlockPos(5, -1, 5), net.minecraft.world.level.block.Blocks.FARMLAND);
-        h.setBlock(new BlockPos(5, 0, 5), net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7));
+        h.setBlock(new BlockPos(6, -1, 5), net.minecraft.world.level.block.Blocks.FARMLAND);
+        h.setBlock(new BlockPos(6, 0, 5), net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7));
         h.runAfterDelay(2, () -> {
             be.refresh(h.getLevel());
             h.assertTrue(be.shownCount() == 1, "the parked fairy is at home");
             be.chore(h.getLevel());
-            var wheat = h.getLevel().getBlockState(h.absolutePos(new BlockPos(5, 0, 5)));
+            var wheat = h.getLevel().getBlockState(h.absolutePos(new BlockPos(6, 0, 5)));
             h.assertTrue(wheat.is(net.minecraft.world.level.block.Blocks.WHEAT) && wheat.getValue(net.minecraft.world.level.block.CropBlock.AGE) == 0, "harvested and replanted");
             h.assertTrue(chest.countItem(Items.WHEAT) >= 1, "the wheat is in the chest");
             ItemStack note = ItemStack.EMPTY;
@@ -378,8 +378,8 @@ public final class WildTests {
             be.chore(h.getLevel());
             h.assertTrue(chest.countItem(Items.APPLE) == 3 && !drop.isAlive(), "picked up after a while: " + chest.countItem(Items.APPLE));
             // a pair of sheep and wheat in the chest
-            var a = h.spawn(net.minecraft.world.entity.EntityType.SHEEP, new BlockPos(11, 0, 11));
-            var b = h.spawn(net.minecraft.world.entity.EntityType.SHEEP, new BlockPos(12, 0, 11));
+            var a = h.spawn(net.minecraft.world.entity.EntityType.SHEEP, new BlockPos(10, 0, 10));
+            var b = h.spawn(net.minecraft.world.entity.EntityType.SHEEP, new BlockPos(11, 0, 10));
             chest.setItem(5, new ItemStack(Items.WHEAT, 4));
             int before = chest.countItem(Items.WHEAT);
             be.chore(h.getLevel());

@@ -445,9 +445,11 @@ Craft a heart stone from a Fairy Jar, amethyst shards and glowstone dust. Then a
 
 Fairies who aren't out live there, safe and happy.
 
-At home we recharge twice as fast, and we guard your base from monsters. No monster can even appear within 32 blocks of the house.
+At home we recharge twice as fast. Our chores and protection from natural monster spawns reach the same distance.
 
-Put a chest beside the house and we do chores: harvesting, picking up, feeding animals. The more of us live there, the further and faster we work.
+Usually we reach 2 blocks per resident, from 4 to 32. Trips still count! Empty houses have no protection.
+
+Put a chest beside the house and we harvest, tidy up and feed animals.
 
 Decorate it! Flowers, lanterns, carpet. Cosy!
 

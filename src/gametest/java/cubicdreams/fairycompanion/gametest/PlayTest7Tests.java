@@ -69,7 +69,7 @@ public final class PlayTest7Tests {
         clearArena(h);
         ServerPlayer p = player(h, 2, 0, 2);
         UUID id = home(h, p, null, FairyProfile.Trait.DREAMY);
-        for (int x = 4; x <= 6; x++) {
+        for (int x = 6; x <= 8; x++) {
             h.setBlock(new BlockPos(x, -1, 5), Blocks.FARMLAND);
             h.setBlock(new BlockPos(x, 0, 5), Blocks.WHEAT);
         }
@@ -89,7 +89,7 @@ public final class PlayTest7Tests {
         ServerPlayer p = player(h, 2, 0, 2);
         UUID id = home(h, p, FairyHomeLife.Job.FARMER, FairyProfile.Trait.SHY);
         FairyManager.updateFairy(p, id, q -> { while (q.tier(FairyTree.Branch.COMPANION) < 3) q = q.addBonusPoints(1).learn(FairyTree.Branch.COMPANION); return q; });
-        for (int x = 4; x <= 6; x++) {
+        for (int x = 6; x <= 8; x++) {
             h.setBlock(new BlockPos(x, -1, 5), Blocks.FARMLAND);
             h.setBlock(new BlockPos(x, 0, 5), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
         }
@@ -565,9 +565,9 @@ public final class PlayTest7Tests {
         h.setBlock(open, Blocks.CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.LIT, true));
         h.setBlock(roofed, Blocks.CANDLE);
         for (int x = 9; x <= 11; x++) for (int z = 9; z <= 11; z++) h.setBlock(new BlockPos(x, 2, z), Blocks.STONE);
-        BlockPos byLamp = new BlockPos(6, 0, 4); // 1.3.3: a lamp-lit spot counts as bright, day or night
+        BlockPos byLamp = new BlockPos(8, 0, 4); // 1.3.3: a lamp-lit spot counts as bright, day or night
         h.setBlock(byLamp, Blocks.CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.LIT, true));
-        h.setBlock(new BlockPos(6, 1, 2), Blocks.GLOWSTONE);
+        h.setBlock(new BlockPos(8, 1, 2), Blocks.GLOWSTONE);
         h.runAfterDelay(5, () -> {
             be(h).refresh(h.getLevel());
             var level = h.getLevel();
@@ -594,14 +594,49 @@ public final class PlayTest7Tests {
             var level = h.getLevel();
             BlockPos house = h.absolutePos(HOUSE);
             int r = cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.get();
-            h.assertTrue(r == 32, "32 blocks by default");
-            h.assertTrue(FairyHouseBlockEntity.guards(level, house.offset(20, 0, 20)), "20 and 20 blocks away: no spawns");
-            h.assertTrue(FairyHouseBlockEntity.guards(level, house.offset(0, -15, 0)), "the cellar too");
-            h.assertFalse(FairyHouseBlockEntity.guards(level, house.offset(0, -40, 0)), "deep caves are not covered");
-            cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.set(0);
-            boolean off = !FairyHouseBlockEntity.guards(level, house);
-            cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.set(32);
-            h.assertTrue(off, "0 turns it off");
+            h.assertTrue(r == 32 && be(h).choreRange() == 4, "two assigned residents, default cap 32");
+            h.assertTrue(FairyHouseBlockEntity.guards(level, house.offset(4, 16, 0)), "inclusive top rim");
+            h.assertTrue(FairyHouseBlockEntity.guards(level, house.offset(0, -16, -4)), "inclusive bottom rim");
+            h.assertFalse(FairyHouseBlockEntity.guards(level, house.offset(0, -17, 0)), "deep cave");
+            h.assertFalse(FairyHouseBlockEntity.guards(level, house.offset(0, 17, 0)), "above the house");
+            h.assertFalse(FairyHouseBlockEntity.guards(level, house.offset(4, 0, 1)), "outside circle");
+            try {
+                cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.set(0);
+                h.assertFalse(FairyHouseBlockEntity.guards(level, house), "0 disables protection");
+                h.assertTrue(be(h).choreRange() == 4, "chores still work");
+            } finally {
+                cubicdreams.fairycompanion.Config.HOUSE_NO_SPAWN_RADIUS.set(r);
+            }
+            done(h, p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void cropAndSpawnBoundaryGrowTogether(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 2, 0, 2);
+        home(h, p, FairyHomeLife.Job.FARMER, FairyProfile.Trait.SHY);
+        var rim = HOUSE.offset(-4, 0, 0);
+        var corner = HOUSE.offset(-4, 0, -4);
+        for (var q : java.util.List.of(rim, corner)) {
+            h.setBlock(q.below(), Blocks.FARMLAND);
+            h.setBlock(q, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
+        }
+        h.runAfterDelay(2, () -> {
+            var level = h.getLevel();
+            var house = be(h);
+            house.refresh(level);
+            house.chore(level);
+            house.chore(level);
+            h.assertTrue(FairyHouseBlockEntity.guards(level, h.absolutePos(rim))
+                    && level.getBlockState(h.absolutePos(rim)).getValue(CropBlock.AGE) == 0, "protected rim harvested");
+            h.assertTrue(!FairyHouseBlockEntity.guards(level, h.absolutePos(corner))
+                    && level.getBlockState(h.absolutePos(corner)).getValue(CropBlock.AGE) == 7, "unprotected corner left alone");
+            FairyManager.befriend(p, 0xFA90F1);
+            house.refresh(level);
+            house.chore(level);
+            h.assertTrue(house.choreRange() == 6 && FairyHouseBlockEntity.guards(level, h.absolutePos(corner))
+                    && level.getBlockState(h.absolutePos(corner)).getValue(CropBlock.AGE) == 0, "third resident expands both");
             done(h, p);
         });
     }
