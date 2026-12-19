@@ -47,7 +47,8 @@ public record HouseMenuPayload(boolean open, long pos, int comfort, List<String>
             String state;
             if (out.contains(q.id())) state = "out";
             else if (q.isAway()) state = "away";
-            else state = home++ < Config.HOUSE_CAPACITY.get() ? "home" : "resting"; // as FairyHouseBlockEntity.refresh picks them
+            else if (FairyHouseBlockEntity.hiding(q)) state = "hiding";
+            else state = home++ < Config.HOUSE_CAPACITY.get() && q.happiness() >= 25 ? "home" : "resting"; // as FairyHouseBlockEntity.refresh picks them
             String name = q.name().length() > 32 ? q.name().substring(0, 32) : q.name();
             rows.add(q.id() + "\t" + name.replace('\t', ' ') + "\t" + Integer.toHexString(q.color() & 0xFFFFFF) + "\t" + state + "\t"
                     + FairyHomeLife.job(q).key() + "\t" + FairyHomeLife.favourite(q).key() + "\t" + q.happiness());

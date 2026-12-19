@@ -14,13 +14,20 @@ import java.util.UUID;
  * nothing can lose them (a despawn, an unloaded chunk, a restart); she gives each back at {@code returnAt} (overworld time).
  */
 public record FairyBorrowed(List<Loan> loans) {
-    public record Loan(UUID fairy, String name, String trait, ItemStack item, long returnAt) {
+    public record Loan(UUID fairy, String name, String trait, ItemStack item, long returnAt, boolean waiting) {
+        public Loan(UUID fairy, String name, String trait, ItemStack item, long returnAt) {
+            this(fairy, name, trait, item, returnAt, false);
+        }
+        public Loan retry(long now) {
+            return new Loan(fairy, name, trait, item, now + 600L, true);
+        }
         public static final Codec<Loan> CODEC = RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.CODEC.fieldOf("fairy").forGetter(Loan::fairy),
                 Codec.STRING.optionalFieldOf("name", "").forGetter(Loan::name),
                 Codec.STRING.optionalFieldOf("trait", "").forGetter(Loan::trait),
                 ItemStack.CODEC.fieldOf("item").forGetter(Loan::item),
-                Codec.LONG.fieldOf("returnAt").forGetter(Loan::returnAt)
+                Codec.LONG.fieldOf("returnAt").forGetter(Loan::returnAt),
+                Codec.BOOL.optionalFieldOf("waiting", false).forGetter(Loan::waiting)
         ).apply(i, Loan::new));
     }
 

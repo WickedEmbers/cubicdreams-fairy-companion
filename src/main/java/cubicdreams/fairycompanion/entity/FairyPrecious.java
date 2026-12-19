@@ -78,12 +78,26 @@ public final class FairyPrecious {
         long now = p.server.overworld().getGameTime();
         for (FairyBorrowed.Loan l : b.loans()) {
             if (now < l.returnAt()) continue;
-            b = b.without(l);
-            p.setData(FairyCompanion.BORROWED, b);
-            FairyFarewell.give(p, l.item());
             FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(l.fairy());
             Component name = FairyManager.displayName(q != null ? q.name() : l.name());
-            FairyProfile.Trait t = q != null ? q.traitEnum() : null;
+            FairyProfile.Trait t = q == null ? null : q.traitEnum();
+            // Precious wishes borrow one unstackable item. Reserve a real slot even in Creative,
+            // where Inventory.add can report success by discarding an item when full.
+            int slot = p.getInventory().getFreeSlot();
+            b = b.without(l);
+            if (slot < 0) {
+                b = b.with(l.retry(now));
+                p.setData(FairyCompanion.BORROWED, b);
+                if (!l.waiting()) {
+                    String trait = t == null ? l.trait() : t.key();
+                    if (trait.isEmpty()) trait = "diligent";
+                    p.displayClientMessage(Component.translatable("message.cubicdreams_fairy_companion.loan_wait." + trait, name), false);
+                }
+                continue;
+            }
+            p.getInventory().setItem(slot, l.item().copy());
+            p.getInventory().setChanged();
+            p.setData(FairyCompanion.BORROWED, b);
             p.displayClientMessage(FairyVoice.msg(t, "message.cubicdreams_fairy_companion.precious_return", name, l.item().getHoverName()), false);
             p.playNotifySound(FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 0.8F, 1.4F);
             FairyEntity e = q == null ? null : FairyManager.entityOf(p, q.id());

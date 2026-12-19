@@ -45,10 +45,38 @@ public class FairyHouseBlockEntity extends BlockEntity {
     public int shownCount() { return shown.size(); }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) { super.saveAdditional(tag, r); if (owner != null) tag.putUUID("Owner", owner); if (lastNear != 0) tag.putLong("LastNear", lastNear); if (musicAt != null) tag.putLong("MusicAt", musicAt.asLong()); if (nextSong != 0) tag.putLong("NextSong", nextSong); }
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider r) {
+        super.saveAdditional(tag, r);
+        if (owner != null) tag.putUUID("Owner", owner);
+        if (lastNear != 0) tag.putLong("LastNear", lastNear);
+        if (musicAt != null) tag.putLong("MusicAt", musicAt.asLong());
+        if (nextSong != 0) tag.putLong("NextSong", nextSong);
+        tag.putLong("ChoreDay", choreDay);
+        tag.putLong("ScholarDay", noteDay);
+        tag.putBoolean("WelcomeDue", welcomeDue);
+        tag.putIntArray("Today", today.clone());
+        tag.putIntArray("SinceWelcome", since.clone());
+    }
+
+    private static void readCounts(CompoundTag tag, String key, int[] dst) {
+        int[] saved = tag.getIntArray(key);
+        java.util.Arrays.fill(dst, 0);
+        System.arraycopy(saved, 0, dst, 0, Math.min(saved.length, dst.length));
+    }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) { super.loadAdditional(tag, r); owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null; lastNear = tag.getLong("LastNear"); musicAt = tag.contains("MusicAt") ? BlockPos.of(tag.getLong("MusicAt")) : null; nextSong = tag.getLong("NextSong"); }
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider r) {
+        super.loadAdditional(tag, r);
+        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
+        lastNear = tag.getLong("LastNear");
+        musicAt = tag.contains("MusicAt") ? BlockPos.of(tag.getLong("MusicAt")) : null;
+        nextSong = tag.getLong("NextSong");
+        choreDay = tag.contains("ChoreDay") ? tag.getLong("ChoreDay") : -1;
+        noteDay = tag.contains("ScholarDay") ? tag.getLong("ScholarDay") : -1;
+        welcomeDue = tag.getBoolean("WelcomeDue");
+        readCounts(tag, "Today", today);
+        readCounts(tag, "SinceWelcome", since);
+    }
 
     @Override
     public void setRemoved() {
@@ -150,8 +178,22 @@ public class FairyHouseBlockEntity extends BlockEntity {
     private long choreDay = -1;
     /** 1.2.0: the next helper to start the round, so they take turns. */
     private int turn;
-    private void count(int kind, int n) { today[kind] += n; since[kind] += n; }
-    public int today(int kind) { return today[kind]; }
+    private void checkDay() {
+        if (level == null) return;
+        long day = level.getDayTime() / 24000L;
+        if (day == choreDay) return;
+        choreDay = day;
+        java.util.Arrays.fill(today, 0);
+        setChanged();
+    }
+
+    private void count(int kind, int n) {
+        checkDay();
+        today[kind] += n;
+        since[kind] += n;
+        setChanged();
+    }
+    public int today(int kind) { checkDay(); return today[kind]; }
 
     /** The chest (or other container) right beside or under the house, if any. */
     @Nullable
@@ -197,10 +239,9 @@ public class FairyHouseBlockEntity extends BlockEntity {
  */
     public void chore(ServerLevel level) {
         if (shown.isEmpty()) return;
-        java.util.List<WildFairyEntity> helpers = helpers(level);
+        var helpers = workers(level);
         if (helpers.isEmpty()) return;
-        long day = level.getDayTime() / 24000L;
-        if (day != choreDay) { choreDay = day; java.util.Arrays.fill(today, 0); }
+        checkDay();
         boolean jobs = jobsForTests != null ? jobsForTests : Config.HOUSE_JOBS.get();
         if (jobs) for (WildFairyEntity w : helpers) guard(level, w); // 1.2.0: guards keep watch, chest or not
         var c = chest(level);
@@ -228,6 +269,21 @@ public class FairyHouseBlockEntity extends BlockEntity {
         java.util.List<WildFairyEntity> l = new java.util.ArrayList<>();
         for (UUID e : shown.values()) if (level.getEntity(e) instanceof WildFairyEntity w && w.isAlive()) l.add(w);
         return l;
+    }
+
+    public static boolean hiding(FairyProfile q) {
+        return q.happiness() <= 0 || cubicdreams.fairycompanion.entity.FairyFocus.hiding(q);
+    }
+
+    public boolean canWork(ServerLevel level, WildFairyEntity w) {
+        FairyProfile q = profileOf(level, w);
+        return q != null && q.happiness() >= 25 && !hiding(q);
+    }
+
+    private List<WildFairyEntity> workers(ServerLevel level) {
+        var active = helpers(level);
+        active.removeIf(w -> !canWork(level, w));
+        return active;
     }
 
     /** The profile a stand-in shows, or null. */
@@ -329,12 +385,8 @@ public class FairyHouseBlockEntity extends BlockEntity {
             BlockState s = level.getBlockState(q);
             if (!(s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop) || !crop.isMaxAge(s)) continue;
             List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(s, level, q, null);
-            if (drops.stream().anyMatch(d -> !fits(c, d))) return false; // the chest is full
-            boolean replanted = false;
-            for (ItemStack d : drops) { // one seed goes back in the ground
-                if (!replanted && d.getItem() == crop.getCloneItemStack(level, q, s).getItem()) { d.shrink(1); replanted = true; }
-                if (!d.isEmpty()) store(c, d);
-            }
+            // Roll once. An incompatible harvest must leave the crop and the pantry untouched.
+            if (!HarvestStorage.insert(c, drops, crop.getCloneItemStack(level, q, s).getItem())) continue;
             level.setBlock(q, crop.getStateForAge(0), 3);
             cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, q.getX() + 0.5, q.getY() + 0.5, q.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0);
             w.dartTo(net.minecraft.world.phys.Vec3.atCenterOf(q).add(0, 0.8, 0));
@@ -423,7 +475,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
             var out = d.outIds();
             for (FairyProfile q : d.roster()) {
                 if (want.size() >= Config.HOUSE_CAPACITY.get()) break;
-                if (!out.contains(q.id()) && !q.isAway()) want.add(q.id());
+                if (!out.contains(q.id()) && !q.isAway() && !hiding(q)) want.add(q.id());
             }
         }
         // remove stand-ins no longer parked (or gone)
@@ -480,7 +532,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         if (d2 > AWAY_RANGE * AWAY_RANGE) return false;
         if (lastNear == 0) { lastNear = now; setChanged(); return false; }
         if (now - lastNear >= AWAY_TICKS) welcomeDue = true;
-        if (now - lastNear > 200) setChanged();
+        if (now / 200 != lastNear / 200) setChanged();
         lastNear = now;
         if (!welcomeDue || d2 > HOME_NEAR * HOME_NEAR) return false;
         var helpers = helpers(level);
@@ -497,7 +549,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         // 1.3.0 (skills review): a fairy at home with Healing 3 or more gives you a little Regeneration as a welcome
         for (WildFairyEntity w : helpers) {
             FairyProfile hq = profileOf(level, w);
-            if (hq != null && hq.tier(cubicdreams.fairycompanion.data.FairyTree.Branch.HEALING) >= 3) {
+            if (hq != null && hq.happiness() >= 25 && !hiding(hq) && hq.tier(cubicdreams.fairycompanion.data.FairyTree.Branch.HEALING) >= 3) {
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, WELCOME_REGEN, 0));
                 break;
             }
@@ -515,6 +567,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         p.displayClientMessage(report == null ? cubicdreams.fairycompanion.entity.FairyVoice.msg(trait, "message.cubicdreams_fairy_companion.welcome_quiet")
                 : net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.welcome_report", report).withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), false);
         java.util.Arrays.fill(since, 0);
+        setChanged();
         return true;
     }
 
@@ -530,6 +583,9 @@ public class FairyHouseBlockEntity extends BlockEntity {
             p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.job_set." + nj.key(), w.getDisplayName(),
                     net.minecraft.network.chat.Component.translatable("job.cubicdreams_fairy_companion." + nj.key())), false);
             cubicdreams.fairycompanion.entity.FairyFx.particles(sl, ParticleTypes.WAX_ON, w.getX(), w.getY() + 0.3, w.getZ(), 6, 0.2, 0.2, 0.2, 0.02);
+        } else if (q.happiness() < 25 && sl.random.nextInt(3) == 0) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.cubicdreams_fairy_companion.home_rest." + q.traitEnum().key(), w.getDisplayName()), false);
         } else {
             p.displayClientMessage(cubicdreams.fairycompanion.entity.FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.home_hello." + j.key(), w.getDisplayName(),
                     net.minecraft.network.chat.Component.translatable("job.cubicdreams_fairy_companion." + j.key())), false);
@@ -548,7 +604,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return;
         long time = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
         if (time >= 12000 && time < 13500 && duskDay != day) dusk(level, day);
-        if (time >= 1000 && time < 2500 && dawnDay != day && !helpers(level).isEmpty()) { // 1.3.2: by day, candles in bright spots go out
+        if (time >= 1000 && time < 2500 && dawnDay != day && !workers(level).isEmpty()) { // 1.3.2: by day, candles in bright spots go out
             dawnDay = day;
             FairyHomeLife.tendCandles(level, worldPosition, choreRange() + 2, 8, false);
         }
@@ -557,7 +613,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
 
     /** Dusk: the candles near home are lit, and one of them leaves a flower on your bed if it's near the house. @return candles lit. */
     public int dusk(ServerLevel level, long day) {
-        var helpers = helpers(level);
+        var helpers = workers(level);
         if (helpers.isEmpty()) return 0;
         duskDay = day;
         int lit = FairyHomeLife.lightCandles(level, worldPosition, choreRange() + 2, 8);

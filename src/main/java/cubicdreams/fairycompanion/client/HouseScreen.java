@@ -80,7 +80,7 @@ public class HouseScreen extends Screen {
                         .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.house.job_tip", jobName(r.fav))))
                         .build());
             }
-            if (!r.state.equals("away")) {
+            if (!r.state.equals("away") && !r.state.equals("hiding")) {
                 boolean out = r.state.equals("out");
                 addRenderableWidget(Button.builder(Component.translatable(out ? "screen.cubicdreams_fairy_companion.house.send_home" : "screen.cubicdreams_fairy_companion.house.take_out"),
                         b -> send(out ? "home" : "out", r.id, "")).bounds(left + 248, y, 76, 16).build());

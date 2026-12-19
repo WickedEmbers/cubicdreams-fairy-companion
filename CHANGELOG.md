@@ -1,6 +1,17 @@
 # CubicDreams - Fairy Companion: changelog
 
-Every version, newest first. The README keeps only the last 3 entries (since 0.31.0).
+Every version, newest first.
+
+### 1.3.4 (2026-12-19) — Household and companion fixes
+
+- A farmer reserves a seed and checks the entire harvest together. A full pantry leaves the crop untouched.
+- A fairy with borrowed gear waits for a free slot, explains once in her own voice and retries every 30 seconds.
+- The house saves daily chores, welcome reports and the last scholar note day. Moving the block starts fresh.
+- Hiding fairies stay in the bottle until happiness reaches 10. Resting residents resume work at 25.
+  Five new resting lines and five loan reminders reflect the fairy's personality.
+- Each fairy keeps her ten-minute activity XP allowance across sessions. The first award on an older profile starts a new window.
+- Added five GameTests. Old saves need no manual conversion. Back up before upgrading.
+
 
 ### 1.3.3 (2026-12-18): no monsters spawn near the fairy house; lamp-lit candles count as bright
 

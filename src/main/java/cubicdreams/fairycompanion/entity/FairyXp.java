@@ -52,8 +52,6 @@ public final class FairyXp {
     public static final int NEAR = 32;
     private static final String SEEN = FairyCompanion.MODID + "_seen";
 
-    /** Together XP earned in the current 10-minute window, per fairy: [window start, raw xp]. */
-    private static final Map<UUID, long[]> WINDOW = new HashMap<>();
     /** Fractions not yet paid out, per fairy. */
     private static final Map<UUID, Double> CARRY = new HashMap<>();
     /** Player activity fractions not yet paid out, per player. */
@@ -89,12 +87,13 @@ public final class FairyXp {
         if (f == null) return;
         if (s != Source.TIME && s != Source.BOSS) {
             long now = p.server.overworld().getGameTime();
-            long[] w = WINDOW.computeIfAbsent(id, k -> new long[]{now, 0});
-            if (now - w[0] >= 12000) { w[0] = now; w[1] = 0; }
-            double room = Config.TOGETHER_XP_CAP.get() * 100L - w[1];
+            long end = f.timer("togetherEnd");
+            long used = now < end ? f.timer("togetherHundredths") : 0;
+            long room = Config.TOGETHER_XP_CAP.get() * 100L - used;
             raw = Math.min(raw, room / 100.0);
             if (raw <= 0) return;
-            w[1] += Math.round(raw * 100);
+            long next = used + Math.round(raw * 100);
+            FairyManager.updateFairy(p, id, x -> x.withTogetherXp(now < end ? end : now + 12000L, next));
         }
         double total = CARRY.getOrDefault(id, 0.0) + raw * multiplier(p, f, s, close);
         int whole = (int) Math.floor(total);
@@ -166,10 +165,10 @@ public final class FairyXp {
 
     public static void forget(ServerPlayer p) {
         WORK.remove(p.getUUID());
-        for (UUID id : p.getData(FairyCompanion.FAIRY_DATA).roster().stream().map(FairyProfile::id).toList()) { WINDOW.remove(id); CARRY.remove(id); }
+        for (UUID id : p.getData(FairyCompanion.FAIRY_DATA).roster().stream().map(FairyProfile::id).toList()) { CARRY.remove(id); }
     }
 
-    public static void forgetAll() { WINDOW.clear(); CARRY.clear(); WORK.clear(); }
+    public static void forgetAll() { CARRY.clear(); WORK.clear(); }
 
     public static void registerEvents(IEventBus bus) {
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) -> {

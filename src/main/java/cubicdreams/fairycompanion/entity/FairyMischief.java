@@ -94,6 +94,8 @@ public final class FairyMischief {
         if (!(w.level() instanceof ServerLevel level) || w.isLeaving() || w.getHome() == null) return;
         long now = level.getGameTime();
         WildFairyEntity.Role role = w.getRole();
+        if (role == WildFairyEntity.Role.HOUSE && level.getBlockEntity(w.getHome()) instanceof
+                cubicdreams.fairycompanion.block.FairyHouseBlockEntity house && !house.canWork(level, w)) return;
         double reach = switch (role) { case WILD, CIRCLE -> 8; case HOUSE -> 14; case GRAVE -> 10; };
         Vec3 centre = role == WildFairyEntity.Role.WILD ? w.position() : Vec3.atCenterOf(w.getHome());
         Mob foe = pickFoe(level, centre, reach, role == WildFairyEntity.Role.HOUSE);

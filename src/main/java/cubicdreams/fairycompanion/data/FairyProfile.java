@@ -173,6 +173,12 @@ public record FairyProfile(UUID id, String name, int color, String trait, int xp
     public FairyProfile withAway(String why, long ticks) { return new FairyProfile(id, name, color, trait, xp, bonusPoints, tiers, sparkle, happiness, disabled, timers, why == null ? "" : why, ticks, extra, finds); }
     public FairyProfile withFinds(List<ItemStack> v) { return new FairyProfile(id, name, color, trait, xp, bonusPoints, tiers, sparkle, happiness, disabled, timers, away, awayTicks, extra, v); }
 
+    /** Saved as a pair in the existing long map. Only the end is a game time.
+     * Old profiles have no end, so their first award opens a new window. */
+    public FairyProfile withTogetherXp(long end, long hundredths) {
+        return withTimer("togetherEnd", end).withTimer("togetherHundredths", hundredths);
+    }
+
     public FairyProfile withTimer(String key, long at) {
         Map<String, Long> m = new TreeMap<>(timers);
         if (at <= 0) m.remove(key); else m.put(key, at);

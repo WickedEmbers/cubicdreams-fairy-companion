@@ -605,4 +605,143 @@ public final class PlayTest7Tests {
             done(h, p);
         });
     }
+
+    // 1.3.4 regression cases
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void harvestReservesEveryDropBeforeTouchingChest(GameTestHelper h) {
+        var c = new net.minecraft.world.SimpleContainer(3);
+        var drops = java.util.List.of(new ItemStack(Items.WHEAT), new ItemStack(Items.WHEAT_SEEDS, 3));
+        c.setItem(0, new ItemStack(Items.STONE, 64));
+        c.setItem(1, new ItemStack(Items.STONE, 64));
+        h.assertFalse(cubicdreams.fairycompanion.block.HarvestStorage.insert(c, drops, Items.WHEAT_SEEDS), "one slot cannot hold both");
+        h.assertTrue(c.getItem(2).isEmpty() && drops.get(1).getCount() == 3, "failed plan changed nothing");
+        c.setItem(2, new ItemStack(Items.WHEAT_SEEDS, 62));
+        h.assertFalse(cubicdreams.fairycompanion.block.HarvestStorage.insert(c, drops, Items.WHEAT_SEEDS), "no slot for wheat");
+        c.removeItemNoUpdate(0);
+        h.assertTrue(cubicdreams.fairycompanion.block.HarvestStorage.insert(c, drops, Items.WHEAT_SEEDS), "space for both");
+        h.assertTrue(c.countItem(Items.WHEAT) == 1 && c.countItem(Items.WHEAT_SEEDS) == 64, "one seed replanted, no loss");
+        h.assertFalse(cubicdreams.fairycompanion.block.HarvestStorage.insert(c, drops, Items.WHEAT_SEEDS), "no room for more seeds");
+        h.assertTrue(c.countItem(Items.WHEAT) == 1, "no partial wheat inserted");
+        h.succeed();
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void loanWaitsThroughSaveAndReturnsOnce(GameTestHelper h) {
+        ServerPlayer p = player(h, 3, 0, 3);
+        summon(p);
+        ItemStack tool = new ItemStack(Items.DIAMOND_PICKAXE);
+        tool.setDamageValue(123);
+        var inv = p.getInventory();
+        for (int i = 0; i < 36; i++) inv.setItem(i, new ItemStack(Items.STONE,64));
+        var loan = new cubicdreams.fairycompanion.data.FairyBorrowed.Loan(fairy(p).id(),"Pip","bold",tool,0);
+        var key = FairyCompanion.BORROWED;
+        p.setData(key, cubicdreams.fairycompanion.data.FairyBorrowed.EMPTY.with(loan));
+        cubicdreams.fairycompanion.entity.FairyPrecious.tickSecond(p);
+        var ops = p.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var codec = cubicdreams.fairycompanion.data.FairyBorrowed.CODEC;
+        p.setData(key, codec.parse(ops,codec.encodeStart(ops,p.getData(key)).getOrThrow()).getOrThrow());
+        var pending = p.getData(key).loans().getFirst();
+        h.assertTrue(pending.waiting() && pending.returnAt() == p.server.overworld().getGameTime()+600, "retry saved");
+        h.assertTrue(h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                p.getBoundingBox().inflate(4), it -> it.getItem().is(Items.DIAMOND_PICKAXE)).isEmpty(), "no ground drop");
+        inv.setItem(0,ItemStack.EMPTY);
+        cubicdreams.fairycompanion.entity.FairyPrecious.tickSecond(p);
+        h.assertTrue(inv.getItem(0).isEmpty(), "no early return");
+        p.setData(key, cubicdreams.fairycompanion.data.FairyBorrowed.EMPTY.with(
+                new cubicdreams.fairycompanion.data.FairyBorrowed.Loan(pending.fairy(),"Pip","bold",pending.item(),0,true)));
+        cubicdreams.fairycompanion.entity.FairyPrecious.tickSecond(p);
+        cubicdreams.fairycompanion.entity.FairyPrecious.tickSecond(p);
+        h.assertTrue(p.getData(key).loans().isEmpty() && inv.countItem(Items.DIAMOND_PICKAXE)==1
+                && ItemStack.isSameItemSameComponents(tool,inv.getItem(0)), "one intact return");
+        done(h,p);
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void reportsAndScholarSurviveReload(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 2, 0, 2);
+        home(h,p,FairyHomeLife.Job.SCHOLAR,FairyProfile.Trait.SHY);
+        h.setBlock(new BlockPos(6,0,10),Blocks.LECTERN);
+        h.runAfterDelay(2, () -> {
+            var b = be(h);
+            var l = h.getLevel();
+            b.refresh(l);
+            b.chore(l);
+            var tag = b.saveWithFullMetadata(l.registryAccess());
+            var copy = new FairyHouseBlockEntity(b.getBlockPos(),b.getBlockState());
+            copy.setLevel(l);
+            copy.loadWithComponents(tag,l.registryAccess());
+            int n = FairyHomeLife.NOTES;
+            h.assertTrue(copy.today(n)==1 && tag.getIntArray("SinceWelcome")[n]==1, "saved both totals");
+            tag.putLong("ChoreDay",l.getDayTime()/24000L-1);
+            b.loadWithComponents(tag,l.registryAccess());
+            b.chore(l);
+            h.assertTrue(b.today(n)==0 && b.saveWithFullMetadata(l.registryAccess()).getIntArray("SinceWelcome")[n]==1,
+                    "rollover keeps report, scholar day prevents duplicate");
+            var legacy = new net.minecraft.nbt.CompoundTag();
+            legacy.putUUID("Owner",p.getUUID());
+            copy.loadWithComponents(legacy,l.registryAccess());
+            h.assertTrue(copy.today(n)==0 && p.getUUID().equals(copy.owner()), "pre-update house");
+            done(h,p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void restAndHidingThresholdsAtHome(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h,2,0,2);
+        UUID id = home(h,p,FairyHomeLife.Job.FARMER,FairyProfile.Trait.SHY);
+        var crop = new BlockPos(6,0,6);
+        h.setBlock(crop.below(),Blocks.FARMLAND);
+        h.setBlock(crop,Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE,7));
+        h.runAfterDelay(2, () -> {
+            var b=be(h);
+            var l=h.getLevel();
+            FairyManager.updateFairy(p,id,q->q.withExtra("hiding","1"));
+            for (int joy : new int[]{0,9,10,24,25}) {
+                FairyManager.updateFairy(p,id,q -> q.withHappiness(joy));
+                if (joy == 10) FairyManager.tickSecond(p);
+                b.refresh(l);
+                b.chore(l);
+                h.assertTrue(b.shownCount()==(joy<10?0:1), "visibility at "+joy);
+                h.assertTrue(b.today(FairyHomeLife.HARVESTED)==(joy<25?0:1), "work at "+joy);
+            }
+            FairyManager.updateFairy(p,id,q -> q.withHappiness(24));
+            FairyManager.befriend(p,0xFFAA00);
+            var data = p.getData(FairyCompanion.FAIRY_DATA);
+            UUID other = data.roster().getLast().id();
+            p.setData(FairyCompanion.FAIRY_DATA, data.withOut(other,false));
+            FairyManager.updateFairy(p,other,q -> q.withExtra("job","farmer"));
+            b.refresh(l);
+            h.setBlock(crop,Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE,7));
+            b.chore(l);
+            h.assertTrue(b.shownCount()==2 && b.today(FairyHomeLife.HARVESTED)==2, "resting neighbour does not block worker");
+            done(h,p);
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void togetherWindowSurvivesLogoutAndExpires(GameTestHelper h) {
+        ServerPlayer p=player(h,2,0,2);
+        summon(p);
+        FairyManager.befriend(p,0xAABBCC);
+        var key = FairyCompanion.FAIRY_DATA;
+        var first = fairy(p).id();
+        var second = p.getData(key).roster().get(1).id();
+        var activity = cubicdreams.fairycompanion.entity.FairyXp.Source.ACTIVITY;
+        int cap = cubicdreams.fairycompanion.Config.TOGETHER_XP_CAP.get();
+        cubicdreams.fairycompanion.entity.FairyXp.earn(p,first,activity,cap);
+        int before = fairy(p).xp();
+        cubicdreams.fairycompanion.entity.FairyXp.forget(p);
+        var ops = p.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var codec = cubicdreams.fairycompanion.data.FairyData.CODEC;
+        p.setData(key,codec.parse(ops,codec.encodeStart(ops,p.getData(key)).getOrThrow()).getOrThrow());
+        cubicdreams.fairycompanion.entity.FairyXp.earn(p,first,activity,cap);
+        cubicdreams.fairycompanion.entity.FairyXp.earn(p,second,activity,cap);
+        h.assertTrue(fairy(p).xp()==before && prof(p,second).xp()>0,"separate windows after logout");
+        FairyManager.updateFairy(p,first,q->q.withTogetherXp(p.server.overworld().getGameTime(),cap*100L));
+        cubicdreams.fairycompanion.entity.FairyXp.earn(p,first,activity,cap);
+        h.assertTrue(fairy(p).xp()>before,"expiry opens a new window");
+        done(h,p);
+    }
 }
