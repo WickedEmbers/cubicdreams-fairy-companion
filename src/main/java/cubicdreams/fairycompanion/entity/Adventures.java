@@ -30,20 +30,21 @@ public final class Adventures {
     static String address(ServerPlayer p) { return p.level().dimension().location()+"|"+p.blockPosition().asLong(); }
     static boolean hush(ServerPlayer p) {
         Adventure a = live.get(p.getUUID());
-        return mode(p).equals("quiet") || a != null && a.later == 0 && (!a.accepted || a.kind.equals("together"));
+        return Playtime.active(p) || mode(p).equals("quiet") || a != null && a.later == 0 && (!a.accepted || a.kind.equals("together"));
     }
     static boolean safe(ServerPlayer p) {
         return p.isAlive() && !p.isSpectator() && p.hurtTime == 0 && !p.isSleeping()
                 && (p.getLastHurtByMob() == null || p.tickCount-p.getLastHurtByMobTimestamp() > 600);
     }
     static boolean free(ServerPlayer p) {
-        return safe(p) && !live.containsKey(p.getUUID()) && FairyQuests.of(p)==null && FairyEvents.of(p)==null
+        return safe(p) && !Playtime.active(p) && !live.containsKey(p.getUUID()) && FairyQuests.of(p)==null && FairyEvents.of(p)==null
                 && FairyQuests.gapOver(p);
     }
     static void tick(ServerPlayer p) {
         var a = live.get(p.getUUID());
         long t = now(p);
         if (p.tickCount % 1200 < 20) FairyTeam.minute(p);
+        if (Playtime.tick(p)) return;
         if (a != null) {
             if (!p.isAlive() || p.isSpectator() || a.dimension != p.level().dimension() || t >= a.expires) {
                 finish(p, a, false);
@@ -159,9 +160,12 @@ public final class Adventures {
         PacketDistributor.sendToPlayer(p,new InvitationPayload(page,a.token,
                 speaker==null || !Config.STORY_ICONS.get() ? -1 : speaker.getId(),a.color(p),a.name(p),body));
     }
+    private static boolean freeForPlay(ServerPlayer p) {
+        return !live.containsKey(p.getUUID()) && FairyQuests.of(p)==null && FairyEvents.of(p)==null;
+    }
     private static void settings(ServerPlayer p) {
         var m=mode(p);
-        PacketDistributor.sendToPlayer(p,new InvitationPayload("prefs","",-1,-1,text("menu"),
+        PacketDistributor.sendToPlayer(p,new InvitationPayload(freeForPlay(p)?"idle":"prefs","",-1,-1,text("menu"),
                 text("preferences",text(m), FairyTeam.size(p))));
     }
     private static void show(ServerPlayer p, Adventure a, boolean detail) {
@@ -187,6 +191,7 @@ public final class Adventures {
         String[] args = arg.split("\\|",2);
         String op = args[0], token = args.length==2 ? args[1] : "";
         var a = live.get(p.getUUID());
+        if (Playtime.handle(p,op,token)) return;
         switch(op) {
             case "open" -> { show(p,a,false); return; }
             case "prefs" -> { settings(p); return; }
@@ -285,10 +290,11 @@ public final class Adventures {
     }
 
     public static void forget(ServerPlayer p) {
+        Playtime.forget(p);
         var a=live.get(p.getUUID());
         if (a!=null) finish(p,a,false);
     }
-    public static void clear() { live.clear(); }
+    public static void clear() { live.clear(); Playtime.clear(); }
     public static void register(IEventBus bus) {
         WildVisits.register(bus);
         bus.addListener((PlayerInteractEvent.EntityInteract e) -> {

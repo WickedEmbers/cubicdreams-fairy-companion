@@ -1,4 +1,16 @@
-# A little time together · 1.6.0
+# A little time together · 1.7.0
+
+## A game whenever you feel like it
+
+Bring an active companion close. Between adventures press **K**, then **Play together**. It works in Quiet and Busy, and during the pause between requests. If several fairies are nearby, **Next fairy** changes who leads. Her best friend or friendly rival gets the first chance to join. With a single fairy you can still play everything.
+
+**Echo Bells** starts with two notes and grows to four. Watch the lit buttons and numbers or listen. When it says Your turn, repeat the pattern with the buttons or number keys 1, 2 and 3. The sequence gains one note each round. A wrong note gets you a friendly retry of the same tune. Hear it again restarts the current round.
+
+**Make up a story** lets you choose a hero, decide what happens and pick a tender or silly ending. Ask for Our last story later and that fairy will tell it back to you. A new completed story replaces her previous one. Her diary may keep an earlier ending.
+
+You can leave by pressing Escape. The world keeps moving. Damage, a threat, moving apart or three minutes without a page change can end the session. No materials are consumed and nothing is taken from your inventory. Your usual adventure clock keeps running. There is no catch-up list of games to finish.
+
+## The 1.6.0 adventure system
 
 ## Your first invitation
 
@@ -53,3 +65,5 @@ Existing settings still matter, including `quests.enabled`, `quests.chance`, `qu
 3. Try an accepted adventure, quit and rejoin, then check for stray visitors and retained preferences. Try going through a portal and returning. Look for a family reunion in uneven terrain and a rain shelter under a roof.
 4. Compare a solo companion with two friends at less than full sparkle. Watch for the shared celebration, diary entries and later recollections. Check that the pace feels pleasant during ordinary building and mining.
 5. Verify the chime volume and key conflicts in your actual modpack. Report any unreachable targets with the biome, terrain, objective and dimension. Paths use local terrain and an animal may need you to walk around obstacles.
+
+6. In Quiet, try Echo Bells with the sound off. Replay a pattern, enter a wrong note and finish all three rounds. Switch leaders and check that you cannot repeat the pair credit immediately. Try a different story with each fairy and reopen both after reconnecting. Press Escape mid-story and check the previous ending is still there.

@@ -25,6 +25,21 @@ public final class InvitationShot {
             var server=mc.getSingleplayerServer();
             server.execute(()-> cubicdreams.fairycompanion.entity.AdventureTests.demo(server.getPlayerList().getPlayer(id)));
         }
+        if ("play".equals(System.getenv("FAIRY_TALK_SHOT"))) {
+            if (t==55) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.TALK,"open"));
+            int key=switch(t) {
+                case 85 -> 9;
+                case 110,185 -> 2;
+                case 135 -> 3;
+                case 160,210,235 -> 1;
+                default -> 0;
+            };
+            if (key>0 && mc.screen instanceof InvitationScreen s) s.keyPressed(48+key,0,0);
+            if (t==70 || t==100 || t==150 || t==200 || t==253 || t==288)
+                Screenshot.grab(mc.gameDirectory,"play_"+t+".png",mc.getMainRenderTarget(),m->System.out.println(m.getString()));
+            if (t==305) mc.stop();
+            return;
+        }
         if (t==60 || t==150) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.TALK,"open"));
         if (t==50 || t==85 || t==115 || t==170)
             Screenshot.grab(mc.gameDirectory,"story_"+t+".png",mc.getMainRenderTarget(),m->System.out.println(m.getString()));

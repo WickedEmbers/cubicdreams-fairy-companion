@@ -2,6 +2,15 @@
 
 Every version, newest first.
 
+### 1.7.0 (2026-12-19) — Play together
+
+- Between adventures, press K and choose Play together. Bring at least one nearby, active companion. Quiet and Busy still let you start games. There are no automatic game requests.
+- **Echo Bells** starts with two notes and grows to four. Watch the numbers, listen or do both. Replay the pattern as often as you want. Mistakes keep the tune and cost nothing.
+- **Make up a story** offers three heroes, six paths and twelve endings. Each fairy remembers your latest story together. Switch fairy to hear someone else's. Your favourite potato can now have a career in politics.
+- A nearby friend or rival can join in. Shared play can count toward friendship once per twenty minutes. No item cost or loot. Rest, danger and distance can end play.
+- Fixed a home race that could send the player outside the area where the turn counted. The course now starts from the house's location.
+- Update both sides for network protocol 20. Old worlds need no manual edits. Back up your world before upgrading.
+
 ### 1.6.0 (2026-12-19) — A little time together
 
 - Fairy and wild circle requests start when you say yes. Open a conversation with K or an empty-hand right-click. Decline, let it fade or ask for one reminder. The stolen-item quest no longer costs happiness on timeout.

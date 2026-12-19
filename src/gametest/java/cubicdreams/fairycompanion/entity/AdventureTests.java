@@ -31,6 +31,7 @@ public class AdventureTests {
         p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
         summon(p);
         FairyManager.updateLeader(p,q->q.withName("Pip").withTrait(FairyProfile.Trait.CHEEKY));
+        if ("play".equals(System.getenv("FAIRY_TALK_SHOT"))) return;
         var a=story(p,"together");
         Storybook.prepare(p,a);
         System.out.println("TALK demo offered="+invite(p,a));
@@ -281,6 +282,154 @@ public class AdventureTests {
         int count=FairyDiary.entries(fairy(p)).size();
         finish(p,a,true);
         h.assertTrue(FairyDiary.entries(fairy(p)).size()==count && fairy(p).extra("diary").contains("done.together"),"one memory");
+        done(h,p);
+    }
+
+    private static void choose(ServerPlayer p,String action) {
+        reply(p,action+"|"+Playtime.of(p).token);
+    }
+
+    @GameTest(template="arena",timeoutTicks=60)
+    public static void allTwelveEndingsAndPersonalRecall(GameTestHelper h) {
+        var p=setup(h);
+        reply(p,"quiet");
+        long next=data(p).getLong("quest");
+        int joy=fairy(p).happiness();
+        reply(p,"play");
+        var g=Playtime.of(p);
+        h.assertTrue(g!=null && g.page.equals("playSolo"),"voluntary play is available in Quiet");
+        var language=net.minecraft.locale.Language.getInstance();
+        for (String hero:java.util.List.of("knight","star","spud")) for (int path=0;path<2;path++) for (int end=0;end<2;end++) {
+            choose(p,"tale");
+            choose(p,hero);
+            choose(p,hero+path);
+            choose(p,end==0?"hug":"trick");
+            String id=hero+path+end;
+            h.assertTrue(g.page.equals("read") && fairy(p).extra("last_tale").equals(id),"individual ending "+id);
+            h.assertTrue(language.has("story.cubicdreams_fairy_companion.start."+hero)
+                    && language.has("story.cubicdreams_fairy_companion.middle."+hero+path)
+                    && language.has("story.cubicdreams_fairy_companion.end."+id),"complete wording "+id);
+            choose(p,"again");
+        }
+        choose(p,"bye");
+        h.assertTrue(!Playtime.active(p) && fairy(p).happiness()==joy && next==data(p).getLong("quest")
+                && !data(p).contains("ended"),"no need, cost or request cooldown");
+        reply(p,"play");
+        choose(p,"reread");
+        h.assertTrue(Playtime.of(p).page.equals("read") && fairy(p).extra("last_tale").equals("spud11"),"last tale survives reopening");
+        h.assertTrue(FairyDiary.entries(fairy(p)).stream().filter(e->e.contains("|tale|")).count()==1,"one diary entry during replay");
+        choose(p,"bye");
+        done(h,p);
+    }
+
+    @GameTest(template="arena",timeoutTicks=60)
+    public static void bellsRetryAndOneCelebrationPerPair(GameTestHelper h) {
+        var p=setup(h);
+        FairyManager.befriend(p,0xFF88AA);
+        FairyManager.ensure(p);
+        var group=FairyTeam.nearby(p);
+        var a=group.get(0).getProfileId();
+        var b=group.get(1).getProfileId();
+        reply(p,"play");
+        var game=Playtime.of(p);
+        h.assertTrue(game.page.equals("playGroup"),"duet");
+        choose(p,"nextPal");
+        for (int run=0;run<2;run++) {
+            choose(p,"bells");
+            String initial=game.notes;
+            String old=game.token;
+            choose(p,"notes999");
+            h.assertTrue(game.notes.equals(initial) && !old.equals(game.token),"mistakes keep the tune");
+            reply(p,"notes"+initial+"|"+old);
+            h.assertTrue(game.notes.length()==2,"old page cannot skip a turn");
+            for (int n=2;n<=4;n++) {
+                h.assertTrue(game.notes.startsWith(initial) && game.notes.length()==n,"extend one note");
+                choose(p,"notes"+game.notes);
+            }
+            h.assertTrue(game.page.equals("read"),"last round");
+            choose(p,"again");
+            choose(p,"nextPal");
+        }
+        var d=p.getData(FairyCompanion.FAIRY_DATA);
+        h.assertTrue(d.profile(a).extra(FairyPals.TOGETHER+b).equals("5")
+                && d.profile(b).extra(FairyPals.TOGETHER+a).equals("5"),"switching leaders cannot farm the duet");
+        choose(p,"bye");
+        done(h,p);
+    }
+
+    @GameTest(template="arena",timeoutTicks=60)
+    public static void playStopsOnDangerAndNeverOverlapsARequest(GameTestHelper h) {
+        var p=setup(h);
+        reply(p,"play");
+        var a=story(p,"together");
+        h.assertFalse(invite(p,a),"no interruption");
+        p.hurtTime=5;
+        tick(p);
+        h.assertFalse(Playtime.active(p),"damage ends play");
+        p.hurtTime=0;
+        h.assertTrue(invite(p,a),"ordinary invitation still possible");
+        reply(p,"play");
+        h.assertFalse(Playtime.active(p),"no second scene");
+        reply(p,"no|"+a.token);
+        reply(p,"play");
+        h.assertTrue(Playtime.active(p),"a decline is not a play penalty");
+        forget(p);
+        h.assertFalse(Playtime.active(p),"logout ends play");
+        done(h,p);
+    }
+
+    @GameTest(template="arena",timeoutTicks=60)
+    public static void eachFairyKeepsHerOwnEnding(GameTestHelper h) {
+        var p=setup(h);
+        FairyManager.befriend(p,0xFF88AA);
+        FairyManager.ensure(p);
+        reply(p,"play");
+        for (String hero:java.util.List.of("star","spud")) {
+            choose(p,"tale");
+            choose(p,hero);
+            choose(p,hero+"1");
+            choose(p,"trick");
+            choose(p,"again");
+            choose(p,"nextPal");
+        }
+        var d=p.getData(FairyCompanion.FAIRY_DATA);
+        var stories=FairyTeam.nearby(p).stream().map(f->d.profile(f.getProfileId()).extra("last_tale")).toList();
+        h.assertTrue(stories.contains("star11") && stories.contains("spud11"),"independent memories");
+        choose(p,"bye");
+        done(h,p);
+    }
+
+    @GameTest(template="arena",timeoutTicks=60)
+    public static void houseRaceCountsTheTurnAtTheOuterEdge(GameTestHelper h) {
+        var p=setup(h);
+        var l=h.getLevel();
+        var home=new BlockPos(8,0,8);
+        FairyManager.befriend(p,0xFFA8A0);
+        var d=p.getData(FairyCompanion.FAIRY_DATA);
+        var id=d.roster().getLast().id();
+        p.setData(FairyCompanion.FAIRY_DATA,d.withOut(id,false));
+        FairyManager.ensure(p);
+        h.setBlock(home,cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE.get());
+        var house=(cubicdreams.fairycompanion.block.FairyHouseBlockEntity)h.getBlockEntity(home);
+        house.setOwner(p.getUUID());
+        FairyHouse.placed(p,l,house.getBlockPos());
+        house.refresh(l);
+        var resident=l.getEntitiesOfClass(WildFairyEntity.class,new net.minecraft.world.phys.AABB(house.getBlockPos()).inflate(5),
+                w->house.profileOf(l,w)!=null).getFirst();
+        var a=new Adventure(p,Adventure.Source.QUEST,"race",resident,id);
+        a.home=house.getBlockPos();
+        h.assertTrue(Storybook.prepare(p,a) && invite(p,a),"two companions and an occupied home");
+        // Deterministic turn, with the player just beyond the normal house task limit.
+        a.accepted=true;
+        a.at=a.home.east(14);
+        var turn=a.home.east(17);
+        p.moveTo(turn.getX()+.5,turn.getY(),turn.getZ()+.5,0,0);
+        tick(p);
+        h.assertTrue(a.stage==1 && a.home.equals(a.at),"counts the turn and points home");
+        p.moveTo(a.home.getX()-1.5,a.home.getY(),a.home.getZ()+.5,0,0);
+        tick(p);
+        h.assertFalse(live.containsKey(p.getUUID()),"the return finishes");
+        h.assertTrue(p.getData(FairyCompanion.FAIRY_DATA).profile(id).extra("diary").contains("done.race"),"winner remembered");
         done(h,p);
     }
 }

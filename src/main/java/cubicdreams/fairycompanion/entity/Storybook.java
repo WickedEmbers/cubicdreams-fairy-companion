@@ -257,7 +257,7 @@ final class Storybook {
             FairyTrails.toBlock(p,a.at,a.profile(p).color(),(int)(a.expires-now(p)));
         }
         if (a.kind.equals("race")) {
-            a.at=FairyQuests.spot(p.serverLevel(),p.blockPosition(),7,14,net.minecraft.world.entity.EntityType.PLAYER,false);
+            a.at=FairyQuests.spot(p.serverLevel(),a.home,8,12,net.minecraft.world.entity.EntityType.PLAYER,false);
             if (a.at==null) return false;
             a.guided=true;
             FairyTrails.toBlock(p,a.at,0xFFE38A,1200);
@@ -325,7 +325,7 @@ final class Storybook {
             case "improve","pantry","apprentice","surprise","race","neighbour" -> {
                 var house=(FairyHouseBlockEntity)l.getBlockEntity(a.home);
                 if (a.partner!=null && p.getData(FairyCompanion.FAIRY_DATA).profile(a.partner)==null) { finish(p,a,false); return; }
-                if (pos.distSqr(a.home)>16*16) return;
+                if (!a.kind.equals("race") && pos.distSqr(a.home)>16*16) return;
                 switch(a.kind) {
                     case "improve" -> { house.measureComfort(l); done=house.comfort()>a.stage; }
                     case "pantry" -> done=house.pantryWheat(l)>=8;

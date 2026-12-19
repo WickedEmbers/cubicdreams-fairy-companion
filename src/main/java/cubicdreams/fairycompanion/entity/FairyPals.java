@@ -49,7 +49,6 @@ public final class FairyPals {
 
     private static int together(FairyProfile q, UUID other) { try { return Integer.parseInt(q.extra(TOGETHER + other)); } catch (NumberFormatException e) { return 0; } }
 
-    /** Once a minute: time together for every pair out, new friendships and rivalries, and now and then a pal moment. */
     static void helped(ServerPlayer p, UUID a, UUID b) {
         var d = p.getData(FairyCompanion.FAIRY_DATA);
         var q = d.profile(a);
@@ -58,6 +57,7 @@ public final class FairyPals {
         if (minutes >= FORM_MINUTES) form(p,p.getData(FairyCompanion.FAIRY_DATA).profile(a),d.profile(b));
     }
 
+    /** Once a minute: time together, new friendships and rivalries, and the occasional pal moment. */
     public static void minute(ServerPlayer p) {
         if (!Config.PALS.get()) return;
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
