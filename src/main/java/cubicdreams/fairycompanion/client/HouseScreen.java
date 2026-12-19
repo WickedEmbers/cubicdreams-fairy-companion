@@ -23,7 +23,7 @@ public class HouseScreen extends Screen {
     private HouseMenuPayload s;
     private int left, top, scroll;
 
-    private record Row(String id, String name, int color, String state, String job, String fav, int happy) {}
+    private record Row(String id, String name, int color, String state, String job, String fav, int happy, String residence) {}
     private final List<Row> rows = new ArrayList<>();
 
     public HouseScreen(HouseMenuPayload p) { super(Component.translatable("screen.cubicdreams_fairy_companion.house.title")); take(p); }
@@ -40,10 +40,10 @@ public class HouseScreen extends Screen {
         rows.clear();
         for (String line : p.rows()) {
             String[] a = line.split("\t", -1);
-            if (a.length < 7) continue;
+            if (a.length < 8) continue;
             int c, h;
             try { c = Integer.parseInt(a[2], 16); h = Integer.parseInt(a[6]); } catch (NumberFormatException e) { continue; }
-            rows.add(new Row(a[0], a[1], c, a[3], a[4], a[5], h));
+            rows.add(new Row(a[0], a[1], c, a[3], a[4], a[5], h, a[7]));
         }
         scroll = Math.max(0, Math.min(scroll, rows.size() - ROWS));
     }
@@ -73,7 +73,14 @@ public class HouseScreen extends Screen {
         for (int i = 0; i < ROWS && scroll + i < rows.size(); i++) {
             Row r = rows.get(scroll + i);
             int y = top + LIST_TOP + i * ROW;
-            if (r.state.equals("home") || r.state.equals("resting")) {
+            if (!r.residence.equals("here")) {
+                Component origin = r.residence.equals("none") ? Component.translatable("screen.cubicdreams_fairy_companion.house.unassigned")
+                        : Component.literal(r.residence);
+                addRenderableWidget(Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.house.move"),
+                        b -> send("move", r.id, "")).bounds(left + 160, y, 84, 16)
+                        .tooltip(net.minecraft.client.gui.components.Tooltip.create(
+                                Component.translatable("screen.cubicdreams_fairy_companion.house.move_tip", origin))).build());
+            } else if (r.state.equals("home") || r.state.equals("resting")) {
                 Component jl = Component.empty().append(jobName(r.job)).append(r.job.equals(r.fav) ? " \u2605" : "");
                 addRenderableWidget(Button.builder(jl, b -> send("job", r.id, step(r.job, hasShiftDown())))
                         .bounds(left + 160, y, 84, 16)
@@ -119,7 +126,7 @@ public class HouseScreen extends Screen {
             g.drawString(font, font.plainSubstrByWidth(nm.getString(), 76), left + 22, y + 4, 0xFF000000 | r.color, false);
             g.drawString(font, Component.translatable("screen.cubicdreams_fairy_companion.house.state." + r.state), left + 100, y + 4, 0xFFA0A0A0, false);
             String heart = "\u2665" + r.happy;
-            if (!r.state.equals("home") && !r.state.equals("resting")) g.drawString(font, heart, left + 160, y + 4, 0xFFF2C6DA, false);
+            if (r.residence.equals("here") && !r.state.equals("home") && !r.state.equals("resting")) g.drawString(font, heart, left + 160, y + 4, 0xFFF2C6DA, false);
             else if (mx >= left + 8 && mx < left + 100 && my >= y && my < y + ROW) g.renderTooltip(font, Component.translatable("screen.cubicdreams_fairy_companion.house.happy", r.happy), mx, my);
         }
         if (rows.size() > ROWS) g.drawString(font, (scroll + 1) + "-" + Math.min(rows.size(), scroll + ROWS) + " / " + rows.size(), left + 8, top + LIST_TOP + ROWS * ROW + 1, 0xFF8A8A9A, false);

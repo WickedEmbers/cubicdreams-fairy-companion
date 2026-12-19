@@ -162,7 +162,7 @@ public final class FairyGameTests {
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void commandsChangeColourNameLightAndMode(GameTestHelper h) {
         ServerPlayer p = player(h, 8, 1, 8);
-        command(p, "fairy summon");
+        p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(2), "fairy summon");
         h.runAfterDelay(5, () -> {
             FairyEntity f = FairyManager.get(p);
             h.assertTrue(f != null, "summon command should create a fairy");

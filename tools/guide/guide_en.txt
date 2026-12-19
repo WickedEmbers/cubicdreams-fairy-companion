@@ -457,6 +457,10 @@ Right-click the house for its menu: who lives there, our jobs and today's work. 
 
 Each of us has a favourite job, from her personality (the star). She does it twice as often!
 
+Each of us has one home. If you have several houses, open the one you want and choose Move here. We keep our place when we go out with you.
+
+Lost sight of us? Use /fairy recall to bring your party back. We finish trips and grave watch first.
+
 We do our own job first, then help with the rest.
 
 ## The jobs

@@ -30,7 +30,7 @@ import java.util.Locale;
 import java.util.function.UnaryOperator;
 
 /**
- * /fairy summon | dismiss | stop | menu | stay | follow | name | color | light | info | learn | toggle | forget | mark | unmark | marks
+ * /fairy summon | recall | dismiss | stop | menu | stay | follow | name | color | light | info | learn | toggle | forget | mark | unmark | marks
  * | guide | fetch, and /fairy points add (operators). Any player, own fairy only. The menu does the same; commands stay as a fallback.
  */
 public final class FairyCommand {
@@ -44,13 +44,30 @@ public final class FairyCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> d, CommandBuildContext ctx) {
         d.register(Commands.literal("fairy")
-                .then(Commands.literal("summon").executes(c -> {
+                .then(Commands.literal("summon").requires(source -> source.hasPermission(2)
+                        || source.getEntity() instanceof ServerPlayer player && (player.isCreative() || Config.ALLOW_SUMMON_COMMAND.get()))
+                        .executes(c -> {
+                            ServerPlayer p = c.getSource().getPlayerOrException();
+                            if (!p.getData(FairyCompanion.FAIRY_DATA).roster().isEmpty()) throw ALREADY_OWNED.create();
+                            FairyManager.befriend(p, FairyProfile.DEFAULT_COLOR);
+                            return ok(c, "summon");
+                        }))
+                .then(Commands.literal("recall").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
-                    if (!Config.ALLOW_SUMMON_COMMAND.get() && !p.getData(FairyCompanion.FAIRY_DATA).summoned()) throw NEED_BOTTLE.create();
-                    if (FairyManager.restingMinutes(p) > 0) throw RESTING.create(FairyManager.restingMinutes(p));
-                    update(p, x -> (x.leaderProfile() == null ? x.withFairy(p.getRandom()) : x).withSummoned(true));
+                    FairyData partyData = p.getData(FairyCompanion.FAIRY_DATA);
+                    if (partyData.roster().isEmpty()) throw NO_ROSTER.create();
+                    if (partyData.withSummoned(true).outIds().isEmpty() || !p.isAlive() || p.isSpectator()
+                            || cubicdreams.fairycompanion.entity.FairyGrave.watching(p)) throw UNAVAILABLE.create();
+                    if (!partyData.summoned()) p.setData(FairyCompanion.FAIRY_DATA, partyData.withSummoned(true));
+                    // Reconcile missing, distant or stale entities. Keep live entities and the items they carry.
                     FairyManager.ensure(p);
-                    return ok(c, "summon");
+                    var party = FairyManager.all(p);
+                    if (party.isEmpty()) throw UNAVAILABLE.create();
+                    for (FairyEntity f : party) {
+                        f.setStaying(false, p);
+                        f.teleportToOwner(p);
+                    }
+                    return ok(c, "recall", party.size());
                 }))
                 .then(Commands.literal("dismiss").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
@@ -163,8 +180,12 @@ public final class FairyCommand {
     }
 
     private static final java.util.Set<String> RESERVED = cubicdreams.fairycompanion.entity.FairyPlaces.RESERVED;
-    private static final SimpleCommandExceptionType NEED_BOTTLE =
-            new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.need_bottle"));
+    private static final SimpleCommandExceptionType NO_ROSTER =
+            new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.no_roster"));
+    private static final SimpleCommandExceptionType ALREADY_OWNED =
+            new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.already_owned"));
+    private static final SimpleCommandExceptionType UNAVAILABLE =
+            new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.unavailable"));
     private static final SimpleCommandExceptionType NO_DEATH =
             new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.no_death"));
     private static final SimpleCommandExceptionType NO_BED =
@@ -347,8 +368,6 @@ public final class FairyCommand {
         return d;
     }
 
-    private static final DynamicCommandExceptionType RESTING =
-            new DynamicCommandExceptionType(m -> Component.translatable("commands.cubicdreams_fairy_companion.resting", m));
     private static final SimpleCommandExceptionType NOTHING_HELD =
             new SimpleCommandExceptionType(Component.translatable("commands.cubicdreams_fairy_companion.nothing_held"));
     private static final SimpleCommandExceptionType TOO_MANY_IGNORED =

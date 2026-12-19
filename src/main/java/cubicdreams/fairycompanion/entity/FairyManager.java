@@ -330,13 +330,14 @@ public final class FairyManager {
         int bestSpent = 0;
         for (FairyProfile q : d.outProfiles()) bestSpent = Math.max(bestSpent, q.spentPoints());
         java.util.List<UUID> out = d.outIds();
-        boolean house = FairyHouse.hasHouse(p);
+        var homes = FairyHouse.residences(p);
         for (FairyProfile prof : d.roster()) {
-            boolean home = house && !out.contains(prof.id()) && !prof.isAway(); // parked at the fairy house
+            var residence = homes.get(prof.id());
+            boolean home = residence != null && !out.contains(prof.id()) && !prof.isAway();
             FairyEntity f = entityOf(p, prof.id());
             double refill = cubicdreams.fairycompanion.Config.SPARKLE_REFILL.get() * FairyTraits.refill(prof.traitEnum(), p.serverLevel());
             if (f != null) refill *= (f.isPerched() ? 2 : 1) * moon;
-            else if (home) refill *= 2 + 0.2 * FairyHouse.comfort(p);   // the fairy house; 0.31.0 (W6): cosier with decorations
+            else if (home) refill *= 2 + 0.2 * FairyHouse.comfortAt(p, residence);   // the fairy house; 0.31.0 (W6): cosier with decorations
             if (FairySpells.exhausted(prof, p.server.overworld().getGameTime())) refill = 0; // 0.24.0: after a Rekindle
             FairyProfile next = prof.withSparkle(prof.currentSparkle() + (float) refill);
             next = FairyFocus.checkHide(p, FairyFocus.tickSecond(p, next));
@@ -356,7 +357,7 @@ public final class FairyManager {
                 // 0.38.0 (review): home pulls her toward a content 50 from both sides. Below, she cheers up (faster when
                 // it's cosy); above, she slowly misses you (1 point every 5 minutes). Above 50 takes you.
                 int h = next.happiness();
-                if (h < HOME_HAPPINESS) h = Math.min(HOME_HAPPINESS, h + 2 + FairyHouse.comfort(p) / 2);
+                if (h < HOME_HAPPINESS) h = Math.min(HOME_HAPPINESS, h + 2 + FairyHouse.comfortAt(p, residence) / 2);
                 else if (h > HOME_HAPPINESS && p.server.overworld().getGameTime() / 1200 % HOME_SINK_MINUTES == 0) h--;
                 next = next.withHappiness(h);
             }

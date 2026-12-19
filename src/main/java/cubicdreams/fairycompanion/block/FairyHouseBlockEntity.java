@@ -289,7 +289,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
     /** The profile a stand-in shows, or null. */
     @Nullable
     public FairyProfile profileOf(ServerLevel level, WildFairyEntity w) {
-        if (owner == null || !(level.getPlayerByUUID(owner) instanceof ServerPlayer p)) return null;
+        if (owner == null) return null;
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(owner);
+        if (p == null && level.getPlayerByUUID(owner) instanceof ServerPlayer local) p = local;
+        if (p == null) return null;
         for (var e : shown.entrySet()) if (e.getValue().equals(w.getUUID())) return p.getData(FairyCompanion.FAIRY_DATA).profile(e.getKey());
         return null;
     }
@@ -473,9 +476,11 @@ public class FairyHouseBlockEntity extends BlockEntity {
         FairyData d = p == null ? null : p.getData(FairyCompanion.FAIRY_DATA);
         if (d != null) {
             var out = d.outIds();
+            var homes = FairyHouse.residences(p);
+            var here = net.minecraft.core.GlobalPos.of(level.dimension(), pos);
             for (FairyProfile q : d.roster()) {
                 if (want.size() >= Config.HOUSE_CAPACITY.get()) break;
-                if (!out.contains(q.id()) && !q.isAway() && !hiding(q)) want.add(q.id());
+                if (here.equals(homes.get(q.id())) && !out.contains(q.id()) && !q.isAway() && !hiding(q)) want.add(q.id());
             }
         }
         // remove stand-ins no longer parked (or gone)

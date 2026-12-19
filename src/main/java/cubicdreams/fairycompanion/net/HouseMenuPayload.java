@@ -1,6 +1,7 @@
 package cubicdreams.fairycompanion.net;
 
-import cubicdreams.fairycompanion.Config;
+import cubicdreams.fairycompanion.entity.FairyHouse;
+import net.minecraft.core.GlobalPos;
 import cubicdreams.fairycompanion.FairyCompanion;
 import cubicdreams.fairycompanion.block.FairyHomeLife;
 import cubicdreams.fairycompanion.block.FairyHouseBlockEntity;
@@ -18,8 +19,8 @@ import java.util.List;
 
 /**
  * 1.3.0 (): server to owner, what the house menu shows.
- * One row per fairy, "id\tname\tcolour\tstate\tjob\tfavourite\thappiness", state being home (living here, doing her job),
- * resting (here, but more than the house shows), out (with you) or away (on a trip). {@code today} is today's chores, in the
+ * Each row contains id, name, colour, state, job, favourite, happiness and residence. Residence
+ * is "here", "none" or the current home's dimension and coordinates. Today's totals follow the
  * order of {@link FairyHomeLife#COUNTS}.
  */
 public record HouseMenuPayload(boolean open, long pos, int comfort, List<String> rows, List<Integer> today) implements CustomPacketPayload {
@@ -28,30 +29,36 @@ public record HouseMenuPayload(boolean open, long pos, int comfort, List<String>
         buf.writeBoolean(p.open);
         buf.writeLong(p.pos);
         buf.writeVarInt(p.comfort);
-        buf.writeCollection(p.rows, (b, s) -> b.writeUtf(s, 160));
+        buf.writeCollection(p.rows, (b, s) -> b.writeUtf(s, 512));
         buf.writeCollection(p.today, FriendlyByteBuf::writeVarInt);
-    }, buf -> new HouseMenuPayload(buf.readBoolean(), buf.readLong(), buf.readVarInt(), buf.readList(b -> b.readUtf(160)), buf.readList(FriendlyByteBuf::readVarInt)));
+    }, buf -> new HouseMenuPayload(buf.readBoolean(), buf.readLong(), buf.readVarInt(), buf.readList(b -> b.readUtf(512)), buf.readList(FriendlyByteBuf::readVarInt)));
 
     /** How close you must stand to use the menu (the server checks every click). */
     public static final double REACH = 8;
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
-    /** The rows, in roster order (also used by the tests). */
-    public static List<String> rows(ServerPlayer p) {
+    /** Rows describe the destination house. Moving a residence never changes the active party. */
+    public static List<String> rows(ServerPlayer p, BlockPos at) {
+        var here = GlobalPos.of(p.level().dimension(), at);
+        var homes = FairyHouse.residences(p);
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         List<String> rows = new ArrayList<>();
         var out = d.outIds();
-        int home = 0;
         for (FairyProfile q : d.roster()) {
+            GlobalPos assigned = homes.get(q.id());
+            String residence = assigned == null ? "none" : assigned.equals(here) ? "here" :
+                    assigned.dimension().location() + " " + assigned.pos().toShortString();
             String state;
             if (out.contains(q.id())) state = "out";
             else if (q.isAway()) state = "away";
             else if (FairyHouseBlockEntity.hiding(q)) state = "hiding";
-            else state = home++ < Config.HOUSE_CAPACITY.get() && q.happiness() >= 25 ? "home" : "resting"; // as FairyHouseBlockEntity.refresh picks them
+            else if (assigned == null) state = "unassigned";
+            else if (!assigned.equals(here)) state = "elsewhere";
+            else state = q.happiness() >= 25 ? "home" : "resting";
             String name = q.name().length() > 32 ? q.name().substring(0, 32) : q.name();
             rows.add(q.id() + "\t" + name.replace('\t', ' ') + "\t" + Integer.toHexString(q.color() & 0xFFFFFF) + "\t" + state + "\t"
-                    + FairyHomeLife.job(q).key() + "\t" + FairyHomeLife.favourite(q).key() + "\t" + q.happiness());
+                    + FairyHomeLife.job(q).key() + "\t" + FairyHomeLife.favourite(q).key() + "\t" + q.happiness() + "\t" + residence);
         }
         return rows;
     }
@@ -59,7 +66,7 @@ public record HouseMenuPayload(boolean open, long pos, int comfort, List<String>
     public static void send(ServerPlayer p, FairyHouseBlockEntity be, boolean open) {
         List<Integer> today = new ArrayList<>();
         for (int i = 0; i < FairyHomeLife.COUNTS.length; i++) today.add(be.today(i));
-        PacketDistributor.sendToPlayer(p, new HouseMenuPayload(open, be.getBlockPos().asLong(), be.comfort(), rows(p), today));
+        PacketDistributor.sendToPlayer(p, new HouseMenuPayload(open, be.getBlockPos().asLong(), be.comfort(), rows(p, be.getBlockPos()), today));
     }
 
     /** The house at this spot, if it is yours and you are near it; else null. */
@@ -84,9 +91,16 @@ public record HouseMenuPayload(boolean open, long pos, int comfort, List<String>
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         FairyProfile q = id == null ? null : d.profile(id);
         switch (a[1]) {
+            case "move" -> {
+                if (q == null) return;
+                if (!FairyHouse.moveIn(p, q.id(), be)) {
+                    p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.cubicdreams_fairy_companion.house_full"), true);
+                }
+            }
             case "job" -> {
                 FairyHomeLife.Job j = a.length >= 4 ? FairyHomeLife.Job.byKey(a[3]) : null;
-                if (q == null || j == null) return;
+                if (q == null || j == null || !GlobalPos.of(p.level().dimension(), pos)
+                        .equals(FairyHouse.residences(p).get(q.id()))) return;
                 cubicdreams.fairycompanion.entity.FairyManager.updateFairy(p, q.id(), x -> x.withExtra("job", j.key()));
             }
             case "out", "home" -> {

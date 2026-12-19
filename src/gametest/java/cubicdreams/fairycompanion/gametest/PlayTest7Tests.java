@@ -267,10 +267,10 @@ public final class PlayTest7Tests {
         ServerPlayer p = player(h, 4, 0, 4);
         UUID id = home(h, p, null, FairyProfile.Trait.BOLD);
         h.runAfterDelay(2, () -> {
-            var rows = HouseMenuPayload.rows(p);
+            var rows = HouseMenuPayload.rows(p, h.absolutePos(HOUSE));
             String mine = rows.stream().filter(r -> r.startsWith(id + "\t")).findFirst().orElse("");
             String[] a = mine.split("\t");
-            h.assertTrue(a.length == 7 && a[3].equals("home") && a[4].equals("guard") && a[5].equals("guard"), "at home, a guard by nature: " + mine);
+            h.assertTrue(a.length == 8 && a[7].equals("here") && a[3].equals("home") && a[4].equals("guard") && a[5].equals("guard"), "at home, a guard by nature: " + mine);
             HouseMenuPayload.handle(p, pos(h) + "|job|" + id + "|scholar");
             h.assertTrue(FairyHomeLife.job(prof(p, id)) == FairyHomeLife.Job.SCHOLAR, "now a scholar");
             HouseMenuPayload.handle(p, pos(h) + "|job|" + id + "|dragon");

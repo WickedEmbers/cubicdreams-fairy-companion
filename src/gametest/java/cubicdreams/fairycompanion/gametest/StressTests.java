@@ -108,6 +108,7 @@ public final class StressTests {
         h.setBlock(rel, cubicdreams.fairycompanion.block.FairyBlocks.FAIRY_HOUSE.get());
         var be = (cubicdreams.fairycompanion.block.FairyHouseBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(rel));
         be.setOwner(p.getUUID());
+        cubicdreams.fairycompanion.entity.FairyHouse.placed(p, h.getLevel(), h.absolutePos(rel));
         be.jobsForTests = true;
         h.setBlock(new BlockPos(5, 0, 4), net.minecraft.world.level.block.Blocks.CHEST);
         h.runAfterDelay(2, () -> {

@@ -49,8 +49,9 @@ public final class Config {
             .define("personality.ambientSounds", true);
 
     public static final ModConfigSpec.BooleanValue ALLOW_SUMMON_COMMAND = B
-            .comment("Whether /fairy summon works for a player who has never had a fairy. Turn off for survival servers where the bottle must be crafted.")
-            .define("general.allowSummonCommand", true);
+            .comment("Allow survival players to create a first fairy with /fairy summon. Normally requires cheats or Creative.",
+                     "Set this to false on older worlds to use the new default. /fairy recall is always available for recovery.")
+            .define("general.allowSummonCommand", false);
 
     public static final ModConfigSpec.DoubleValue SPEED = B
             .comment("Overall flight speed of the fairy. 1.0 was the speed of 0.7.0 and older, which players found too fast.")
@@ -537,7 +538,7 @@ public final class Config {
     public static final ModConfigSpec.IntValue HOUSE_NO_SPAWN_RADIUS = B.comment("1.3.3: no monsters spawn by themselves within this many blocks of a fairy house (and 16 blocks up or down), like a small mega torch. Spawners, raids and summoned monsters are not stopped. 0 turns it off.").defineInRange("house.noSpawnRadius", 32, 0, 128);
     public static final ModConfigSpec.IntValue HOUSE_MUSIC_MINUTES = B.comment("1.3.2: a musician at home plays one song, then waits this many minutes before the next.").defineInRange("house.musicMinutes", 30, 1, 1440);
     public static final ModConfigSpec.BooleanValue HOUSE_WELCOME = B.comment("1.2.0: come home after at least 5 minutes more than 48 blocks away and your fairies at home fly out to greet you, with a report of what they did while you were gone.").define("house.welcome", true);
-    public static final ModConfigSpec.IntValue HOUSE_CAPACITY = B.comment("Parked fairies shown flying around a house (the rest are still kept, just not shown).")
+    public static final ModConfigSpec.IntValue HOUSE_CAPACITY = B.comment("Residence slots per house. Each assigned fairy keeps her place while out or travelling. Unassigned friends stay on the roster.")
             .defineInRange("house.capacity", 16, 0, 64);
     public static final ModConfigSpec.IntValue RECOVERY_MINUTES = B.comment("Grave watch: minutes of 'welcome back' after the reunion (no sparkle cost, cooldowns halved). 0 = off.")
             .defineInRange("grave.recoveryMinutes", 5, 0, 60);

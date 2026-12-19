@@ -2,6 +2,15 @@
 
 Every version, newest first.
 
+### 1.4.0 (2026-12-19) — A home of her own
+
+- Each companion can have one residence. Open the destination house and select **Move here**. Assigned places survive trips and restarts. Existing worlds assign available places automatically. The default is still one house per player.
+- Use `/fairy recall` to recover your selected party. It cannot create companions, cancel a trip, end grave watch or bring a fairy out of hiding.
+- `/fairy summon` creates a first fairy only. Default access is Creative or cheats (permission 2). Servers upgrading from an older version should set `general.allowSummonCommand` to `false` if it was previously saved as `true`.
+- Protocol 18 requires both sides to upgrade. Back up your world before updating. Includes all 1.3.4 fixes.
+- Four new GameTests cover the command split, unavailable fairies, house moves and capacity.
+
+
 ### 1.3.4 (2026-12-19) — Household and companion fixes
 
 - A farmer reserves a seed and checks the entire harvest together. A full pantry leaves the crop untouched.
