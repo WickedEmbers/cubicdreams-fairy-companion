@@ -79,7 +79,7 @@ final class HomePlay {
                 case CHASE -> ParticleTypes.HAPPY_VILLAGER;
                 case FIREFLY -> ParticleTypes.END_ROD;
             };
-            level.sendParticles(fx,target.x,target.y,target.z,scene==Scene.LULLABY ? 1 : 3,.1,.1,.1,.015);
+            cubicdreams.fairycompanion.entity.FairyFx.particles(level,fx,target.x,target.y,target.z,scene==Scene.LULLABY ? 1 : 3,.1,.1,.1,.015);
         }
         return scene;
     }

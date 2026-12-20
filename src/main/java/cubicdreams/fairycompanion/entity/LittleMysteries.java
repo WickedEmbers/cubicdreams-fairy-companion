@@ -77,7 +77,7 @@ final class LittleMysteries {
                 if (subject==null) { a.progress=0; return false; }
                 if (!subject.getUUID().equals(a.subject)) { a.subject=subject.getUUID(); a.progress=0; }
                 p.serverLevel().sendParticles(p,ParticleTypes.HAPPY_VILLAGER,false,subject.getX(),
-                        subject.getY()+subject.getBbHeight(),subject.getZ(),2,.2,.1,.2,0);
+                        subject.getY()+subject.getBbHeight(),subject.getZ(),FairyFx.count(p,2),.2,.1,.2,0);
                 if (++a.progress>=3) {
                     a.detail=subject.isBaby() ? "small" : "big";
                     return true;
@@ -90,7 +90,7 @@ final class LittleMysteries {
     static void clue(ServerPlayer p,Adventure a,String key) {
         a.objective=text("clue."+key);
         p.displayClientMessage(a.objective,false);
-        p.serverLevel().sendParticles(p,ParticleTypes.END_ROD,false,p.getX(),p.getY()+1.2,p.getZ(),6,.3,.3,.3,.02);
+        p.serverLevel().sendParticles(p,ParticleTypes.END_ROD,false,p.getX(),p.getY()+1.2,p.getZ(),FairyFx.count(p,6),.3,.3,.3,.02);
     }
 
     static String ending(Adventure a) {

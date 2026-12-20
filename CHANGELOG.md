@@ -2,6 +2,13 @@
 
 Every version, newest first.
 
+### 2.0.0 (2026-12-20) — The Companion Experience
+
+- Open Journal on your fairy's tab. Chapter four holds a personal letter shaped by her trait and your memories. When she reaches 7, 30, 100 and 365 Minecraft days, she keeps another letter for you. No inbox, deadlines or extra requests.
+- Use 1–4 to switch chapters. Turn pages with the mouse wheel, buttons or arrow keys. The original Copy action still makes a physical diary.
+- Presence checks for blocks now finish at the first match. Home scenes, team magic and mystery clues honour the reduced-particle setting.
+- Read PLAYTEST.md for the upgrade checklist and server controls. Back up the whole save. Install matching 2.0.0 builds on both sides for protocol 23. Existing profile and skill data carry forward.
+
 ### 1.13.0 (2026-12-20) — The Fairy Journal
 
 - Choose Journal on the Fairy tab, or use **/fairy journal**. It opens the selected fairy's private Friendship, Our tales and Diary chapters. Press 1–3 or click the tabs, then turn pages with the arrow keys or buttons.

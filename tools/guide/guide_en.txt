@@ -675,7 +675,13 @@ Press K for your current clue.
 
 Open Journal on the Fairy tab or type /fairy journal. The selected fairy shows her friendships, our stories and her diary. Reading is free.
 
-Use 1, 2 and 3 for chapters and the arrow keys to turn pages. Copy diary still makes a book you can share.
+Use 1 to 4 for chapters and the arrows or mouse wheel to turn pages. Copy diary still makes a book you can share.
+
+## A letter for you
+
+Every fairy has a first letter. It can change as you grow close. She keeps another letter for each friendship milestone: seven, thirty, a hundred and 365 Minecraft days together.
+
+Read them whenever you like. The letters will wait.
 
 ## Everyday care
 

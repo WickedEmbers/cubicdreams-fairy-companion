@@ -40,7 +40,7 @@ public final class FairyTeam {
             int amount=Math.min(n,3)*Config.STORY_BOND.get();
             FairyManager.updateFairy(p,q.id(),x->x.withSparkle(x.currentSparkle()+amount)
                     .withTimer("team_light",AdventureClock.now(p)+1200));
-            p.serverLevel().sendParticles(p,ParticleTypes.END_ROD,false,f.getX(),f.getY(),f.getZ(),2,.12,.1,.12,.02);
+            p.serverLevel().sendParticles(p,ParticleTypes.END_ROD,false,f.getX(),f.getY(),f.getZ(),FairyFx.count(p,2),.12,.1,.12,.02);
         }
     }
     static FairyProfile healer(ServerPlayer p) {

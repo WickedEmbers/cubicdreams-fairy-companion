@@ -20,10 +20,16 @@ public final class FairyScan {
 
     /** Calls {@code visit} for every block in the box from {@code a} to {@code b} (inclusive) whose state matches. */
     public static void box(Level level, BlockPos a, BlockPos b, Predicate<BlockState> match, BiConsumer<BlockPos, BlockState> visit) {
+        until(level,a,b,match,(q,s)->{ visit.accept(q,s); return false; });
+    }
+
+    /** Return as soon as the visitor accepts one result. The position is reused. */
+    static boolean until(Level level,BlockPos a,BlockPos b,Predicate<BlockState> match,
+                         java.util.function.BiPredicate<BlockPos,BlockState> visit) {
         int x0 = Math.min(a.getX(), b.getX()), x1 = Math.max(a.getX(), b.getX());
         int z0 = Math.min(a.getZ(), b.getZ()), z1 = Math.max(a.getZ(), b.getZ());
         int y0 = Math.max(level.getMinBuildHeight(), Math.min(a.getY(), b.getY())), y1 = Math.min(level.getMaxBuildHeight() - 1, Math.max(a.getY(), b.getY()));
-        if (y0 > y1) return;
+        if (y0 > y1) return false;
         BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
         for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) {
             if (!level.hasChunk(cx, cz)) continue;
@@ -38,16 +44,15 @@ public final class FairyScan {
                 int ly0 = Math.max(y0, baseY) - baseY, ly1 = Math.min(y1, baseY + 15) - baseY;
                 for (int y = ly0; y <= ly1; y++) for (int z = lz0; z <= lz1; z++) for (int x = lx0; x <= lx1; x++) {
                     BlockState s = sec.getBlockState(x, y, z);
-                    if (match.test(s)) visit.accept(q.set((cx << 4) + x, baseY + y, (cz << 4) + z), s);
+                    if (match.test(s) && visit.test(q.set((cx << 4) + x, baseY + y, (cz << 4) + z), s)) return true;
                 }
             }
         }
+        return false;
     }
 
     /** Whether any block in the box matches. */
     public static boolean any(Level level, BlockPos a, BlockPos b, Predicate<BlockState> match) {
-        boolean[] hit = {false};
-        box(level, a, b, s -> !hit[0] && match.test(s), (q, s) -> hit[0] = true);
-        return hit[0];
+        return until(level,a,b,match,(q,s)->true);
     }
 }

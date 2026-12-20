@@ -16,17 +16,17 @@ import java.util.List;
 
 /** A private, bounded, read-only snapshot. No UUIDs, item data or coordinates on the wire. */
 public record JournalPayload(String name,int color,String trait,List<String> friends,List<String> tales,
-                             List<String> entries) implements CustomPacketPayload {
+                             List<String> entries,List<String> letters) implements CustomPacketPayload {
     public static final Type<JournalPayload> TYPE=new Type<>(FairyCompanion.id("journal"));
     public static final StreamCodec<FriendlyByteBuf,JournalPayload> CODEC=StreamCodec.of((b,j)->{
         b.writeUtf(j.name,128);
         b.writeInt(j.color);
         b.writeUtf(j.trait,64);
-        for (var l:List.of(j.friends,j.tales,j.entries)) {
+        for (var l:List.of(j.friends,j.tales,j.entries,j.letters)) {
             b.writeVarInt(l.size());
             for (String line:l) b.writeUtf(line,1024);
         }
-    },b->new JournalPayload(b.readUtf(128),b.readInt(),b.readUtf(64),read(b,24),read(b,12),read(b,60)));
+    },b->new JournalPayload(b.readUtf(128),b.readInt(),b.readUtf(64),read(b,24),read(b,12),read(b,60),read(b,5)));
 
     private static List<String> read(FriendlyByteBuf b,int limit) {
         int n=b.readVarInt();
@@ -85,7 +85,33 @@ public record JournalPayload(String name,int color,String trait,List<String> fri
         }
         var entries=FairyDiary.entries(q).reversed().stream().limit(60).map(e->plain(FairyDiary.text(e),1024)).toList();
         return new JournalPayload(plain(FairyManager.displayName(q.name()).getString(),128),q.color(),q.traitEnum().key(),
-                bonds.stream().map(s->plain(s,1024)).toList(),List.copyOf(stories),entries);
+                bonds.stream().map(s->plain(s,1024)).toList(),List.copyOf(stories),entries,letters(p,q));
+    }
+
+    // Letters are reconstructed from existing facts. No world timer, inbox or login streak.
+    private static List<String> letters(ServerPlayer p,FairyProfile q) {
+        var letters=new ArrayList<String>();
+        String signature=line("signed",FairyManager.displayName(q.name()));
+        String first=line("letter."+q.traitEnum().key());
+        var friend=FairyPals.name(p,FairyPals.friend(q));
+        if (Config.HEART_MEMORIES.get() && !q.extra("saves").isEmpty()) first+=" "+line("letter.revive");
+        else if (Config.HEART_MEMORIES.get() && !q.extra("pet_name").isEmpty()) first+=" "+line("letter.pet",q.extra("pet_name"));
+        else if (Config.PALS.get() && !friend.getString().isEmpty()) first+=" "+line("letter.friend",friend);
+        else if (Config.HEART_MEMORIES.get() && List.of("tale","bells").contains(q.extra("favourite_game")))
+            first+=" "+line("letter.game",Component.translatable("heart.cubicdreams_fairy_companion."+q.extra("favourite_game")));
+        letters.add(letter(line("beginletter"),first,signature));
+        if (Config.MILESTONES.get()) {
+            int latest;
+            try { latest=Integer.parseInt(q.extra(FairyBond.MILESTONE)); }
+            catch (NumberFormatException e) { latest=0; }
+            for (int day:FairyBond.MILESTONES)
+                if (day<=latest) letters.addFirst(letter(line("letter."+day),line("note."+day),signature));
+        }
+        return List.copyOf(letters);
+    }
+
+    private static String letter(String title,String body,String signed) {
+        return plain(title,96)+"\n\n"+plain(body,720)+"\n\n"+plain(signed,140);
     }
 
     public static boolean open(ServerPlayer p) {

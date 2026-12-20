@@ -14,7 +14,7 @@ import java.util.List;
 /** Client-side pagination uses the actual font, including the player's resource pack. */
 public final class JournalScreen extends Screen {
     private static final int W=306, H=208, ROWS=12;
-    private static final String[] TABS={"bonds","stories","diary"};
+    private static final String[] TABS={"bonds","stories","diary","letters"};
     private final JournalPayload data;
     private final Screen parent;
     private int x,y,tab,page;
@@ -51,7 +51,8 @@ public final class JournalScreen extends Screen {
         List<String> entries=switch(tab) {
             case 0 -> data.friends();
             case 1 -> data.tales();
-            default -> data.entries();
+            case 2 -> data.entries();
+            default -> data.letters();
         };
         pages=new ArrayList<>();
         var sheet=new ArrayList<FormattedCharSequence>();
@@ -59,7 +60,7 @@ public final class JournalScreen extends Screen {
         if (entries.isEmpty()) entries=List.of(label("empty."+TABS[tab]).getString());
         for (var entry:entries) {
             var lines=font.split(Component.literal(entry),174);
-            if (!sheet.isEmpty() && (tab==1 || sheet.size()+lines.size()+1>ROWS)) {
+            if (!sheet.isEmpty() && (tab==1 || tab==3 || sheet.size()+lines.size()+1>ROWS)) {
                 sheet=new ArrayList<>();
                 pages.add(sheet);
             }
@@ -77,7 +78,7 @@ public final class JournalScreen extends Screen {
         paginate();
         for(int i=0;i<TABS.length;i++) {
             int section=i;
-            var button=Button.builder(label(TABS[i]),b->chapter(section)).bounds(x+12,y+109+i*22,80,19).build();
+            var button=Button.builder(label(TABS[i]),b->chapter(section)).bounds(x+12,y+97+i*19,80,17).build();
             button.active=i!=tab;
             addRenderableWidget(button);
         }
@@ -89,9 +90,14 @@ public final class JournalScreen extends Screen {
         addRenderableWidget(next);
         addRenderableWidget(Button.builder(label("close"),b->onClose()).bounds(x+12,y+176,80,18).build());
     }
+    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
+        if (vertical==0) return super.mouseScrolled(mx,my,horizontal,vertical);
+        turn(vertical>0 ? -1 : 1);
+        return true;
+    }
     @Override public boolean keyPressed(int key,int scan,int mods) {
         if (key==263 || key==262) { turn(key==263 ? -1 : 1); return true; }
-        if (key>=49 && key<=51) { chapter(key-49); return true; }
+        if (key>=49 && key<=52) { chapter(key-49); return true; }
         return super.keyPressed(key,scan,mods);
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float pt) {
@@ -105,10 +111,10 @@ public final class JournalScreen extends Screen {
         g.fill(x+119,y+29,x+291,y+30,0xFFD1AB78);
         g.fill(x+271,y+5,x+282,y+22,0xFF9D4356);
         g.fill(x+275,y+17,x+278,y+22,0xFFFFF5D8);
-        g.drawCenteredString(font,title,x+52,y+14,0xFFFFDA9D);
-        FairyRenderer.drawPreview(g,x+52,y+53,96,data.color(),minecraft.player.tickCount+pt);
-        g.drawCenteredString(font,font.plainSubstrByWidth(data.name(),86),x+52,y+79,0xFFFFFFFF);
-        g.drawCenteredString(font,Component.translatable("trait.cubicdreams_fairy_companion."+data.trait()),x+52,y+92,0xFFE2C6E7);
+        g.drawCenteredString(font,title,x+52,y+11,0xFFFFDA9D);
+        FairyRenderer.drawPreview(g,x+52,y+43,86,data.color(),minecraft.player.tickCount+pt);
+        g.drawCenteredString(font,font.plainSubstrByWidth(data.name(),86),x+52,y+67,0xFFFFFFFF);
+        g.drawCenteredString(font,Component.translatable("trait.cubicdreams_fairy_companion."+data.trait()),x+52,y+80,0xFFE2C6E7);
         g.drawString(font,label(TABS[tab]),x+119,y+16,0xFF823850,false);
         int top=y+38;
         for (var line:pages.get(page)) {

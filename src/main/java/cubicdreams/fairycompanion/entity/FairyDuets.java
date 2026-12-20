@@ -30,6 +30,7 @@ final class FairyDuets {
         var data = p.getData(FairyCompanion.FAIRY_DATA);
         long now = AdventureClock.now(p);
         var group = FairyTeam.nearby(p);
+        if (group.size()<2) return null;
         for (var f : group) {
             var a = data.profile(f.getProfileId());
             if (lead != null && !lead.equals(a.id())) continue;
@@ -56,7 +57,7 @@ final class FairyDuets {
                 FairyDiary.add(p,q.id(),key,FairyManager.displayName(other.name()).getString());
             var f = FairyManager.entityOf(p,q.id());
             if (f != null) p.serverLevel().sendParticles(p,pair.rivals ? ParticleTypes.CRIT : ParticleTypes.HEART,
-                    false,f.getX(),f.getY()+.3,f.getZ(),3,.13,.1,.13,.02);
+                    false,f.getX(),f.getY()+.3,f.getZ(),FairyFx.count(p,3),.13,.1,.13,.02);
         }
     }
 
@@ -92,7 +93,7 @@ final class FairyDuets {
         var pair = find(p,f.getProfileId(),Ability.PESTER,Ability.MEDDLE);
         if (pair != null && target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                 pair.rivals ? 40 : 80,pair.rivals ? 1 : 0),p)) {
-            p.serverLevel().sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY(.6),target.getZ(),2,.25,.2,.25,0);
+            FairyFx.particles(p.serverLevel(),ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY(.6),target.getZ(),2,.25,.2,.25,0);
             celebrate(p,pair,"pincer");
         }
     }

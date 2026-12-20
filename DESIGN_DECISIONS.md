@@ -95,3 +95,9 @@ Use a fictional post office so this works in an existing world without generatin
 ## 1.13.0 — The Fairy Journal
 
 The owner requests the view. The server selects the profile from that player's roster. Send only bounded display strings and portrait information. Lay out pages using the actual client font. A chapter remembers the owner's last story first and lists each other ending once, reconstructed from stable choices. Old saves need no conversion. Leave the original physical diary for gifts and shared books. Disabling the diary suppresses the reader and new archive flags. Text in the snapshot uses the server language, as the original diary does.
+
+## 2.0.0 — The Companion Experience
+
+The major version marks the completion of this companion roadmap. The new journal chapter changes the network format. It has no world conversion step. Derive four milestone letters from the existing earned milestone, plus a first letter shaped by the fairy's trait and shared experiences. Thus a long-time player keeps earlier milestones and a solo player receives letters too. The first page can change as her life changes. Her earned letters stay available. No real-time login or daily check.
+
+The previous block presence check stopped testing new states after a hit, but still visited later positions and sections. Give the underlying loop a real early exit. Full scans still invoke every visitor in the original order. A deterministic fixture compares 1,176 matches against the single successful visit. This establishes work avoided, not a measured frame rate. Preserve player-specific particle preferences when sending the new effects.

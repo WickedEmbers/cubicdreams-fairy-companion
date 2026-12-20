@@ -29,9 +29,10 @@ public final class InvitationShot {
             if (t==65) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.JOURNAL,""));
             if ((t==100 || t==130 || t==158) && mc.screen instanceof cubicdreams.fairycompanion.client.JournalScreen s)
                 s.keyPressed(t==100 ? 50 : t==130 ? 262 : 51,0,0);
-            if (t==58 || t==90 || t==120 || t==150 || t==175)
+            if (t==180 && mc.screen instanceof cubicdreams.fairycompanion.client.JournalScreen s) s.keyPressed(52,0,0);
+            if (t==58 || t==90 || t==120 || t==150 || t==175 || t==196)
                 Screenshot.grab(mc.gameDirectory,"journal_"+t+".png",mc.getMainRenderTarget(),m->System.out.println(m.getString()));
-            if (t==190) mc.stop();
+            if (t==208) mc.stop();
             return;
         }
         if ("swarm".equals(System.getenv("FAIRY_TALK_SHOT"))) {
