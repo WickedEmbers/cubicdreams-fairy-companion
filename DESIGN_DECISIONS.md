@@ -83,3 +83,7 @@ The candle test once measured full skylight under a newly placed roof. Let the l
 ## 1.10.0 — Living Personalities
 
 Pick from personal memories within the existing chatter window so there is no extra interruption. A player can explicitly ask for a line, even in a quiet moment. The first pet is keyed by UUID. The saved name is bounded plain text and can refresh after another heal. Count games on their existing twenty-minute timers. There is no maintenance, affection loss or daily goal. Persist only a small set of fields on the corresponding fairy. Keep exhaustion consistent with the existing Rekindle rule.
+
+## 1.11.0 — A Living Fairy Home
+
+Use one or two resident actors, their usual flight controller and a handful of particles. Offset start times between houses and keep clear of chore and busywork seconds. No persistent actors, decoration edits, additional chat, loot or damage. A short flight can be interrupted if somebody leaves or an obstacle blocks a destination. Pick a friend or rival when available. Let a solo resident take part too.

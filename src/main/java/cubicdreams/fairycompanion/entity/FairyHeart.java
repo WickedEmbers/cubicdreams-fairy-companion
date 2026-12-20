@@ -84,7 +84,7 @@ public final class FairyHeart {
             else {
                 var m=memories.get(pick);
                 line=Component.translatable("chatter.cubicdreams_fairy_companion."+m.pool()+"."+(1+p.getRandom().nextInt(3)),
-                        FairyChatter.args(p,f,null,null,null,m.subject()));
+                        (Object[]) FairyChatter.args(p,f,null,null,null,m.subject()));
             }
             p.sendSystemMessage(Component.translatable("heart.cubicdreams_fairy_companion.voice",f.getDisplayName(),line));
             n++;

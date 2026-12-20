@@ -2,6 +2,12 @@
 
 Every version, newest first.
 
+### 1.11.0 (2026-12-20) — A Living Fairy Home
+
+- Look for seven seconds of play each minute around a home with available residents while its owner is within 32 blocks. A lone fairy can chase a firefly. Two can play tag or hold a mock duel. Watch for a swirl of petals.
+- A sitting pet within three blocks can have a silent lullaby. Fairies recognise a favourite patient from Heartsong. No pet is moved, awakened or made to follow.
+- Welcomes and full-moon parties take priority. Turn off `house.play` or `house.moments` to skip the new scenes.
+
 ### 1.10.0 (2026-12-20) — Living Personalities
 
 - Ask **/fairy thoughts** for a private response from nearby talkative companions. Each has a line shaped by her personality and can recall meaningful events during ordinary chatter.

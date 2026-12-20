@@ -158,7 +158,12 @@ public class FairyHouseBlockEntity extends BlockEntity {
         if (t % 30 == 15 && Config.HOUSE_CHORES.get()) be.chore(level);
         if (t % 30 == 5 && !be.shown.isEmpty() && Config.HOUSE_BUSYWORK.get()) be.stations = FairyHomeLife.stations(level, pos, be.choreRange()); // 1.2.0
         if (t % 10 == 5 && Config.HOUSE_BUSYWORK.get()) be.busywork(level);
-        if (Config.HOUSE_WELCOME.get()) be.welcome(level);
+        if (Config.HOUSE_WELCOME.get() && be.welcome(level)) be.playAfter = t+10;
+        if (Config.HOUSE_MOMENTS.get() && Config.HOUSE_PLAY.get() && t>=be.playAfter) {
+            long shifted=t+10L*Math.floorMod(pos.hashCode(),6);
+            int beat=Math.floorMod(shifted-7,60);
+            if (beat<7 && !be.shown.isEmpty() && !be.partying(level)) be.performPlay(level,beat,Math.floorDiv(shifted-7,60));
+        }
         if (Config.HOUSE_MOMENTS.get()) be.moments(level); // 1.3.0
     }
 
@@ -562,6 +567,14 @@ public class FairyHouseBlockEntity extends BlockEntity {
     /** When you were last within {@link #AWAY_RANGE} (game time), saved. */
     private long lastNear;
     private boolean welcomeDue;
+    private long playAfter;
+
+    HomePlay.Scene performPlay(ServerLevel level,int beat,long turn) {
+        if (owner==null || !(level.getPlayerByUUID(owner) instanceof ServerPlayer p)
+                || !p.isAlive() || p.isSpectator() || p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition))>32*32)
+            return null;
+        return HomePlay.perform(this,level,workers(level),p,beat,turn);
+    }
     public void forgetLastNear(long t) { lastNear = t; } // for the tests
 
     /** Once a second: notices you coming home after a while away, and the fairies fly out with a report. */

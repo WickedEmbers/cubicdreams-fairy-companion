@@ -4,12 +4,18 @@
 
 A NeoForge mod for Minecraft 1.21.1: small, fuzzy, winged fairies that follow you, light the way, have moods, and each learn their own five skill trees as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-**Version 1.10.0** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
+**Version 1.11.0** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
 
-Install `cubicdreams_fairy_companion-1.21.1-1.10.0.jar` on both sides. Back up your save first. No other mod is required.
+Install `cubicdreams_fairy_companion-1.21.1-1.11.0.jar` on both sides. Back up your save first. No other mod is required.
 License: LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
-### New in 1.10.0 — Living Personalities
+### New in 1.11.0 — A Living Fairy Home
+
+- Look for seven seconds of play each minute around a home with available residents while its owner is within 32 blocks. A lone fairy can chase a firefly. Two can play tag or hold a mock duel. Watch for a swirl of petals.
+- A sitting pet within three blocks can have a silent lullaby. Fairies recognise a favourite patient from Heartsong. No pet is moved, awakened or made to follow.
+- Welcomes and full-moon parties take priority. Turn off `house.play` or `house.moments` to skip the new scenes.
+
+### Included in 1.10.0 — Living Personalities
 
 - Ask **/fairy thoughts** for a private response from nearby talkative companions. Each has a line shaped by her personality and can recall meaningful events during ordinary chatter.
 - The first game she leads three credited times becomes her favourite. A successful Heartsong can give her a favourite named pet. She remembers Rekindle and a team rescue in lava.
