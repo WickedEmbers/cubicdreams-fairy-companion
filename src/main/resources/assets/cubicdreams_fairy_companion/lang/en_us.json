@@ -1,4 +1,22 @@
 {
+  "story.cubicdreams_fairy_companion.ask.post": "The post is late in Thimblewick! Follow the trail to the tiny post office, then bring their reply back here.",
+  "story.cubicdreams_fairy_companion.clue.letter": "A letter for a homeless seed. Crouch holding a flower to plant it here, or crouch empty-handed to give it a ride. You keep the flower.",
+  "story.cubicdreams_fairy_companion.clue.return": "There's a reply under the stamp! Follow the golden thread back to the start.",
+  "story.cubicdreams_fairy_companion.done.post.garden": "We planted a paper garden in Thimblewick. Its first leaf was a thank-you letter.",
+  "story.cubicdreams_fairy_companion.done.post.pocket": "We gave a seed a lift. Now a tiny postman delivers spring to my pocket.",
+  "story.cubicdreams_fairy_companion.remember.post": "The postage in Thimblewick costs two sneezes and a crumb.",
+  "story.cubicdreams_fairy_companion.ask.compass": "My compass points to a feeling. Can you help me read it? Stand under open sky and look straight up.",
+  "story.cubicdreams_fairy_companion.clue.boots": "I can see the needle! Now look down at your boots.",
+  "story.cubicdreams_fairy_companion.clue.horizon": "One last turn. Look level at the horizon, in the direction you want to remember.",
+  "story.cubicdreams_fairy_companion.done.compass.north": "North was the colour of a snowflake on a black mitten. I drew it on our map.",
+  "story.cubicdreams_fairy_companion.done.compass.south": "South smelled like peach jam. I drew a sticky little sun on our map.",
+  "story.cubicdreams_fairy_companion.done.compass.east": "East was the sound of the kettle just before sunrise. I drew two cups.",
+  "story.cubicdreams_fairy_companion.done.compass.west": "West felt like that last warm spot on a windowsill. I drew us sitting there.",
+  "story.cubicdreams_fairy_companion.remember.compass": "I checked our compass again. The needle was pointing at you.",
+  "story.cubicdreams_fairy_companion.ask.portrait": "Will you help me sketch an animal? Crouch and look right at the same one for three seconds, within nine blocks.",
+  "story.cubicdreams_fairy_companion.done.portrait.small": "I ran out of paper for the ears. How does something so tiny need three pages?",
+  "story.cubicdreams_fairy_companion.done.portrait.big": "We drew a fine portrait. The moustache was my idea.",
+  "story.cubicdreams_fairy_companion.remember.portrait": "I've decided all my portraits need a moustache. Even the fish.",
   "diary.cubicdreams_fairy_companion.beloved": "I sang %s better today. I think I have a favourite.",
   "diary.cubicdreams_fairy_companion.rekindled": "I gave you all my light and you opened your eyes. For a while I just sat and listened to you breathe.",
   "diary.cubicdreams_fairy_companion.favourite_game": "We played %s again. I've decided it's our thing.",
@@ -3879,6 +3897,8 @@
   "book.cubicdreams_fairy_companion.guide.page.147": "Only one round per game counts in twenty minutes. The first named pet of yours she heals with Heartsong gets a special place in her diary.",
   "book.cubicdreams_fairy_companion.guide.page.148": "§5§lWhile you're home§r\n\nWatch the garden between chores. A lone fairy may chase a tiny light. Two can weave a figure eight or practise fencing. The sparks are pretend!\n\nSit a pet beside the house and watch for a little lullaby.",
   "book.cubicdreams_fairy_companion.guide.page.149": "She remembers her favourite patient. The notes are silent so your home stays peaceful.",
-  "book.cubicdreams_fairy_companion.guide.page.150": "§5§lEveryday care§r\n\nPet her: right-click with an empty hand.\n\nFeed her: right-click with a treat.\n\nA dye recolours her, a name tag names her.\n\nEvery fairy item has a tooltip!",
-  "book.cubicdreams_fairy_companion.guide.page.151": "That's everything, my dear bimbel. Well, almost. We keep a few little secrets.\n\nBe kind to us, keep your iron away, and bring us flowers. We'll light your way and love you forever.\n\nTinka, Pipwhistle"
+  "book.cubicdreams_fairy_companion.guide.page.150": "§5§lLittle mysteries§r\n\nThe post office of Thimblewick only exists in fairy stories. Follow the lights, decide the fate of a seed and bring the letter home. A flower is a vote, not a payment.\n\nFor a portrait, crouch and keep the same animal in your sights.",
+  "book.cubicdreams_fairy_companion.guide.page.151": "For a compass reading, look up, down and finally across the horizon. Which way did you choose?\n\nPress K for your current clue.",
+  "book.cubicdreams_fairy_companion.guide.page.152": "§5§lEveryday care§r\n\nPet her: right-click with an empty hand.\n\nFeed her: right-click with a treat.\n\nA dye recolours her, a name tag names her.\n\nEvery fairy item has a tooltip!",
+  "book.cubicdreams_fairy_companion.guide.page.153": "That's everything, my dear bimbel. Well, almost. We keep a few little secrets.\n\nBe kind to us, keep your iron away, and bring us flowers. We'll light your way and love you forever.\n\nTinka, Pipwhistle"
 }

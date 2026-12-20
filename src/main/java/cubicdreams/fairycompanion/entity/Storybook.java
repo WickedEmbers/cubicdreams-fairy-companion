@@ -33,7 +33,7 @@ import static cubicdreams.fairycompanion.entity.Adventures.*;
 final class Storybook {
     private Storybook() {}
     static final List<String> PERSONAL=List.of("gift","place","fear","taste","shiny","memory","dream","together");
-    static final List<String> EXPLORE=List.of("lights","cache","view","whispers","bloom","messenger");
+    static final List<String> EXPLORE=List.of("lights","cache","view","whispers","bloom","messenger","post","portrait","compass");
     static final List<String> COMMUNITY=List.of("improve","surprise","apprentice","race","pantry","neighbour");
     static final List<String> LEGACY=List.of("fetch","nemesis","bottle");
     private record Candidate(Entity actor,FairyProfile q,BlockPos home) {}
@@ -91,7 +91,7 @@ final class Storybook {
     private static int weight(String kind,FairyProfile q) {
         int n=switch(kind) {
             case "memory","messenger" -> 1;
-            case "dream","cache","neighbour" -> 4;
+            case "dream","cache","neighbour","post" -> 4;
             case "fetch","bottle","nemesis","pantry","together" -> 50;
             case "fear","gift","shiny","improve","apprentice","place" -> 30;
             default -> 15;
@@ -145,6 +145,7 @@ final class Storybook {
         String key="ask."+a.kind;
         BlockPos from=p.blockPosition();
         switch (a.kind) {
+            case "post","portrait","compass" -> { return Config.MYSTERIES.get() && LittleMysteries.setup(p,a); }
             case "nemesis" -> {
                 if (level.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL || FairyArch.enemy(q)==null
                         || !FairyArch.allowed(FairyArch.enemy(q)) || !FairyFavourite.on()) return false;
@@ -344,6 +345,7 @@ final class Storybook {
                     case "neighbour" -> done=held.is(ItemTags.FLOWERS) && p.isShiftKeyDown();
                 }
             }
+            case "post","portrait","compass" -> done=LittleMysteries.tick(p,a,close);
             case "messenger" -> done=close && l.getEntity(a.guests.getFirst()) instanceof WildFairyEntity;
             case "lights" -> done=close;
             default -> done=close && p.isShiftKeyDown() && ++a.progress>=3;
@@ -369,7 +371,7 @@ final class Storybook {
         if (q!=null) {
             if (!a.kind.equals("baby")) FairyManager.updateFairy(p,a.fairy,x->x.withHappiness(Math.min(100,x.happiness()+8)));
             FairyXp.earn(p,a.fairy,EXPLORE.contains(a.kind)?FairyXp.Source.DISCOVERY:FairyXp.Source.JOB,4);
-            FairyDiary.add(p,a.fairy,"adventure","#story.cubicdreams_fairy_companion.done."+a.kind);
+            FairyDiary.add(p,a.fairy,"adventure","#story.cubicdreams_fairy_companion.done."+LittleMysteries.ending(a));
             UUID partner=a.partner!=null?a.partner:a.helper;
             if (partner!=null && !partner.equals(a.fairy) && p.getData(FairyCompanion.FAIRY_DATA).profile(partner)!=null) {
                 FairyManager.updateFairy(p,partner,x->x.withHappiness(Math.min(100,x.happiness()+5)));
@@ -382,7 +384,7 @@ final class Storybook {
             }
         }
         FairyFx.particles(l,ParticleTypes.HEART,p.getX(),p.getY()+1.6,p.getZ(),4,.4,.25,.4,.02);
-        p.displayClientMessage(text(prank?"prank":"done."+a.kind),false);
+        p.displayClientMessage(text(prank?"prank":"done."+LittleMysteries.ending(a)),false);
         p.playNotifySound(FairyCompanion.SOUND_HAPPY.get(),net.minecraft.sounds.SoundSource.PLAYERS,.5f,1.2f);
     }
 

@@ -87,3 +87,7 @@ Pick from personal memories within the existing chatter window so there is no ex
 ## 1.11.0 — A Living Fairy Home
 
 Use one or two resident actors, their usual flight controller and a handful of particles. Offset start times between houses and keep clear of chore and busywork seconds. No persistent actors, decoration edits, additional chat, loot or damage. A short flight can be interrupted if somebody leaves or an obstacle blocks a destination. Pick a friend or rival when available. Let a solo resident take part too.
+
+## 1.12.0 — Adventures and Discovery
+
+Use a fictional post office so this works in an existing world without generating structures or touching claims. Keep the flower, leave the animal alone and save the outcome in the existing diary. The portrait checks sight, distance, crouching and the same animal across observations. Store the original position for a return trail and replace the player's first trail when the letter is read. Multiplayer spacing uses the existing reservation at invitation time. No new timer or automatic pop-up.

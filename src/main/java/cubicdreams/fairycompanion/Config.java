@@ -615,6 +615,7 @@ public final class Config {
     public static final ModConfigSpec.IntValue STORY_QUEST_MAX = B.comment("Latest first invitation (minutes).").defineInRange("adventures.firstQuestMax", 40, 0, 1440);
     public static final ModConfigSpec.IntValue STORY_EVENT_MIN = B.comment("Earliest first encounter (minutes).").defineInRange("adventures.firstEventMin", 10, 0, 1440);
     public static final ModConfigSpec.IntValue STORY_EVENT_MAX = B.comment("Latest first encounter (minutes).").defineInRange("adventures.firstEventMax", 35, 0, 1440);
+    public static final ModConfigSpec.BooleanValue MYSTERIES = B.comment("Include post, compass and portrait adventures in the existing invitation pool.").define("adventures.mysteries", true);
     public static final ModConfigSpec.IntValue STORY_QUEST_WAIT = B.comment("Cooldown between personal adventures.").defineInRange("adventures.questMinutes", 60, 1, 1440);
     public static final ModConfigSpec.IntValue STORY_RANGE = B.comment("Avoid overlapping stories within this many blocks in the same dimension. Zero disables.").defineInRange("adventures.nearbyRadius", 256, 0, 2048);
     public static final ModConfigSpec.IntValue STORY_DUPLICATE = B.comment("Minimum interval for the same adventure nearby.").defineInRange("adventures.nearbyRepeatMinutes", 30, 0, 1440);

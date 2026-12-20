@@ -2,6 +2,12 @@
 
 Every version, newest first.
 
+### 1.12.0 (2026-12-20) — Adventures and Discovery
+
+- The post of Thimblewick has a letter for you. A flower or an empty hand decides the ending. Follow the golden thread back to your starting place.
+- A curious compass asks you to read the sky and choose your horizon. A portrait asks you to look closely at one animal for three seconds. Eight possible endings across three adventures.
+- Press K to check the current clue. Existing timing, nearby duplicate protection and voluntary acceptance apply. Set `adventures.mysteries` to false to remove these from the pool.
+
 ### 1.11.0 (2026-12-20) — A Living Fairy Home
 
 - Look for seven seconds of play each minute around a home with available residents while its owner is within 32 blocks. A lone fairy can chase a firefly. Two can play tag or hold a mock duel. Watch for a swirl of petals.

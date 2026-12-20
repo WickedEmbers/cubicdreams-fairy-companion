@@ -22,8 +22,8 @@ final class Adventure {
     final UUID actor, fairy;
     final String token = UUID.randomUUID().toString();
     final List<UUID> guests = new ArrayList<>();
-    UUID partner, helper, circleAsker;
-    BlockPos at, home;
+    UUID partner, helper, circleAsker, subject;
+    BlockPos at, home, origin;
     long expires, later, since;
     int progress, goal, stage;
     boolean postponed, accepted, guided, rare;
