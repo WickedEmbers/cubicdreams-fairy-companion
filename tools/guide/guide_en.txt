@@ -671,6 +671,12 @@ For a compass reading, look up, down and finally across the horizon. Which way d
 
 Press K for your current clue.
 
+## Our journal
+
+Open Journal on the Fairy tab or type /fairy journal. The selected fairy shows her friendships, our stories and her diary. Reading is free.
+
+Use 1, 2 and 3 for chapters and the arrow keys to turn pages. Copy diary still makes a book you can share.
+
 ## Everyday care
 
 Pet her: right-click with an empty hand.

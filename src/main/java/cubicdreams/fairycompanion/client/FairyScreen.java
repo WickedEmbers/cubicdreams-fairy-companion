@@ -183,8 +183,10 @@ public class FairyScreen extends Screen {
         // 0.30.0 (B3): copy her diary into a book and quill
         String[] bond = bond();
         if (!bond[6].equals("-1")) {
-            Button diary = Button.builder(Component.translatable("screen.cubicdreams_fairy_companion.diary"), b -> send(FairyActionPayload.DIARY, ""))
-                    .bounds(left + W - 110, top + 68, 100, 18)
+            addRenderableWidget(Button.builder(Component.translatable("journal.cubicdreams_fairy_companion.button"),
+                    b -> send(FairyActionPayload.JOURNAL,"")).bounds(left+W-110,top+68,54,18).build());
+            Button diary = Button.builder(Component.translatable("journal.cubicdreams_fairy_companion.copy"), b -> send(FairyActionPayload.DIARY, ""))
+                    .bounds(left + W - 54, top + 68, 44, 18)
                     .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("screen.cubicdreams_fairy_companion.diary_tip"))).build();
             diary.active = !bond[6].equals("0");
             addRenderableWidget(diary);

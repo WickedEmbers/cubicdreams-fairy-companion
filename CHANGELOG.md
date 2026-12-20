@@ -2,6 +2,12 @@
 
 Every version, newest first.
 
+### 1.13.0 (2026-12-20) — The Fairy Journal
+
+- Choose Journal on the Fairy tab, or use **/fairy journal**. It opens the selected fairy's private Friendship, Our tales and Diary chapters. Press 1–3 or click the tabs, then turn pages with the arrow keys or buttons.
+- Our tales keeps up to twelve different endings per fairy. A previous save brings its most recent full story. Earlier endings without saved story IDs cannot be recovered.
+- The Copy button beside Journal still uses a book and quill. Reading costs nothing. Matching clients and server required for protocol 22.
+
 ### 1.12.0 (2026-12-20) — Adventures and Discovery
 
 - The post of Thimblewick has a letter for you. A flower or an empty hand decides the ending. Follow the golden thread back to your starting place.

@@ -123,7 +123,7 @@ final class Playtime {
             show(p,"turn",text("middle."+story));
         } else if (page.equals("turn") && PATHS.contains(story) && (op.equals("hug") || op.equals("trick"))) {
             story+=op.equals("hug")?"0":"1";
-            FairyManager.updateFairy(p,fairy,q -> q.withExtra("last_tale",story));
+            FairyManager.updateFairy(p,fairy,q -> archive(q,story));
             mark(p,"tale");
             show(p,"read",ending(story));
         } else if (page.startsWith("bells") && op.startsWith("notes")) {
@@ -136,6 +136,15 @@ final class Playtime {
             }
         }
     }
+    static cubicdreams.fairycompanion.data.FairyProfile archive(cubicdreams.fairycompanion.data.FairyProfile q, String story) {
+        String previous=q.extra("last_tale");
+        if (cubicdreams.fairycompanion.Config.DIARY.get()) {
+            if (previous.matches("(knight|star|spud)[01][01]")) q=q.withExtra("tale_"+previous,"1");
+            if (story.matches("(knight|star|spud)[01][01]")) q=q.withExtra("tale_"+story,"1");
+        }
+        return q.withExtra("last_tale",story);
+    }
+
     private static Component ending(String id) {
         return text("start."+id.substring(0,id.length()-2)).copy().append(" ")
                 .append(text("middle."+id.substring(0,id.length()-1))).append(" ").append(text("end."+id));

@@ -10,7 +10,9 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("21"); // 1.8.0 Swarm key and synced spirit flag.
+            var r = e.registrar("22"); // 1.13.0 private journal.
+            r.playToClient(JournalPayload.TYPE, JournalPayload.CODEC,
+                    (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.JournalScreen.open(p)));
             r.playToClient(InvitationPayload.TYPE, InvitationPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.InvitationScreen.receive(p)));
             r.playToClient(HighlightPayload.TYPE, HighlightPayload.CODEC,

@@ -20,6 +20,20 @@ public final class InvitationShot {
         Minecraft mc=Minecraft.getInstance();
         if (mc.player==null || mc.level==null || mc.getSingleplayerServer()==null || mc.getOverlay()!=null) return;
         t++;
+        if ("journal".equals(System.getenv("FAIRY_TALK_SHOT"))) {
+            if (t==36) {
+                var id=mc.player.getUUID();
+                var server=mc.getSingleplayerServer();
+                server.execute(()-> cubicdreams.fairycompanion.entity.JournalTests.demo(server.getPlayerList().getPlayer(id)));
+            }
+            if (t==65) PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.JOURNAL,""));
+            if ((t==100 || t==130 || t==158) && mc.screen instanceof cubicdreams.fairycompanion.client.JournalScreen s)
+                s.keyPressed(t==100 ? 50 : t==130 ? 262 : 51,0,0);
+            if (t==58 || t==90 || t==120 || t==150 || t==175)
+                Screenshot.grab(mc.gameDirectory,"journal_"+t+".png",mc.getMainRenderTarget(),m->System.out.println(m.getString()));
+            if (t==190) mc.stop();
+            return;
+        }
         if ("swarm".equals(System.getenv("FAIRY_TALK_SHOT"))) {
             mc.player.setXRot(t<82?-55F:t<93?-24F:0F);
             mc.options.hideGui=t>=65 && t<140;

@@ -52,6 +52,8 @@ public final class FairyCommand {
                             FairyManager.befriend(p, FairyProfile.DEFAULT_COLOR);
                             return ok(c, "summon");
                         }))
+                .then(Commands.literal("journal").executes(c ->
+                        cubicdreams.fairycompanion.net.JournalPayload.open(c.getSource().getPlayerOrException()) ? 1 : 0))
                 .then(Commands.literal("thoughts").executes(c ->
                         cubicdreams.fairycompanion.entity.FairyHeart.thoughts(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("refill").executes(c -> {

@@ -91,3 +91,7 @@ Use one or two resident actors, their usual flight controller and a handful of p
 ## 1.12.0 — Adventures and Discovery
 
 Use a fictional post office so this works in an existing world without generating structures or touching claims. Keep the flower, leave the animal alone and save the outcome in the existing diary. The portrait checks sight, distance, crouching and the same animal across observations. Store the original position for a return trail and replace the player's first trail when the letter is read. Multiplayer spacing uses the existing reservation at invitation time. No new timer or automatic pop-up.
+
+## 1.13.0 — The Fairy Journal
+
+The owner requests the view. The server selects the profile from that player's roster. Send only bounded display strings and portrait information. Lay out pages using the actual client font. A chapter remembers the owner's last story first and lists each other ending once, reconstructed from stable choices. Old saves need no conversion. Leave the original physical diary for gifts and shared books. Disabling the diary suppresses the reader and new archive flags. Text in the snapshot uses the server language, as the original diary does.
