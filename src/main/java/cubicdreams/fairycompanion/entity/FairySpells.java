@@ -166,7 +166,9 @@ public final class FairySpells {
                 if (attempt(p, f, FairyTree.Branch.HEALING, Config.HEARTSONG_SPARKLE.get())) {
                     double pct = Config.byTier(Config.HEARTSONG_PERCENT.get(), tier) / 100.0 * focus;
                     for (LivingEntity e : hurt) {
+                        float before = e.getHealth();
                         e.heal((float) (e.getMaxHealth() * pct));
+                        if (e.getHealth()>before) FairyHeart.healed(p,f.getProfileId(),e);
                         bloom(e, f, tier);
                         cubicdreams.fairycompanion.entity.FairyFx.particles(p.serverLevel(), net.minecraft.core.particles.ParticleTypes.HEART, e.getX(), e.getY() + e.getBbHeight() + 0.3, e.getZ(), 3, 0.3, 0.2, 0.3, 0);
                     }
@@ -351,6 +353,7 @@ public final class FairySpells {
         FairyManager.updateFairy(p, ready.getProfileId(), x -> x.withSparkle(0).withReviveReadyAt(now + minutes * 1200L));
         p.sendSystemMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.revived", ready.getDisplayName(), minutes));
         FairyMoments.rekindled(p, ready);
+        FairyHeart.rescue(p,ready.getProfileId());
         return true;
     }
 

@@ -62,6 +62,7 @@ public final class FairyMemories {
     /** Every memory she has, in a fixed order. */
     public static List<Memory> all(ServerPlayer p, FairyProfile q) {
         List<Memory> l = new ArrayList<>();
+        l.addAll(FairyHeart.memories(q));
         if (!q.extra(MET_BIOME).isEmpty()) l.add(new Memory("memory_met", Component.translatable(q.extra(MET_BIOME))));
         long d = days(p, q);
         if (d >= 1) l.add(new Memory("memory_days", Component.literal(Long.toString(d))));

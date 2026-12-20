@@ -599,6 +599,7 @@ public final class Config {
             .define("bond.likes", true);
     public static final ModConfigSpec.BooleanValue DIARY = B.comment("0.30.0: each fairy keeps a diary (Copy diary in her Fairy tab turns a book and quill into a written book).")
             .define("bond.diary", true);
+    public static final ModConfigSpec.BooleanValue HEART_MEMORIES = B.comment("Remember favourite games, a cherished pet and Rekindle.").define("personality.personalMemories", true);
     public static final ModConfigSpec.BooleanValue DUETS = B.comment("Allow bonded friends and friendly rivals to combine learned skills.").define("adventures.duets", true);
     public static final ModConfigSpec.BooleanValue PALS = B.comment("0.30.0: fairies out together for an hour become best friends or friendly rivals.")
             .define("bond.pals", true);

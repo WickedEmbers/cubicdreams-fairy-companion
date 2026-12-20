@@ -33,11 +33,11 @@ final class FairyDuets {
         for (var f : group) {
             var a = data.profile(f.getProfileId());
             if (lead != null && !lead.equals(a.id())) continue;
-            if (!a.ready(TIMER,now) || !a.has(skill)) continue;
+            if (FairySpells.exhausted(a,now) || !a.ready(TIMER,now) || !a.has(skill)) continue;
             for (var g : group) {
                 if (f == g || f.distanceToSqr(g)>256) continue;
                 var b = data.profile(g.getProfileId());
-                if (!b.ready(TIMER,now) || !b.has(support)) continue;
+                if (FairySpells.exhausted(b,now) || !b.ready(TIMER,now) || !b.has(support)) continue;
                 boolean rival = b.id().equals(FairyPals.rival(a)) && a.id().equals(FairyPals.rival(b));
                 if (rival || b.id().equals(FairyPals.friend(a)) && a.id().equals(FairyPals.friend(b)))
                     return new Pair(a,b,rival);

@@ -148,6 +148,7 @@ final class Playtime {
         var q=profile(p);
         long t=now(p);
         if (q.ready("play_"+kind,t)) {
+            FairyHeart.game(p,fairy,kind);
             FairyManager.updateFairy(p,fairy,x -> x.withTimer("play_"+kind,t+20*MINUTE));
             if (kind.equals("tale")) FairyDiary.add(p,fairy,"tale","#story.cubicdreams_fairy_companion.end."+story);
             else FairyDiary.add(p,fairy,"bells");

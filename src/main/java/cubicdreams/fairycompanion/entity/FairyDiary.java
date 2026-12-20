@@ -28,7 +28,7 @@ public final class FairyDiary {
     public static final String KEY = "diary";
     public static final int MAX = 60;
     /** Kinds of entries, each with its line {@code diary.cubicdreams_fairy_companion.<kind>}. */
-    public static final List<String> KINDS = List.of("met", "met_plain", "start", "milestone", "boss", "death", "death_mob", "dream", "date", "best_friend", "rival", "seek", "adventure", "shared", "bells", "tale");
+    public static final List<String> KINDS = List.of("met", "met_plain", "start", "milestone", "boss", "death", "death_mob", "dream", "date", "best_friend", "rival", "seek", "adventure", "shared", "bells", "tale", "duet_guard", "duet_haven", "duet_pincer", "duet_picnic", "duet_embers", "beloved", "rekindled", "favourite_game");
     /** Characters per page, entries per page and pages at most (a written book holds 100). */
     static final int PAGE_CHARS = 230, PAGE_ENTRIES = 3, PAGES = 100;
 

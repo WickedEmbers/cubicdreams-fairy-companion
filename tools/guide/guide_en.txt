@@ -649,6 +649,12 @@ Pester and Ward shield you when hurt. Pester and Meddle slow a monster instead. 
 
 Sending a treasure hunter out? A friend with Tidy can pack a picnic. Count the carrots.
 
+## Little thoughts
+
+Try /fairy thoughts when you have a quiet minute. Nearby fairies can share a thought, a rescue or a fond memory.
+
+The first game she leads three times becomes her favourite. Only one round per game counts in twenty minutes. The first named pet of yours she heals with Heartsong gets a special place in her diary.
+
 ## Everyday care
 
 Pet her: right-click with an empty hand.

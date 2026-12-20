@@ -79,3 +79,7 @@ The aim is for each new resident to extend the area a community can tend and pro
 Use the existing mutual relationship IDs. Never spend a solo spell charge or start its cooldown. Shared personal timers prevent swapping leaders to repeat a rescue. Reject stopped, distant, hidden, unhappy and absent partners. The two fairies must both be within 16 blocks of you and one another. Guard the owner during a poke because the supporting fairy has no ordinary health bar to shield. Give rivals a different rhythm without making rivalry mandatory. A picnic leaves the helper at home with the player so an expedition never takes a second companion without permission. Record only each first move to protect ordinary diary pages.
 
 The candle test once measured full skylight under a newly placed roof. Let the light engine finish within the original timeout before the unchanged assertions. No candle rules changed.
+
+## 1.10.0 — Living Personalities
+
+Pick from personal memories within the existing chatter window so there is no extra interruption. A player can explicitly ask for a line, even in a quiet moment. The first pet is keyed by UUID. The saved name is bounded plain text and can refresh after another heal. Count games on their existing twenty-minute timers. There is no maintenance, affection loss or daily goal. Persist only a small set of fields on the corresponding fairy. Keep exhaustion consistent with the existing Rekindle rule.

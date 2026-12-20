@@ -2,6 +2,12 @@
 
 Every version, newest first.
 
+### 1.10.0 (2026-12-20) — Living Personalities
+
+- Ask **/fairy thoughts** for a private response from nearby talkative companions. Each has a line shaped by her personality and can recall meaningful events during ordinary chatter.
+- The first game she leads three credited times becomes her favourite. A successful Heartsong can give her a favourite named pet. She remembers Rekindle and a team rescue in lava.
+- Firsts go in her diary. Disable the new memories with `personality.personalMemories`. Fairies recovering from Rekindle also rest from team spells.
+
 ### 1.9.0 (2026-12-20) — Fairy Bonds
 
 - Nearby best friends and friendly rivals can combine enabled abilities. Each fairy rests two minutes between team moves. Stop still works. The first use of each move earns a diary entry.
