@@ -639,6 +639,16 @@ When you go through a portal into another world, we remember it: Portal home, on
 
 The rest is gibberish. Tirra-lirra-loo!
 
+## Two pairs of wings
+
+Best friends and rivals can combine skills. Keep both close, within 16 blocks. Each needs two minutes to catch her breath between duets.
+
+Lava and Ward can cool a hot landing. Dewdrop and Heartsong help you and nearby pets when your health is very low.
+
+Pester and Ward shield you when hurt. Pester and Meddle slow a monster instead. Rivals go for a shorter, stronger swoop.
+
+Sending a treasure hunter out? A friend with Tidy can pack a picnic. Count the carrots.
+
 ## Everyday care
 
 Pet her: right-click with an empty hand.

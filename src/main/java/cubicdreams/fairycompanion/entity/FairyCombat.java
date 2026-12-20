@@ -176,6 +176,7 @@ public final class FairyCombat {
                 if (dmg > 0 && target.hurt(level.damageSources().indirectMagic(f, p), dmg)) {
                     target.setDeltaMovement(keep);
                     f.castOn(target, FairyEntity.Spell.POKE);
+                    FairyDuets.flank(p, f, target);
                 }
 
                 m.nextPoke = now + Config.POKE_SECONDS.get() * 20L;

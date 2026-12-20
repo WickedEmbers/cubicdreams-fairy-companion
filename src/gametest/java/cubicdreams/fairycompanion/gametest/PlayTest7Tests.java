@@ -554,7 +554,13 @@ public final class PlayTest7Tests {
         BlockPos byLamp = new BlockPos(8, 0, 4); // 1.3.3: a lamp-lit spot counts as bright, day or night
         h.setBlock(byLamp, Blocks.CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.LIT, true));
         h.setBlock(new BlockPos(8, 1, 2), Blocks.GLOWSTONE);
-        h.runAfterDelay(5, () -> {
+        // The async light engine may still report full sky under the new roof on tick five.
+        // Wait for the fixture, bounded by the original timeout. Run every assertion once.
+        boolean[] checked = {false};
+        h.onEachTick(() -> {
+            if (checked[0] || h.getTick()<5 || h.getLevel().getBrightness(
+                    net.minecraft.world.level.LightLayer.SKY, h.absolutePos(roofed))>=15) return;
+            checked[0] = true;
             be(h).refresh(h.getLevel());
             var level = h.getLevel();
             h.assertFalse(FairyHomeLife.shouldBeLit(level, h.absolutePos(byLamp)), "a lamp nearby: no candle needed");

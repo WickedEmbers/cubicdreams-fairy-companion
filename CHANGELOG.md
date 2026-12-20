@@ -2,6 +2,13 @@
 
 Every version, newest first.
 
+### 1.9.0 (2026-12-20) — Fairy Bonds
+
+- Nearby best friends and friendly rivals can combine enabled abilities. Each fairy rests two minutes between team moves. Stop still works. The first use of each move earns a diary entry.
+- Lava and Ward give six seconds of fire resistance in lava. Dewdrop and Heartsong give regeneration at 35% health or below and heal injured pets within six blocks by one heart.
+- A successful Pester poke can trigger Ward for four seconds of resistance when you are hurt. Otherwise Meddle can slow the target. Friendly rivals slow harder for half as long.
+- A Tidy partner packs three golden carrots on a treasure hunt and stays with you. The usual treasure bonus and item exclusions apply. Disable team moves under `adventures.duets`.
+
 ### 1.8.0 (2026-12-19) — Wings at work
 
 - The Fairy ring now finds sneaking players within 16 blocks and eligible pets within 32 of **each traveling owner**. Seating is checked before casting. A server option includes sitting pets. Long biome trips recheck the original fairy and cooldown before departure.

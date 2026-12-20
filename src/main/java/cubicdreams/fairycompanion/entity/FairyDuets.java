@@ -1,0 +1,99 @@
+package cubicdreams.fairycompanion.entity;
+
+import cubicdreams.fairycompanion.Config;
+import cubicdreams.fairycompanion.FairyCompanion;
+import cubicdreams.fairycompanion.data.FairyProfile;
+import cubicdreams.fairycompanion.data.FairyTree.Ability;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Team moves ride existing events. One saved two-minute cooldown covers both roles. */
+final class FairyDuets {
+    private FairyDuets() {}
+    static final String TIMER = "duet";
+    record Pair(FairyProfile lead, FairyProfile partner, boolean rivals) {}
+
+    private static boolean enabled(ServerPlayer p) {
+        return Config.DUETS.get() && Config.PALS.get() && Config.STORY_BOND.get()>0
+                && p.isAlive() && !p.isSpectator();
+    }
+
+    static Pair find(ServerPlayer p, UUID lead, Ability skill, Ability support) {
+        if (!enabled(p)) return null;
+        var data = p.getData(FairyCompanion.FAIRY_DATA);
+        long now = AdventureClock.now(p);
+        var group = FairyTeam.nearby(p);
+        for (var f : group) {
+            var a = data.profile(f.getProfileId());
+            if (lead != null && !lead.equals(a.id())) continue;
+            if (!a.ready(TIMER,now) || !a.has(skill)) continue;
+            for (var g : group) {
+                if (f == g || f.distanceToSqr(g)>256) continue;
+                var b = data.profile(g.getProfileId());
+                if (!b.ready(TIMER,now) || !b.has(support)) continue;
+                boolean rival = b.id().equals(FairyPals.rival(a)) && a.id().equals(FairyPals.rival(b));
+                if (rival || b.id().equals(FairyPals.friend(a)) && a.id().equals(FairyPals.friend(b)))
+                    return new Pair(a,b,rival);
+            }
+        }
+        return null;
+    }
+
+    static void celebrate(ServerPlayer p, Pair pair, String move) {
+        long until = AdventureClock.now(p)+2400;
+        for (var q : List.of(pair.lead,pair.partner)) {
+            var other = q == pair.lead ? pair.partner : pair.lead;
+            String key = "duet_"+move;
+            FairyManager.updateFairy(p,q.id(),x -> x.withTimer(TIMER,until).withExtra(key,"1"));
+            if (q.extra(key).isEmpty())
+                FairyDiary.add(p,q.id(),key,FairyManager.displayName(other.name()).getString());
+            var f = FairyManager.entityOf(p,q.id());
+            if (f != null) p.serverLevel().sendParticles(p,pair.rivals ? ParticleTypes.CRIT : ParticleTypes.HEART,
+                    false,f.getX(),f.getY()+.3,f.getZ(),3,.13,.1,.13,.02);
+        }
+    }
+
+    static void rescue(ServerPlayer p) {
+        if (!enabled(p) || p.isCreative()) return;
+        if (p.isInLava() && !p.hasEffect(MobEffects.FIRE_RESISTANCE)) {
+            var pair = find(p,null,Ability.LAVA,Ability.WARD);
+            if (pair != null && p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE,120))) {
+                p.clearFire();
+                celebrate(p,pair,"embers");
+                return;
+            }
+        }
+        if (p.getHealth()>p.getMaxHealth()*.35F || p.hasEffect(MobEffects.REGENERATION)) return;
+        var pair = find(p,null,Ability.DEWDROP,Ability.HEARTSONG);
+        if (pair == null || !p.addEffect(new MobEffectInstance(MobEffects.REGENERATION,120))) return;
+        for (var pet : p.serverLevel().getEntitiesOfClass(TamableAnimal.class,p.getBoundingBox().inflate(6),
+                e -> e.isAlive() && e.isOwnedBy(p) && e.distanceToSqr(p)<=36 && e.getHealth()<e.getMaxHealth()))
+            pet.heal(2);
+        celebrate(p,pair,"haven");
+    }
+
+    static void flank(ServerPlayer p, FairyEntity f, Mob target) {
+        if (!target.isAlive() || !enabled(p)) return;
+        if (p.getHealth()<p.getMaxHealth() && !p.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
+            var pair = find(p,f.getProfileId(),Ability.PESTER,Ability.WARD);
+            if (pair != null && p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,80))) {
+                celebrate(p,pair,"guard");
+                return;
+            }
+        }
+        if (target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) return;
+        var pair = find(p,f.getProfileId(),Ability.PESTER,Ability.MEDDLE);
+        if (pair != null && target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                pair.rivals ? 40 : 80,pair.rivals ? 1 : 0),p)) {
+            p.serverLevel().sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY(.6),target.getZ(),2,.25,.2,.25,0);
+            celebrate(p,pair,"pincer");
+        }
+    }
+}

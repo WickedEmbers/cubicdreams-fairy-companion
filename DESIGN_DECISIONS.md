@@ -73,3 +73,9 @@ The aim is for each new resident to extend the area a community can tend and pro
 4. **Use different budgets for different searches.** Sample biomes over multiple ticks and share the sampling budget across searches. For Sight retain the nearest matches in a bounded queue. Spawners use existing loaded block entities. The vanilla structure API can run synchronously, so its configured range stays separate.
 5. **A deliberate rescue spends the emergency option.** Both versions of Swarm use one cast implementation and the same party timers. A synced flag tells the renderer when to draw extra wing sprites in the existing sprite batch. Changing the visual scale adds no attack rolls. The client can reduce or suppress the effect.
 6. **Build on the early skills.** Companion gets extra prank reduction and a reversible building option. Ward keeps its original strength but recovers sooner. Heartsong notices injured pets earlier. Featherfall checks for clear space during descent. Existing Forethought, Safe haven and Rekindle retain distinct jobs. SKILLS.md records the review of all 25 tiers.
+
+## 1.9.0 — Fairy Bonds
+
+Use the existing mutual relationship IDs. Never spend a solo spell charge or start its cooldown. Shared personal timers prevent swapping leaders to repeat a rescue. Reject stopped, distant, hidden, unhappy and absent partners. The two fairies must both be within 16 blocks of you and one another. Guard the owner during a poke because the supporting fairy has no ordinary health bar to shield. Give rivals a different rhythm without making rivalry mandatory. A picnic leaves the helper at home with the player so an expedition never takes a second companion without permission. Record only each first move to protect ordinary diary pages.
+
+The candle test once measured full skylight under a newly placed roof. Let the light engine finish within the original timeout before the unchanged assertions. No candle rules changed.

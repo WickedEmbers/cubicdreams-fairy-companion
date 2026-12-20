@@ -800,6 +800,7 @@ public final class FairyManager {
             int t = sp.tickCount;
             FairyHelpers.tick(sp);
             FairyExplorer.tickSearch(sp); // 0.38.0: biome searches, a little every tick
+            if (t % 20 == 13) FairyDuets.rescue(sp);
             if (t % 5 == 0) FairyPranks.tick(sp); // 1.2.0: pranks that play out over a few seconds
             if (t % 10 == 0) {
                 FairyTrails.tick(sp);

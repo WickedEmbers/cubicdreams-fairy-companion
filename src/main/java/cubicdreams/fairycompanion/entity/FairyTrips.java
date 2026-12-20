@@ -99,6 +99,17 @@ public final class FairyTrips {
             finds = treasure(level, p.blockPosition(), tier, p.getRandom());
             next = q.withAway("treasure", Config.TREASURE_MINUTES.get() * 1200L).withHappiness(Math.max(0, q.happiness() - 3)).withExtra("trip_roll", "");
         }
+        var scout = !fetch && Config.TREASURE_BONUS.get()
+                ? FairyDuets.find(p,fairy,FairyTree.Ability.TREASURE_HUNTER,FairyTree.Ability.TIDY) : null;
+        if (scout != null) {
+            var picnic = new ItemStack(Items.GOLDEN_CARROT,3);
+            if (picnic.is(NEVER)) scout = null;
+            else {
+                finds = new java.util.ArrayList<>(finds);
+                finds.add(picnic);
+                finds = merge(finds);
+            }
+        }
         FairyProfile n = next.withFinds(finds);
         FairyEntity e = FairyManager.entityOf(p, fairy);
         if (e != null) {
@@ -106,6 +117,7 @@ public final class FairyTrips {
             cubicdreams.fairycompanion.entity.FairyFx.particles(level, net.minecraft.core.particles.ParticleTypes.END_ROD, e.getX(), e.getY() + 0.3, e.getZ(), 16, 0.3, 0.5, 0.3, 0.1);
         }
         FairyManager.updateFairy(p, fairy, x -> n);
+        if (scout != null) FairyDuets.celebrate(p,scout,"picnic");
         FairyManager.ensure(p);
         p.displayClientMessage(FairyVoice.msg("message.cubicdreams_fairy_companion.trip_off." + kind, FairyManager.displayName(q.name()),
                 fetch ? Config.FETCH_TRIP_MINUTES.get() : Config.TREASURE_MINUTES.get()), true);
