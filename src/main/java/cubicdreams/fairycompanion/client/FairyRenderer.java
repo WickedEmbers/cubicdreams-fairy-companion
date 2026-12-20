@@ -53,7 +53,7 @@ public class FairyRenderer extends EntityRenderer<FairyEntity> {
         drawFairy(pose, buffers, r, g, b, (1F + 0.04F * pulse) * focusScale, glow, flap);
         pose.popPose();
 
-        net.minecraft.world.item.ItemStack carried = fairy.getCarried();
+        net.minecraft.world.item.ItemStack carried = fairy.displayedItem();
         if (!carried.isEmpty()) { // dangles just below it, slowly turning
             pose.pushPose();
             pose.translate(0, -0.12F + 0.03F * pulse, 0);

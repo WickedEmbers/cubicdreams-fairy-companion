@@ -1,6 +1,15 @@
 # The first evening with Fairy Companion 2.0
 
-Start with a copy of your save. Back up the world, player data, server settings and previous mod files together. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1.266. Install only the 2.0.0 JAR for this mod, on the server and every client.
+Start with a copy of your save. Back up the world, player data, server settings and previous mod files together. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1.266. Install only the 2.0.1 JAR for this mod, on the server and every client.
+
+## 2.0.1 upgrade checks
+
+1. On a copy with a pending treasure or Fetch trip, check the fairy's name, skills, letters and pending reward after reconnecting. Try Stop several times. Collect with an empty hand. Only the promised reward should appear, once. Check the ground if your inventory was full.
+2. Give a Tidy-trained fairy an item to put away while she has finds waiting. Claim the finds while she flies. Count the original cargo in the chest and the reward in your inventory.
+3. Try your pack's crops on a well-lit farm. Watch for a newly planted seedling or a mature plant left standing. If the crop disappears later, check permanent light after the fairy leaves. Ordinary wheat needs at least 8 light to survive a block update and 9 to grow. Check the loot table and pick-block item on custom crops. The 30-second retry is per plot for that companion.
+4. On a test patch with clear ground nearby, mark a Wither Rose. Try a dog and a sneaking friend. Check that nobody lands on it. After Stop, try a marked Ring immediately and once the ten seconds expire. Refusal must leave the cooldown intact.
+5. Check Haven with healing disabled. Confirm the setting on the actual server. Test a known biome while flying above the build ceiling.
+6. Keep the previous backup intact until you have tested the modpack, claims, multiplayer arrivals, restarts and saved inventories. To roll back, restore that backup together with the matching older JARs.
 
 ## Pick something fun
 

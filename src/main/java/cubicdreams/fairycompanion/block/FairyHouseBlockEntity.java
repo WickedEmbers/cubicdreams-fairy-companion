@@ -420,10 +420,15 @@ public class FairyHouseBlockEntity extends BlockEntity {
         for (BlockPos q : ripe) {
             BlockState s = level.getBlockState(q);
             if (!(s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop) || !crop.isMaxAge(s)) continue;
-            List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(s, level, q, null);
-            // Roll once. An incompatible harvest must leave the crop and the pantry untouched.
-            if (!HarvestStorage.insert(c, drops, crop.getCloneItemStack(level, q, s).getItem())) continue;
-            level.setBlock(q, crop.getStateForAge(0), 3);
+            if (s.hasBlockEntity() || s.is(cubicdreams.fairycompanion.entity.FairyTraining.NEVER_TOUCH)) continue;
+            BlockState young = crop.getStateForAge(0);
+            if (!young.is(crop) || !young.canSurvive(level, q)) continue;
+            ItemStack seed = crop.getCloneItemStack(level, q, s);
+            if (seed.isEmpty()) continue;
+            var drops = net.minecraft.world.level.block.Block.getDrops(s, level, q, null);
+            // Check every slot first. Commit the plan only if replacement succeeds.
+            if (!HarvestStorage.insert(c, drops, seed.getItem(),
+                    () -> level.getBlockState(q) == s && level.setBlock(q, young, 3))) continue;
             cubicdreams.fairycompanion.entity.FairyFx.particles(level, ParticleTypes.HAPPY_VILLAGER, q.getX() + 0.5, q.getY() + 0.5, q.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0);
             w.dartTo(net.minecraft.world.phys.Vec3.atCenterOf(q).add(0, 0.8, 0));
             count(FairyHomeLife.HARVESTED, 1);

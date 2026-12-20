@@ -88,7 +88,7 @@ public final class FairyExplorer {
         final int ox, oz, step, rings, range;
         final int[] ys;
         final java.util.function.Consumer<BlockPos> done;
-        int ring, idx;
+        int ring, idx, heightIndex;
         BlockPos best;
         double bestD = Double.MAX_VALUE;
 
@@ -101,7 +101,8 @@ public final class FairyExplorer {
             this.range = radius;
             this.step = radius > 4096 ? 64 : 32;
             this.rings = Math.max(1, (radius + step - 1) / step);
-            this.ys = net.minecraft.util.Mth.outFromOrigin(p.getBlockY(), level.getMinBuildHeight() + 1, level.getMaxBuildHeight(), 64).toArray();
+            int low = level.getMinBuildHeight() + 1, high = level.getMaxBuildHeight() - 1;
+            this.ys = net.minecraft.util.Mth.outFromOrigin(Math.clamp(p.getBlockY(), low, high), low, high, 64).toArray();
             this.done = done;
         }
 
@@ -126,10 +127,14 @@ public final class FairyExplorer {
                         default -> { dx = -ring; dz = ring - off; }
                     }
                 }
-                idx++;
                 int x = ox + Math.clamp(dx * step, -range, range), z = oz + Math.clamp(dz * step, -range, range);
-                if (!level.getWorldBorder().isWithinBounds(new BlockPos(x,0,z))) { budget--; continue; }
-                for (int y : ys) {
+                if (!level.getWorldBorder().isWithinBounds(new BlockPos(x,0,z))) {
+                    idx++; heightIndex = 0; budget--; continue;
+                }
+                // Carry a partial column across ticks instead of exceeding a small shared budget.
+                while (heightIndex < ys.length) {
+                    if (budget == 0) return false;
+                    int y = ys[heightIndex++];
                     budget--;
                     if (match.test(src.getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(x), net.minecraft.core.QuartPos.fromBlock(y), net.minecraft.core.QuartPos.fromBlock(z), sampler))) {
                         double d = (double) (x - ox) * (x - ox) + (double) (z - oz) * (z - oz);
@@ -137,6 +142,8 @@ public final class FairyExplorer {
                         break;
                     }
                 }
+                idx++;
+                heightIndex = 0;
             }
             return false;
         }
@@ -498,6 +505,8 @@ public final class FairyExplorer {
         if (colon < 0) return FairyVoice.msg("message.cubicdreams_fairy_companion.find_unknown");
         String kind = arg.substring(0, colon), what = arg.substring(colon + 1);
         FairyEntity f = ringFairy(p, ringTier(kind));
+        if (f != null && (f.isStopped() || !p.isAlive() || p.isSpectator()))
+            return Component.translatable("skills.cubicdreams_fairy_companion.ring_changed");
         if (f == null) return FairyManager.best(p, FairyTree.Branch.EXPLORER, FairyTree.Ability.FAIRY_RING) == null
                 ? FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", 3) : FairyVoice.msg("message.cubicdreams_fairy_companion.find_locked", ringTier(kind));
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
@@ -578,18 +587,25 @@ public final class FairyExplorer {
     static List<BlockPos> seats(ServerLevel level,BlockPos land,List<Entity> party) {
         var positions=new ArrayList<BlockPos>();
         var used=new ArrayList<AABB>();
+        Map<BlockPos,Boolean> terrain = new HashMap<>();
         used.add(new AABB(land).expandTowards(0,1,0));
+        // Reserve space once for bystanders. Party members will vacate their old spots.
+        if (!party.isEmpty()) {
+            for (var bystander : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                    new AABB(land).inflate(10, 5, 10), e -> e.isAlive() && !e.isSpectator() && !party.contains(e)))
+                used.add(bystander.getBoundingBox());
+        }
         for (Entity traveler:party) {
             BlockPos chosen=null;
             search: for (int r=1;r<=8;r++) for (int dx=-r;dx<=r;dx++) for (int dz=-r;dz<=r;dz++) {
                 if (Math.max(Math.abs(dx),Math.abs(dz))!=r) continue;
                 for (int dy:HEIGHTS) {
                     BlockPos feet=land.offset(dx,dy,dz);
-                    if (!level.isLoaded(feet) || !standable(level,feet)) continue;
+                    if (!terrain.computeIfAbsent(feet, at -> level.isLoaded(at) && standable(level,at))) continue;
                     AABB box=traveler.getDimensions(net.minecraft.world.entity.Pose.STANDING)
                             .makeBoundingBox(feet.getX()+.5,feet.getY(),feet.getZ()+.5);
-                    if (!level.getWorldBorder().isWithinBounds(box) || !level.noCollision(traveler,box)
-                            || used.stream().anyMatch(box::intersects)) continue;
+                    if (!level.getWorldBorder().isWithinBounds(box) || used.stream().anyMatch(box::intersects)
+                            || !level.noCollision(traveler,box) || !clearOfHazards(level, box)) continue;
                     chosen=feet;
                     used.add(box);
                     break search;
@@ -615,6 +631,7 @@ public final class FairyExplorer {
         FairyManager.updateFairy(p, f.getProfileId(), x -> x.withTimer("ring", now + cd));
         ringEffect(level, p.position());
         p.teleportTo(level, land.getX() + 0.5, land.getY(), land.getZ() + 0.5, p.getYRot(), p.getXRot());
+        p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         p.resetFallDistance();
         ringEffect(level, p.position());
         int i = 0;
@@ -622,6 +639,7 @@ public final class FairyExplorer {
             BlockPos spot=spaces.get(i++);
             if (e instanceof ServerPlayer other) {
                 other.teleportTo(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, other.getYRot(), other.getXRot());
+                other.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 other.resetFallDistance();
                 other.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.ring_along", f.getDisplayName(), p.getDisplayName()), false);
                 FairyManager.ensure(other);
@@ -701,15 +719,38 @@ public final class FairyExplorer {
         return null;
     }
 
+    private static final TagKey<Block> UNSAFE_RING = TagKey.create(Registries.BLOCK, FairyCompanion.id("unsafe_ring"));
+
+    private static boolean clearOfHazards(ServerLevel level, AABB box) {
+        AABB inner = box.deflate(1.0e-6);
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(inner.minX, inner.minY, inner.minZ),
+                BlockPos.containing(inner.maxX, inner.maxY, inner.maxZ))) {
+            if (!level.isLoaded(pos)) return false;
+            var state = level.getBlockState(pos);
+            if (state.is(UNSAFE_RING) || state.is(BlockTags.FIRE) || !state.getFluidState().isEmpty()) return false;
+        }
+        return true;
+    }
+
     private static boolean standable(ServerLevel level, BlockPos feet) {
+        if (level.isOutsideBuildHeight(feet.below()) || level.isOutsideBuildHeight(feet.above())
+                || !level.getWorldBorder().isWithinBounds(feet)) return false;
         BlockPos below = feet.below();
         var ground = level.getBlockState(below);
-        if (!ground.isFaceSturdy(level, below, net.minecraft.core.Direction.UP) || ground.is(BlockTags.LEAVES) || !ground.getFluidState().isEmpty()
+        if (ground.is(UNSAFE_RING) || !ground.isFaceSturdy(level, below, net.minecraft.core.Direction.UP) || ground.is(BlockTags.LEAVES) || !ground.getFluidState().isEmpty()
                 || ground.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || ground.is(BlockTags.FIRE) || ground.is(net.minecraft.world.level.block.Blocks.BEDROCK)) return false;
         for (BlockPos q : List.of(feet, feet.above())) {
             var s = level.getBlockState(q);
-            if (!s.getCollisionShape(level, q).isEmpty() || !s.getFluidState().isEmpty() || s.is(BlockTags.FIRE)
+            if (s.is(UNSAFE_RING) || !s.getCollisionShape(level, q).isEmpty() || !s.getFluidState().isEmpty() || s.is(BlockTags.FIRE)
                     || s.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) || s.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)) return false;
+        }
+        // A small shove or retained motion can put a corner of the body into the next cell.
+        // Require a one-block buffer around both body layers. Never load a passenger chunk here.
+        for (BlockPos near : BlockPos.betweenClosed(feet.offset(-1,0,-1), feet.offset(1,1,1))) {
+            if (!level.isLoaded(near)) return false;
+            var neighbor = level.getBlockState(near);
+            if (neighbor.is(UNSAFE_RING) || neighbor.is(BlockTags.FIRE)
+                    || neighbor.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return false;
         }
         return true;
     }

@@ -113,6 +113,7 @@ public final class FairyTraining {
         /** 0.30.0: what to put back if she's caught (hotbar, sheep). */
         final List<FairyPranks.Takeback> takeback = new ArrayList<>();
         long nextShear, nextMilk, nextSapling, nextDust, nextTidy, nextDoors, nextPrankCheck, nextHarvest, nextBreak;
+        final Map<GlobalPos, Long> harvestRetry = new java.util.HashMap<>();
         final List<Undo> undo = new ArrayList<>();
         final List<Mess> mess = new ArrayList<>();
         @Nullable Prank lastPrank;
@@ -207,9 +208,13 @@ public final class FairyTraining {
         int r = Math.max(2, farmRadius(tier));
         if (now >= m.nextHarvest) {
             m.nextHarvest = now + 40;
-            BlockPos crop = ripeCrop(level, p.blockPosition(), r);
-            if (crop != null && f.startWork(() -> Vec3.atBottomCenterOf(crop).add(0, 0.9, 0), 100, () -> { f.harvest(crop); FairyManager.jobXp(p, 1); }))
-                return true;
+            m.harvestRetry.values().removeIf(deadline -> deadline <= now);
+            BlockPos crop = ripeCrop(level, p.blockPosition(), r, m);
+            if (crop != null && f.startWork(() -> Vec3.atBottomCenterOf(crop).add(0, 0.9, 0), 100, () -> {
+                if (p.level() != level || f.level() != level || !Config.HARVEST.get() || !FairyManager.mayGrief(level, f)) return;
+                if (f.harvest(crop)) FairyManager.jobXp(p, 1);
+                else m.harvestRetry.put(GlobalPos.of(level.dimension(), crop), level.getGameTime() + 600);
+            })) return true;
         }
         if (now >= m.nextShear && shear(p, f, m, now, r)) return true;
         if (now >= m.nextMilk && milk(p, f, m, now, r)) return true;
@@ -217,10 +222,11 @@ public final class FairyTraining {
     }
 
     @Nullable
-    private static BlockPos ripeCrop(ServerLevel level, BlockPos c, int r) {
+    private static BlockPos ripeCrop(ServerLevel level, BlockPos c, int r, Memory m) {
         BlockPos[] best = {null};
         double[] bestD = {Double.MAX_VALUE};
-        FairyScan.box(level, c.offset(-r, -2, -r), c.offset(r, 2, r), s -> FairyEntity.ripe(s) && !s.is(NEVER_TOUCH), (q, s) -> { // 0.32.0 (X1)
+        FairyScan.box(level, c.offset(-r, -2, -r), c.offset(r, 2, r), s -> FairyEntity.ripe(s) && !s.hasBlockEntity() && !s.is(NEVER_TOUCH), (q, s) -> {
+            if (!m.harvestRetry.isEmpty() && m.harvestRetry.containsKey(GlobalPos.of(level.dimension(), q))) return;
             double d = q.distSqr(c);
             if (d < bestD[0]) { bestD[0] = d; best[0] = q.immutable(); }
         });

@@ -13,6 +13,10 @@ public final class HarvestStorage {
     private HarvestStorage() {}
 
     public static boolean insert(Container chest, List<ItemStack> drops, Item seed) {
+        return insert(chest, drops, seed, () -> true);
+    }
+
+    static boolean insert(Container chest, List<ItemStack> drops, Item seed, java.util.function.BooleanSupplier replant) {
         Map<Integer, ItemStack> plan = new LinkedHashMap<>();
         boolean replanted = false;
         for (ItemStack drop : drops) {
@@ -36,7 +40,7 @@ public final class HarvestStorage {
             }
             if (remaining > 0) return false;
         }
-        if (!replanted) return false;
+        if (!replanted || !replant.getAsBoolean()) return false;
         plan.forEach(chest::setItem);
         chest.setChanged();
         return true;

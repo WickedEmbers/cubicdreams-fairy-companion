@@ -71,7 +71,7 @@ final class FairyDuets {
                 return;
             }
         }
-        if (p.getHealth()>p.getMaxHealth()*.35F || p.hasEffect(MobEffects.REGENERATION)) return;
+        if (!Config.HEAL.get() || p.getHealth()>p.getMaxHealth()*.35F || p.hasEffect(MobEffects.REGENERATION)) return;
         var pair = find(p,null,Ability.DEWDROP,Ability.HEARTSONG);
         if (pair == null || !p.addEffect(new MobEffectInstance(MobEffects.REGENERATION,120))) return;
         for (var pet : p.serverLevel().getEntitiesOfClass(TamableAnimal.class,p.getBoundingBox().inflate(6),

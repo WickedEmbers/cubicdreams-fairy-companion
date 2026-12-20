@@ -376,7 +376,7 @@ public final class FairyGameTests {
         setSparkle(p, 10);
         FairyManager.tickSecond(p);
         float now = fairy(p).currentSparkle();
-        h.assertTrue(Math.abs(now - 10 - Config.SPARKLE_REFILL.get()) < 0.01, "refills about 1 a second, has " + now);
+        h.assertTrue(Math.abs(now - 10 - Config.SPARKLE_REFILL.get() * FairyManager.moonlight(p)) < 0.01, "refill including moonlight, has " + now);
         h.assertTrue(FairyManager.get(p).getSparkle() < 0.2F, "the client sees it low");
         done(h, p);
     }

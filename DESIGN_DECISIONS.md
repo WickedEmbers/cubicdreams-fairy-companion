@@ -101,3 +101,25 @@ The owner requests the view. The server selects the profile from that player's r
 The major version marks the completion of this companion roadmap. The new journal chapter changes the network format. It has no world conversion step. Derive four milestone letters from the existing earned milestone, plus a first letter shaped by the fairy's trait and shared experiences. Thus a long-time player keeps earlier milestones and a solo player receives letters too. The first page can change as her life changes. Her earned letters stay available. No real-time login or daily check.
 
 The previous block presence check stopped testing new states after a hit, but still visited later positions and sections. Give the underlying loop a real early exit. Full scans still invoke every visitor in the original order. A deterministic fixture compares 1,176 matches against the single successful visit. This establishes work avoided, not a measured frame rate. Preserve player-specific particle preferences when sending the new effects.
+
+## 2.0.1 — Safe Returns
+
+### One owner for each item
+
+The trip profile already owns the full reward. In 2.0.0 a single display copy also occupied the cargo slot. Normal cleanup could drop the copy, and taking a reward could erase real cargo. The renderer now reads a separate display stack when there is no cargo. Giving the reward clears the saved claim before calling inventory and drop handlers. The cargo follows its original delivery and cancellation paths. A protocol bump prevents mismatched clients from reading the new synchronized entity field. No profile fields changed. Automatic historical corrections could destroy legitimate items, so review any known past losses against backups.
+
+### Leave a crop standing when planting is uncertain
+
+A crop can yield produce without yielding its planting item. Treat a failed roll as a skipped chore. Never borrow extra seeds or generate free harvests on failure. A location and dimension key avoids repeated attempts at the nearest unsupported plant for 600 ticks. Job XP follows a successful edit. Home farmers reserve all storage slots, attempt replacement and only then commit their slot plan. Both paths skip block entities and the never_touch tag. Specialized plants with their own inventory or a different pick-block item need explicit integration. The bush still gives berries and keeps growing.
+
+Permanent lighting matters. The vanilla crop survival check uses the actual light at that moment, which can include temporary light. A later block update in darkness can still uproot a valid planting. Avoid permanent light placement and automatic changes to the owner's farm.
+
+### Travel and settings
+
+The caster and companions share a landing check. The unsafe_ring tag lets packs describe hazards with no collision shape. Extend it with a data pack at data/cubicdreams_fairy_companion/tags/block/unsafe_ring.json using replace set to false. Check height, borders, the passenger's body and occupied passenger positions before paying for a trip. A first client run landed beside a Wither Rose. The player was initially healthy, but later saved with Wither and a position overlapping the edge of the plant. A centre-block check missed that contact. The final search checks neighbouring blocks at foot and head height, clears motion and caches terrain checks locally while planning each group. Solid magma walls do not belong in the proximity tag. They prevent contact and remain forbidden as a floor. Treating them as a proximity hazard caused the Ring to search outside an enclosed destination with insufficient room. This buffer reduces risk at arrival. It cannot protect against walking or being pushed into danger later. Stop pauses direct orders as well as a pending biome Ring. The existing group size, pet rules, cooldown and all-or-nothing refusal remain in place.
+
+Biome sampling now starts within the dimension and saves its position inside the current vertical column. This keeps a small shared budget from expanding into several samples per player. The search range and nearest-ring order are unchanged. Haven checks the healing setting after the separate lava rescue path, keeping independent protection available.
+
+### Regression coverage
+
+The test classes ending in 200Tests reproduce failures from the 2.0.0 audit. StabilityTests and HarvestCommitTests cover additional boundaries. These use the development GameTest source set. The normal release excludes these classes. The older sparkle test now accounts for moonlight and the candle test allows more time for sky lighting to propagate.

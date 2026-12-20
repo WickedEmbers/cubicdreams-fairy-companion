@@ -50,6 +50,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
@@ -95,6 +97,9 @@ public class FairyEntity extends PathfinderMob {
     private static final EntityDataAccessor<String> FAVOURITE = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.STRING);
     /** 0.31.0 (T5): Focus is on, so she glows with a slow pulse. */
     private static final EntityDataAccessor<Boolean> FOCUSED = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.BOOLEAN);
+
+    // A picture of the pending reward. Never transfer, save or drop this as cargo.
+    private static final EntityDataAccessor<ItemStack> TRIP_PREVIEW = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.ITEM_STACK);
 
     @Nullable private UUID ownerId;
     private UUID profileId = new UUID(0, 0);
@@ -199,6 +204,7 @@ public class FairyEntity extends PathfinderMob {
         builder.define(STEADY, 0);
         builder.define(FAVOURITE, "");
         builder.define(FOCUSED, false);
+        builder.define(TRIP_PREVIEW, ItemStack.EMPTY);
     }
 
     // ------------------------------------------------------------------ ownership and data
@@ -1457,44 +1463,39 @@ public class FairyEntity extends PathfinderMob {
         return false;
     }
 
-    /**
-     * Breaks a ripe crop with its normal drops and replants it from one of its own seeds (no seed in the drops: no replant).
-     * 0.27.0: nether wart and cocoa are replanted from their own drops (cocoa keeps its side of the log); a sweet berry bush is
-     * picked like you would, and stays.
- */
-    public void harvest(BlockPos pos) {
-        if (!(level() instanceof ServerLevel sl)) return;
+    /** A failed roll leaves the mature plant intact. Never spend the owner's supplies. */
+    public boolean harvest(BlockPos pos) {
+        if (!(level() instanceof ServerLevel sl) || !sl.isLoaded(pos)) return false;
         BlockState s = sl.getBlockState(pos);
-        if (!ripe(s)) return;
+        if (!ripe(s) || s.is(FairyTraining.NEVER_TOUCH) || s.hasBlockEntity()) return false;
         if (s.is(Blocks.SWEET_BERRY_BUSH)) {
-            int n = 2 + random.nextInt(2);
-            net.minecraft.world.level.block.Block.popResource(sl, pos, new ItemStack(Items.SWEET_BERRIES, n));
+            var picked = s.setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 1);
+            if (!sl.setBlock(pos, picked, 2)) return false;
+            Block.popResource(sl, pos, new ItemStack(Items.SWEET_BERRIES, 2 + random.nextInt(2)));
             sl.playSound(null, pos, SoundEvents.SWEET_BERRY_BUSH_PICK_BERRIES, SoundSource.BLOCKS, 1.0F, 0.8F + random.nextFloat() * 0.4F);
-            sl.setBlock(pos, s.setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 1), 2);
-            playSound(FairyCompanion.SOUND_BOOP.get(), 0.5F, 1.9F);
-            return;
+        } else {
+            BlockState young;
+            ItemStack seed;
+            if (s.getBlock() instanceof CropBlock crop) {
+                young = crop.getStateForAge(0);
+                seed = crop.getCloneItemStack(sl, pos, s);
+            } else if (s.is(Blocks.COCOA)) {
+                young = s.setValue(net.minecraft.world.level.block.CocoaBlock.AGE, 0);
+                seed = new ItemStack(Items.COCOA_BEANS);
+            } else {
+                young = s.setValue(net.minecraft.world.level.block.NetherWartBlock.AGE, 0);
+                seed = new ItemStack(Items.NETHER_WART);
+            }
+            if (seed.isEmpty() || !young.is(s.getBlock()) || !young.canSurvive(sl, pos)) return false;
+            var drops = Block.getDrops(s, sl, pos, null, this, ItemStack.EMPTY);
+            var reserved = drops.stream().filter(d -> !d.isEmpty() && ItemStack.isSameItem(d, seed)).findFirst();
+            if (reserved.isEmpty() || sl.getBlockState(pos) != s || !sl.setBlock(pos, young, 3)) return false;
+            reserved.get().shrink(1);
+            sl.levelEvent(2001, pos, Block.getId(s));
+            for (ItemStack d : drops) if (!d.isEmpty()) Block.popResource(sl, pos, d);
         }
-        if (!(s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop)) {
-            List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(s, sl, pos, null, this, ItemStack.EMPTY);
-            ItemStack seed = new ItemStack(s.is(Blocks.COCOA) ? Items.COCOA_BEANS : Items.NETHER_WART);
-            boolean replant = false;
-            for (ItemStack d : drops) if (!replant && ItemStack.isSameItem(d, seed)) { d.shrink(1); replant = true; }
-            sl.levelEvent(2001, pos, net.minecraft.world.level.block.Block.getId(s));
-            BlockState young = s.is(Blocks.COCOA) ? s.setValue(net.minecraft.world.level.block.CocoaBlock.AGE, 0)
-                    : s.setValue(net.minecraft.world.level.block.NetherWartBlock.AGE, 0);
-            sl.setBlock(pos, replant ? young : Blocks.AIR.defaultBlockState(), 3);
-            for (ItemStack d : drops) if (!d.isEmpty()) net.minecraft.world.level.block.Block.popResource(sl, pos, d);
-            playSound(FairyCompanion.SOUND_BOOP.get(), 0.5F, 1.9F);
-            return;
-        }
-        List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(s, sl, pos, null, this, ItemStack.EMPTY);
-        ItemStack seed = crop.getCloneItemStack(sl, pos, s);
-        boolean replant = false;
-        for (ItemStack d : drops) if (!replant && !seed.isEmpty() && ItemStack.isSameItem(d, seed)) { d.shrink(1); replant = true; }
-        sl.levelEvent(2001, pos, net.minecraft.world.level.block.Block.getId(s)); // break particles and sound
-        sl.setBlock(pos, replant ? crop.getStateForAge(0) : Blocks.AIR.defaultBlockState(), 3);
-        for (ItemStack d : drops) if (!d.isEmpty()) net.minecraft.world.level.block.Block.popResource(sl, pos, d);
         playSound(FairyCompanion.SOUND_BOOP.get(), 0.5F, 1.9F);
+        return true;
     }
 
     // ---- stage 3: dark-spot finder
@@ -1576,6 +1577,16 @@ public class FairyEntity extends PathfinderMob {
     }
 
     // ---- stage 3: item fetching
+
+    public ItemStack displayedItem() {
+        ItemStack cargo = getCarried();
+        return cargo.isEmpty() ? entityData.get(TRIP_PREVIEW) : cargo;
+    }
+
+    void previewTrip(ItemStack reward) {
+        if (!ItemStack.isSameItemSameComponents(entityData.get(TRIP_PREVIEW), reward))
+            entityData.set(TRIP_PREVIEW, reward.isEmpty() ? ItemStack.EMPTY : reward.copyWithCount(1));
+    }
 
     public ItemStack getCarried() { return entityData.get(CARRIED); }
     public void setCarried(ItemStack s) { entityData.set(CARRIED, s); }

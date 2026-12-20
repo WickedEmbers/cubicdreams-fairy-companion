@@ -2,6 +2,15 @@
 
 Every version, newest first.
 
+### 2.0.1 (2026-12-20) — Safe Returns
+
+- Fetch and treasure previews stay separate from items the fairy is actually carrying. Stop, dismissal, combat and cancelling loose-item Fetch no longer produce extra loot. Claim a reward during Tidy and the original cargo stays with the fairy.
+- A traveling companion leaves a mature crop standing if its harvest provides no matching seed or the replacement cannot survive. She tries other plants and can return after 30 seconds. No seeds are taken from your inventory. Home farmers check storage space and successful replacement before depositing produce.
+- Fairy Ring leaves a one-block margin beside Wither Roses, fire, lava and tagged hazards. It clears travel momentum and checks passenger spots for bystanders. After Stop, give your fairy ten seconds before casting again. A refused trip spends no cooldown. Packs can extend the block tag `cubicdreams_fairy_companion:unsafe_ring`.
+- Haven respects the server's `spells.heal` switch for owners and pets. The separate Rekindle and fire protection rules are unchanged.
+- Biome searches work above and below the world's build limits and can pause halfway through a vertical column to respect the sample budget.
+- Install matching 2.0.1 builds on the server and every client for protocol 24. Back up the world, configuration and player files first. No save migration is required. Existing pending rewards are preserved. Older duplicate or lost items cannot be identified or corrected automatically.
+
 ### 2.0.0 (2026-12-20) — The Companion Experience
 
 - Open Journal on your fairy's tab. Chapter four holds a personal letter shaped by her trait and your memories. When she reaches 7, 30, 100 and 365 Minecraft days, she keeps another letter for you. No inbox, deadlines or extra requests.

@@ -250,6 +250,8 @@ If she can't reach an item, she leaves it be for a minute, or until you've walke
 
 3 Helpful and Tidy: farm help. She harvests, replants, shears, milks, and sprinkles growth dust. Thrown-away items go in a chest that holds them, and she closes doors you leave open.
 
+"One seed for the soil, the rest for you!" If the crop gives no seed, she leaves it standing and tries another. Keep your farm lit even when she flies away.
+
 4 Helping hand: your digging sometimes gives an extra drop, and things you craft may get a small enchantment. Look for the sparkle and the giggle!
 
 5 Big job: point at a block up to 32 blocks away, press Ctrl and Y, and every fairy out takes apart the whole tree or ore vein, up to 64 blocks, and drops it all at your feet! The more helped, the shorter the rest, and only the leader rests. Iron? Not a chance.
@@ -345,7 +347,7 @@ If a dread ever defeats you, she loses heart. Most of us drop two stages. A shy 
 
 Friends sneak within 16 blocks of you. We look for following pets within 32 blocks of EACH traveler. Keep the pack close. Sitting pets normally stay home. Get everyone out of boats and off fence leads.
 
-If there isn't room for the whole party to land, nobody goes. Make some space and try again!
+If there isn't room for the whole party to land, nobody goes. Make some space and try again! After Stop, give us ten seconds before casting a ring.
 
 ## Trips
 
@@ -354,6 +356,8 @@ Send a fairy off from the Find tab.
 Treasure hunter: ten minutes away, then finds from the area plus a bundle of supplies. We pack better snacks as we learn!
 
 Fetch: show her a plain log, ore, ingot or crop. She takes one for fifteen minutes and brings back two to four in all. Even an Allthemodium ingot! Right-click her empty-handed for the goods.
+
+Your treasure waits until you collect it. If her hands are full of something else, she can still give you the goods and finish her job.
 
 ## Little helpers
 

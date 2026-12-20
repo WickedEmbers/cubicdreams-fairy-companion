@@ -542,7 +542,7 @@ public final class PlayTest7Tests {
         });
     }
 
-    @GameTest(template = ARENA, timeoutTicks = 60)
+    @GameTest(template = ARENA, timeoutTicks = 180)
     public static void candlesBurnInTheDarkAndGoOutInBrightDaylight(GameTestHelper h) {
         clearArena(h);
         ServerPlayer p = player(h, 2, 0, 2);
@@ -555,7 +555,7 @@ public final class PlayTest7Tests {
         h.setBlock(byLamp, Blocks.CANDLE.defaultBlockState().setValue(net.minecraft.world.level.block.CandleBlock.LIT, true));
         h.setBlock(new BlockPos(8, 1, 2), Blocks.GLOWSTONE);
         // The async light engine may still report full sky under the new roof on tick five.
-        // Wait for the fixture, bounded by the original timeout. Run every assertion once.
+        // Wait for the fixture, bounded by the test timeout. Run every assertion once.
         boolean[] checked = {false};
         h.onEachTick(() -> {
             if (checked[0] || h.getTick()<5 || h.getLevel().getBrightness(

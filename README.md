@@ -4,17 +4,26 @@
 
 A NeoForge mod for Minecraft 1.21.1: small, fuzzy, winged fairies that follow you, light the way, have moods, and each learn their own five skill trees as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-**Version 2.0.0** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
+**Version 2.0.1** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
 
-Install `cubicdreams_fairy_companion-1.21.1-2.0.0.jar` on both sides. Back up your save first. No other mod is required.
+Install `cubicdreams_fairy_companion-1.21.1-2.0.1.jar` on both sides. Back up your save first. No other mod is required.
 License: LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
-### New in 2.0.0 — The Companion Experience
+### New in 2.0.1 — Safe Returns
+
+- Fetch and treasure previews stay separate from items the fairy is actually carrying. Stop, dismissal, combat and cancelling loose-item Fetch no longer produce extra loot. Claim a reward during Tidy and the original cargo stays with the fairy.
+- A traveling companion leaves a mature crop standing if its harvest provides no matching seed or the replacement cannot survive. She tries other plants and can return after 30 seconds. No seeds are taken from your inventory. Home farmers check storage space and successful replacement before depositing produce.
+- Fairy Ring leaves a one-block margin beside Wither Roses, fire, lava and tagged hazards. It clears travel momentum and checks passenger spots for bystanders. After Stop, give your fairy ten seconds before casting again. A refused trip spends no cooldown. Packs can extend the block tag `cubicdreams_fairy_companion:unsafe_ring`.
+- Haven respects the server's `spells.heal` switch for owners and pets. The separate Rekindle and fire protection rules are unchanged.
+- Biome searches work above and below the world's build limits and can pause halfway through a vertical column to respect the sample budget.
+- Install matching 2.0.1 builds on the server and every client for protocol 24. Back up the world, configuration and player files first. No save migration is required. Existing pending rewards are preserved. Older duplicate or lost items cannot be identified or corrected automatically.
+
+### Earlier in 2.0.0 — The Companion Experience
 
 - Open Journal on your fairy's tab. Chapter four holds a personal letter shaped by her trait and your memories. When she reaches 7, 30, 100 and 365 Minecraft days, she keeps another letter for you. No inbox, deadlines or extra requests.
 - Use 1–4 to switch chapters. Turn pages with the mouse wheel, buttons or arrow keys. The original Copy action still makes a physical diary.
 - Presence checks for blocks now finish at the first match. Home scenes, team magic and mystery clues honour the reduced-particle setting.
-- Read PLAYTEST.md for the upgrade checklist and server controls. Back up the whole save. Install matching 2.0.0 builds on both sides for protocol 23. Existing profile and skill data carry forward.
+- Read PLAYTEST.md for the upgrade checklist and server controls. Back up the whole save. Existing profile and skill data carry forward.
 
 ### Included in 1.13.0 — The Fairy Journal
 
@@ -246,7 +255,7 @@ The default limit is one per player, configurable up to 16. Houses have 16 place
 |---|---|---|---|
 | Companion | 1 | Curious | Fetches items lying near you (radius 6). Companion steps count double toward reducing prank frequency. |
 | Companion | 2 | Dutiful | **Focus** (button on the Fairy tab): no pranks, +10% to everything and +10 success, costs happiness only; switches off at 25% ("I'm tired") and 10%; forcing it on drains her to 0 and she hides. Fetch radius 10, gifts more often |
-| Companion | 3 | Helpful and Tidy | **Farm help** within 8 blocks: harvests and replants, shears sheep, milks cows into a bucket you carry, plants dropped saplings (0.23.0: only half of them, chosen per item; the other half is left alone for 15 s so Fetch doesn't grab it, then fetched to you as usual), growth dust. 0.27.0: also ripe **nether wart** and **cocoa** (replanted from their own drops, cocoa stays on its side of the log) and **sweet berry bushes** (picked like you would, the bush stays; `companion.moreCrops`). **Tidy** (0.36.0: moved from 4): thrown items go into a chest that already holds them; **fetched items too** (0.23.0): she carries what she picks up to a chest within 8 blocks of it that already holds that item, and brings you only what doesn't fit (on a server only near your home); cleans up her prank mess; **closes doors and gates you left open** (8 s later, never trapdoors). |
+| Companion | 3 | Helpful and Tidy | **Farm help** within 8 blocks: harvests only when it can replant or leave the bush growing, shears sheep, milks cows into a bucket you carry, plants dropped saplings (0.23.0: only half of them, chosen per item; the other half is left alone for 15 s so Fetch doesn't grab it, then fetched to you as usual), growth dust. 0.27.0: also ripe **nether wart** and **cocoa** (replanted from their own drops, cocoa stays on its side of the log) and **sweet berry bushes** (picked like you would, the bush stays; `companion.moreCrops`). **Tidy** (0.36.0: moved from 4): thrown items go into a chest that already holds them; **fetched items too** (0.23.0): she carries what she picks up to a chest within 8 blocks of it that already holds that item, and brings you only what doesn't fit (on a server only near your home); cleans up her prank mess; **closes doors and gates you left open** (8 s later, never trapdoors). |
 | Companion | 4 | Helping hand | (0.36.0: moved from 3.) You see it work (0.38.0): a sparkle and a giggle. 4% chance of 1 to 2 extra drops when you dig or mine (never more of the block itself); 3% chance of a low-level enchantment (never a curse) on gear you craft by hand. Farm help radius 12 Use `/fairy refill` for optional building help. |
 | Companion | 5 | **Big job** | Point at a block up to 32 blocks away (0.38.0, `companion.bigJobReach`) and press **Ctrl+Y**: every fairy out takes apart the connected group of that block (up to 64, within 16 blocks of it), drops to your feet, saplings replanted where logs stood on dirt. Skips anything with a block entity (chests, machines), liquids, unbreakable blocks (except the tag `big_job_unbreakable_ok`, since 1.0.5: the Allthemodium ores) and `never_touch` blocks, and respects protection (break events). Rest after it: 1 minute per started 4 blocks, divided by the fairies who helped, 1 to 15 minutes. Nicer gifts |
 | Healing | 1 | Dewdrop | Free heal for 8/9/10/11/12% of max health every 45/40/35/32/30 s by tier |

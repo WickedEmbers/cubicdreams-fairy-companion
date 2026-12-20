@@ -151,9 +151,14 @@ public final class FairyTrips {
     public static boolean giveFinds(ServerPlayer p, FairyEntity f) {
         FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
         if (q == null || q.finds().isEmpty() || q.isAway()) return false;
-        for (ItemStack s : q.finds()) { ItemStack c = s.copy(); if (!p.getInventory().add(c)) p.drop(c, false); }
+        // Claim before delivery, including callbacks from a full-inventory drop.
         FairyManager.updateFairy(p, q.id(), x -> x.withFinds(List.of()));
-        f.setCarried(ItemStack.EMPTY);
+        f.previewTrip(ItemStack.EMPTY);
+        for (ItemStack reward : q.finds()) {
+            ItemStack rest = reward.copy();
+            p.getInventory().add(rest);
+            if (!rest.isEmpty()) p.drop(rest, false);
+        }
         f.react(FairyEntity.Reaction.LEVEL_UP);
         return true;
     }
@@ -163,7 +168,7 @@ public final class FairyTrips {
         FairyData d = p.getData(FairyCompanion.FAIRY_DATA);
         for (FairyEntity f : FairyManager.all(p)) {
             FairyProfile q = d.profile(f.getProfileId());
-            if (q != null && !q.finds().isEmpty() && f.getCarried().isEmpty() && f.getState() != FairyEntity.State.FETCH) f.setCarried(q.finds().get(0).copyWithCount(1));
+            f.previewTrip(q == null || q.isAway() || q.finds().isEmpty() ? ItemStack.EMPTY : q.finds().getFirst());
         }
     }
 

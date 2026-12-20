@@ -10,7 +10,7 @@ public final class FairyNetwork {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
-            var r = e.registrar("23"); // 2.0.0 journal letters.
+            var r = e.registrar("24"); // 2.0.1 adds a separate synced trip preview.
             r.playToClient(JournalPayload.TYPE, JournalPayload.CODEC,
                     (p, ctx) -> ctx.enqueueWork(() -> cubicdreams.fairycompanion.client.JournalScreen.open(p)));
             r.playToClient(InvitationPayload.TYPE, InvitationPayload.CODEC,
