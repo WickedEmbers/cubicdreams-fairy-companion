@@ -233,7 +233,7 @@ final class Storybook {
                 if (FairyQuests.spot(level,from,FairyQuests.BOTTLE_MIN,FairyQuests.BOTTLE_MAX,
                         net.minecraft.world.entity.EntityType.ITEM,false)==null) return false;
             }
-            case "fetch" -> { }
+            case "fetch" -> { if (!FairyQuests.canFetch(p)) return false; }
             default -> { return false; }
         }
         return true;

@@ -323,6 +323,33 @@ public final class PlayTest6Tests {
         });
     }
 
+    /** 2.0.2: another mod may change or re-equip a monster as it joins the world. Whoever carries her thing must really show it. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void everyThiefShowsHerThing(GameTestHelper h) {
+        clearArena(h);
+        ServerPlayer p = player(h, 8, 0, 8);
+        summon(p);
+        UUID id = fairy(p).id();
+        FairyManager.updateFairy(p, id, q -> q.withExtra("enemy", "minecraft:zombie").withExtra("favourite", "minecraft:apple"));
+        h.runAfterDelay(2, () -> {
+            java.util.Map<String, Integer> wrong = new java.util.TreeMap<>();
+            int asked = 0;
+            for (int i = 0; i < 60; i++) {
+                if (!startNearby(p, true, 0)) { wrong.merge("not asked", 1, Integer::sum); continue; }
+                asked++;
+                var e = h.getLevel().getEntity(cubicdreams.fairycompanion.entity.FairyQuests.of(p).target);
+                if (!(e instanceof net.minecraft.world.entity.Mob m)) wrong.merge("gone: " + e, 1, Integer::sum);
+                else {
+                    if (!m.getMainHandItem().is(Items.APPLE)) wrong.merge(m.getType().toShortString() + " holds " + m.getMainHandItem() + " offhand " + m.getOffhandItem(), 1, Integer::sum);
+                    if (!m.isPersistenceRequired()) wrong.merge("may despawn", 1, Integer::sum);
+                }
+                cubicdreams.fairycompanion.entity.FairyQuests.end(p, false);
+            }
+            h.assertTrue(wrong.isEmpty(), asked + " thieves, wrong: " + wrong);
+            done(h, p);
+        });
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 80)
     public static void anIgnoredQuestCleansUpAfterItself(GameTestHelper h) {
         clearArena(h);

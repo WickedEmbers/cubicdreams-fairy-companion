@@ -2,6 +2,15 @@
 
 Every version, newest first.
 
+### 2.0.2 (2026-12-22) — Hold On Tight
+
+- The monster that steals your fairy's favourite thing keeps showing it. Mods that hand weapons to new monsters used to take it out of its hand. In one large pack this was the winter event of Born in Chaos (21 December to 10 January), and it changed 36 of 60 thieves in a test. The item itself was never lost.
+- She no longer invites you to fetch something when there is nothing nearby that she could ask for. Before, saying yes did nothing and still used up the waiting time.
+- A fairy house with a full pantry checks at most 16 ripe plants per chore, starting at a random one. Before, it could work out the harvest of every ripe plant in range, each time, and keep none of it.
+- This JAR includes the JourneyMap waypoints again: marked places, fairy houses, known fairy circles, graves and finds. JourneyMap is still optional. The 1.3.4 to 2.0.1 JARs were built without them.
+- Works together with 2.0.1 on the other side (protocol 24), but install the same version everywhere anyway. No save migration. The first time you load a 1.8.0 or older save, a fairy who was showing a pending reward may give you one extra piece of it, once.
+- For developers: the self-test inside a modpack now finds every test class by itself. Before, 15 of 29 classes were missing from its list.
+
 ### 2.0.1 (2026-12-20) — Safe Returns
 
 - Fetch and treasure previews stay separate from items the fairy is actually carrying. Stop, dismissal, combat and cancelling loose-item Fetch no longer produce extra loot. Claim a reward during Tidy and the original cargo stays with the fairy.

@@ -223,13 +223,14 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
     public int today(int kind) { checkDay(); return today[kind]; }
 
-    /** The chest (or other container) right beside or under the house, if any. */
-    @Nullable
+    /** Wheat in the pantry, or -1 without one. */
     public int pantryWheat(ServerLevel level) {
         var storage=chest(level);
         return storage==null ? -1 : storage.countItem(net.minecraft.world.item.Items.WHEAT);
     }
 
+    /** The chest (or other container) right beside or under the house, if any. */
+    @Nullable
     private net.minecraft.world.Container chest(ServerLevel level) {
         for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[]{net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH,
                 net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.DOWN}) {
@@ -298,7 +299,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     }
 
     /** The stand-ins that are out and about. */
-    private java.util.List<WildFairyEntity> helpers(ServerLevel level) {
+    java.util.List<WildFairyEntity> helpers(ServerLevel level) {
         java.util.List<WildFairyEntity> l = new java.util.ArrayList<>();
         for (UUID e : shown.values()) if (level.getEntity(e) instanceof WildFairyEntity w && w.isAlive()) l.add(w);
         return l;
@@ -413,11 +414,18 @@ public class FairyHouseBlockEntity extends BlockEntity {
         }
     }
 
-    private boolean harvest(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
+    /** Ripe plants a farmer rolls per chore before she gives up (tests change this). */
+    static int HARVEST_TRIES = 16;
+
+    boolean harvest(ServerLevel level, net.minecraft.world.Container c, WildFairyEntity w) {
         List<BlockPos> ripe = new java.util.ArrayList<>(); // 0.32.0 (X1): sections without a ripe crop are skipped
         FairyHomeLife.scan(level, worldPosition, choreRange(), 2,
                 s -> s.getBlock() instanceof net.minecraft.world.level.block.CropBlock cb && cb.isMaxAge(s), (q, s) -> ripe.add(q.immutable()));
-        for (BlockPos q : ripe) {
+        // 2.0.2: a full pantry or a crop without seeds used to roll every ripe plant in reach, up to 32 blocks around. A few
+        // tries from a random start are enough: one plant that can't be harvested never blocks the others for long.
+        int start = ripe.isEmpty() ? 0 : level.random.nextInt(ripe.size()), tries = HARVEST_TRIES;
+        for (int i = 0; i < ripe.size() && tries > 0; i++) {
+            BlockPos q = ripe.get((start + i) % ripe.size());
             BlockState s = level.getBlockState(q);
             if (!(s.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop) || !crop.isMaxAge(s)) continue;
             if (s.hasBlockEntity() || s.is(cubicdreams.fairycompanion.entity.FairyTraining.NEVER_TOUCH)) continue;
@@ -425,6 +433,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
             if (!young.is(crop) || !young.canSurvive(level, q)) continue;
             ItemStack seed = crop.getCloneItemStack(level, q, s);
             if (seed.isEmpty()) continue;
+            tries--;
             var drops = net.minecraft.world.level.block.Block.getDrops(s, level, q, null);
             // Check every slot first. Commit the plan only if replacement succeeds.
             if (!HarvestStorage.insert(c, drops, seed.getItem(),

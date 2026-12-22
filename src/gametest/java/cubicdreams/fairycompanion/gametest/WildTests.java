@@ -135,8 +135,11 @@ public final class WildTests {
         double before = s.distanceTo(p);
         p.setSprinting(true);
         h.runAfterDelay(20, () -> {
+            boolean ran = p.isSprinting();
             p.setSprinting(false);
-            h.assertTrue(s.isStartled(), "she's startled");
+            // 2.0.2: failed in 2 of 3 full runs in the ATM10 pack, cause unknown; the message says what she was doing
+            h.assertTrue(s.isStartled(), "she's startled (runner still running " + ran + ", ticks " + s.tickCount + ", trait " + s.getTrait() + ", role " + s.getRole()
+                    + ", playing " + s.isPlaying() + ", invisible " + s.isInvisible() + ", " + before + " -> " + s.distanceTo(p) + " blocks)");
             h.assertTrue(s.distanceTo(p) > before + 1, "and darted away: " + before + " -> " + s.distanceTo(p));
             offer(p, s, new ItemStack(Items.POPPY));
             h.assertTrue(!s.isPondering() && p.getMainHandItem().is(Items.POPPY), "too startled to take a gift");

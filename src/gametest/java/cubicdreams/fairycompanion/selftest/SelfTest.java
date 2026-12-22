@@ -35,12 +35,19 @@ public final class SelfTest {
     private static final boolean ON = Boolean.getBoolean("cubicdreams_fairy_companion.selftest");
     /** Optional: only test classes whose simple name contains this (for a quick run). */
     private static final String ONLY = System.getProperty("cubicdreams_fairy_companion.selftest.only", "");
-    private static final Class<?>[] CLASSES = {
-            cubicdreams.fairycompanion.gametest.FairyGameTests.class, cubicdreams.fairycompanion.gametest.FixTests.class, cubicdreams.fairycompanion.gametest.NewTests.class,
-            cubicdreams.fairycompanion.gametest.PlayTest2Tests.class, cubicdreams.fairycompanion.gametest.PlayTest3Tests.class, cubicdreams.fairycompanion.gametest.PlayTest4Tests.class,
-            cubicdreams.fairycompanion.gametest.PlayTest5Tests.class, cubicdreams.fairycompanion.gametest.PlayTest6Tests.class, cubicdreams.fairycompanion.gametest.PlayTest7Tests.class,
-            cubicdreams.fairycompanion.gametest.PrankBondTests.class, cubicdreams.fairycompanion.gametest.ReviewTests.class, cubicdreams.fairycompanion.gametest.SettingsTests.class,
-            cubicdreams.fairycompanion.gametest.WildTests.class, cubicdreams.fairycompanion.gametest.StressTests.class};
+    /** Every class marked {@code @GameTestHolder} in this jar, from NeoForge's own scan, so a new test class can't be forgotten here. */
+    private static java.util.List<Class<?>> testClasses() {
+        var marker = org.objectweb.asm.Type.getType(net.neoforged.neoforge.gametest.GameTestHolder.class);
+        var names = new java.util.TreeSet<String>();
+        for (var a : net.neoforged.fml.ModList.get().getModFileById(FairyCompanion.MODID).getFile().getScanResult().getAnnotations())
+            if (a.annotationType().equals(marker)) names.add(a.clazz().getClassName());
+        var classes = new java.util.ArrayList<Class<?>>();
+        for (String name : names) {
+            try { classes.add(Class.forName(name)); }
+            catch (ClassNotFoundException e) { throw new IllegalStateException(name, e); }
+        }
+        return classes;
+    }
 
     private static MultipleTestTracker tracker;
     private static long started;
@@ -50,9 +57,9 @@ public final class SelfTest {
     public static void started(ServerStartedEvent e) {
         if (!ON) return;
         int n = 0;
-        for (Class<?> c : CLASSES) {
+        for (Class<?> c : testClasses()) {
             if (!ONLY.isEmpty() && !c.getSimpleName().contains(ONLY)) continue;
-            for (Method m : c.getDeclaredMethods()) { GameTestRegistry.register(m, Set.of(FairyCompanion.MODID)); n++; }
+            for (Method m : c.getDeclaredMethods()) if (m.isAnnotationPresent(net.minecraft.gametest.framework.GameTest.class)) { GameTestRegistry.register(m, Set.of(FairyCompanion.MODID)); n++; }
         }
         LOG.info("FAIRY SELFTEST registered {} methods, {} test functions", n, GameTestRegistry.getAllTestFunctions().size());
     }

@@ -4,12 +4,21 @@
 
 A NeoForge mod for Minecraft 1.21.1: small, fuzzy, winged fairies that follow you, light the way, have moods, and each learn their own five skill trees as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-**Version 2.0.1** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
+**Version 2.0.2** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
 
-Install `cubicdreams_fairy_companion-1.21.1-2.0.1.jar` on both sides. Back up your save first. No other mod is required.
+Install `cubicdreams_fairy_companion-1.21.1-2.0.2.jar` on both sides. Back up your save first. No other mod is required.
 License: LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
-### New in 2.0.1 — Safe Returns
+### New in 2.0.2 — Hold On Tight
+
+- The monster that steals your fairy's favourite thing keeps showing it. Mods that hand weapons to new monsters used to take it out of its hand. In one large pack this was the winter event of Born in Chaos (21 December to 10 January), and it changed 36 of 60 thieves in a test. The item itself was never lost.
+- She no longer invites you to fetch something when there is nothing nearby that she could ask for. Before, saying yes did nothing and still used up the waiting time.
+- A fairy house with a full pantry checks at most 16 ripe plants per chore, starting at a random one. Before, it could work out the harvest of every ripe plant in range, each time, and keep none of it.
+- This JAR includes the JourneyMap waypoints again: marked places, fairy houses, known fairy circles, graves and finds. JourneyMap is still optional. The 1.3.4 to 2.0.1 JARs were built without them.
+- Works together with 2.0.1 on the other side (protocol 24), but install the same version everywhere anyway. No save migration. The first time you load a 1.8.0 or older save, a fairy who was showing a pending reward may give you one extra piece of it, once.
+- For developers: the self-test inside a modpack now finds every test class by itself. Before, 15 of 29 classes were missing from its list.
+
+### Earlier in 2.0.1 — Safe Returns
 
 - Fetch and treasure previews stay separate from items the fairy is actually carrying. Stop, dismissal, combat and cancelling loose-item Fetch no longer produce extra loot. Claim a reward during Tidy and the original cargo stays with the fairy.
 - A traveling companion leaves a mature crop standing if its harvest provides no matching seed or the replacement cannot survive. She tries other plants and can return after 30 seconds. No seeds are taken from your inventory. Home farmers check storage space and successful replacement before depositing produce.

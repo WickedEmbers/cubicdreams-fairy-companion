@@ -126,12 +126,6 @@ public final class FairyQuests {
         }
     }
 
-    static boolean mayAsk(ServerPlayer p, FairyEntity f) {
-        FairyProfile q = p.getData(FairyCompanion.FAIRY_DATA).profile(f.getProfileId());
-        if (q == null || q.happiness() < MIN_HAPPINESS || p.isSpectator() || FairyShun.shunned(p)) return false;
-        return p.getLastHurtByMob() == null || p.tickCount - p.getLastHurtByMobTimestamp() > 600; // not in a fight
-    }
-
     // ------------------------------------------------------------------ the bottled friend
 
     /** Puts a corked bottle with a wild fairy in it somewhere near. Public for the tests. */
@@ -184,6 +178,7 @@ public final class FairyQuests {
         m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, TICKS, 0, false, false));
         m.setCustomName(Component.translatable("entity.cubicdreams_fairy_companion.thief", m.getType().getDescription()));
         if (!level.addFreshEntity(m)) return false;
+        holdHerThing(m, thing);
         Quest qq = new Quest("nemesis", f.getProfileId(), m.getUUID(), thing, m.position(), level.getGameTime() + TICKS);
         qq.nextRemind = level.getGameTime() + 2400;
         qq.dim = level.dimension();
@@ -192,6 +187,16 @@ public final class FairyQuests {
         p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_nemesis_ask", f.getDisplayName(), m.getType().getDescription(), thing.getHoverName(), FairyTrails.where(p, m.position())), false);
         cue(level, f);
         return true;
+    }
+
+    /**
+     * 2.0.2: puts her thing back in the thief's hand if something swapped it. Other mods re-equip monsters every time they join
+     * the world, also when a chunk loads again: Born in Chaos does it to zombies around New Year.
+ */
+    static void holdHerThing(Mob thief, ItemStack thing) {
+        if (ItemStack.isSameItem(thief.getMainHandItem(), thing)) return;
+        thief.setItemSlot(EquipmentSlot.MAINHAND, thing.copy());
+        thief.setDropChance(EquipmentSlot.MAINHAND, 0);
     }
 
     // ------------------------------------------------------------------ 1.3.0: fetch me three things
@@ -244,10 +249,9 @@ public final class FairyQuests {
         return n;
     }
 
-    /** Asks for three things found around here. Public for the tests. */
-    public static boolean startFetch(ServerPlayer p, FairyEntity f) {
+    /** What she could ask for around here: one sweep of the loaded blocks within the fetch range, 8 up or down. */
+    private static java.util.List<Find> around(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
-        // what's around: one sweep, then three of what was found, at random
         java.util.List<Find> found = new java.util.ArrayList<>();
         BlockPos from = p.blockPosition();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
@@ -259,6 +263,16 @@ public final class FairyQuests {
             if (st.isAir()) continue;
             for (Find fi : FINDS) if (!seen.contains(fi) && fi.from().test(st)) { seen.add(fi); found.add(fi); }
         }
+        return found;
+    }
+
+    /** 2.0.2: whether she can ask for three things here, so an invitation is only made when it can be kept. */
+    static boolean canFetch(ServerPlayer p) { return around(p).size() >= 3; }
+
+    /** Asks for three things found around here. Public for the tests. */
+    public static boolean startFetch(ServerPlayer p, FairyEntity f) {
+        ServerLevel level = p.serverLevel();
+        java.util.List<Find> found = around(p);
         if (found.size() < 3) return false;
         java.util.Collections.shuffle(found, new java.util.Random(level.random.nextLong()));
         java.util.List<net.minecraft.world.item.Item> wants = new java.util.ArrayList<>();
@@ -369,7 +383,7 @@ public final class FairyQuests {
         } else {
             if (!q.dropped) {
                 Entity m = level.getEntity(q.target);
-                if (m instanceof Mob mob && mob.isAlive()) q.lastPos = mob.position();
+                if (m instanceof Mob mob && mob.isAlive()) { q.lastPos = mob.position(); holdHerThing(mob, q.item); }
                 else if (level.isLoaded(BlockPos.containing(q.lastPos))) { drop(p, q, level, f, name); return; } // safeguard 3
             } else if (taken(p, q)) { finish(p, q, f, name); return; }
             if (remindDue(q, now, TICKS)) {
