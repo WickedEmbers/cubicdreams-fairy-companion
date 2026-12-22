@@ -529,7 +529,7 @@ public final class Config {
             .define("combat.manualSwarm",true);
     public static final ModConfigSpec.BooleanValue TREASURE_BONUS = B.comment("Give one additional useful supply bundle on each treasure hunt.")
             .define("trips.treasureBonus",true);
-    public static final ModConfigSpec.BooleanValue FETCH_INGOTS = B.comment("Allow plain tagged ingots and the three Allthemodium ingots. The never_found item tag always wins.")
+    public static final ModConfigSpec.BooleanValue FETCH_INGOTS = B.comment("Let Fetch gamble plain tagged ingots, the three Allthemodium ingots included. The never_found item tag always wins.")
             .define("trips.fetchIngots",true);
     public static final ModConfigSpec.BooleanValue RING_COMPANIONS = B.comment("Take sneaking friends and eligible pets of every traveler through the ring.")
             .define("explorer.ringCompanions", true);

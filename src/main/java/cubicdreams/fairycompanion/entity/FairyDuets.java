@@ -17,7 +17,9 @@ import java.util.UUID;
 /** Team moves ride existing events. One saved two-minute cooldown covers both roles. */
 final class FairyDuets {
     private FairyDuets() {}
+    // Saved on both fairies, so sending one away and calling her back doesn't reset it.
     static final String TIMER = "duet";
+    /** Two fairies who can do a move together now. The lead has the main skill, the partner the supporting one. */
     record Pair(FairyProfile lead, FairyProfile partner, boolean rivals) {}
 
     private static boolean enabled(ServerPlayer p) {
@@ -25,6 +27,10 @@ final class FairyDuets {
                 && p.isAlive() && !p.isSpectator();
     }
 
+    /**
+     * Looks for a pair near the player: both skills learned, neither exhausted nor waiting, within 16 blocks of each other,
+     * and friends or rivals on both sides. With lead null, any fairy may lead.
+ */
     static Pair find(ServerPlayer p, UUID lead, Ability skill, Ability support) {
         if (!enabled(p)) return null;
         var data = p.getData(FairyCompanion.FAIRY_DATA);
@@ -47,6 +53,7 @@ final class FairyDuets {
         return null;
     }
 
+    /** Starts the shared cooldown (2400 ticks, two minutes) and shows it. The first time for each move goes in both diaries. */
     static void celebrate(ServerPlayer p, Pair pair, String move) {
         long until = AdventureClock.now(p)+2400;
         for (var q : List.of(pair.lead,pair.partner)) {
@@ -61,6 +68,7 @@ final class FairyDuets {
         }
     }
 
+    /** Called once a second. Lava: fire resistance for six seconds. Below 35% health: regeneration, and a heart for pets close by. */
     static void rescue(ServerPlayer p) {
         if (!enabled(p) || p.isCreative()) return;
         if (p.isInLava() && !p.hasEffect(MobEffects.FIRE_RESISTANCE)) {
@@ -80,6 +88,7 @@ final class FairyDuets {
         celebrate(p,pair,"haven");
     }
 
+    /** Called after a poke in a fight. Protects a hurt player first, otherwise slows the monster down. */
     static void flank(ServerPlayer p, FairyEntity f, Mob target) {
         if (!target.isAlive() || !enabled(p)) return;
         if (p.getHealth()<p.getMaxHealth() && !p.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
@@ -91,6 +100,7 @@ final class FairyDuets {
         }
         if (target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) return;
         var pair = find(p,f.getProfileId(),Ability.PESTER,Ability.MEDDLE);
+        // rivals slow it more, but for half as long
         if (pair != null && target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                 pair.rivals ? 40 : 80,pair.rivals ? 1 : 0),p)) {
             FairyFx.particles(p.serverLevel(),ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY(.6),target.getZ(),2,.25,.2,.25,0);

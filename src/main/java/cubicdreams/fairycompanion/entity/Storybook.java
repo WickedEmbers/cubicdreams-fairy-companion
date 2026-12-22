@@ -32,16 +32,23 @@ import static cubicdreams.fairycompanion.entity.Adventures.*;
 /** Choose a speaker before rolling a story. Check actual local landmarks before offering a destination. */
 final class Storybook {
     private Storybook() {}
+    // Kinds by who can tell them. PERSONAL and EXPLORE come from a fairy who is out with you, COMMUNITY from one at home.
     static final List<String> PERSONAL=List.of("gift","place","fear","taste","shiny","memory","dream","together");
     static final List<String> EXPLORE=List.of("lights","cache","view","whispers","bloom","messenger","post","portrait","compass");
     static final List<String> COMMUNITY=List.of("improve","surprise","apprentice","race","pantry","neighbour");
+    // The older quests from before the invitations. FairyQuests still runs them; here they are only offered.
     static final List<String> LEGACY=List.of("fetch","nemesis","bottle");
+    /** A fairy who could ask. home is her house if she is at home, or null if she is out with you. */
     private record Candidate(Entity actor,FairyProfile q,BlockPos home) {}
     private static boolean available(ServerPlayer p,FairyProfile q) {
         return q!=null && !q.isAway() && q.happiness()>=FairyQuests.MIN_HAPPINESS
                 && q.ready("asked",now(p)) && !FairyHouseBlockEntity.hiding(q);
     }
 
+    /**
+     * Tries to find a fairy with something to ask, and shows her invitation. Each kind is checked against the world first
+     * (prepare), so she never asks for something that can't be done here. Returns whether an invitation was shown.
+ */
     static boolean choose(ServerPlayer p) {
         if (!free(p) || busy(p) || FairyChatter.busy(p) || FairyShun.shunned(p)) return false;
         var d=p.getData(FairyCompanion.FAIRY_DATA);
@@ -61,6 +68,7 @@ final class Storybook {
                 if (available(p,q)) candidates.add(new Candidate(w,q,pos));
             }
         }
+        // Whoever asked longest ago goes first. The shuffle before the sort decides between equals.
         Collections.shuffle(candidates,new Random(p.getRandom().nextLong()));
         candidates.sort(Comparator.comparingLong(c -> c.q.timer("asked")));
         for (var c:candidates) {
@@ -72,6 +80,7 @@ final class Storybook {
                 kinds.addAll(LEGACY);
             }
             kinds.removeIf(k->!eligible(p,k));
+            // Weighted draw without putting back: a kind that doesn't fit here is dropped, and the next one is drawn.
             while (!kinds.isEmpty()) {
                 int sum=0;
                 for (var k:kinds) sum+=weight(k,c.q);
@@ -81,6 +90,7 @@ final class Storybook {
                 kinds.remove(k);
                 var a=new Adventure(p,Adventure.Source.QUEST,k,c.actor,c.q.id());
                 a.home=c.home;
+                // at most 4 even for a fairy who likes it: these get the rare marker
                 a.rare=weight(k,c.q)<=4;
                 if (prepare(p,a) && invite(p,a)) return true;
             }
@@ -88,6 +98,7 @@ final class Storybook {
         return false;
     }
 
+    /** How likely a kind is, compared with the others. A fairy is twice as likely to ask for something that suits her trait. */
     private static int weight(String kind,FairyProfile q) {
         int n=switch(kind) {
             case "memory","messenger" -> 1;
@@ -106,6 +117,7 @@ final class Storybook {
         return favourite?n*2:n;
     }
 
+    /** The nearest matching block at least 4 blocks away, so that there is something to walk to. */
     private static BlockPos nearest(ServerPlayer p,int r,Predicate<net.minecraft.world.level.block.state.BlockState> match) {
         BlockPos origin=p.blockPosition();
         BlockPos[] best={null};
@@ -116,6 +128,7 @@ final class Storybook {
         return best[0];
     }
 
+    /** Reads a place written by Adventures.address. Null if it is damaged, in another dimension or not loaded: never load a chunk for this. */
     private static BlockPos remembered(ServerPlayer p,String address) {
         int sep=address.indexOf('|');
         if (sep<0 || !address.substring(0,sep).equals(p.level().dimension().location().toString())) return null;
@@ -125,6 +138,7 @@ final class Storybook {
         } catch (NumberFormatException ignore) { return null; }
     }
 
+    /** A second fairy for the story: one who lives in the same house, or otherwise one who is out with you. */
     private static FairyProfile other(ServerPlayer p,Adventure a) {
         var d=p.getData(FairyCompanion.FAIRY_DATA);
         if (a.home!=null && p.level().isLoaded(a.home) && p.level().getBlockEntity(a.home) instanceof FairyHouseBlockEntity house) {
@@ -138,6 +152,10 @@ final class Storybook {
         return null;
     }
 
+    /**
+     * Whether this story can happen here and now. Also fills in what it needs: place, partner, item and the text on the card.
+     * It must not change the world or spend anything, because the player hasn't agreed yet.
+ */
     static boolean prepare(ServerPlayer p,Adventure a) {
         var q=a.profile(p);
         if (q==null) return false;
@@ -160,22 +178,26 @@ final class Storybook {
                     a.detail=FairyFavourite.of(p,b);
                     if (a.detail.isEmpty()) return false;
                 }
+                // only for a fairy you have known for at most 7 Minecraft days
                 if (a.kind.equals("neighbour") && FairyMemories.days(p,b)>7) return false;
                 a.objective=text(key,FairyPals.name(p,b.id()), a.detail.isEmpty()?Component.empty():FairyFavourite.name(a.detail));
             }
             case "pantry" -> {
                 if (a.home==null || !(level.getBlockEntity(a.home) instanceof FairyHouseBlockEntity house)) return false;
                 int n=house.pantryWheat(level);
+                // -1 means no chest at the house; 8 wheat is what tick() asks for
                 if (n<0 || n>=8) return false;
             }
             case "improve" -> {
                 if (a.home==null || !(level.getBlockEntity(a.home) instanceof FairyHouseBlockEntity house)) return false;
                 if (!Config.HOUSE_DECORATIONS.get()) return false;
                 house.measureComfort(level);
+                // Remember today's comfort. Any improvement on it counts; 5 is the most a house can have.
                 a.stage=house.comfort();
                 if (a.stage>=5) return false;
             }
             case "place" -> {
+                // She only asks for a favourite place while you are already in one.
                 a.detail=FairyBond.likes(p,q)[0];
                 if (!FairyBond.PLACES.containsKey(a.detail) || !FairyBond.inPlace(p,a.detail)) return false;
                 a.objective=text(key,Component.translatable("like.cubicdreams_fairy_companion.place."+a.detail));
@@ -183,6 +205,7 @@ final class Storybook {
             case "fear" -> {
                 var type=FairyArch.enemy(q);
                 if (type==null || level.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL || type.is(FairyArch.DREADS)) return false;
+                // Getting over a fear takes four stories, one step each. The timer store is only used here to save the number.
                 a.stage=(int)Math.min(4,q.timer("fearSteps"));
                 if (a.stage==4 || threats(p,q).isEmpty()) return false;
                 a.objective=text("fear."+a.stage,type.getDescription());
@@ -190,12 +213,14 @@ final class Storybook {
             case "taste" -> {
                 String origin=q.extra(FairyMemories.MET_BIOME);
                 if (origin.isEmpty()) return false;
+                // A taste of home: something from the biome where you met her. Dandelion fits everywhere else.
                 a.detail=origin.contains("cherry")?"pink_petals":origin.contains("jungle")?"cocoa_beans":
                     origin.contains("snow") || origin.contains("taiga")?"spruce_sapling":
                     origin.contains("lush")?"glow_berries":origin.contains("beach")?"sand":"dandelion";
                 a.objective=text(key,Component.translatable(origin),ingredient(a.detail).getDescription());
             }
             case "memory" -> {
+                // the most personal place first; not one you are practically standing in
                 for (String mark:List.of("our_place","boss_place","first_place")) {
                     BlockPos pos=remembered(p,q.extra(mark));
                     if (pos!=null && from.distSqr(pos)>36) { a.at=pos; a.detail=mark; break; }
@@ -205,6 +230,7 @@ final class Storybook {
             }
             case "view" -> {
                 long day=level.getDayTime()%24000;
+                // Asked in the afternoon, so there is time to walk to a good spot before sunset.
                 if (level.dimension()!=Level.OVERWORLD || !level.canSeeSky(from) || day<9000 || day>12400 || level.isRaining()) return false;
             }
             case "bloom","dream" -> {
@@ -247,6 +273,7 @@ final class Storybook {
                 m->m.isAlive() && FairyArch.isEnemy(q,m) && !FairyArch.isDread(m) && p.hasLineOfSight(m));
     }
 
+    /** The player agreed: set the time limit and show the trail. False if something disappeared in the meantime. */
     static boolean start(ServerPlayer p,Adventure a) {
         if (EXPLORE.contains(a.kind) || a.kind.equals("memory") || a.kind.equals("place"))
             a.expires=now(p)+Config.STORY_TRAVEL_TIME.get()*MINUTE;
@@ -257,6 +284,7 @@ final class Storybook {
             a.guided=true;
             FairyTrails.toBlock(p,a.at,a.profile(p).color(),(int)(a.expires-now(p)));
         }
+        // A race goes from the house to a spot near it and back, within one minute (1200 ticks).
         if (a.kind.equals("race")) {
             a.at=FairyQuests.spot(p.serverLevel(),a.home,8,12,net.minecraft.world.entity.EntityType.PLAYER,false);
             if (a.at==null) return false;
@@ -267,6 +295,7 @@ final class Storybook {
         if (a.kind.equals("together")) a.at=p.blockPosition();
         return true;
     }
+    /** The house still stands, is still yours, and the same fairy still lives in it. */
     private static boolean homeValid(ServerPlayer p,Adventure a) {
         return p.level().isLoaded(a.home) && p.level().getBlockEntity(a.home) instanceof FairyHouseBlockEntity house
                 && p.getUUID().equals(house.owner())
@@ -274,6 +303,7 @@ final class Storybook {
                 && java.util.Objects.equals(house.profileOf(p.serverLevel(),resident),a.profile(p));
     }
 
+    /** Once a second while the story runs: is the goal reached? For most kinds, progress counts seconds. */
     static void tick(ServerPlayer p,Adventure a) {
         var q=a.profile(p);
         var l=p.serverLevel();
@@ -281,6 +311,7 @@ final class Storybook {
             finish(p,a,false); return;
         }
         Entity actor=a.speaker(p);
+        // She is too far away or busy. Only wait; the time limit ends the story if it lasts.
         if (actor==null || !actor.isAlive() || actor.distanceToSqr(p)>32*32 || q.isAway() || FairyHouseBlockEntity.hiding(q)) return;
         var held=p.getMainHandItem();
         var pos=p.blockPosition();
@@ -291,12 +322,15 @@ final class Storybook {
             case "together","place","view" -> {
                 boolean ok=switch(a.kind) {
                     case "together" -> close && p.getDeltaMovement().horizontalDistanceSqr()<.01;
+                    // Sneaking is how the player says "this is the moment", so walking past doesn't finish it.
                     case "place" -> FairyBond.inPlace(p,a.detail) && p.isShiftKeyDown();
                     default -> l.canSeeSky(pos) && l.getDayTime()%24000>=11500 && l.getDayTime()%24000<=13500;
                 };
                 if (ok && !FairyChatter.busy(p)) {
                     if (++a.progress==2 && actor instanceof FairyEntity f && f.canWork())
+                        // after two quiet seconds she settles beside your head
                         f.play(t->p.getEyePosition().add(p.getLookAngle().cross(new Vec3(0,1,0)).scale(.43)).add(0,-.22,0),160);
+                    // only "together" sets a goal; the others take five seconds
                     done=a.progress>=(a.goal==0?5:a.goal);
                     if (done && a.kind.equals("place")) FairyManager.updateFairy(p,a.fairy,x->x.withExtra("our_place",address(p)));
                 }
@@ -316,6 +350,7 @@ final class Storybook {
             case "fear" -> {
                 for (var mob:threats(p,q)) {
                     double distance=p.distanceToSqr(mob);
+                    // Watch it from 8 blocks or more, then from closer, then see it get hurt, then see it hurt while close to you.
                     if (a.stage==0 && distance>=64 || a.stage==1 && distance<=64
                             || a.stage==2 && mob.hurtTime>0 || a.stage==3 && mob.getHealth()<mob.getMaxHealth() && distance<64) {
                         FairyManager.updateFairy(p,a.fairy,x->x.withTimer("fearSteps",a.stage+1));
@@ -334,6 +369,7 @@ final class Storybook {
                             && p.isShiftKeyDown() && ++a.progress>=5;
                     case "surprise" -> done=held.is(FairyCompanion.FAIRY_PIE.get()) && p.isShiftKeyDown();
                     case "race" -> {
+                        // Turning point reached: the way back is the second half.
                         if (a.stage==0 && close) {
                             a.stage=1;
                             FairyTrails.stop(p,a.at);
@@ -353,9 +389,11 @@ final class Storybook {
         if (done) finish(p,a,true);
     }
 
+    /** Pays out a finished story. Called once, from Adventures.finish. Items are small keepsakes, so stories can't be farmed. */
     static void reward(ServerPlayer p,Adventure a) {
         var q=a.profile(p);
         var l=p.serverLevel();
+        // The "shiny" thing can turn out to be a potato: always with a cheeky fairy, otherwise one time in four.
         boolean prank=a.kind.equals("shiny") && q!=null && (q.traitEnum()==FairyProfile.Trait.CHEEKY || p.getRandom().nextInt(4)==0);
         if (prank || Set.of("shiny","cache","bloom","dream","whispers").contains(a.kind)) {
             var s=new ItemStack(prank?Items.POTATO:a.kind.equals("bloom")?Items.PINK_PETALS:Items.AMETHYST_SHARD);
@@ -372,12 +410,14 @@ final class Storybook {
             if (!a.kind.equals("baby")) FairyManager.updateFairy(p,a.fairy,x->x.withHappiness(Math.min(100,x.happiness()+8)));
             FairyXp.earn(p,a.fairy,EXPLORE.contains(a.kind)?FairyXp.Source.DISCOVERY:FairyXp.Source.JOB,4);
             FairyDiary.add(p,a.fairy,"adventure","#story.cubicdreams_fairy_companion.done."+LittleMysteries.ending(a));
+            // whoever helped shares in the happiness and gets her own diary line
             UUID partner=a.partner!=null?a.partner:a.helper;
             if (partner!=null && !partner.equals(a.fairy) && p.getData(FairyCompanion.FAIRY_DATA).profile(partner)!=null) {
                 FairyManager.updateFairy(p,partner,x->x.withHappiness(Math.min(100,x.happiness()+5)));
                 FairyDiary.add(p,partner,"shared",a.name(p).getString());
                 FairyTeam.share(p,a.fairy,partner);
             }
+            // Sometimes she brings it up again 40 to 100 minutes later; see remember().
             if (p.getRandom().nextInt(100)<Config.STORY_FOLLOW.get()) {
                 FairyManager.updateFairy(p,a.fairy,x->x.withExtra("remember_story",a.kind)
                         .withTimer("recall_story",now(p)+between(p,40,100)));
@@ -388,6 +428,7 @@ final class Storybook {
         p.playNotifySound(FairyCompanion.SOUND_HAPPY.get(),net.minecraft.sounds.SoundSource.PLAYERS,.5f,1.2f);
     }
 
+    /** A fairy looks back on an old story with one line of chatter. Once per story, because the note is erased afterwards. */
     static boolean remember(ServerPlayer p) {
         if (p.tickCount%1200>=20 || FairyChatter.busy(p) || !FairyChatter.chatty()) return false;
         for (var f:FairyTeam.nearby(p)) {

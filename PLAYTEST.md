@@ -1,6 +1,6 @@
 # The first evening with Fairy Companion 2.0
 
-Start with a copy of your save. Back up the world, player data, server settings and previous mod files together. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1.266. Install only the 2.0.2 JAR for this mod, on the server and every client.
+Start with a copy of your save. Back up the world, player data, server settings and previous mod files together. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1.266. Install only the 2.0.3 JAR for this mod, on the server and every client.
 
 ## 2.0.1 and 2.0.2 upgrade checks
 
@@ -30,7 +30,7 @@ No need to finish a list to keep a friendship. Choose Quiet for invitations and 
 1. Compare your roster, leader, abilities, names, pets, marks, homes, ongoing trips and inventories before and after a restart. Check long names, different GUI scales, keyboard binds, sound and a resource pack. The full journal is private. A copied physical diary can be shared.
 2. Try two players in one base, one far away and two in different dimensions. Confirm different invitation times and no duplicate local calf when a friend declines. Check a disconnect during a story. Active games and invitations are session activities.
 3. Try a safe ring destination. Guests sneak within 16 blocks of the caster. Keep loaded, following pets within 32 blocks of each owner. Check the arrival count. Sitting pets stay unless enabled. Leave tied pets, mounted passengers and occupied mounts out of the test. Verify your pack's ownership and claim mods.
-4. Test your exact plain Allthemodium ingot in Fetch. Check the economy and excluded item tags. A trip borrows one sample and returns at most two ingots total for the Allthemodium namespace. Do not expect modified stacks to work.
+4. Test your exact plain Allthemodium ingot in Fetch. Check the economy and excluded item tags. A trip takes one sample and returns none to four, with equal odds. Do not expect modified stacks to work.
 5. Compare server tick time at your busiest base before and after the update, then repeat with several biome searches. Compare Swarm frame rates with full, reduced and minimal particles. Check for lag spikes on first login and after a dimension change.
 6. If you roll back, restore the matching world backup and old mod files together. A JAR swap alone cannot restore overwritten data.
 

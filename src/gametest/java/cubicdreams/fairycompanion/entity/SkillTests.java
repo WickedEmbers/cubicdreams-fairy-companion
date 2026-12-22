@@ -83,7 +83,7 @@ public class SkillTests {
     }
 
     @GameTest(template="arena",timeoutTicks=50)
-    public static void fetchGuaranteedExtraAndProtectsSpecialStacks(GameTestHelper h) {
+    public static void fetchGamblesAnyMaterialAndProtectsSpecialStacks(GameTestHelper h) {
         var p=player(h,8,0,8);
         teach(p,FairyTree.Branch.EXPLORER,5);
         summon(p);
@@ -94,15 +94,24 @@ public class SkillTests {
         h.assertTrue(FairyTrips.start(p,id,"fetch")!=null && held.getCount()==3 && !fairy(p).isAway(),"modified sample untouched");
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.GOLD_INGOT,3));
         h.assertTrue(FairyTrips.start(p,id,"fetch")==null && p.getMainHandItem().getCount()==2,"borrow one ingot");
-        var out=fairy(p).finds().getFirst();
-        h.assertTrue(out.is(Items.GOLD_INGOT) && out.getCount()>=2 && out.getCount()<=4,"sample plus extras");
+        int roll=Integer.parseInt(fairy(p).extra("trip_roll"));
+        var finds=fairy(p).finds();
+        h.assertTrue(roll==0 ? finds.isEmpty() : finds.size()==1 && finds.getFirst().is(Items.GOLD_INGOT) && finds.getFirst().getCount()==roll,
+                "she carries what she rolled: "+roll+" "+finds);
+        for (var item:java.util.List.of(Items.IRON_NUGGET,Items.REDSTONE,Items.DIAMOND,Items.RAW_COPPER,Items.QUARTZ,Items.ANCIENT_DEBRIS,Items.BLAZE_ROD,Items.NETHERITE_INGOT))
+            h.assertTrue(FairyTrips.fetchable(h.getLevel(),p.blockPosition(),new ItemStack(item)),"any material, from any dimension: "+item);
+        for (var item:java.util.List.of(Items.NETHER_STAR,Items.DRAGON_EGG,Items.DIAMOND_SWORD,Items.DIAMOND_BLOCK))
+            h.assertFalse(FairyTrips.fetchable(h.getLevel(),p.blockPosition(),new ItemStack(item)),"not a plain material: "+item);
         for (String metal:java.util.List.of("allthemodium","vibranium","unobtainium"))
             h.assertTrue(FairyTrips.atmIngot(net.minecraft.resources.ResourceLocation.parse("allthemodium:"+metal+"_ingot")),"ATM path "+metal);
         h.assertFalse(FairyTrips.atmIngot(net.minecraft.resources.ResourceLocation.parse("allthemodium:teleport_pad")),"no equipment");
-        for (int i=0;i<500;i++) {
-            int n=FairyTrips.fetchCount(new ItemStack(Items.OAK_LOG),p.getRandom());
-            h.assertTrue(n>=2 && n<=4,"no loss roll");
+        for (String metal:java.util.List.of("allthemodium","vibranium","unobtainium")) { // only there in the pack
+            var ingot=net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.parse("allthemodium:"+metal+"_ingot"));
+            if (ingot.isPresent()) h.assertTrue(FairyTrips.fetchable(h.getLevel(),p.blockPosition(),new ItemStack(ingot.get())),"fetches "+metal);
         }
+        int[] seen=new int[5];
+        for (int i=0;i<1000;i++) seen[FairyTrips.fetchRoll(p.getRandom())]++;
+        for (int n:seen) h.assertTrue(n>120 && n<280,"equal odds: "+java.util.Arrays.toString(seen));
         done(h,p);
     }
 

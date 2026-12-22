@@ -18,7 +18,7 @@ A chime, a small marker and a line from your fairy are the whole interruption. P
 
 A fairy first says hello. **Hear her out** shows what she has in mind. Use the buttons or their number keys, left to right. Escape closes the card. Time keeps moving and damage closes it too. Walking away is fine. The offer normally fades after 30 seconds. **Ask me later** gives a fairy one more chance 10–20 minutes later if she is still around. Animals cannot wait that long.
 
-Once you've said yes, K brings back your objective. Leaving an adventure takes a second confirmation. There's no affection penalty. A snack or potion you already used stays used. Invitations, active scenes and pending reminders end on disconnect. Preferences and cooldowns carry over.
+Once you've said yes, K brings back your objective. Leaving an adventure takes a second confirmation. There's no affection penalty, with one exception: if her stolen treasure stays gone, because you gave up or time ran out, she loses 5 happiness. A snack or potion you already used stays used. Invitations, active scenes and pending reminders end on disconnect. Preferences and cooldowns carry over.
 
 ## What they might get up to
 

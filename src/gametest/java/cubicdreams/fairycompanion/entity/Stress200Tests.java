@@ -48,6 +48,8 @@ public class Stress200Tests {
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.GOLD_INGOT));
         var err=FairyTrips.start(p,id,"fetch");
         h.assertTrue(err==null && p.getMainHandItem().isEmpty(),"sample not borrowed");
+        // 2.0.3: Fetch gambles again. These tests are about the delivery, so replace whatever she rolled with three ingots.
+        FairyManager.updateFairy(p,id,q->q.withFinds(List.of(new ItemStack(Items.GOLD_INGOT,3))).withExtra("trip_roll","3"));
         var away=p.getData(FAIRY_DATA).profile(id);
         int promised=away.finds().getFirst().getCount();
         var ops=p.registryAccess().createSerializationContext(NbtOps.INSTANCE);
@@ -78,6 +80,27 @@ public class Stress200Tests {
         boolean again=FairyTrips.giveFinds(p,f);
         remove(p);
         h.assertTrue(gave && !again && floor+inv==promised,"Fetch did not conserve promised total");
+        h.succeed();
+    }
+    /** 2.0.3: she lost it. She comes back with empty hands, a little sad, ready to be sent again after the cooldown. */
+    @GameTest(template="arena",batch="stressDelivery") public static void lostFetch(GameTestHelper h) {
+        clearArena(h);
+        var p=player(h,8,0,8);
+        teach(p,FairyTree.Branch.EXPLORER,5);
+        summon(p);
+        var id=fairy(p).id();
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.GOLD_INGOT));
+        h.assertTrue(FairyTrips.start(p,id,"fetch")==null,"off she goes");
+        FairyManager.updateFairy(p,id,q->q.withFinds(List.of()).withExtra("trip_roll","0").withHappiness(70).withAway("fetch",20));
+        FairyManager.tickSecond(p);
+        FairyTrips.tickSecond(p);
+        var f=FairyManager.entityOf(p,id);
+        var q=p.getData(FAIRY_DATA).profile(id);
+        h.assertTrue(f!=null && !q.isAway() && q.finds().isEmpty() && f.displayedItem().isEmpty(),"back with nothing");
+        h.assertTrue(q.happiness()==60,"a little sad about it: "+q.happiness());
+        h.assertFalse(FairyTrips.giveFinds(p,f),"nothing to collect");
+        h.assertTrue(p.getInventory().countItem(Items.GOLD_INGOT)+loose(p,Items.GOLD_INGOT)==0,"the ingot is gone");
+        remove(p);
         h.succeed();
     }
     @GameTest(template="arena",batch="stressDelivery") public static void normalFetch(GameTestHelper h){delivery(h,0);}

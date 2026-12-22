@@ -4,12 +4,18 @@
 
 A NeoForge mod for Minecraft 1.21.1: small, fuzzy, winged fairies that follow you, light the way, have moods, and each learn their own five skill trees as you spend time together. You befriend fairies by granting a wild fairy's wishes, and can keep several.
 
-**Version 2.0.2** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
+**Version 2.0.3** · Minecraft 1.21.1 · NeoForge 21.1.266 or newer for 1.21.1 · Java 21
 
-Install `cubicdreams_fairy_companion-1.21.1-2.0.2.jar` on both sides. Back up your save first. No other mod is required.
+Install `cubicdreams_fairy_companion-1.21.1-2.0.3.jar` on both sides. Back up your save first. No other mod is required.
 License: LGPL-3.0-or-later. The texts are in `COPYING.LESSER` and `COPYING`.
 
-### New in 2.0.2 — Hold On Tight
+### New in 2.0.3 — Fetch and Feelings
+
+- Fetch is a gamble again, with equal odds: she loses your item, brings only it back, or returns with two, three or four in all.
+- Fetch takes any plain material, from any dimension: ingots, raw materials, ores, gems, nuggets, dusts, plates, gears, rods, clumps, crystals and shards. Allthemodium, Vibranium and Unobtainium ingots are included, with the same odds. Storage blocks, Nether stars, dragon eggs, tools and changed items stay out. Packs can adjust the item tags `cubicdreams_fairy_companion:fetch_materials` and `cubicdreams_fairy_companion:never_found`.
+- When you give up on her stolen thing or time runs out, she is a little sad again and loses 5 happiness. Logging out or changing worlds costs nothing.
+
+### Earlier in 2.0.2 — Hold On Tight
 
 - The monster that steals your fairy's favourite thing keeps showing it. Mods that hand weapons to new monsters used to take it out of its hand. In one large pack this was the winter event of Born in Chaos (21 December to 10 January), and it changed 36 of 60 thieves in a test. The item itself was never lost.
 - She no longer invites you to fetch something when there is nothing nearby that she could ask for. Before, saying yes did nothing and still used up the waiting time.
@@ -196,7 +202,7 @@ Each bond feature has a switch under `bond.*`. Lines float above her head like c
 
 **Trips** (new in 0.16.0): from the Find tab a fairy can go away for a while. While she's away she isn't out and does nothing else; she comes back by herself, carrying the first find, and you take the finds by right-clicking her with an empty hand. She won't go while unhappy (below 25) or while she still holds finds from the last trip.
 - **Treasure hunter** (Explorer 2): 10 minutes away (played time). What she can find comes from what the area really holds: she samples ores, logs and plants in the 9×9 chunks around you, the loot of the biome's monsters and the chest loot of nearby structures. Where local loot is available, the first find is certain, each further one is a little less likely (about 4 finds a trip on average at Explorer 2, about 6 at tier 5). Each find rolls Minecraft's item rarity: uncommon 5 to 8%, rare 1 to 2%, epic 0.1 to 0.25% by tier; when the area has nothing that rare she brings the next lower kind. ATM metals and anything in the item tag `cubicdreams_fairy_companion:never_found` are never found. Cooldown 10 minutes at tier 2 down to 5 at tier 5; costs 3 happiness. Each trip also rolls a useful supply bundle unless disabled or denied by the item tag.
-- **Fetch held** (Explorer 5) borrows one eligible plain material from your main hand. A new trip takes 15 played minutes, brings back two to four including your sample, and has a 30-minute cooldown. Includes tagged ingots and three explicit Allthemodium ingots. See SKILLS.md for restrictions.
+- **Fetch held** (Explorer 5) gambles one plain material from your main hand. A trip takes 15 played minutes and has a 30-minute cooldown. Equal odds: she loses it, brings only it back, or returns with two, three or four in all. Includes tagged ingots and three explicit Allthemodium ingots. See SKILLS.md for restrictions.
 
 **Wild fairies** (new in 0.15.0): neutral troublemakers with a good heart. When a monster comes within 8 blocks they dart at it (one chasing a player first), make it glow, nudge and poke it (never below a quarter of its health, so the kill and its drops stay yours) and now and then lure it a few blocks off. Bosses are left alone. Now and then they give a player a harmless zap or a little push (never damage), and very rarely open a door (it closes again after 5 s) or peek into a chest or barrel (nothing is moved; off with `general.noGrief`).
 

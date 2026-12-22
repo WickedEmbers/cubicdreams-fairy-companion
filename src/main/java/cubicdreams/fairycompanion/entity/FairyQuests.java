@@ -59,7 +59,7 @@ public final class FairyQuests {
     public static final String TAG = "cubicdreams_fairy_companion_quest";
     /** Time to complete the original quests. AdventureClock controls the next offer. */
     public static int TICKS = 12000;
-    public static final int JOY = 30;
+    public static final int JOY = 30, SULK = 5;
     /** How far away the bottle and the thief turn up (tests have a small arena). */
     public static int BOTTLE_MIN = 16, BOTTLE_MAX = 32, NEMESIS_MIN = 24, NEMESIS_MAX = 48;
     /** Happiness she needs to ask. */
@@ -71,7 +71,7 @@ public final class FairyQuests {
         public UUID target;
         public final ItemStack item;
         public Vec3 lastPos;
-        public final long until;
+        public long until; // not final: tests let the time run out
         public boolean dropped;
         long nextRemind;
         /** 1.3.2 (): chat reminders so far. */
@@ -393,6 +393,7 @@ public final class FairyQuests {
         }
         if (now > q.until) {
             p.displayClientMessage(FairyVoice.msg(f, q.kind.equals("bottle") ? "message.cubicdreams_fairy_companion.quest_bottle_late" : "message.cubicdreams_fairy_companion.quest_nemesis_gone", name, q.item.getHoverName()), false);
+            sulk(p, q);
             end(p, false);
         }
     }
@@ -462,6 +463,24 @@ public final class FairyQuests {
         }
         p.serverLevel().playSound(null, p.blockPosition(), FairyCompanion.SOUND_HAPPY.get(), SoundSource.NEUTRAL, 1.0F, 1.3F);
         end(p, true);
+    }
+
+    /** 2.0.3: she's a little sad when her stolen thing stays gone. Other quests cost nothing. */
+    private static void sulk(ServerPlayer p, Quest q) {
+        if (q.kind.equals("nemesis")) FairyManager.updateFairy(p, q.fairy, x -> x.withHappiness(Math.max(0, x.happiness() - SULK)));
+    }
+
+    /** You gave up in the adventure menu. Logging out or changing worlds only ends the quest, without making her sad. */
+    static void giveUp(ServerPlayer p) {
+        Quest q = QUESTS.get(p.getUUID());
+        if (q == null) return;
+        if (q.kind.equals("nemesis")) {
+            FairyEntity f = speaker(p, q);
+            Component name = f != null ? f.getDisplayName() : Component.translatable("entity.cubicdreams_fairy_companion.fairy");
+            p.displayClientMessage(FairyVoice.msg(f, "message.cubicdreams_fairy_companion.quest_nemesis_gone", name, q.item.getHoverName()), false);
+            sulk(p, q);
+        }
+        end(p, false);
     }
 
     /** Ends the quest and takes away what it put in the world (the bottle, the monster, the dropped thing). */

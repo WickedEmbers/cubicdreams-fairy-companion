@@ -14,6 +14,11 @@ public final class AdventureClock {
     private AdventureClock() {}
     static final long MINUTE = 1200L;
     static long now(ServerPlayer p) { return p.server.overworld().getGameTime(); }
+    /**
+     * This player's saved schedule. The first call plans the first invitation and the first event at a random moment, so a
+     * new player isn't asked at once. Keys: quest and event (next allowed roll), nextCheck, ended, mode, busyUntil,
+     * again.<kind>, animal.<species>, history, visitor, nickname, name.<species>, builderRefill.
+ */
     static CompoundTag data(ServerPlayer p) {
         var world = FairyWorldData.get(p.server);
         var root = world.adventures;
@@ -29,13 +34,16 @@ public final class AdventureClock {
         return root.getCompound(key);
     }
     static void dirty(ServerPlayer p) { FairyWorldData.get(p.server).setDirty(); }
+    /** A random time between two numbers of minutes, in ticks. If high is below low, low is used. */
     static long between(ServerPlayer p, int low, int high) {
         return low * MINUTE + p.getRandom().nextInt(1 + Math.max(0, high - low) * (int) MINUTE);
     }
+    /** Sets a timer to this many ticks from now. A delay of 0 simply records "now". */
     static void delay(ServerPlayer p, String key, long ticks) {
         data(p).putLong(key, now(p) + ticks);
         dirty(p);
     }
+    /** When this player's last story ended or was offered, or null if there was none yet. */
     static Long last(ServerPlayer p) {
         var d = data(p);
         return d.contains("ended") ? d.getLong("ended") : null;
@@ -45,6 +53,7 @@ public final class AdventureClock {
     static void afterEvent(ServerPlayer p) {
         delay(p, "event", between(p, Config.EVENT_MIN_MINUTES.get(), Config.EVENT_MAX_MINUTES.get()));
     }
+    /** How often the player wants to be asked: normal, eager, quiet or busy. A timed "busy" wins until it runs out. */
     static String mode(ServerPlayer p) {
         var d = data(p);
         if (d.getLong("busyUntil") > now(p)) return "busy";
@@ -54,9 +63,14 @@ public final class AdventureClock {
     static boolean busy(ServerPlayer p) {
         return switch (mode(p)) { case "quiet", "busy" -> true; default -> false; };
     }
+    /**
+     * Whether this kind of story may start here: not too soon for this player, and not right next to another player's recent
+     * story. Without the second check, friends playing together would all be asked the same thing at once.
+ */
     public static boolean eligible(ServerPlayer p, String kind) {
         long t = now(p);
         if (data(p).getLong("again." + kind) > t) return false;
+        // 0 switches the check for nearby players off
         int r = Config.STORY_RANGE.get();
         if (r == 0) return true;
         var records = FairyWorldData.get(p.server).adventures.getList("nearby", Tag.TAG_COMPOUND);
@@ -64,6 +78,7 @@ public final class AdventureClock {
             var e = records.getCompound(i);
             if (!e.getString("dim").equals(p.level().dimension().location().toString())) continue;
             long wait = Config.STORY_STAGGER.get();
+            // the same story nearby has to wait longer than a different one
             if (kind.equals(e.getString("kind"))) wait = Math.max(wait, Config.STORY_DUPLICATE.get());
             if (t - e.getLong("at") < wait * MINUTE
                     && p.blockPosition().distSqr(BlockPos.of(e.getLong("pos"))) <= (double)r*r) return false;
@@ -82,6 +97,7 @@ public final class AdventureClock {
         e.putLong("pos", p.blockPosition().asLong());
         var nearby = world.adventures.getList("nearby", Tag.TAG_COMPOUND);
         long keep = Math.max(Config.STORY_STAGGER.get(), Config.STORY_DUPLICATE.get()) * MINUTE;
+        // Forget old entries here, so the saved list can't grow without end.
         nearby.removeIf(x -> t - ((CompoundTag)x).getLong("at") >= keep);
         nearby.add(e);
         world.adventures.put("nearby", nearby);

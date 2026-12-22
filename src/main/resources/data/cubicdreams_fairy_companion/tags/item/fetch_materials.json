@@ -1,1 +1,49 @@
-{ "replace": false, "values": [] }
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:raw_materials",
+      "required": false
+    },
+    {
+      "id": "#c:ores",
+      "required": false
+    },
+    {
+      "id": "#c:gems",
+      "required": false
+    },
+    {
+      "id": "#c:nuggets",
+      "required": false
+    },
+    {
+      "id": "#c:dusts",
+      "required": false
+    },
+    {
+      "id": "#c:plates",
+      "required": false
+    },
+    {
+      "id": "#c:gears",
+      "required": false
+    },
+    {
+      "id": "#c:rods",
+      "required": false
+    },
+    {
+      "id": "#c:clumps",
+      "required": false
+    },
+    {
+      "id": "#c:crystals",
+      "required": false
+    },
+    {
+      "id": "#c:shards",
+      "required": false
+    }
+  ]
+}

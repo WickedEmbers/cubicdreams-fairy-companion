@@ -113,6 +113,7 @@ public final class FairyTraining {
         /** 0.30.0: what to put back if she's caught (hotbar, sheep). */
         final List<FairyPranks.Takeback> takeback = new ArrayList<>();
         long nextShear, nextMilk, nextSapling, nextDust, nextTidy, nextDoors, nextPrankCheck, nextHarvest, nextBreak;
+        // Crops that couldn't be harvested, and when to try them again, so she doesn't fly to the same plant over and over.
         final Map<GlobalPos, Long> harvestRetry = new java.util.HashMap<>();
         final List<Undo> undo = new ArrayList<>();
         final List<Mess> mess = new ArrayList<>();
@@ -135,6 +136,7 @@ public final class FairyTraining {
 
     // ------------------------------------------------------------------ the check
 
+    /** /fairy refill: turns topping up the stack in your hand on or off. Returns the new setting. */
     public static boolean toggleRefill(ServerPlayer p) {
         var prefs=AdventureClock.data(p);
         boolean enabled=!prefs.getBoolean("builderRefill");
@@ -154,6 +156,7 @@ public final class FairyTraining {
                 || held.getCount()>held.getMaxStackSize()/4 || !held.getComponentsPatch().isEmpty()) return 0;
         int before=held.getCount();
         var inventory=p.getInventory();
+        // 9 to 35 is the backpack; 0 to 8, the hotbar, is left alone
         for (int slot=9;slot<36 && held.getCount()<held.getMaxStackSize();slot++) {
             var stack=inventory.getItem(slot);
             if (stack.isEmpty() || !ItemStack.isSameItemSameComponents(held,stack)) continue;
@@ -213,6 +216,7 @@ public final class FairyTraining {
             if (crop != null && f.startWork(() -> Vec3.atBottomCenterOf(crop).add(0, 0.9, 0), 100, () -> {
                 if (p.level() != level || f.level() != level || !Config.HARVEST.get() || !FairyManager.mayGrief(level, f)) return;
                 if (f.harvest(crop)) FairyManager.jobXp(p, 1);
+                // 600 ticks: 30 seconds
                 else m.harvestRetry.put(GlobalPos.of(level.dimension(), crop), level.getGameTime() + 600);
             })) return true;
         }

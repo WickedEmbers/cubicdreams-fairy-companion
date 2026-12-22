@@ -53,7 +53,7 @@ import java.util.Set;
  *       the 9×9 chunks around where she left (ores, wood and plants there, drops of the mobs of those biomes, chest loot of
  *       the structures there). Rarity odds and chain length grow with the tier. Costs 3 happiness.</li>
  *   <li><b>Fetch</b> (Explorer 5): hold an item this dimension generates naturally and ask; away 15 minutes, then 30
- *       minutes of cooldown. A stackable sample returns with 1 to 3 extra materials.</li>
+ *       minutes of cooldown. One in five each: lost it, nothing (your item back), 2, 3 or 4. Any plain material works.</li>
  * </ul>
  * The finds are picked when she leaves (the area is loaded then) and shown only when she's back: she holds them above
  * her head until you right-click her.
@@ -90,8 +90,8 @@ public final class FairyTrips {
             if (!fetchable(level, p.blockPosition(), held)) return FairyVoice.msg(q.traitEnum(), "message.cubicdreams_fairy_companion.fetch_refused", FairyManager.displayName(q.name()), held.getHoverName());
             ItemStack one = held.copyWithCount(1);
             held.shrink(1);
-            int roll = fetchCount(one,p.getRandom());
-            finds = List.of(one.copyWithCount(roll));
+            int roll = fetchRoll(p.getRandom());
+            finds = roll == 0 ? List.of() : List.of(one.copyWithCount(roll));
             next = q.withAway("fetch", Config.FETCH_TRIP_MINUTES.get() * 1200L).withExtra("trip_roll", Integer.toString(roll))
                     .withExtra("trip_item", BuiltInRegistries.ITEM.getKey(one.getItem()).toString());
         } else {
@@ -319,16 +319,19 @@ public final class FairyTrips {
     private static final TagKey<Item> INGOTS = TagKey.create(Registries.ITEM,ResourceLocation.fromNamespaceAndPath("c","ingots"));
     private static final TagKey<Item> FETCH_MATERIALS = TagKey.create(Registries.ITEM,FairyCompanion.id("fetch_materials"));
 
+    /** The three special ingots of Allthemodium. */
     static boolean atmIngot(ResourceLocation key) {
         return "allthemodium".equals(key.getNamespace()) && switch (key.getPath()) {
             case "allthemodium_ingot","vibranium_ingot","unobtainium_ingot" -> true;
             default -> false;
         };
     }
-    static int fetchCount(ItemStack sample, RandomSource random) {
-        if (BuiltInRegistries.ITEM.getKey(sample.getItem()).getNamespace().equals("allthemodium")) return 2;
-        return Math.min(sample.getMaxStackSize(),2+random.nextInt(3));
-    }
+    /**
+     * The gamble, equal odds each: 0 she lost it, 1 only your item comes back, 2 to 4 that many in all.
+     * 2.0.3: back from a sure gain of 1 to 3, and the same for every material, Allthemodium's ingots included.
+ */
+    static int fetchRoll(RandomSource random) { return random.nextInt(5); }
+
     /** A sample must be a plain material. Never duplicate the contents or modifications of a stack. */
     static boolean fetchable(ServerLevel level, BlockPos at, ItemStack held) {
         if (held.isEmpty() || held.getMaxStackSize()<2 || held.isDamageableItem()

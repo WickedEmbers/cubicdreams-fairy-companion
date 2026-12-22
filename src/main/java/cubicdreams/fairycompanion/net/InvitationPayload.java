@@ -9,6 +9,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /** Private to the recipient. A marker never opens a screen. */
+// page: what to show; InvitationScreen lists the pages and their buttons. token: goes back with the answer.
+// entity: who gets the marker, or -1. color: her portrait, or -1 for none.
 public record InvitationPayload(String page, String token, int entity, int color, Component name, Component text)
         implements CustomPacketPayload {
     public static final Type<InvitationPayload> TYPE = new Type<>(FairyCompanion.id("invitation"));

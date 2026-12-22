@@ -33,7 +33,7 @@ public final class SelfTest {
 
     private static final Logger LOG = LoggerFactory.getLogger("FairySelfTest");
     private static final boolean ON = Boolean.getBoolean("cubicdreams_fairy_companion.selftest");
-    /** Optional: only test classes whose simple name contains this (for a quick run). */
+    /** Optional: only test classes whose simple name contains this, or one of these separated by commas (for a quick run). */
     private static final String ONLY = System.getProperty("cubicdreams_fairy_companion.selftest.only", "");
     /** Every class marked {@code @GameTestHolder} in this jar, from NeoForge's own scan, so a new test class can't be forgotten here. */
     private static java.util.List<Class<?>> testClasses() {
@@ -58,7 +58,7 @@ public final class SelfTest {
         if (!ON) return;
         int n = 0;
         for (Class<?> c : testClasses()) {
-            if (!ONLY.isEmpty() && !c.getSimpleName().contains(ONLY)) continue;
+            if (!ONLY.isEmpty() && java.util.Arrays.stream(ONLY.split(",")).noneMatch(c.getSimpleName()::contains)) continue;
             for (Method m : c.getDeclaredMethods()) if (m.isAnnotationPresent(net.minecraft.gametest.framework.GameTest.class)) { GameTestRegistry.register(m, Set.of(FairyCompanion.MODID)); n++; }
         }
         LOG.info("FAIRY SELFTEST registered {} methods, {} test functions", n, GameTestRegistry.getAllTestFunctions().size());

@@ -60,6 +60,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         tag.putIntArray("SinceWelcome", since.clone());
     }
 
+    /** Copies as many counters as fit. An older save may have fewer of them. */
     private static void readCounts(CompoundTag tag, String key, int[] dst) {
         int[] saved = tag.getIntArray(key);
         java.util.Arrays.fill(dst, 0);
@@ -92,6 +93,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
     public static final int NO_SPAWN_UP = 16;
     private int residents;
 
+    /**
+     * How far the house reaches, for chores and against monsters: a number of blocks per assigned fairy, between a minimum and
+     * a maximum. No fairies, no reach. If the maximum is 0 (no protection from monsters), chores use 32.
+ */
     public static int homeRadius(int assigned) {
         int count = Math.min(assigned, Config.HOUSE_CAPACITY.get());
         if (count <= 0) return 0;
@@ -100,12 +105,14 @@ public class FairyHouseBlockEntity extends BlockEntity {
                 count * Config.HOUSE_RADIUS_PER_FAIRY.get()));
     }
 
+    /** Counts the fairies assigned here and notes it for the spawn check, which runs far too often to look it up. */
     private void updateResidents(ServerLevel level, Map<UUID, GlobalPos> homes) {
         var here = GlobalPos.of(level.dimension(), worldPosition);
         residents = java.util.Collections.frequency(homes.values(), here);
         GUARDED.computeIfAbsent(level.dimension(), k -> new HashMap<>()).put(worldPosition, residents);
     }
 
+    /** Who lives where, also while the owner is offline. */
     private Map<UUID, GlobalPos> savedHomes(ServerLevel level) {
         return owner == null ? Map.of() : FairyWorldData.get(level.getServer()).residences.getOrDefault(owner, Map.of());
     }
@@ -162,6 +169,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         if (Config.HOUSE_MOMENTS.get() && Config.HOUSE_PLAY.get() && t>=be.playAfter) {
             long shifted=t+10L*Math.floorMod(pos.hashCode(),6);
             int beat=Math.floorMod(shifted-7,60);
+            // One scene of seven seconds a minute. "shifted" gives each house its own moment, so neighbours don't start together.
             if (beat<7 && !be.shown.isEmpty() && !be.partying(level)) be.performPlay(level,beat,Math.floorDiv(shifted-7,60));
         }
         if (Config.HOUSE_MOMENTS.get()) be.moments(level); // 1.3.0
@@ -206,6 +214,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
     private long choreDay = -1;
     /** 1.2.0: the next helper to start the round, so they take turns. */
     private int turn;
+    /** Starts the "today" counters again when a new Minecraft day begins. */
     private void checkDay() {
         if (level == null) return;
         long day = level.getDayTime() / 24000L;
@@ -215,6 +224,7 @@ public class FairyHouseBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** Counts a finished chore, both for today and for the report when you come home. */
     private void count(int kind, int n) {
         checkDay();
         today[kind] += n;
@@ -305,15 +315,18 @@ public class FairyHouseBlockEntity extends BlockEntity {
         return l;
     }
 
+    /** In her bottle: she hides at 0 happiness and only comes out again at 10 (see FairyFocus). */
     public static boolean hiding(FairyProfile q) {
         return q.happiness() <= 0 || cubicdreams.fairycompanion.entity.FairyFocus.hiding(q);
     }
 
+    /** Below 25 happiness she rests at home and does no chores. */
     public boolean canWork(ServerLevel level, WildFairyEntity w) {
         FairyProfile q = profileOf(level, w);
         return q != null && q.happiness() >= 25 && !hiding(q);
     }
 
+    /** The fairies at home who feel well enough to work. */
     private List<WildFairyEntity> workers(ServerLevel level) {
         var active = helpers(level);
         active.removeIf(w -> !canWork(level, w));
@@ -581,8 +594,10 @@ public class FairyHouseBlockEntity extends BlockEntity {
     /** When you were last within {@link #AWAY_RANGE} (game time), saved. */
     private long lastNear;
     private boolean welcomeDue;
+    // No scene before this moment: after a welcome, the greeting gets ten seconds first.
     private long playAfter;
 
+    /** Plays one second of a home scene, but only while the owner is within 32 blocks to see it. */
     HomePlay.Scene performPlay(ServerLevel level,int beat,long turn) {
         if (owner==null || !(level.getPlayerByUUID(owner) instanceof ServerPlayer p)
                 || !p.isAlive() || p.isSpectator() || p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(worldPosition))>32*32)

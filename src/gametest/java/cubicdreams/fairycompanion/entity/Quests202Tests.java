@@ -40,6 +40,34 @@ public final class Quests202Tests {
         });
     }
 
+    /** 2.0.3: she loses a little happiness when her thing stays gone, by time or by giving up, but not when the quest just ends. */
+    @GameTest(template = "arena", batch = "quests202", timeoutTicks = 60)
+    public static void sheSulksOverHerLostThing(GameTestHelper h) {
+        clearArena(h);
+        var p = player(h, 8, 0, 8);
+        summon(p);
+        int min = FairyQuests.NEMESIS_MIN, max = FairyQuests.NEMESIS_MAX;
+        boolean shy = FairyQuests.LIGHT_SHY;
+        h.runAfterDelay(2, () -> {
+            try {
+                FairyQuests.NEMESIS_MIN = 3; FairyQuests.NEMESIS_MAX = 6; FairyQuests.LIGHT_SHY = false;
+                for (String how : java.util.List.of("time", "give up", "log out")) {
+                    FairyManager.updateLeader(p, q -> q.withExtra("enemy", "minecraft:zombie").withExtra("favourite", "minecraft:apple").withHappiness(60));
+                    h.assertTrue(FairyQuests.startNemesis(p, FairyManager.get(p)), "she asks: " + how);
+                    switch (how) {
+                        case "time" -> { FairyQuests.of(p).until = 0; FairyQuests.tickSecond(p); }
+                        case "give up" -> FairyQuests.giveUp(p);
+                        default -> FairyQuests.forget(p);
+                    }
+                    h.assertTrue(FairyQuests.of(p) == null, "over: " + how);
+                    int want = how.equals("log out") ? 60 : 55;
+                    h.assertTrue(fairy(p).happiness() == want, how + ": " + fairy(p).happiness() + ", expected " + want);
+                }
+            } finally { FairyQuests.NEMESIS_MIN = min; FairyQuests.NEMESIS_MAX = max; FairyQuests.LIGHT_SHY = shy; }
+            done(h, p);
+        });
+    }
+
     /** She only offers "fetch me three things" where three things can be found. */
     @GameTest(template = "arena", batch = "quests202", timeoutTicks = 60)
     public static void noFetchInvitationShePromisesInVain(GameTestHelper h) {

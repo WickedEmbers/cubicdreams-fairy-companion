@@ -13,6 +13,7 @@ import static cubicdreams.fairycompanion.entity.Adventures.text;
 final class LittleMysteries {
     private LittleMysteries() {}
 
+    /** Whether the mystery can start here. Called from Storybook.prepare, so it must not change anything in the world. */
     static boolean setup(ServerPlayer p, Adventure a) {
         return switch (a.kind) {
             case "post" -> {
@@ -27,6 +28,11 @@ final class LittleMysteries {
         };
     }
 
+    /**
+     * Once a second. Returns true when it is solved. detail then holds the ending the player chose.
+     * post: go to the letter, sneak with a flower or an empty hand, go back. compass: look up, down, then to the horizon.
+     * portrait: sneak and look at one animal for three seconds.
+ */
     static boolean tick(ServerPlayer p, Adventure a, boolean close) {
         if (!Adventures.safe(p)) return false;
         switch (a.kind) {
@@ -50,6 +56,7 @@ final class LittleMysteries {
             case "compass" -> {
                 if (!p.level().canSeeSky(p.blockPosition())) return false;
                 double y=p.getLookAngle().y;
+                // y of the view direction: 1 is straight up, -1 straight down, 0 level
                 if (a.stage==0 && y>.85) {
                     a.stage=1;
                     clue(p,a,"boots");
@@ -62,6 +69,7 @@ final class LittleMysteries {
                 }
             }
             case "portrait" -> {
+                // The animal the player looks at: follow the line of sight for 9 blocks and take the first box it hits.
                 Animal subject=null;
                 if (p.isShiftKeyDown()) {
                     Vec3 eye=p.getEyePosition(), end=eye.add(p.getLookAngle().scale(9));
@@ -75,6 +83,7 @@ final class LittleMysteries {
                     }
                 }
                 if (subject==null) { a.progress=0; return false; }
+                // looking at another animal starts the count again
                 if (!subject.getUUID().equals(a.subject)) { a.subject=subject.getUUID(); a.progress=0; }
                 p.serverLevel().sendParticles(p,ParticleTypes.HAPPY_VILLAGER,false,subject.getX(),
                         subject.getY()+subject.getBbHeight(),subject.getZ(),FairyFx.count(p,2),.2,.1,.2,0);
@@ -87,12 +96,14 @@ final class LittleMysteries {
         return false;
     }
 
+    /** Tells the player the next step. It also becomes the objective, so the talk key (K) repeats it. */
     static void clue(ServerPlayer p,Adventure a,String key) {
         a.objective=text("clue."+key);
         p.displayClientMessage(a.objective,false);
         p.serverLevel().sendParticles(p,ParticleTypes.END_ROD,false,p.getX(),p.getY()+1.2,p.getZ(),FairyFx.count(p,6),.3,.3,.3,.02);
     }
 
+    /** The text key of the ending. Mysteries have several ("post.garden"); every other kind has one. */
     static String ending(Adventure a) {
         return switch(a.kind) {
             case "post","compass","portrait" -> a.kind+"."+a.detail;

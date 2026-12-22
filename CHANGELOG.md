@@ -2,6 +2,12 @@
 
 Every version, newest first.
 
+### 2.0.3 (2026-12-22) — Fetch and Feelings
+
+- Fetch is a gamble again, with equal odds: she loses your item, brings only it back, or returns with two, three or four in all.
+- Fetch takes any plain material, from any dimension: ingots, raw materials, ores, gems, nuggets, dusts, plates, gears, rods, clumps, crystals and shards. Allthemodium, Vibranium and Unobtainium ingots are included, with the same odds. Storage blocks, Nether stars, dragon eggs, tools and changed items stay out. Packs can adjust the item tags `cubicdreams_fairy_companion:fetch_materials` and `cubicdreams_fairy_companion:never_found`.
+- When you give up on her stolen thing or time runs out, she is a little sad again and loses 5 happiness. Logging out or changing worlds costs nothing.
+
 ### 2.0.2 (2026-12-22) — Hold On Tight
 
 - The monster that steals your fairy's favourite thing keeps showing it. Mods that hand weapons to new monsters used to take it out of its hand. In one large pack this was the winter event of Born in Chaos (21 December to 10 January), and it changed 36 of 60 thieves in a test. The item itself was never lost.

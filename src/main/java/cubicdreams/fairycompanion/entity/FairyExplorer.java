@@ -261,6 +261,7 @@ public final class FairyExplorer {
     // ------------------------------------------------------------------ find
 
     /** Biome search radius (blocks) by Explorer tier: farther from tier 3. */
+    /** Search distance for biomes. The longer distances only apply while the server still uses the original values. */
     static int biomeRadius(int tier) {
         var values = Config.FIND_BIOME_RADIUS.get();
         if (Config.EXTENDED_SEARCH.get() && values.equals(Config.FIND_BIOME_RADIUS.getDefault()))
@@ -270,6 +271,7 @@ public final class FairyExplorer {
     /** Structure search radius (chunks) by Explorer tier: farther from tier 4. */
     static int structureRadius(int tier) { return (int) Config.byTier(Config.FIND_STRUCTURE_RADIUS.get(), tier); }
     /** Sight radius (blocks) by Explorer tier. */
+    /** As with biomes: a distance somebody set by hand is never overruled. */
     static int sightRadius(int tier) {
         var values=Config.SIGHT_RADIUS.get();
         if (Config.EXTENDED_SEARCH.get() && values.equals(Config.SIGHT_RADIUS.getDefault()))
@@ -721,6 +723,7 @@ public final class FairyExplorer {
 
     private static final TagKey<Block> UNSAFE_RING = TagKey.create(Registries.BLOCK, FairyCompanion.id("unsafe_ring"));
 
+    /** Nothing dangerous or liquid anywhere in the space the body takes up. */
     private static boolean clearOfHazards(ServerLevel level, AABB box) {
         AABB inner = box.deflate(1.0e-6);
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(inner.minX, inner.minY, inner.minZ),

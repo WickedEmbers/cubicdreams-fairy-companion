@@ -13,6 +13,7 @@ import java.util.List;
 
 /** Client-side pagination uses the actual font, including the player's resource pack. */
 public final class JournalScreen extends Screen {
+    // Size of the book in pixels, and how many lines fit on a page.
     private static final int W=306, H=208, ROWS=12;
     private static final String[] TABS={"bonds","stories","diary","letters"};
     private final JournalPayload data;
@@ -28,6 +29,7 @@ public final class JournalScreen extends Screen {
         this.data=data;
         this.parent=parent;
     }
+    /** Opens over the game, the fairy menu or the chat, but never over anything else. Closing returns to the fairy menu. */
     public static void open(JournalPayload data) {
         var mc=Minecraft.getInstance();
         if (mc.player==null || !mc.player.isAlive()) return;
@@ -47,6 +49,7 @@ public final class JournalScreen extends Screen {
         int next=Math.clamp(page+by,0,pages.size()-1);
         if (page!=next) { page=next; rebuildWidgets(); }
     }
+    /** Splits the chapter into pages. Tales and letters each start on a new page; diary lines share one if they fit whole. */
     private void paginate() {
         List<String> entries=switch(tab) {
             case 0 -> data.friends();
@@ -66,6 +69,7 @@ public final class JournalScreen extends Screen {
             }
             if (!sheet.isEmpty()) sheet.add(FormattedCharSequence.EMPTY);
             for (var line:lines) {
+                // longer than a page: carry on on the next
                 if (sheet.size()==ROWS) { sheet=new ArrayList<>(); pages.add(sheet); }
                 sheet.add(line);
             }
@@ -96,11 +100,13 @@ public final class JournalScreen extends Screen {
         return true;
     }
     @Override public boolean keyPressed(int key,int scan,int mods) {
+        // 263 and 262 are the left and right arrow keys, 49 to 52 the keys 1 to 4
         if (key==263 || key==262) { turn(key==263 ? -1 : 1); return true; }
         if (key>=49 && key<=52) { chapter(key-49); return true; }
         return super.keyPressed(key,scan,mods);
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float pt) {
+        // From back to front: dark background, purple cover, spine, page, bookmark.
         g.fill(0,0,width,height,0x800E101B);
         g.fill(x-2,y-2,x+W+2,y+H+2,0xFF231827);
         g.fillGradient(x,y,x+W,y+H,0xFF4B305D,0xFF222239);

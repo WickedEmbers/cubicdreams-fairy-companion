@@ -16,9 +16,11 @@ import java.util.UUID;
 
 /** A seven-second scene using only the home's existing residents. No saved actors or items. */
 final class HomePlay {
+    // FIREFLY is for one fairy, CHASE for a pair, SPAR for rivals and sometimes friends. LULLABY needs a sitting pet.
     enum Scene { FIREFLY, CHASE, SPAR, LULLABY, GARDEN }
     private HomePlay() {}
 
+    /** Picks the scene. turn counts the minutes, so scenes take turns without anything being saved. */
     static Scene choose(boolean pair, boolean rivals, boolean night, boolean pet, long turn) {
         if (pet && (night || turn%3==0)) return Scene.LULLABY;
         if (turn%3==1) return Scene.GARDEN;
@@ -26,6 +28,7 @@ final class HomePlay {
         return Scene.FIREFLY;
     }
 
+    /** Where a fairy should be. beat is the second within the scene (0 to 6), index says which of the two she is. */
     static Vec3 point(Scene scene, Vec3 c, int beat, int index) {
         double a=beat*Math.PI/3 + index*Math.PI;
         return switch (scene) {
@@ -37,6 +40,7 @@ final class HomePlay {
         };
     }
 
+    /** One second of the scene. Works everything out from beat and turn again, so nothing has to be stored between calls. */
     static Scene perform(FairyHouseBlockEntity home, ServerLevel level, List<WildFairyEntity> actors,
                          ServerPlayer owner, int beat, long turn) {
         if (actors.isEmpty()) return null;
@@ -50,6 +54,7 @@ final class HomePlay {
             if (other==first) continue;
             var b=home.profileOf(level,other);
             if (b==null) continue;
+            // Anyone will do, but her best friend or rival is better.
             if (second==null) second=other;
             if (!Config.PALS.get()) continue;
             if (b.id().equals(FairyPals.rival(q)) || b.id().equals(FairyPals.friend(q))) {
@@ -59,6 +64,7 @@ final class HomePlay {
             }
         }
         UUID favourite=knownPet(q.extra("pet_id"));
+        // Only sitting pets, close to the house: they stay where they are. Her favourite goes first.
         var pets=level.getEntitiesOfClass(TamableAnimal.class,new AABB(home.getBlockPos()).inflate(3),
                 e -> e.isAlive() && e.isOwnedBy(owner) && e.isInSittingPose());
         var pet=pets.stream().filter(e -> e.getUUID().equals(favourite)).findFirst()
@@ -69,6 +75,7 @@ final class HomePlay {
             var fairy=i==0 ? first : second;
             Vec3 target=point(scene,stage,beat,i);
             var box=fairy.getBoundingBox().move(target.subtract(fairy.position()));
+            // Skip this move if she would end up in a wall, in water or in a chunk that isn't loaded.
             if (!level.hasChunkAt(BlockPos.containing(target)) || !level.noCollision(fairy,box)
                     || !level.getFluidState(BlockPos.containing(target)).isEmpty()) continue;
             fairy.dartTo(target);
@@ -84,6 +91,7 @@ final class HomePlay {
         return scene;
     }
 
+    /** Reads a saved id, or null if there is none or it is damaged. */
     private static UUID knownPet(String id) {
         try { return id.isEmpty() ? null : UUID.fromString(id); }
         catch (IllegalArgumentException ex) { return null; }

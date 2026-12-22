@@ -14,6 +14,7 @@ import java.util.UUID;
 /** A companion gets help from others around her. Solo play has no penalty. */
 public final class FairyTeam {
     private FairyTeam() {}
+    /** Your fairies who can take part right now: out, within 16 blocks, not stopped, hiding or away, and at least 25 happy. */
     static List<FairyEntity> nearby(ServerPlayer p) {
         var data=p.getData(FairyCompanion.FAIRY_DATA);
         return FairyManager.all(p).stream().filter(f -> {
@@ -23,9 +24,11 @@ public final class FairyTeam {
         }).toList();
     }
     static int size(ServerPlayer p) { return nearby(p).size(); }
+    /** Whether that fairy is her best friend or rival. */
     static boolean paired(FairyProfile q,UUID id) {
         return Config.PALS.get() && id!=null && (id.equals(FairyPals.friend(q)) || id.equals(FairyPals.rival(q)));
     }
+    /** Once a minute: fairies near each other give each other sparkle. Friends and rivals count double, up to three shares. */
     public static void minute(ServerPlayer p) {
         if (!p.isAlive() || p.isSpectator() || Config.STORY_BOND.get()==0) return;
         var group=nearby(p);
@@ -39,10 +42,12 @@ public final class FairyTeam {
             if (n==0) continue;
             int amount=Math.min(n,3)*Config.STORY_BOND.get();
             FairyManager.updateFairy(p,q.id(),x->x.withSparkle(x.currentSparkle()+amount)
+                    // each fairy also has her own saved timer, so she gets this at most once a minute whatever calls it
                     .withTimer("team_light",AdventureClock.now(p)+1200));
             p.serverLevel().sendParticles(p,ParticleTypes.END_ROD,false,f.getX(),f.getY(),f.getZ(),FairyFx.count(p,2),.12,.1,.12,.02);
         }
     }
+    /** A fairy nearby who can heal an animal: she knows Dewdrop and has the 4 sparkle it costs. */
     static FairyProfile healer(ServerPlayer p) {
         var d=p.getData(FairyCompanion.FAIRY_DATA);
         for (var f:nearby(p)) {
@@ -51,6 +56,7 @@ public final class FairyTeam {
         }
         return null;
     }
+    /** Two fairies did something together: it counts for their friendship, and they draw a heart in the air. */
     static void share(ServerPlayer p, UUID a, UUID b) {
         if (a==null || b==null || a.equals(b)) return;
         var d=p.getData(FairyCompanion.FAIRY_DATA);
@@ -71,6 +77,7 @@ public final class FairyTeam {
             f.play(new FairyEntity.Routine() {
                 public Vec3 at(int t) {
                     double u=Math.PI*t/42;
+                    // The well-known heart curve. Each fairy flies one half, because sign mirrors it.
                     return origin.add(side.scale(sign*.55*Math.pow(Math.sin(u),3)))
                             .add(0,.04*(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u)),0);
                 }

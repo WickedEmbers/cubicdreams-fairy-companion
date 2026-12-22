@@ -16,14 +16,23 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+/**
+ * The card at the bottom of the screen for invitations, settings and the little games. It only shows what the server sends
+ * and reports which button was pressed. The server decides everything, including whether that button was allowed.
+ */
 @EventBusSubscriber(modid = FairyCompanion.MODID, value = Dist.CLIENT)
 public final class InvitationScreen extends Screen {
+    // The invitation that waits for an answer. Drawn above the speaker until the server sends "clear".
     private static InvitationPayload marker;
     private final InvitationPayload card;
     private int x, y, w, h;
+    // Bell game: notes is the tune to repeat ("012"), answer is what the player has played so far.
     private String notes = "", answer = "";
+    // clock counts ticks since the tune started. lit is the bell that shines (-1 for none), for fade more ticks.
     private int clock, lit = -1, fade;
+    // True once an answer was sent, so closing the card afterwards doesn't also report "bye".
     private boolean submitted;
+    /** Whether a card belongs to a game. Closing one tells the server, so the fairy doesn't wait for three minutes. */
     private static boolean playing(String page) {
         return page.startsWith("bells") || page.startsWith("path") || page.startsWith("play")
                 || page.equals("hero") || page.equals("turn") || page.equals("read");
@@ -42,6 +51,7 @@ public final class InvitationScreen extends Screen {
         PacketDistributor.sendToServer(new FairyActionPayload(FairyActionPayload.TALK, action));
     }
 
+    /** A message from the server: set the marker, clear it, or show a card. */
     public static void receive(InvitationPayload p) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
@@ -55,6 +65,7 @@ public final class InvitationScreen extends Screen {
                 if (mc.screen instanceof InvitationScreen s && s.card.token().equals(p.token())) s.onClose();
             }
             default -> {
+                // Never replaces another screen, such as an open chest, and doesn't open while you are being hit.
                 if (mc.player.hurtTime == 0 && (mc.screen == null || mc.screen instanceof InvitationScreen || mc.screen instanceof FairyScreen))
                     mc.setScreen(new InvitationScreen(p));
                 else if (playing(p.page())) send("bye|"+p.token());
@@ -64,6 +75,7 @@ public final class InvitationScreen extends Screen {
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { marker = null; }
 
+    /** The "?" or star with her name above the speaker. */
     @SubscribeEvent public static void label(RenderNameTagEvent e) {
         if (marker == null || marker.entity() != e.getEntity().getId() || Minecraft.getInstance().options.hideGui) return;
         boolean rare = marker.page().equals("rare");
@@ -76,6 +88,7 @@ public final class InvitationScreen extends Screen {
     @Override public void tick() {
         if (minecraft.player == null || !minecraft.player.isAlive() || minecraft.player.hurtTime > 0) { onClose(); return; }
         if (!notes.isEmpty()) {
+            // Plays the tune: a short wait of 12 ticks, then one bell every 14. After that the buttons work.
             if (fade>0 && --fade==0) lit=-1;
             int beat=++clock-12;
             if (beat>=0 && beat%14==0 && beat/14<notes.length()) ring(notes.charAt(beat/14)-'0');
@@ -83,18 +96,21 @@ public final class InvitationScreen extends Screen {
         }
     }
 
+    /** Lights up a bell and plays it, only for this player. */
     private void ring(int i) {
         lit=i;
         fade=9;
         minecraft.player.playSound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.value(),.52f,
                 switch(i) { case 0 -> .75f; case 1 -> 1f; default -> 1.5f; });
     }
+    /** Starts the tune from the beginning. The bells can't be pressed while it plays. */
     private void replay() {
         answer="";
         clock=fade=0;
         lit=-1;
         for (int i=0;i<3;i++) choices.get(i).active=false;
     }
+    /** A button was pressed. In the bell game, the first three buttons are bells; the answer goes out once it is complete. */
     private void choose(String action,int i) {
         if (submitted) return;
         if (!notes.isEmpty()) {
@@ -112,7 +128,9 @@ public final class InvitationScreen extends Screen {
 
     @Override protected void init() {
         choices.clear();
+        // The tune is part of the page name, for example "bells012".
         if (card.page().matches("bells[012]{2,4}")) notes=card.page().substring(5);
+        // The buttons for each page. Each name is also the action sent to the server and the last part of the text key.
         String[] actions = switch (notes.isEmpty()?card.page():"bells") {
             case "idle" -> new String[]{"normal","busy","quiet","eager","busy15","busy30","busy60","close","play"};
             case "playGroup" -> new String[]{"bells","tale","reread","nextPal","bye"};
@@ -148,6 +166,7 @@ public final class InvitationScreen extends Screen {
     }
 
     @Override public boolean keyPressed(int key, int scan, int mods) {
+        // 49 is the key "1": the number keys press the buttons in order
         if (key >= 49 && key < 49+choices.size()) { if (choices.get(key-49).active) choices.get(key-49).onPress(); return true; }
         return super.keyPressed(key, scan, mods);
     }
@@ -164,6 +183,7 @@ public final class InvitationScreen extends Screen {
         g.drawString(font, font.plainSubstrByWidth(title.getString(), w-60),tx,y+13,0xFFFFD789);
         int at = y+31;
         for (var line : lines) {
+            // very long text: stop before it runs into the buttons
             if (at+9 > choices.getFirst().getY()) break;
             g.drawString(font,line,x+12,at,0xFFFFF1F7,false);
             at+=10;
@@ -173,6 +193,7 @@ public final class InvitationScreen extends Screen {
             int row=choices.getFirst().getY()-17;
             g.drawString(font,Component.translatable(KEY+(listening?"watch":"echo")),x+12,row,0xFFFFD789,false);
             for (int j=0;j<notes.length();j++) {
+                // one small slot per note: shows the bell that is sounding, or what the player has played
                 int left=x+w-14-20*(notes.length()-j);
                 int value=listening ? (clock>=12 && (clock-12)/14==j ? lit : -1)
                         : j<answer.length()?answer.charAt(j)-'0':-1;
