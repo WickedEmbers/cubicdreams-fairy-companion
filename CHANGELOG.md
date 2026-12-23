@@ -2,6 +2,14 @@
 
 Every version, newest first.
 
+### 2.1.2 (2026-12-23) — One Name
+
+- **CubicDreams - Fairy Companion** by **WickedEmbers** is part of CubicDreams, a collection of Minecraft mods. Every version, back to 0.1.0, carries the same name, mod ID (`cubicdreams_fairy_companion`) and package.
+- The mod is now open source under LGPL-3.0-or-later.
+- The documentation and code comments no longer refer to planning notes that aren't part of this project.
+- Nothing changed in how the fairies play. Worlds and settings from 2.0.3 carry over.
+- 2.1.0 and 2.1.1 were never published. Test builds from before the name change used the mod ID `fairy_companion`; their worlds don't carry over.
+
 ### 2.0.3 (2026-12-22) — Fetch and Feelings
 
 - Fetch is a gamble again, with equal odds: she loses your item, brings only it back, or returns with two, three or four in all.

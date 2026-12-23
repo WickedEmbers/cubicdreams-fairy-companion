@@ -1,6 +1,6 @@
 # The first evening with Fairy Companion 2.0
 
-Start with a copy of your save. Back up the world, player data, server settings and previous mod files together. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1.266. Install only the 2.0.3 JAR for this mod, on the server and every client.
+Start with a copy of your save. Back up the world, player data, server settings and previous mod files together. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1.266. Install only the 2.1.2 JAR for this mod, on the server and every client.
 
 ## 2.0.1 and 2.0.2 upgrade checks
 
