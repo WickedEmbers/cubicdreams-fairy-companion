@@ -192,7 +192,7 @@ public final class Adventures {
         PacketDistributor.sendToPlayer(p,new InvitationPayload(freeForPlay(p)?"idle":"prefs","",-1,-1,text("menu"),
                 text("preferences",text(m), FairyTeam.size(p))));
     }
-    /** Answers the talk key (K): the running story, an older quest or event, or otherwise the settings page. */
+    /** Answers the talk key (;): the running story, an older quest or event, or otherwise the settings page. */
     private static void show(ServerPlayer p, Adventure a, boolean detail) {
         if (a==null) {
             var q=FairyQuests.of(p);

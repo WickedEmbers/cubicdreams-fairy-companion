@@ -96,7 +96,7 @@ final class LittleMysteries {
         return false;
     }
 
-    /** Tells the player the next step. It also becomes the objective, so the talk key (K) repeats it. */
+    /** Tells the player the next step. It also becomes the objective, so the talk key (;) repeats it. */
     static void clue(ServerPlayer p,Adventure a,String key) {
         a.objective=text("clue."+key);
         p.displayClientMessage(a.objective,false);

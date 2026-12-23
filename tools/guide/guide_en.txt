@@ -355,7 +355,7 @@ Send a fairy off from the Find tab.
 
 Treasure hunter: ten minutes away, then finds from the area plus a bundle of supplies. We pack better snacks as we learn!
 
-Fetch: show her a plain log, ore, ingot or crop. She takes one for fifteen minutes and brings back two to four in all. Even an Allthemodium ingot! Right-click her empty-handed for the goods.
+Fetch: show her a plain log, ore, ingot or crop. She takes one for fifteen minutes. She may lose it, or bring back up to four! Even an Allthemodium ingot. Right-click her empty-handed for the goods.
 
 Your treasure waits until you collect it. If her hands are full of something else, she can still give you the goods and finish her job.
 
@@ -561,19 +561,19 @@ Click her then, and she comes home, exactly as she was. Only you can see her.
 
 ## Little quests
 
-See a question mark or star? Press K or right-click your fairy with an empty hand. She'll tell you her idea. Buttons or number keys work.
+See a question mark or star? Press the Talk key (;) or right-click your fairy with an empty hand. She'll tell you her idea. Buttons or number keys work.
 
-No time? Say no or let it fade. We won't mind. Ask me later brings one reminder. K also shows your task and lets you leave it.
+No time? Say no or let it fade. We won't mind. Ask me later brings one reminder. The Talk key also shows your task and lets you leave it.
 
 ## A little breathing room
 
-Press K for preferences. Normal is our usual pace. Adventurous gives us more chances to ask. Busy stops invitations for a while, or until you change it. Quiet also gives you a break from chatter and surprises.
+Press the Talk key (;) for preferences. Normal is our usual pace. Adventurous gives us more chances to ask. Busy stops invitations for a while, or until you change it. Quiet also gives you a break from chatter and surprises.
 
 You can change the Talk key in Controls.
 
 ## Play together
 
-Press K between adventures and pick Play together. Even in Quiet! Bring a fairy close. If there are several of us, Next fairy lets you choose.
+Press the Talk key (;) between adventures and pick Play together. Even in Quiet! Bring a fairy close. If there are several of us, Next fairy lets you choose.
 
 In Echo bells, watch the numbers light up and play them back with 1, 2 and 3. Each round adds a note. Miss one? Try again! The bells will wait for you.
 
@@ -673,7 +673,7 @@ For a portrait, crouch and keep the same animal in your sights.
 
 For a compass reading, look up, down and finally across the horizon. Which way did you choose?
 
-Press K for your current clue.
+Press the Talk key (;) for your current clue.
 
 ## Our journal
 

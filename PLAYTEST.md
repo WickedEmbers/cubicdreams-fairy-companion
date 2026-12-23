@@ -1,6 +1,6 @@
 # The first evening with Fairy Companion 2.0
 
-Start with a copy of your save. Back up the world, player data, server settings and previous mod files together. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1.266. Install only the 2.1.2 JAR for this mod, on the server and every client.
+Start with a copy of your save. Back up the world, player data, server settings and previous mod files together. Use Java 21, Minecraft 1.21.1 and NeoForge 21.1.266. Install only the 2.1.3 JAR for this mod, on the server and every client.
 
 ## 2.0.1 and 2.0.2 upgrade checks
 
@@ -16,10 +16,10 @@ Start with a copy of your save. Back up the world, player data, server settings 
 | When you feel like it | Try this | Look for |
 | --- | --- | --- |
 | A quiet minute | Bring out one fairy. Type /fairy thoughts and open her Journal. | Her own voice, a first letter, earlier diary entries. |
-| A rainy afternoon | Press K, choose Play together and make up a story twice with different endings. | Both endings in Our tales, most recent first. A different fairy has her own collection. |
+| A rainy afternoon | Press the Talk key (;), choose Play together and make up a story twice with different endings. | Both endings in Our tales, most recent first. A different fairy has her own collection. |
 | Building | Enable Helping hand on a trained helper, keep blocks in your backpack, type /fairy refill. | A low stack tops up. The command also turns this off. |
 | Around home | Leave a resident there. Have your wolf sit near the front door. Stay nearby through an ordinary night. | A silent lullaby, the wolf still sitting. On a full moon the party takes priority. |
-| Exploring | Accept a portrait, compass or lost letter invitation if one appears. Reopen K partway through. | The current clue. A portrait needs the same animal for three observations. The letter consumes no flower. |
+| Exploring | Accept a portrait, compass or lost letter invitation if one appears. Press the Talk key again partway through. | The current clue. A portrait needs the same animal for three observations. The letter consumes no flower. |
 | A dangerous trip | Bring best friends or rivals with complementary skills. | A first duet in both diaries. Check the ability switches and stop key. Wait two minutes before another team move. |
 | A battle | With a trained combat fairy and an enemy nearby, try Alt+Y. | The full Swarm entrance. Manual use shares the ten-minute emergency cooldown. |
 

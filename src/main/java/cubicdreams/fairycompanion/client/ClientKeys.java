@@ -22,7 +22,7 @@ public final class ClientKeys {
     public static final KeyMapping SWARM = new KeyMapping("key.cubicdreams_fairy_companion.swarm", KeyConflictContext.IN_GAME,
             net.neoforged.neoforge.client.settings.KeyModifier.ALT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
     public static final KeyMapping TALK = new KeyMapping("key.cubicdreams_fairy_companion.talk", KeyConflictContext.IN_GAME,
-            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_SEMICOLON, CATEGORY);
     public static final KeyMapping STOP = new KeyMapping("key.cubicdreams_fairy_companion.stop", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
     /** Big job (Companion 5): Ctrl+Y by default (0.33.1; was Shift+Y). NeoForge's key modifiers keep plain Y (stop) from firing with it. */

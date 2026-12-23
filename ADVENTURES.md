@@ -2,7 +2,7 @@
 
 ## A game whenever you feel like it
 
-Bring an active companion close. Between adventures press **K**, then **Play together**. It works in Quiet and Busy, and during the pause between requests. If several fairies are nearby, **Next fairy** changes who leads. Her best friend or friendly rival gets the first chance to join. With a single fairy you can still play everything.
+Bring an active companion close. Between adventures press the Talk key, **;** (semicolon), then **Play together**. It works in Quiet and Busy, and during the pause between requests. If several fairies are nearby, **Next fairy** changes who leads. Her best friend or friendly rival gets the first chance to join. With a single fairy you can still play everything.
 
 **Echo Bells** starts with two notes and grows to four. Watch the lit buttons and numbers or listen. When it says Your turn, repeat the pattern with the buttons or number keys 1, 2 and 3. The sequence gains one note each round. A wrong note gets you a friendly retry of the same tune. Hear it again restarts the current round.
 
@@ -14,11 +14,11 @@ You can leave by pressing Escape. The world keeps moving. Damage, a threat, movi
 
 ## Your first invitation
 
-A chime, a small marker and a line from your fairy are the whole interruption. Press **K** or right-click the marked fairy with an empty hand. If you see a visiting animal, right-click the little visitor to hear what it needs. You can also use **Adventures** on the fairy roster. Rebind Talk / Adventures in Controls if K is taken.
+A chime, a small marker and a line from your fairy are the whole interruption. Press **;** or right-click the marked fairy with an empty hand. If you see a visiting animal, right-click the little visitor to hear what it needs. You can also use **Adventures** on the fairy roster. Rebind Talk / Adventures in Controls if K is taken.
 
 A fairy first says hello. **Hear her out** shows what she has in mind. Use the buttons or their number keys, left to right. Escape closes the card. Time keeps moving and damage closes it too. Walking away is fine. The offer normally fades after 30 seconds. **Ask me later** gives a fairy one more chance 10–20 minutes later if she is still around. Animals cannot wait that long.
 
-Once you've said yes, K brings back your objective. Leaving an adventure takes a second confirmation. There's no affection penalty, with one exception: if her stolen treasure stays gone, because you gave up or time ran out, she loses 5 happiness. A snack or potion you already used stays used. Invitations, active scenes and pending reminders end on disconnect. Preferences and cooldowns carry over.
+Once you've said yes, the Talk key brings back your objective. Leaving an adventure takes a second confirmation. There's no affection penalty, with one exception: if her stolen treasure stays gone, because you gave up or time ran out, she loses 5 happiness. A snack or potion you already used stays used. Invitations, active scenes and pending reminders end on disconnect. Preferences and cooldowns carry over.
 
 ## What they might get up to
 
@@ -40,7 +40,7 @@ When two fairies share a successful task, they can each record it in their diari
 
 ## Setting the pace
 
-Use K when idle or choose Preferences on the conversation card. **Normal** is the default. **Adventurous** increases personal invitation odds while respecting the pauses. **Busy** pauses invitations, including for a timed 15, 30 or 60 minutes. The timed option returns to the previous setting. **Quiet** also suppresses ambient events and routine chatter. Existing work and accepted tasks continue.
+Use the Talk key when idle or choose Preferences on the conversation card. **Normal** is the default. **Adventurous** increases personal invitation odds while respecting the pauses. **Busy** pauses invitations, including for a timed 15, 30 or 60 minutes. The timed option returns to the previous setting. **Quiet** also suppresses ambient events and routine chatter. Existing work and accepted tasks continue.
 
 Server owners can tune the world's `serverconfig/cubicdreams_fairy_companion-server.toml`. Under `[adventures]` these are the main defaults. Times count server game ticks, so a stopped server pauses the clock. A first roll is an opportunity. A suitable fairy, location and successful roll are still needed.
 
@@ -60,7 +60,7 @@ Existing settings still matter, including `quests.enabled`, `quests.chance`, `qu
 
 ## Playtest on a copy
 
-1. Upgrade a copy of a 1.5.0 world. Check fairy names, residences, the shared home radius, skills, diaries and the old Y shortcuts. Test K at your usual GUI scale.
+1. Upgrade a copy of a 1.5.0 world. Check fairy names, residences, the shared home radius, skills, diaries and the old Y shortcuts. Test the Talk key at your usual GUI scale.
 2. Play near another person. Confirm only the recipient sees the private card. Both players may see the physical visitor. Try walking away, postponing and declining. Check that the next player does not immediately inherit the offer.
 3. Try an accepted adventure, quit and rejoin, then check for stray visitors and retained preferences. Try going through a portal and returning. Look for a family reunion in uneven terrain and a rain shelter under a roof.
 4. Compare a solo companion with two friends at less than full sparkle. Watch for the shared celebration, diary entries and later recollections. Check that the pace feels pleasant during ordinary building and mining.

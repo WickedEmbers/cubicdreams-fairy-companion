@@ -34,17 +34,15 @@ You can change them under Options, Controls, Key Binds.
 | Shift + Y | Opens the fairy menu |
 | Ctrl + Y | Big job, a late Companion skill: point at a tree or ore vein first |
 | Alt + Y | Calls the Swarm, a late combat skill |
-| K | Talk and adventures |
+| ; (semicolon) | Talk and adventures |
 
-Some modpacks use K for something else. Pick another key there if nothing happens.
+Another mod may use the same key. Pick a different one there if nothing happens.
 
 ## Installing
 
 1. Back up your world.
 2. Put the mod file in the `mods` folder. In multiplayer, the server and every player need the same version.
 3. Remove older versions of this mod.
-
-**Coming from 2.0.3 or older with a file named `fairy_companion-…`?** The mod's internal name changed. Fairies, houses and progress saved under the old name don't carry over.
 
 **Removing the mod:** dismiss your fairies, close the world normally, then delete the mod file.
 

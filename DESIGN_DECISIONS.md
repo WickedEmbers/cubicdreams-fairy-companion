@@ -19,7 +19,7 @@ The five fixes have regression cases in PlayTest7Tests. Keep the dialogue in the
 
 ### Why an assigned home
 
-The owner wanted individual companions and specialized settlements. Mirroring every parked fairy at every house gave a single fairy multiple jobs simultaneously. Even distribution would move someone the player deliberately assigned. Restricting everyone to one house would remove an existing server option.
+The goal was individual companions and specialized settlements. Mirroring every parked fairy at every house gave a single fairy multiple jobs simultaneously. Even distribution would move someone the player deliberately assigned. Restricting everyone to one house would remove an existing server option.
 
 The player chooses by visiting the destination and clicking **Move here**. A stored address includes the dimension and block position. The owner and fairy UUIDs identify the assignment in the world data. This lets a house be removed while its owner is offline. The fairy's identity, memories and job remain on the player. A missing assignment cannot delete her profile.
 
