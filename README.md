@@ -2,6 +2,8 @@
 
 *A small dream from the CubicDreams collection, by WickedEmbers. Made with AI tools, for fun, and free for the community.*
 
+![Five glowing fairies around a little mushroom house under cherry trees](docs/images/1-fairies-at-home.jpg)
+
 Small, fuzzy, winged fairies for Minecraft. Befriend one, and she follows you, lights your way, warns you of danger, plays tricks and learns new skills as you spend time together.
 
 **Minecraft** 1.21.1 · **NeoForge** 21.1.266 or newer for 1.21.1 · **Java** 21 · no other mods required
@@ -17,6 +19,15 @@ Small, fuzzy, winged fairies for Minecraft. Befriend one, and she follows you, l
 - **Misbehave a little.** Happy fairies play friendly tricks, grumpy ones less friendly ones. You can switch pranks off.
 
 Wild fairies roam the Overworld, and fairy circles appear in newly generated land.
+
+## Pictures
+
+| | |
+|---|---|
+| ![A wild fairy at dusk with a tulip above her](docs/images/2-wild-fairy-wish.jpg) A wild fairy and her wish | ![Fairies and hearts over a ring of mushrooms](docs/images/3-fairy-circle.jpg) A fairy circle |
+| ![A fairy asks you to sit with her](docs/images/4-invitation.jpg) An invitation from Pip | ![The menu page of one fairy](docs/images/5-fairy-menu.png) The fairy menu |
+| ![A list of fairies with their traits](docs/images/6-your-fairies.png) Your fairies | ![Five skill trees](docs/images/7-skills.png) Skills |
+| ![Who is home and what they did today](docs/images/8-fairy-house.png) The fairy house | ![A letter in the journal](docs/images/9-letter.png) A letter from Pip |
 
 ## Getting started
 
