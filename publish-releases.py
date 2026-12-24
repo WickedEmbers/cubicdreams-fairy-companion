@@ -4,7 +4,8 @@
 Usage: python3 -I publish-releases.py OWNER/REPO KEYFILE [LAST_VERSION]
 KEYFILE holds a GitHub key with "Contents: read and write" for this one repository.
 Needs only Python 3. Safe to run again: finished versions are skipped, missing files are added.
-It never deletes or overwrites anything, never prints the key, and stops if the repository isn't private,
+Older versions get one line in their text that points to the newest one; nothing else is changed or deleted.
+It never prints the key, and stops if the repository isn't private,
 unless PUBLIC=yes is set.
 """
 import hashlib, json, os, sys, time, urllib.error, urllib.request
@@ -45,6 +46,7 @@ for tag, _ in versions:                                            # check every
     if hashlib.sha256(data).hexdigest() != sums[jar]: sys.exit(f"Stop: {jar} is damaged.")
     files[tag] = {jar: data, "SHA256SUMS.txt": f"{sums[jar]}  {jar}\n".encode()}
 
+POINTER = f"*This is an older version. Playing? Take the [newest version](https://github.com/{repo}/releases/latest) instead.*"
 bad = 0
 for tag, commit in versions:
     rel = call("GET", f"{API}/repos/{repo}/releases/tags/{tag}")
@@ -53,6 +55,9 @@ for tag, commit in versions:
         rel = call("POST", f"{API}/repos/{repo}/releases", {"tag_name": tag, "target_commitish": commit,
             "name": f"CubicDreams - Fairy Companion {tag[1:]}", "body": open(f"{here}/notes/{tag}.md", encoding="utf8").read(),
             "make_latest": "true" if tag == newest else "false"})
+    if tag != newest and POINTER not in (rel["body"] or ""):         # players should not pick an old version by accident
+        rel = call("PATCH", f"{API}/repos/{repo}/releases/{rel['id']}", {"body": POINTER + "\n\n" + (rel["body"] or ""), "make_latest": "false"})
+        time.sleep(PAUSE / 2)
     have = {a["name"]: a["size"] for a in rel["assets"]}
     for name, data in files[tag].items():
         if name not in have:

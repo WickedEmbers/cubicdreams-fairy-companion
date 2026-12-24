@@ -82,3 +82,4 @@ e41709b61799b688a6b741bf2f93842c77c4067de06b8378038e65faf654bfcd  cubicdreams_fa
 e978f38279f7f04557c178df239d7d09b81eeeb6ded5e8b57c3b47b0988ac17b  cubicdreams_fairy_companion-1.21.1-2.0.2.jar
 2df85f18019123070372930b2c89eb7dccae2b1904ca73a8c4334358cfe6b1a5  cubicdreams_fairy_companion-1.21.1-2.0.3.jar
 920fdfa8bd370ba52c5dceec697c42b05359239b891f46d30d89e86f9367dedd  cubicdreams_fairy_companion-1.21.1-2.1.2.jar
+dd579a7da9b6b83f9655d6195e8fd8dc96caeabcfb571d396955b9b979548776  cubicdreams_fairy_companion-1.21.1-2.1.3.jar
