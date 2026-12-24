@@ -6,6 +6,8 @@ Small, fuzzy, winged fairies for Minecraft. Befriend one, and she follows you, l
 
 **Minecraft** 1.21.1 · **NeoForge** 21.1.266 or newer for 1.21.1 · **Java** 21 · no other mods required
 
+**Want to know everything?** Read the [complete manual](MANUAL.md): befriending, skills, the fairy house, adventures, recipes, commands and help with problems.
+
 ## What fairies do
 
 - **Keep you company.** They have moods, favourite things, best friends and rivals, and their own voices. They keep a diary about your time together.
